@@ -2,7 +2,11 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useStore, Student, Certificate } from "../store";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
-import { CertificatePreview } from "../components/Teacher/CertificatePreview";
+
+// 🌟 ĐÃ FIX TRIỆT ĐỂ: Thay đổi cách import linh hoạt để chấp hết mọi kiểu export từ file CertificatePreview
+import * as PreviewModule from "../components/Teacher/CertificatePreview";
+const CertificatePreview = (PreviewModule as any).CertificatePreview || (PreviewModule as any).default || PreviewModule;
+
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
@@ -35,7 +39,7 @@ export default function TeacherPage() {
     theme,
     toggleTheme,
     logout,
-    syncFromCloud // 🔄 ĐÃ FIX: Lấy hàm đồng bộ ra từ Store ở đây để không bị lỗi undefined
+    syncFromCloud
   } = useStore();
 
   const navigate = useNavigate();
@@ -114,7 +118,7 @@ export default function TeacherPage() {
     updateDraft(selectedStudentId, next);
   };
 
-  // 🔄 ĐÃ FIX AN TOÀN: Tự động kích hoạt đồng bộ dữ liệu đám mây khi giáo viên vào trang
+  // Tự động kích hoạt đồng bộ dữ liệu đám mây khi giáo viên vào trang
   useEffect(() => {
     if (!currentUser) {
       navigate("/login");
