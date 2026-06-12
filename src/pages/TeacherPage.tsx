@@ -7,6 +7,7 @@ import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf"; // Import jsPDF để đóng gói PDF từ ảnh canvas
 import {
   LogOut,
   User as UserIcon,
@@ -129,7 +130,47 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH CHUẨN HÓA - ĐÃ FIX TRIỆT ĐỂ LỖI DỒN CHỮ & VỠ CHỮ
+  // 🔄 HÀM CHUNG ĐỂ RENDER CANVAS KHÔNG LỖI GRADIENT & KHÔNG LỖI CO GIÃN CHỮ
+  const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
+    // Tạo container ẩn ngoài màn hình để cô lập phần tử chụp
+    const hiddenContainer = document.createElement("div");
+    hiddenContainer.style.position = "fixed";
+    hiddenContainer.style.top = "-9999px";
+    hiddenContainer.style.left = "-9999px";
+    hiddenContainer.style.width = "510px";
+    document.body.appendChild(hiddenContainer);
+
+    const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
+    clonedNode.style.transform = "none";
+    clonedNode.style.transformOrigin = "initial";
+    clonedNode.style.margin = "0";
+    clonedNode.style.width = "510px";
+    clonedNode.style.display = "block";
+    hiddenContainer.appendChild(clonedNode);
+
+    const canvas = await html2canvas(clonedNode, {
+      scale: 3, // Siêu nét x3
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      onclone: (clonedDoc) => {
+        // 🔥 FIX LỖI Ô GRADIENT CHE CHỮ: Ép chữ header về màu Solid thuần khi chụp
+        const gradientHeader = clonedDoc.querySelector("h1") as HTMLHeadingElement;
+        if (gradientHeader) {
+          gradientHeader.style.backgroundImage = "none";
+          gradientHeader.style.backgroundClip = "initial";
+          gradientHeader.style.webkitBackgroundClip = "initial";
+          gradientHeader.style.color = "#4f46e5"; // Ép về màu Indigo chuẩn
+        }
+      }
+    });
+
+    document.body.removeChild(hiddenContainer);
+    return canvas;
+  };
+
+  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG) SẠCH ĐẸP KHÔNG Ô CHE
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -140,91 +181,53 @@ export default function TeacherPage() {
 
     try {
       await document.fonts.ready;
+      const canvas = await generateCleanCanvas(targetElement);
 
-      // 1. Tạo một container ẩn hoàn toàn ngoài viewport để xử lý biệt lập
-      const hiddenContainer = document.createElement("div");
-      hiddenContainer.style.position = "fixed";
-      hiddenContainer.style.top = "-9999px";
-      hiddenContainer.style.left = "-9999px";
-      hiddenContainer.style.width = "510px"; // Kích thước gốc không bị scale của phiếu
-      document.body.appendChild(hiddenContainer);
-
-      // 2. Nhân bản phần tử gốc vào container ẩn
-      const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
-      
-      // 3. Reset CSS co giãn tránh làm html2canvas tính sai tọa độ chữ
-      clonedNode.style.transform = "none";
-      clonedNode.style.transformOrigin = "initial";
-      clonedNode.style.margin = "0";
-      clonedNode.style.width = "510px";
-      clonedNode.style.display = "block";
-      
-      hiddenContainer.appendChild(clonedNode);
-
-      // 4. Tiến hành chụp ảnh trên phần tử sạch
-      const canvas = await html2canvas(clonedNode, {
-        scale: 3, // Giữ độ phân giải siêu nét x3
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: "#ffffff", // Luôn giữ nền trắng
-        logging: false
-      });
-
-      // 5. Giải phóng vùng nhớ dọn dẹp container ẩn
-      document.body.removeChild(hiddenContainer);
-
-      // 6. Tải ảnh PNG về máy
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       const link = document.createElement("a");
       link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
       link.href = pngUrl;
       link.click();
-
     } catch (error) {
       console.error("Lỗi tiến trình chụp ảnh:", error);
-      alert("Không thể dựng ảnh lúc này. Bạn hãy dùng tạm chức năng Xuất file PDF nhé!");
+      alert("Không thể dựng ảnh lúc này.");
     }
   };
 
-  // 🖨️ HÀM XUẤT PDF CHUẨN HÓA - ẨN GIAO DIỆN THỪA, CHỈ IN ĐÚNG PHIẾU HỌC TẬP MÀU SẮC
-  const handlePrintPDF = () => {
-    const style = document.createElement("style");
-    style.innerHTML = `
-      @media print {
-        body { 
-          -webkit-print-color-adjust: exact !important; 
-          print-color-adjust: exact !important; 
-          background: white !important;
-        }
-        /* Ẩn thanh menu đầu trang, list học sinh bên trái, footer và các button tiện ích */
-        header, main > div:first-child, .grid-cols-4, footer, button {
-          display: none !important;
-        }
-        main {
-          display: block !important;
-          padding: 0 !important;
-          margin: 0 !important;
-        }
-        main > div:last-child {
-          border: none !important;
-          box-shadow: none !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          background: white !important;
-        }
-        /* Đưa phiếu học tập về lại tỉ lệ 100% nguyên bản khi in */
-        main > div:last-child > div > div {
-          transform: none !important;
-          margin: 0 auto !important;
-          width: 510px !important;
-          height: auto !important;
-        }
-      }
-    `;
-    document.head.appendChild(style);
-    
-    window.print();
-    document.head.removeChild(style);
+  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF Y CHANG FILE ẢNH (DÙNG JSPDF ĐÓNG GÓI)
+  const handlePrintPDF = async () => {
+    const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
+
+    if (!targetElement) {
+      alert("Không tìm thấy phiếu học tập!");
+      return;
+    }
+
+    try {
+      await document.fonts.ready;
+      // Lấy chính canvas sạch đẹp đã fix lỗi ô màu để đưa vào PDF
+      const canvas = await generateCleanCanvas(targetElement);
+      
+      const imgData = canvas.toDataURL("image/png", 1.0);
+      
+      // Tính toán kích thước chuẩn theo Pixel của Canvas gốc để ép PDF trùng khớp hoàn toàn
+      const imgWidth = canvas.width / 3; // Chia 3 vì scale hệ số 3 ở trên
+      const imgHeight = canvas.height / 3;
+
+      // Khởi tạo file PDF với kích thước tùy chỉnh khít hoàn toàn với ảnh phiếu học tập
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "pt",
+        format: [imgWidth, imgHeight]
+      });
+
+      pdf.addImage(imgData, "PNG", 0, 0, imgWidth, imgHeight);
+      pdf.save(`Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.pdf`);
+
+    } catch (error) {
+      console.error("Lỗi tiến trình xuất PDF hình ảnh:", error);
+      alert("Có lỗi xảy ra khi đóng gói tệp PDF.");
+    }
   };
 
   const handleOpenZalo = () => {
@@ -280,7 +283,7 @@ export default function TeacherPage() {
             </div>
           </div>
 
-          {/* User Profile Info Control Area */}
+          {/* User Profile Info Control */}
           <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
             
             {/* Theme toggle */}
@@ -451,7 +454,7 @@ export default function TeacherPage() {
                   type="button"
                   onClick={handlePrintPDF}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
-                  title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
+                  title="Xuất file PDF cực nét trùng khớp 100% với file ảnh"
                 >
                   <Printer className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
                   <span className="text-[10px] font-black leading-tight text-center">Xuất file PDF</span>
