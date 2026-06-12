@@ -6,6 +6,7 @@ import { CertificatePreview } from "../components/Teacher/CertificatePreview";
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
+import html2canvas from "html2canvas";
 import {
   LogOut,
   User as UserIcon,
@@ -128,7 +129,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG ĐÃ ĐƯỢC CHUẨN HÓA BẢO MẬT & SỬA LỖI ĐƯỜNG DẪN ẢNH
+  // 🚀 SIÊU HÀM TẢI ẢNH - DÙNG HTML2CANVAS CÓ SẴN ĐÃ SỬA TRIỆT ĐỂ LỖI DỰNG SVG/CORS
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -139,103 +140,33 @@ export default function TeacherPage() {
 
     try {
       await document.fonts.ready;
-      
-      // Xử lý các ảnh tương đối trong element trước khi chụp để tránh lỗi bảo mật SVG CORS
-      const images = targetElement.querySelectorAll("img");
-      images.forEach((img) => {
-        if (img.src.startsWith(window.location.origin) || img.src.startsWith("/")) {
-          const absoluteUrl = new URL(img.getAttribute("src") || "", window.location.href).href;
-          img.src = absoluteUrl;
+
+      // Cấu hình html2canvas vượt rào bảo mật tài nguyên chéo và xử lý mượt mà khối vẽ ảnh
+      const canvas = await html2canvas(targetElement, {
+        scale: 3, // Tăng chất lượng ảnh x3 siêu sắc nét
+        useCORS: true, // Cho phép tải hình từ server khác về canvas (QR, avatar, logo)
+        allowTaint: true, // Chấp nhận vẽ các luồng dữ liệu ngoại lai để tránh crash luồng
+        backgroundColor: "#ffffff", // Ép luôn giữ màu nền trắng khi xuất ảnh kể cả khi bật Dark Mode
+        logging: false,
+        onclone: (clonedDoc) => {
+          const element = clonedDoc.querySelector(".print-target") as HTMLDivElement;
+          if (element) {
+            element.style.transform = "none";
+            element.style.margin = "0";
+          }
         }
       });
 
-      const width = 500;
-      const height = targetElement.offsetHeight;
-
-      // 1. Nhân bản phần tử ngầm để đóng gói cấu trúc
-      const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
-      clonedNode.style.width = `${width}px`;
-      clonedNode.style.transform = "none";
-      clonedNode.style.margin = "0";
-      clonedNode.style.position = "relative";
-      clonedNode.style.boxSizing = "border-box";
-      clonedNode.style.backgroundColor = "#ffffff"; // Đảm bảo luôn giữ nền trắng kể cả khi bật Dark Mode
-
-      // 2. Thu thập toàn bộ CSS Style thực tế của ứng dụng
-      let stylesHtml = "";
-      for (const sheet of Array.from(document.styleSheets)) {
-        try {
-          const rules = Array.from(sheet.cssRules || sheet.rules);
-          stylesHtml += rules.map(rule => rule.cssText).join("\n");
-        } catch (e) {
-          // Bỏ qua lỗi CORS stylesheet bên ngoài nếu có
-        }
-      }
-
-      // Tuần tự hóa cấu trúc DOM và fix mã hoá ký tự đặc biệt XML tránh vỡ cấu trúc foreignObject
-      const htmlString = new XMLSerializer().serializeToString(clonedNode)
-        .replace(/&nbsp;/g, "&#160;")
-        .replace(/&(?!amp;|lt;|gt;|quot;|apos;|#)/g, "&amp;");
-
-      const svgString = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-          <defs>
-            <style type="text/css">
-              ${stylesHtml}
-              .print-target { width: 500px !important; max-width: 500px !important; min-width: 500px !important; }
-            </style>
-          </defs>
-          <foreignObject width="100%" height="100%">
-            <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%; background: white;">
-              ${htmlString}
-            </div>
-          </foreignObject>
-        </svg>
-      `;
-
-      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-      const urlHelper = window.URL || (window as any).webkitURL;
-      const blobUrl = urlHelper.createObjectURL(svgBlob);
-
-      const img = new Image();
-      img.crossOrigin = "anonymous"; // Tránh dính lỗi bảo mật Taint Canvas
-      img.src = blobUrl;
-      
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const scaleFactor = 3; // Nâng chất lượng siêu sắc nét x3
-        canvas.width = width * scaleFactor; 
-        canvas.height = height * scaleFactor;
-        
-        const context = canvas.getContext("2d");
-        if (context) {
-          context.imageSmoothingEnabled = true;
-          context.imageSmoothingQuality = "high";
-          context.scale(scaleFactor, scaleFactor);
-          context.drawImage(img, 0, 0, width, height);
-          
-          try {
-            const pngUrl = canvas.toDataURL("image/png", 1.0);
-            const link = document.createElement("a");
-            link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
-            link.href = pngUrl;
-            link.click();
-          } catch (canvasError) {
-            console.error("Lỗi trích xuất base64 từ Canvas:", canvasError);
-            alert("Lỗi bảo mật tài nguyên hình ảnh, không thể xuất file. Vui lòng thử lại!");
-          }
-        }
-        urlHelper.revokeObjectURL(blobUrl);
-      };
-
-      img.onerror = (e) => {
-        console.error("Lỗi dựng ảnh hệ thống SVG:", e);
-        alert("Có lỗi xảy ra khi xử lý khối ảnh hình vẽ. Vui lòng sử dụng chức năng 'Xuất file PDF' để thay thế!");
-      };
+      // Trích xuất chuỗi dữ liệu base64 để kích hoạt tải file về máy nhanh chóng
+      const pngUrl = canvas.toDataURL("image/png", 1.0);
+      const link = document.createElement("a");
+      link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
+      link.href = pngUrl;
+      link.click();
 
     } catch (error) {
-      console.error("Lỗi xuất ảnh hoàn toàn:", error);
-      alert("Lỗi tiến trình tải ảnh!");
+      console.error("Lỗi xuất ảnh hoàn toàn bằng html2canvas:", error);
+      alert("Trình duyệt từ chối dựng hình vẽ. Bạn hãy sử dụng tính năng 'Xuất file PDF' để lấy bản cực nét nhé!");
     }
   };
 
