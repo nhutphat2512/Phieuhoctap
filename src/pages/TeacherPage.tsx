@@ -113,10 +113,13 @@ export default function TeacherPage() {
     updateDraft(selectedStudentId, next);
   };
 
-  // Logged-out guard
+  // 🔄 ĐÃ FIX: Logged-out guard kết hợp tự động kích hoạt kéo dữ liệu từ đám mây khi vừa mở app
   useEffect(() => {
     if (!currentUser) {
       navigate("/login");
+    } else {
+      // Gọi hàm kéo dữ liệu certificates/drafts đồng bộ từ server về điện thoại/laptop ngay lập tức
+      useStore.getState().syncFromCloud();
     }
   }, [currentUser, navigate]);
 
@@ -245,7 +248,7 @@ export default function TeacherPage() {
       <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-sm">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Brand Logo Area Area - ĐÃ FIX TRIỆT ĐỂ LỖI Ô MÀU GRADIENT BẰNG SVG INLINE TEXT */}
+          {/* Brand Logo Area Area */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <div className="relative group flex items-center justify-center p-1 bg-gradient-to-tr from-indigo-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-850">
               <img
@@ -259,7 +262,6 @@ export default function TeacherPage() {
               />
             </div>
             <div className="flex flex-col">
-              {/* Thay thế cụm h1 text-transparent cũ bằng cấu trúc SVG Text Gradient an toàn tuyệt đối cho canvas */}
               <svg className="w-[130px] sm:w-[170px] md:w-[190px] h-[20px] sm:h-[26px] md:h-[30px]" select-none="true">
                 <defs>
                   <linearGradient id="brand-grad" x1="0%" y1="0%" x2="100%" y2="0%">
