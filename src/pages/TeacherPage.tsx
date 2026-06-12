@@ -132,7 +132,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH - ĐÃ FIX TRIỆT ĐỂ LỖI OKLCH BẰNG CO CHẾ ONCLONE COMPÚTED STYLE
+  // 🚀 SIÊU HÀM TẢI ẢNH - DÙNG HTML2CANVAS ĐÃ SỬA TRIỆT ĐỂ LỖI DỰNG SVG/CORS & LỌC OKLCH
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -157,15 +157,12 @@ export default function TeacherPage() {
             element.style.transform = "none";
             element.style.margin = "0";
 
-            // 🌟 KHÓA CHẶT BUG OKLCH: Duyệt qua tất cả các thẻ con bên trong bản clone để ép màu RGB
+            // 🌟 KHÓA CHẶT BUG OKLCH: Duyệt qua toàn bộ phần tử con trong bản clone để dọn sạch hệ màu oklch
             const allElements = element.querySelectorAll("*");
             allElements.forEach((el) => {
               const htmlEl = el as HTMLElement;
               if (htmlEl.style) {
-                // Lấy computed style thực tế từ document gốc (trình duyệt tự phân rã oklch ra RGB)
-                const origEl = targetElement.querySelector(`.${htmlEl.className.split(' ').join('.')}`) || htmlEl;
-                const computed = window.getComputedStyle(origEl);
-                
+                const computed = window.getComputedStyle(el);
                 if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
                   htmlEl.style.backgroundColor = computed.backgroundColor;
                 }
@@ -190,11 +187,11 @@ export default function TeacherPage() {
 
     } catch (error) {
       console.error("Lỗi xuất ảnh hoàn toàn bằng html2canvas:", error);
-      alert("Có lỗi xảy ra khi tải ảnh, b bấm tải lại phát nữa nhen!");
+      alert("Có lỗi xảy ra khi tải ảnh, b bấm tải lại phát nữa nhen b!");
     }
   };
 
-  // 🖨️ HÀM XỬ LÝ ÉP TRÌNH DUYỆT GIỮ NGUYÊN MÀU SẮC LAYOUT KHI IN / XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ CHUẨN XÁC VỚI BẢN CHIỀU
+  // 🖨️ HÀM XỬ LÝ ÉP TRÌNH DUYỆT GIỮ NGUYÊN MÀU SẮC LAYOUT KHI IN / XUẤT FILE PDF QUA WINDOW.PRINT
   const handlePrintPDF = () => {
     const style = document.createElement("style");
     style.innerHTML = `
@@ -274,4 +271,313 @@ export default function TeacherPage() {
               className="p-1.5 sm:p-2.5 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-850 active:scale-95 transition-all text-sm cursor-pointer shadow-sm md:shadow-none"
               title="Đổi giao diện"
             >
-              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-
+              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-600" />}
+            </button>
+
+            {/* Profile Entry Trigger Card */}
+            <div 
+              onClick={() => setIsProfileModalOpen(true)}
+              className="flex items-center gap-1.5 sm:gap-2 p-1 sm:px-3 sm:py-1.5 rounded-xl border border-indigo-100/50 dark:border-slate-800 bg-indigo-50/20 dark:bg-slate-850/30 hover:bg-indigo-50/50 dark:hover:bg-slate-800 text-left cursor-pointer transition-all duration-200 active:scale-98 shadow-sm hover:shadow group"
+              title="Nhấn vào đây để xem/chỉnh sửa thông tin và tài khoản ngân hàng QR"
+            >
+              <div className="w-7 sm:w-9 h-7 sm:h-9 rounded-lg bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs sm:text-sm shadow-md group-hover:scale-103 transition-transform overflow-hidden border border-white/20 dark:border-transparent">
+                {currentUser.avatarUrl ? (
+                  <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  initials
+                )}
+              </div>
+              <div className="hidden sm:flex flex-col pr-1">
+                <span className="text-xs font-black text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                  {currentUser.name}
+                </span>
+                <span className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider">
+                  Cấu Hình Thông Tin & QR
+                </span>
+              </div>
+            </div>
+
+            {/* Logout */}
+            <button
+              onClick={() => {
+                if (isConfirmingLogout) {
+                  logout();
+                  navigate("/login");
+                } else {
+                  setIsConfirmingLogout(true);
+                  setTimeout(() => {
+                    setIsConfirmingLogout(false);
+                  }, 3000);
+                }
+              }}
+              className={`flex items-center gap-1 p-1.5 sm:p-2.5 rounded-xl border transition-all text-sm cursor-pointer shadow-sm md:shadow-none active:scale-95 ${
+                isConfirmingLogout
+                  ? "bg-rose-500 hover:bg-rose-600 text-white border-rose-500 animate-pulse px-2 sm:px-3"
+                  : "border-rose-100 dark:border-slate-800 text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+              }`}
+              title={isConfirmingLogout ? "Nhấn thêm 1 lần nữa để Đăng xuất!" : "Đăng xuất"}
+            >
+              <LogOut className="w-4 h-4" />
+              {isConfirmingLogout && (
+                <span className="text-[10px] font-bold whitespace-nowrap leading-none">Thoát?</span>
+              )}
+            </button>
+          </div>
+
+        </div>
+      </header>
+
+      {/* Main Workspace Frame */}
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        
+        {/* Left Side: Student Class list and Attendance */}
+        <div className="lg:col-span-7 flex flex-col gap-4">
+          <ClassManager
+            students={teacherStudents}
+            onAddNewStudent={() => {
+              setEditingStudentId(undefined);
+              setIsStudentModalOpen(true);
+            }}
+            onEditStudent={(studentId) => {
+              setEditingStudentId(studentId);
+              setIsStudentModalOpen(true);
+            }}
+            onEditDraft={(studentId) => {
+              setSelectedStudentId(studentId);
+              setIsReportModalOpen(true);
+            }}
+            selectedStudentId={selectedStudentId}
+            onSelectStudent={(studentId) => {
+              setSelectedStudentId(studentId);
+            }}
+            previewRef={previewRef}
+            setIsGeneratingBatch={setIsGeneratingBatch}
+          />
+        </div>
+
+        {/* Right Side: Live preview */}
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10">
+          
+          {selectedStudentId && localDraft ? (
+            <div className="space-y-4">
+              
+              {/* Header Title with Student Details */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Học sinh:
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm">
+                    <Award className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+                    <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Framed static-size scaled viewport */}
+              <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-hidden h-[630px] w-full shadow-inner pt-3">
+                <div 
+                  style={{
+                    transform: 'scale(0.7)',
+                    transformOrigin: 'top center',
+                    width: '510px',
+                    height: '880px',
+                    marginBottom: '-260px'
+                  }}
+                  className="flex-shrink-0"
+                >
+                  <CertificatePreview
+                    draft={localDraft}
+                    teacherName={currentUser.name}
+                    className={selectedStudent?.className}
+                    students={teacherStudents}
+                    config={config}
+                    teacherBank={{
+                      bankId: currentUser.bankConfig?.bankId || "",
+                      accountNo: currentUser.bankConfig?.accountNo || "",
+                      accountName: currentUser.bankConfig?.accountName || "",
+                      customQrUrl: currentUser.bankConfig?.customQrUrl || ""
+                    }}
+                    elementRef={previewRef}
+                  />
+                </div>
+              </div>
+
+              {/* Quick Actions grid */}
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                
+                {/* Sửa nhận xét */}
+                <button
+                  type="button"
+                  onClick={() => setIsReportModalOpen(true)}
+                  className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center group"
+                  title="Sửa chi tiết nhận xét & phụ thu"
+                >
+                  <Sparkles className="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-black leading-tight text-center">Sửa nhận xét</span>
+                </button>
+
+                {/* Tải ảnh (PNG) */}
+                <button
+                  type="button"
+                  onClick={handleDownloadImage}
+                  className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center group"
+                  title="Tải ảnh PNG x3 sắc nét để gửi Zalo"
+                >
+                  <Download className="w-4 h-4 text-indigo-500 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-black leading-tight text-center">Tải ảnh</span>
+                </button>
+
+                {/* In / PDF */}
+                <button
+                  type="button"
+                  onClick={handlePrintPDF}
+                  className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
+                  title="Xuất file PDF cực nét trùng khớp 100% với file ảnh"
+                >
+                  <Printer className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-black leading-tight text-center">Xuất file PDF</span>
+                </button>
+
+                {/* Gửi Zalo */}
+                <button
+                  type="button"
+                  onClick={handleOpenZalo}
+                  className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-slate-600 dark:text-slate-400 hover:text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center group"
+                  title={selectedStudent?.phone ? `Mở Zalo nhắn gửi (${selectedStudent.phone})` : "Thêm SĐT & mở chat nhanh"}
+                >
+                  <div className="w-4 h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[9px] group-hover:scale-110 transition-transform select-none shrink-0">
+                    Z
+                  </div>
+                  <span className="text-[10px] font-black leading-tight text-[#0068ff]">Nhắn Zalo</span>
+                </button>
+
+              </div>
+
+            </div>
+          ) : (
+            
+            /* Empty State Placeholder */
+            <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
+              <div className="relative">
+                <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
+                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
+                  <FileText className="w-10 h-10 text-indigo-500" />
+                </div>
+              </div>
+
+              <div className="space-y-2 max-w-sm">
+                <h4 className="text-base font-black text-slate-800 dark:text-slate-100">
+                  Chưa chọn học sinh nào
+                </h4>
+                <p className="text-xs text-slate-400 dark:text-slate-500 font-medium leading-relaxed">
+                  Nhấp vào tên bất kỳ học sinh nào trong danh sách điểm danh ở bên trái để chỉnh sửa thông báo nhận xét, học phí và xem trước Phiếu Học Tập.
+                </p>
+              </div>
+
+              <div className="pt-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-850 text-[10px] text-slate-500 font-bold border border-slate-200/50 dark:border-slate-800/50 uppercase tracking-widest">
+                  <MonitorPlay className="w-3.5 h-3.5" /> Workspace Ready
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+      </main>
+
+      {/* Floating status loader for Batch Generation */}
+      {isGeneratingBatch && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-md w-full flex flex-col items-center justify-center text-center space-y-4">
+            <div className="relative">
+              <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+            <div className="space-y-1">
+              <h4 className="font-extrabold text-slate-950 dark:text-slate-100">Đang xuất hàng loạt...</h4>
+              <p className="text-xs text-slate-400 dark:text-slate-500 font-semibold">
+                Quá trình đóng gói toàn bộ phiếu học sinh vào file ZIP đang được xử lý. Vui lòng không đóng cửa sổ này.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Report Form / Certificate Config Modal */}
+      {isReportModalOpen && selectedStudentId && localDraft && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-lg w-full flex flex-col max-h-[90vh]">
+            
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-extrabold text-indigo-500 uppercase tracking-widest flex items-center gap-1">
+                  <Award className="w-3.5 h-3.5" /> Phiếu học phí & Nhận xét
+                </span>
+                <h3 className="text-lg font-black text-slate-900 dark:text-slate-100">
+                  {selectedStudent?.name} ({selectedStudent?.className})
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsReportModalOpen(false)}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body with CertificateForm */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
+              <CertificateForm
+                draft={localDraft}
+                setDraft={handleSetLocalDraft}
+                students={teacherStudents}
+                config={config}
+              />
+            </div>
+
+            {/* Modal Footer */}
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <button
+                onClick={() => setIsReportModalOpen(false)}
+                className="px-5 py-2.5 bg-gradient-to-tr from-indigo-600 to-violet-600 text-white rounded-xl font-bold text-sm shadow-md hover:from-indigo-700 hover:to-violet-700 active:scale-98 transition-all cursor-pointer"
+              >
+                Hoàn thành & Xem phiếu
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* Modals injection */}
+      <TeacherProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
+
+      <StudentModal
+        isOpen={isStudentModalOpen}
+        onClose={() => {
+          setIsStudentModalOpen(false);
+          setEditingStudentId(undefined);
+        }}
+        studentId={editingStudentId}
+        defaultClassName={undefined}
+        forceTeacherId={currentUser.id}
+      />
+
+      {/* Humble aesthetic footer */}
+      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
+        <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
+          <span>Phiếu Học Tập</span>
+          <span className="opacity-50">•</span>
+          <span className="flex items-center gap-1 lowercase text-rose-500 font-medium">
+            <Heart className="w-3 h-3 fill-current" /> trao lòng biết ơn đến quý thầy cô
+          </span>
+        </p>
+      </footer>
+
+    </div>
+  );
+}
