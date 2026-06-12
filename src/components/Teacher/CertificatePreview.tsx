@@ -10,9 +10,8 @@ interface CertificateFormProps {
 
 export function CertificateForm({ draft, setDraft, students, config }: CertificateFormProps) {
   
-  // Hàm xử lý cập nhật số tiền trực tiếp khi giáo viên gõ trong ô nhập liệu
+  // Hàm xử lý cập nhật số tiền trực tiếp khi gõ
   const handlePriceChange = (day: number, value: string) => {
-    // Lọc sạch ký tự chữ, chỉ giữ lại số thuần túy
     const numericValue = parseInt(value.replace(/\D/g, '')) || 0;
 
     setDraft((prev: any) => {
@@ -25,7 +24,6 @@ export function CertificateForm({ draft, setDraft, students, config }: Certifica
         return d;
       });
 
-      // Tính toán lại tổng tiền học phí dựa trên đơn giá các buổi mới cập nhật
       const presentDays = updatedDays.filter((d: any) => !d.isAbsent) || [];
       const tuitionFee = presentDays.reduce((sum: number, d: any) => {
         return sum + (d.pricePerSession !== undefined ? d.pricePerSession : prev.pricePerSession);
@@ -41,10 +39,24 @@ export function CertificateForm({ draft, setDraft, students, config }: Certifica
     });
   };
 
+  // Hàm xử lý cập nhật ghi chú riêng cho từng Slot buổi học
+  const handleNoteChange = (day: number, text: string) => {
+    setDraft((prev: any) => {
+      if (!prev) return prev;
+      const updatedDays = prev.attendedDays.map((d: any) => {
+        if (d.day === day) {
+          return { ...d, note: text };
+        }
+        return d;
+      });
+      return { ...prev, attendedDays: updatedDays };
+    });
+  };
+
   return (
     <div className="space-y-6 w-full max-w-full overflow-x-hidden">
       
-      {/* Khung nhập nhận xét chung của giáo viên */}
+      {/* Khung nhận xét chung của giáo viên */}
       <div className="flex flex-col gap-2 w-full">
         <label className="text-xs font-black text-[#64748b] uppercase tracking-wider select-none">
           Nhận xét giáo viên
@@ -75,12 +87,12 @@ export function CertificateForm({ draft, setDraft, students, config }: Certifica
             return (
               <div 
                 key={dayObj.day} 
-                className="flex items-center justify-between gap-3 p-3 bg-[#ffffff] border border-[#e2e8f0] rounded-2xl shadow-sm w-full overflow-hidden transition-all hover:border-[#cbd5e1]"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-[#ffffff] border border-[#e2e8f0] rounded-2xl shadow-sm w-full overflow-hidden transition-all hover:border-[#cbd5e1]"
               >
-                {/* Vùng bên trái: Số thứ tự buổi và Tag trạng thái */}
+                {/* Vùng bên trái: Chuyển sang chữ SLOT ngày, Tag trạng thái bài tập */}
                 <div className="flex items-center gap-2 shrink-0 min-w-0">
-                  <span className="font-bold text-xs sm:text-sm text-[#1e293b] bg-[#f8fafc] px-2.5 py-1.5 rounded-xl border border-[#e2e8f0] shadow-sm select-none shrink-0">
-                    Buổi Ngày {dayObj.day}
+                  <span className="font-bold text-xs sm:text-sm text-[#4f46e5] bg-[#eef2ff] px-3 py-1.5 rounded-xl border border-[#e0e7ff] shadow-sm select-none shrink-0">
+                    Slot Ngày {dayObj.day}
                   </span>
                   <span className={`text-[10px] font-extrabold px-2 py-1 rounded-lg border uppercase tracking-wider select-none shrink-0 ${
                     dayObj.homework === 'done' 
@@ -93,22 +105,30 @@ export function CertificateForm({ draft, setDraft, students, config }: Certifica
                   </span>
                 </div>
 
-                {/* Vùng bên phải: Nhãn học phí & Ô INPUT SỬA TIỀN TRỰC TIẾP CHỐNG TRÀN */}
-                <div className="flex items-center gap-2 justify-end flex-1 min-w-0">
-                  <span className="text-[11px] font-black text-[#94a3b8] uppercase tracking-widest shrink-0 select-none hidden sm:inline">
-                    Học phí:
-                  </span>
+                {/* Vùng trung tâm & bên phải: Ô ghi chú kéo dài thông minh và ô nhập tiền co giãn */}
+                <div className="flex items-center gap-3 flex-1 min-w-0 justify-end w-full">
                   
-                  {/* Ô nhập tiền được tối ưu padding và width chống tràn ép chặt button lân cận */}
-                  <div className="relative w-full max-w-[130px] sm:max-w-[150px] min-w-[100px]">
+                  {/* Ô Ghi chú buổi học kế bên được kéo dài ra tối đa (flex-1) */}
+                  <div className="flex-1 min-w-[120px]">
+                    <input
+                      type="text"
+                      value={dayObj.note || ''}
+                      onChange={(e) => handleNoteChange(dayObj.day, e.target.value)}
+                      placeholder="Ghi chú buổi học (ví dụ: Bé tiếp thu nhanh, quên mang tập...)"
+                      className="w-full px-3 py-1.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-xl text-xs font-medium text-[#475569] placeholder-[#94a3b8] focus:outline-none focus:border-[#4f46e5] focus:bg-white transition-all shadow-inner"
+                    />
+                  </div>
+                  
+                  {/* Ô nhập tiền sạch sẽ, đã bỏ hẳn chữ "Học phí:" gây rối layout */}
+                  <div className="relative w-full max-w-[110px] sm:max-w-[130px] shrink-0">
                     <input
                       type="text"
                       value={currentPrice.toLocaleString('vi-VN')}
                       onChange={(e) => handlePriceChange(dayObj.day, e.target.value)}
-                      className="w-full text-right pr-10 pl-3 py-1.5 bg-[#ffffff] border border-[#cbd5e1] rounded-xl font-bold text-sm text-[#4f46e5] font-mono focus:outline-none focus:border-[#4f46e5] focus:ring-1 focus:ring-[#4f46e5]/20 select-all shadow-inner"
+                      className="w-full text-right pr-8 pl-2 py-1.5 bg-[#ffffff] border border-[#cbd5e1] rounded-xl font-bold text-sm text-[#4f46e5] font-mono focus:outline-none focus:border-[#4f46e5] focus:ring-1 focus:ring-[#4f46e5]/20 select-all shadow-sm"
                       placeholder="0"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#94a3b8] pointer-events-none select-none">
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#94a3b8] pointer-events-none select-none">
                       đ
                     </span>
                   </div>
