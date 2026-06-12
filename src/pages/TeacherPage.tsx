@@ -34,7 +34,8 @@ export default function TeacherPage() {
     config,
     theme,
     toggleTheme,
-    logout
+    logout,
+    syncFromCloud // 🔄 ĐÃ FIX: Lấy hàm đồng bộ ra từ Store ở đây để không bị lỗi undefined
   } = useStore();
 
   const navigate = useNavigate();
@@ -113,19 +114,16 @@ export default function TeacherPage() {
     updateDraft(selectedStudentId, next);
   };
 
-  // 🔄 ĐÃ FIX AN TOÀN: Kiểm tra hàm tồn tại trước khi chạy để tránh màn hình trắng xóa hoàn toàn
+  // 🔄 ĐÃ FIX AN TOÀN: Tự động kích hoạt đồng bộ dữ liệu đám mây khi giáo viên vào trang
   useEffect(() => {
     if (!currentUser) {
       navigate("/login");
     } else {
-      const storeState: any = useStore.getState();
-      if (typeof storeState.syncFromCloud === "function") {
-        storeState.syncFromCloud();
-      } else {
-        console.warn("[TeacherPage] Không tìm thấy hàm syncFromCloud trong store.");
+      if (typeof syncFromCloud === "function") {
+        syncFromCloud();
       }
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, syncFromCloud]);
 
   // Render teacher initial names if no avatar available
   const initials = useMemo(() => {
@@ -483,7 +481,7 @@ export default function TeacherPage() {
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
               <div className="relative">
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
-                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
+                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
                   <FileText className="w-10 h-10 text-indigo-500" />
                 </div>
               </div>
