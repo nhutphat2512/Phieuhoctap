@@ -128,7 +128,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG GỐC - HOẠT ĐỘNG TRỰC TIẾP TRÊN PREVIEW REF
+  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG ĐÃ ĐƯỢC CHUẨN HÓA BẢO MẬT & SỬA LỖI ĐƯỜNG DẪN ẢNH
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -140,6 +140,15 @@ export default function TeacherPage() {
     try {
       await document.fonts.ready;
       
+      // Xử lý các ảnh tương đối trong element trước khi chụp để tránh lỗi bảo mật SVG CORS
+      const images = targetElement.querySelectorAll("img");
+      images.forEach((img) => {
+        if (img.src.startsWith(window.location.origin) || img.src.startsWith("/")) {
+          const absoluteUrl = new URL(img.getAttribute("src") || "", window.location.href).href;
+          img.src = absoluteUrl;
+        }
+      });
+
       const width = 500;
       const height = targetElement.offsetHeight;
 
@@ -150,6 +159,7 @@ export default function TeacherPage() {
       clonedNode.style.margin = "0";
       clonedNode.style.position = "relative";
       clonedNode.style.boxSizing = "border-box";
+      clonedNode.style.backgroundColor = "#ffffff"; // Đảm bảo luôn giữ nền trắng kể cả khi bật Dark Mode
 
       // 2. Thu thập toàn bộ CSS Style thực tế của ứng dụng
       let stylesHtml = "";
@@ -158,12 +168,14 @@ export default function TeacherPage() {
           const rules = Array.from(sheet.cssRules || sheet.rules);
           stylesHtml += rules.map(rule => rule.cssText).join("\n");
         } catch (e) {
-          // Bỏ qua lỗi CORS stylesheet
+          // Bỏ qua lỗi CORS stylesheet bên ngoài nếu có
         }
       }
 
+      // Tuần tự hóa cấu trúc DOM và fix mã hoá ký tự đặc biệt XML tránh vỡ cấu trúc foreignObject
       const htmlString = new XMLSerializer().serializeToString(clonedNode)
-        .replace(/&nbsp;/g, "&#160;");
+        .replace(/&nbsp;/g, "&#160;")
+        .replace(/&(?!amp;|lt;|gt;|quot;|apos;|#)/g, "&amp;");
 
       const svgString = `
         <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
@@ -174,7 +186,7 @@ export default function TeacherPage() {
             </style>
           </defs>
           <foreignObject width="100%" height="100%">
-            <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%;">
+            <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%; background: white;">
               ${htmlString}
             </div>
           </foreignObject>
@@ -186,36 +198,63 @@ export default function TeacherPage() {
       const blobUrl = urlHelper.createObjectURL(svgBlob);
 
       const img = new Image();
+      img.crossOrigin = "anonymous"; // Tránh dính lỗi bảo mật Taint Canvas
       img.src = blobUrl;
       
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = width * 3; // Nâng chất lượng x3 nét căng
-        canvas.height = height * 3;
+        const scaleFactor = 3; // Nâng chất lượng siêu sắc nét x3
+        canvas.width = width * scaleFactor; 
+        canvas.height = height * scaleFactor;
         
         const context = canvas.getContext("2d");
         if (context) {
-          context.scale(3, 3);
+          context.imageSmoothingEnabled = true;
+          context.imageSmoothingQuality = "high";
+          context.scale(scaleFactor, scaleFactor);
           context.drawImage(img, 0, 0, width, height);
           
-          const pngUrl = canvas.toDataURL("image/png", 1.0);
-          const link = document.createElement("a");
-          link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
-          link.href = pngUrl;
-          link.click();
+          try {
+            const pngUrl = canvas.toDataURL("image/png", 1.0);
+            const link = document.createElement("a");
+            link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
+            link.href = pngUrl;
+            link.click();
+          } catch (canvasError) {
+            console.error("Lỗi trích xuất base64 từ Canvas:", canvasError);
+            alert("Lỗi bảo mật tài nguyên hình ảnh, không thể xuất file. Vui lòng thử lại!");
+          }
         }
         urlHelper.revokeObjectURL(blobUrl);
       };
 
       img.onerror = (e) => {
-        console.error("Lỗi dựng ảnh SVG:", e);
-        alert("Trình duyệt đang bận xử lý, b bấm tải lại phát nữa nhen b!");
+        console.error("Lỗi dựng ảnh hệ thống SVG:", e);
+        alert("Có lỗi xảy ra khi xử lý khối ảnh hình vẽ. Vui lòng sử dụng chức năng 'Xuất file PDF' để thay thế!");
       };
 
     } catch (error) {
-      console.error("Lỗi xuất ảnh:", error);
+      console.error("Lỗi xuất ảnh hoàn toàn:", error);
       alert("Lỗi tiến trình tải ảnh!");
     }
+  };
+
+  // 🖨️ HÀM XỬ LÝ ÉP TRÌNH DUYỆT GIỮ NGUYÊN MÀU SẮC LAYOUT KHI IN / XUẤT FILE PDF
+  const handlePrintPDF = () => {
+    const style = document.createElement("style");
+    style.innerHTML = `
+      @media print {
+        body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .no-print { display: none !important; }
+      }
+    `;
+    document.head.appendChild(style);
+    
+    // Khởi chạy hộp thoại in mặc định của hệ thống máy tính
+    window.print();
+    
+    // Dọn dẹp thẻ style thừa sau khi tắt hộp thoại in để bảo toàn CSS gốc
+    document.head.removeChild(style);
   };
 
   const handleOpenZalo = () => {
@@ -441,7 +480,7 @@ export default function TeacherPage() {
                 {/* In / PDF */}
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={handlePrintPDF}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
                   title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
                 >
@@ -471,7 +510,6 @@ export default function TeacherPage() {
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
               
               <div className="relative">
-                {/* Visual design with layered circles and icon */}
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
                 <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
                   <FileText className="w-10 h-10 text-indigo-500" />
@@ -508,7 +546,7 @@ export default function TeacherPage() {
             </div>
             <div className="space-y-1">
               <h4 className="font-extrabold text-slate-950 dark:text-slate-100">Đang xuất hàng loạt...</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500 font-medium font-semibold">
+              <p className="text-xs text-slate-400 dark:text-slate-500 font-semibold">
                 Quá trình đóng gói toàn bộ phiếu học sinh vào file ZIP đang được xử lý. Vui lòng không đóng cửa sổ này.
               </p>
             </div>
@@ -581,7 +619,7 @@ export default function TeacherPage() {
       />
 
       {/* Humble aesthetic footer */}
-      <footer className="py-6 border-t border-slate-100 dark:border-slate-900/60 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
           <span className="opacity-50">•</span>
