@@ -9,6 +9,7 @@ import CertificatePreview from "../components/Teacher/CertificatePreview";
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
+import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import {
   LogOut,
@@ -138,73 +139,58 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🌟 SIÊU HÀM DỰNG CANVAS BẰNG SVG FOREIGN_OBJECT GỐC - ĐẬP TAN HOÀN TOÀN BUG OKLCH
-  const generateCleanCanvas = async (targetElement: HTMLDivElement): Promise<HTMLCanvasElement> => {
-    await document.fonts.ready;
-    const width = 500;
-    const height = targetElement.offsetHeight;
+  // 🔄 BIẾN ĐỔI CANVAS CHUẨN XÁC: Phá giải oklch bằng cơ chế Override Inline-Style ép cứng RGB
+  const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
+    const hiddenContainer = document.createElement("div");
+    hiddenContainer.style.position = "fixed";
+    hiddenContainer.style.top = "-9999px";
+    hiddenContainer.style.left = "-9999px";
+    hiddenContainer.style.width = "510px";
+    document.body.appendChild(hiddenContainer);
 
     const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
-    clonedNode.style.width = `${width}px`;
     clonedNode.style.transform = "none";
+    clonedNode.style.transformOrigin = "initial";
     clonedNode.style.margin = "0";
-    clonedNode.style.position = "relative";
-    clonedNode.style.boxSizing = "border-box";
+    clonedNode.style.width = "510px";
+    clonedNode.style.display = "block";
 
-    // Trích xuất toàn bộ Style CSS thực tế của website nạp thẳng vào khối ảnh
-    let stylesHtml = "";
-    for (const sheet of Array.from(document.styleSheets)) {
-      try {
-        const rules = Array.from(sheet.cssRules || sheet.rules);
-        stylesHtml += rules.map(rule => rule.cssText).join("\n");
-      } catch (e) {
-        // Bỏ qua lỗi CORS bảo mật
+    // Ép toàn bộ các thẻ con lấy Computed Style dạng màu RGB/HEX thực tế từ trình duyệt, xóa sạch oklch
+    const allElements = clonedNode.querySelectorAll("*");
+    allElements.forEach((el) => {
+      const htmlEl = el as HTMLElement;
+      if (htmlEl.style) {
+        const computed = window.getComputedStyle(el);
+        
+        // Trình duyệt tự phân rã oklch() thành rgb() khi gọi qua JavaScript thô
+        if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
+          htmlEl.style.backgroundColor = computed.backgroundColor;
+        }
+        if (computed.color && !computed.color.includes("oklch")) {
+          htmlEl.style.color = computed.color;
+        }
+        if (computed.borderColor && !computed.borderColor.includes("oklch")) {
+          htmlEl.style.borderColor = computed.borderColor;
+        }
       }
-    }
-
-    const htmlString = new XMLSerializer().serializeToString(clonedNode).replace(/&nbsp;/g, "&#160;");
-    const svgString = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-        <defs>
-          <style type="text/css">
-            ${stylesHtml}
-            .print-target { width: 500px !important; max-width: 500px !important; min-width: 500px !important; }
-          </style>
-        </defs>
-        <foreignObject width="100%" height="100%">
-          <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%;">
-            ${htmlString}
-          </div>
-        </foreignObject>
-      </svg>
-    `;
-
-    const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-    const urlHelper = window.URL || (window as any).webkitURL;
-    const blobUrl = urlHelper.createObjectURL(svgBlob);
-
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      i.src = blobUrl;
-      i.onload = () => resolve(i);
-      i.onerror = (e) => reject(e);
     });
 
-    const canvas = document.createElement("canvas");
-    canvas.width = width * 3; // Render độ phân giải x3 nét căng
-    canvas.height = height * 3;
-    
-    const context = canvas.getContext("2d");
-    if (context) {
-      context.scale(3, 3);
-      context.drawImage(img, 0, 0, width, height);
-    }
-    
-    urlHelper.revokeObjectURL(blobUrl);
+    hiddenContainer.appendChild(clonedNode);
+
+    // Chạy html2canvas kèm gánh cấu trúc CORS ảnh QR từ domain ngoài
+    const canvas = await html2canvas(clonedNode, {
+      scale: 3, 
+      useCORS: true,
+      allowTaint: false, // Tắt chế độ Taint để không làm bẩn canvas dữ liệu ảnh QR
+      backgroundColor: "#ffffff",
+      logging: false
+    });
+
+    document.body.removeChild(hiddenContainer);
     return canvas;
   };
 
-  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG) SIÊU NÉT X3 KHÔNG BAO GIỜ LỖI
+  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG)
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -214,19 +200,21 @@ export default function TeacherPage() {
     }
 
     try {
+      await document.fonts.ready;
       const canvas = await generateCleanCanvas(targetElement);
+
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       const link = document.createElement("a");
       link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
       link.href = pngUrl;
       link.click();
     } catch (error) {
-      console.error("Lỗi tiến trình tải ảnh:", error);
-      alert("Trình duyệt bận xử lý, b bấm tải lại phát nữa nhen!");
+      console.error("Lỗi tiến trình chụp ảnh:", error);
+      alert("Trình duyệt bận xử lý, b bấm tải lại phát nữa nhen b!");
     }
   };
 
-  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ CHUẨN XÁC 100%
+  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF
   const handlePrintPDF = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -236,19 +224,22 @@ export default function TeacherPage() {
     }
 
     try {
-      const width = 500;
-      const height = targetElement.offsetHeight;
+      await document.fonts.ready;
       const canvas = await generateCleanCanvas(targetElement);
       const imgData = canvas.toDataURL("image/png", 1.0);
       
+      const imgWidth = canvas.width / 3; 
+      const imgHeight = canvas.height / 3;
+
       const pdf = new jsPDF({
         orientation: "portrait",
         unit: "pt",
-        format: [width, height]
+        format: [imgWidth, imgHeight]
       });
 
-      pdf.addImage(imgData, "PNG", 0, 0, width, height);
+      pdf.addImage(imgData, "PNG", 0, 0, imgWidth, imgHeight);
       pdf.save(`Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.pdf`);
+
     } catch (error) {
       console.error("Lỗi tiến trình xuất PDF:", error);
       alert("Có lỗi xảy ra khi đóng gói tệp PDF.");
