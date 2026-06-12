@@ -200,13 +200,14 @@ export function CertificateForm({
             </label>
             <select
               value={draft.month}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  month: Number(e.target.value),
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setDraft((prev: any) => ({
+                  ...prev,
+                  month: val,
                   attendedDays: [],
-                })
-              }
+                }));
+              }}
               className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-900 shadow-sm"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -224,13 +225,14 @@ export function CertificateForm({
             <input
               type="number"
               value={draft.year}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  year: Number(e.target.value),
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setDraft((prev: any) => ({
+                  ...prev,
+                  year: val,
                   attendedDays: [],
-                })
-              }
+                }));
+              }}
               className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-900 shadow-sm"
             />
           </div>
@@ -265,18 +267,19 @@ export function CertificateForm({
 
         <textarea
           value={draft.comments}
-          onChange={(e) =>
-            setDraft({
-              ...draft,
-              comments: e.target.value,
-            })
-          }
+          onChange={(e) => {
+            const val = e.target.value;
+            setDraft((prev: any) => ({
+              ...prev,
+              comments: val,
+            }));
+          }}
           placeholder="Nhập nhận xét học sinh..."
           className="w-full min-h-[120px] bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm resize-none outline-none"
         />
       </div>
 
-      {/* Sessions Details editor - ĐÃ TỐI ƯU CHUYỂN THÀNH SLOT, XÓA Ô TRÒN RÁC, BỎ CHỮ HỌC PHÍ, KÉO DÀI GHI CHÚ CHỐNG TRÀN */}
+      {/* Sessions Details editor - ĐÃ FIX CALLBACK AN TOÀN TRUYỀN PREV CHỐNG LỖI REACT CHILD #130 */}
       {draft.studentId && draft.attendedDays && draft.attendedDays.filter((d: any) => !d.isAbsent).length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2 select-none">
@@ -298,7 +301,7 @@ export function CertificateForm({
                   key={dayRecord.day} 
                   className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white border border-slate-200/70 rounded-2xl gap-3 shadow-sm transition-all hover:border-slate-300"
                 >
-                  {/* Cột trái: Đổi thành từ Slot, Tag trạng thái bài tập */}
+                  {/* Cột trái: Slot Ngày & Tag trạng thái bài tập */}
                   <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-start select-none">
                     <span className="font-extrabold text-indigo-600 bg-indigo-50 px-3 py-1.5 text-xs rounded-xl border border-indigo-100 shadow-sm shrink-0">
                       Slot Ngày {dayRecord.day}
@@ -313,16 +316,20 @@ export function CertificateForm({
                     </span>
                   </div>
 
-                  {/* Cột phải: Ô ghi chú kéo dài tối đa (flex-1) và ô nhập tiền co giãn hoàn hảo không sợ tràn nút */}
+                  {/* Cột phải: Ô ghi chú kéo dài flex-1 và Ô nhập tiền co giãn theo pixel màn hình */}
                   <div className="flex items-center gap-3 flex-1 min-w-0 justify-end w-full">
                     <input
                       type="text"
                       value={dayRecord.note || ""}
                       onChange={(e) => {
-                        const newAttendedDays = draft.attendedDays.map((d: any) =>
-                          d.day === dayRecord.day ? { ...d, note: e.target.value } : d
-                        );
-                        setDraft({ ...draft, attendedDays: newAttendedDays });
+                        const val = e.target.value;
+                        setDraft((prev: any) => {
+                          if (!prev) return prev;
+                          const newAttendedDays = prev.attendedDays.map((d: any) =>
+                            d.day === dayRecord.day ? { ...d, note: val } : d
+                          );
+                          return { ...prev, attendedDays: newAttendedDays };
+                        });
                       }}
                       placeholder="Ghi chú nhận xét nhanh buổi học..."
                       className="w-full flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium shadow-inner transition-all focus:bg-white"
@@ -339,10 +346,13 @@ export function CertificateForm({
                         onChange={(e) => {
                           const val = e.target.value.replace(/\D/g, "");
                           const numVal = val ? Number(val) : undefined;
-                          const newAttendedDays = draft.attendedDays.map((d: any) =>
-                            d.day === dayRecord.day ? { ...d, price: numVal } : d
-                          );
-                          setDraft({ ...draft, attendedDays: newAttendedDays });
+                          setDraft((prev: any) => {
+                            if (!prev) return prev;
+                            const newAttendedDays = prev.attendedDays.map((d: any) =>
+                              d.day === dayRecord.day ? { ...d, price: numVal } : d
+                            );
+                            return { ...prev, attendedDays: newAttendedDays };
+                          });
                         }}
                         placeholder={(draft.pricePerSession || 0).toLocaleString("vi-VN")}
                         className="w-full text-right pr-6 pl-2 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
@@ -372,11 +382,11 @@ export function CertificateForm({
                     : draft.pricePerSession.toLocaleString("vi-VN")
                 }
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, "");
-                  setDraft({
-                    ...draft,
-                    pricePerSession: Number(val),
-                  });
+                  const val = Number(e.target.value.replace(/\D/g, ""));
+                  setDraft((prev: any) => ({
+                    ...prev,
+                    pricePerSession: val
+                  }));
                 }}
                 className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm"
               />
@@ -394,11 +404,11 @@ export function CertificateForm({
                     : draft.additionalFees.toLocaleString("vi-VN")
                 }
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, "");
-                  setDraft({
-                    ...draft,
-                    additionalFees: Number(val),
-                  });
+                  const val = Number(e.target.value.replace(/\D/g, ""));
+                  setDraft((prev: any) => ({
+                    ...prev,
+                    additionalFees: val
+                  }));
                 }}
                 className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm"
               />
