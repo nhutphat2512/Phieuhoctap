@@ -148,9 +148,16 @@ export function CertificatePreview({
               </svg>
             </div>
 
-            <div style={{ display: 'inline-flex', margin: '0 auto', textAlign: 'center', paddingTop: '8px', paddingBottom: '8px' }} className="items-center justify-center px-5 bg-[#ffffff] backdrop-blur-sm border border-[#e2e8f0] rounded-full shadow-sm">
-              <span style={{ fontSize: '12px', textAlign: 'center', fontFamily: 'Arial, sans-serif', lineHeight: '16px' }} className="text-[#475569] font-bold tracking-wider uppercase">
-                Tháng {draft.month || new Date().getMonth() + 1} <span className="text-[#818cf8] mx-1">•</span> Năm {draft.year || new Date().getFullYear()}
+            {/* 🌟 ĐÃ FIX OCD TÂM Ô TRẮNG: Ép toàn bộ cụm chữ nằm chính giữa trung tâm cái ô theo cả chiều dọc và chiều ngang */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', paddingLeft: '24px', paddingRight: '24px', height: '36px', boxSizing: 'border-box' }} className="bg-[#ffffff] backdrop-blur-sm border border-[#e2e8f0] rounded-full shadow-sm gap-2">
+              <span style={{ fontSize: '12px', fontFamily: 'Arial, sans-serif', display: 'inline-flex', alignItems: 'center', height: '100%' }} className="text-[#475569] font-bold tracking-wider uppercase">
+                Tháng {draft.month || new Date().getMonth() + 1}
+              </span>
+              <span style={{ fontSize: '10px', display: 'inline-flex', alignItems: 'center', height: '100%', transform: 'translateY(-1px)' }} className="text-[#818cf8] font-bold select-none">
+                •
+              </span>
+              <span style={{ fontSize: '12px', fontFamily: 'Arial, sans-serif', display: 'inline-flex', alignItems: 'center', height: '100%' }} className="text-[#475569] font-bold tracking-wider uppercase">
+                Năm {draft.year || new Date().getFullYear()}
               </span>
             </div>
           </div>
@@ -193,7 +200,7 @@ export function CertificatePreview({
                     </div>
                   ) : (
                     <div style={{ fontSize: '12px', paddingBottom: '12px', paddingTop: '8px' }} className="mt-2 font-extrabold bg-[#f0fdfa] text-[#0d9488] rounded-lg px-2 border border-[#ccfbf1] overflow-visible text-center">
-                      Chuyên cần 100% ✨
+                       Chuyên cần 100% ✨
                     </div>
                   )}
                </div>
