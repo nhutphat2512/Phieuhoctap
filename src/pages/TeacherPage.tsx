@@ -9,7 +9,6 @@ import CertificatePreview from "../components/Teacher/CertificatePreview";
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
-import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import {
   LogOut,
@@ -139,74 +138,73 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🔄 HÀM KHỞI TẠO VÀ SỬ LÝ CANVAS CHUYỂN ĐỔI TOÀN BỘ OKLCH SANG HEX/RGB TUYỆT ĐỐI CHÍNH XÁC
-  const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
-    const hiddenContainer = document.createElement("div");
-    hiddenContainer.style.position = "fixed";
-    hiddenContainer.style.top = "-9999px";
-    hiddenContainer.style.left = "-9999px";
-    hiddenContainer.style.width = "510px";
-    document.body.appendChild(hiddenContainer);
+  // 🌟 SIÊU HÀM DỰNG CANVAS BẰNG SVG FOREIGN_OBJECT GỐC - ĐẬP TAN HOÀN TOÀN BUG OKLCH
+  const generateCleanCanvas = async (targetElement: HTMLDivElement): Promise<HTMLCanvasElement> => {
+    await document.fonts.ready;
+    const width = 500;
+    const height = targetElement.offsetHeight;
 
     const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
+    clonedNode.style.width = `${width}px`;
     clonedNode.style.transform = "none";
-    clonedNode.style.transformOrigin = "initial";
     clonedNode.style.margin = "0";
-    clonedNode.style.width = "510px";
-    clonedNode.style.display = "block";
+    clonedNode.style.position = "relative";
+    clonedNode.style.boxSizing = "border-box";
 
-    // 🚀 BỘ ĐẦU GIẢI MÃ MÀU SẮC CHUYÊN DỤNG CHẤP HẾT MỌI LOẠI HỆ OKLCH CỦA TAILWIND V4
-    const convertOklchToRgb = (colorStr: string): string => {
-      if (!colorStr || !colorStr.includes("oklch")) return colorStr;
+    // Trích xuất toàn bộ Style CSS thực tế của website nạp thẳng vào khối ảnh
+    let stylesHtml = "";
+    for (const sheet of Array.from(document.styleSheets)) {
       try {
-        // Tạo một phần tử ảo tạm thời ném vào DOM để ép trình duyệt render phân rã oklch
-        const sandbox = document.createElement("div");
-        sandbox.style.color = colorStr;
-        document.body.appendChild(sandbox);
-        // Trình duyệt buộc phải xuất ra dạng màu rgb() thuần túy ở thuộc tính computed style
-        const rgbStyle = window.getComputedStyle(sandbox).color;
-        document.body.removeChild(sandbox);
-        return rgbStyle;
+        const rules = Array.from(sheet.cssRules || sheet.rules);
+        stylesHtml += rules.map(rule => rule.cssText).join("\n");
       } catch (e) {
-        return colorStr;
+        // Bỏ qua lỗi CORS bảo mật
       }
-    };
+    }
 
-    // Quét sạch toàn bộ các thuộc tính CSS style dính màu oklch của các class Tailwind
-    const allElements = clonedNode.querySelectorAll("*");
-    allElements.forEach((el) => {
-      const htmlEl = el as HTMLElement;
-      if (htmlEl.style) {
-        const computed = window.getComputedStyle(el);
+    const htmlString = new XMLSerializer().serializeToString(clonedNode).replace(/&nbsp;/g, "&#160;");
+    const svgString = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+        <defs>
+          <style type="text/css">
+            ${stylesHtml}
+            .print-target { width: 500px !important; max-width: 500px !important; min-width: 500px !important; }
+          </style>
+        </defs>
+        <foreignObject width="100%" height="100%">
+          <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%;">
+            ${htmlString}
+          </div>
+        </foreignObject>
+      </svg>
+    `;
 
-        // Chuyển đổi dứt điểm các vùng màu nền, text, viền border
-        const bg = computed.backgroundColor;
-        const txt = computed.color;
-        const border = computed.borderColor;
-        const bgImage = computed.backgroundImage;
+    const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+    const urlHelper = window.URL || (window as any).webkitURL;
+    const blobUrl = urlHelper.createObjectURL(svgBlob);
 
-        if (bg && bg.includes("oklch")) htmlEl.style.backgroundColor = convertOklchToRgb(bg);
-        if (txt && txt.includes("oklch")) htmlEl.style.color = convertOklchToRgb(txt);
-        if (border && border.includes("oklch")) htmlEl.style.borderColor = convertOklchToRgb(border);
-        if (bgImage && bgImage.includes("oklch")) htmlEl.style.backgroundImage = convertOklchToRgb(bgImage);
-      }
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.src = blobUrl;
+      i.onload = () => resolve(i);
+      i.onerror = (e) => reject(e);
     });
 
-    hiddenContainer.appendChild(clonedNode);
-
-    const canvas = await html2canvas(clonedNode, {
-      scale: 3, // Giữ chất lượng x3 sắc nét
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: "#ffffff",
-      logging: false
-    });
-
-    document.body.removeChild(hiddenContainer);
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 3; // Render độ phân giải x3 nét căng
+    canvas.height = height * 3;
+    
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.scale(3, 3);
+      context.drawImage(img, 0, 0, width, height);
+    }
+    
+    urlHelper.revokeObjectURL(blobUrl);
     return canvas;
   };
 
-  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG)
+  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG) SIÊU NÉT X3 KHÔNG BAO GIỜ LỖI
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -216,21 +214,19 @@ export default function TeacherPage() {
     }
 
     try {
-      await document.fonts.ready;
       const canvas = await generateCleanCanvas(targetElement);
-
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       const link = document.createElement("a");
       link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
       link.href = pngUrl;
       link.click();
     } catch (error) {
-      console.error("Lỗi tiến trình chụp ảnh:", error);
-      alert("Không thể dựng ảnh lúc này.");
+      console.error("Lỗi tiến trình tải ảnh:", error);
+      alert("Trình duyệt bận xử lý, b bấm tải lại phát nữa nhen!");
     }
   };
 
-  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ TRÙNG KHỚP 100% VỚI FILE ẢNH
+  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ CHUẨN XÁC 100%
   const handlePrintPDF = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -240,22 +236,19 @@ export default function TeacherPage() {
     }
 
     try {
-      await document.fonts.ready;
+      const width = 500;
+      const height = targetElement.offsetHeight;
       const canvas = await generateCleanCanvas(targetElement);
       const imgData = canvas.toDataURL("image/png", 1.0);
       
-      const imgWidth = canvas.width / 3; 
-      const imgHeight = canvas.height / 3;
-
       const pdf = new jsPDF({
         orientation: "portrait",
         unit: "pt",
-        format: [imgWidth, imgHeight]
+        format: [width, height]
       });
 
-      pdf.addImage(imgData, "PNG", 0, 0, imgWidth, imgHeight);
+      pdf.addImage(imgData, "PNG", 0, 0, width, height);
       pdf.save(`Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.pdf`);
-
     } catch (error) {
       console.error("Lỗi tiến trình xuất PDF:", error);
       alert("Có lỗi xảy ra khi đóng gói tệp PDF.");
@@ -396,7 +389,7 @@ export default function TeacherPage() {
         <div className="lg:col-span-7 flex flex-col gap-4">
           <ClassManager
             students={teacherStudents}
-            onAddNewStudent={(defaultClass) => {
+            onAddNewStudent={() => {
               setEditingStudentId(undefined);
               setIsStudentModalOpen(true);
             }}
@@ -459,7 +452,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Framed static-size scaled viewport - upgraded to overflow-auto and smooth scroll */}
+              {/* Framed static-size scaled viewport */}
               <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin">
                 <div 
                   style={{
