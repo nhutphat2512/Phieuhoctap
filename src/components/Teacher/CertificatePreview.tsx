@@ -10,7 +10,7 @@ interface CertificateFormProps {
 
 export function CertificateForm({ draft, setDraft, students, config }: CertificateFormProps) {
   
-  // Hàm xử lý cập nhật số tiền trực tiếp khi gõ
+  // Hàm xử lý cập nhật số tiền trực tiếp khi giáo viên gõ trong ô nhập liệu
   const handlePriceChange = (day: number, value: string) => {
     const numericValue = parseInt(value.replace(/\D/g, '')) || 0;
 
@@ -89,7 +89,7 @@ export function CertificateForm({ draft, setDraft, students, config }: Certifica
                 key={dayObj.day} 
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-[#ffffff] border border-[#e2e8f0] rounded-2xl shadow-sm w-full overflow-hidden transition-all hover:border-[#cbd5e1]"
               >
-                {/* Vùng bên trái: Chuyển sang chữ SLOT ngày, Tag trạng thái bài tập */}
+                {/* Vùng bên trái: Tag Slot Ngày cố định diện tích */}
                 <div className="flex items-center gap-2 shrink-0 min-w-0">
                   <span className="font-bold text-xs sm:text-sm text-[#4f46e5] bg-[#eef2ff] px-3 py-1.5 rounded-xl border border-[#e0e7ff] shadow-sm select-none shrink-0">
                     Slot Ngày {dayObj.day}
@@ -105,21 +105,21 @@ export function CertificateForm({ draft, setDraft, students, config }: Certifica
                   </span>
                 </div>
 
-                {/* Vùng trung tâm & bên phải: Ô ghi chú kéo dài thông minh và ô nhập tiền co giãn */}
+                {/* Vùng trung tâm & bên phải: Ô ghi chú kéo dài hết cỡ và ô nhập tiền co giãn chuẩn xác */}
                 <div className="flex items-center gap-3 flex-1 min-w-0 justify-end w-full">
                   
-                  {/* Ô Ghi chú buổi học kế bên được kéo dài ra tối đa (flex-1) */}
+                  {/* Ô Ghi chú buổi học được cấu hình mở rộng tối đa (flex-1) */}
                   <div className="flex-1 min-w-[120px]">
                     <input
                       type="text"
                       value={dayObj.note || ''}
                       onChange={(e) => handleNoteChange(dayObj.day, e.target.value)}
-                      placeholder="Ghi chú buổi học (ví dụ: Bé tiếp thu nhanh, quên mang tập...)"
+                      placeholder="Ghi chú buổi học..."
                       className="w-full px-3 py-1.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-xl text-xs font-medium text-[#475569] placeholder-[#94a3b8] focus:outline-none focus:border-[#4f46e5] focus:bg-white transition-all shadow-inner"
                     />
                   </div>
                   
-                  {/* Ô nhập tiền sạch sẽ, đã bỏ hẳn chữ "Học phí:" gây rối layout */}
+                  {/* Ô nhập tiền sạch sẽ gọn gàng, chống lỗi đè viền hoặc lệch layout button */}
                   <div className="relative w-full max-w-[110px] sm:max-w-[130px] shrink-0">
                     <input
                       type="text"
