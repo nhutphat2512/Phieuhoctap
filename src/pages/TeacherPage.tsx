@@ -129,7 +129,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH: Sử dụng html2canvas gánh ảnh QR Base64, đồng thời lọc bỏ hoàn toàn hệ màu oklch rác
+  // 🚀 SIÊU HÀM TẢI ẢNH CHUẨN HÓA - ĐÃ KHÓA CHẶT BUG OKLCH BẰNG ONCLONE COMPUTED STYLE
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -141,41 +141,60 @@ export default function TeacherPage() {
     try {
       await document.fonts.ready;
 
-      const canvas = await html2canvas(targetElement, {
-        scale: 3, // Nâng chất lượng ảnh x3 siêu nét
-        useCORS: true, // Chấp nhận nạp tài nguyên chéo
-        allowTaint: true, // Gánh luồng dữ liệu vẽ mượt mà
-        backgroundColor: "#ffffff", // Ép giữ màu nền trắng chuẩn đồ họa
-        logging: false,
-        onclone: (clonedDoc) => {
-          const element = clonedDoc.querySelector(".print-target") as HTMLDivElement;
-          if (element) {
-            element.style.transform = "none";
-            element.style.margin = "0";
+      // 1. Tạo một container ẩn hoàn toàn ngoài viewport để xử lý biệt lập
+      const hiddenContainer = document.createElement("div");
+      hiddenContainer.style.position = "fixed";
+      hiddenContainer.style.top = "-9999px";
+      hiddenContainer.style.left = "-9999px";
+      hiddenContainer.style.width = "510px"; // Kích thước gốc của phiếu
+      document.body.appendChild(hiddenContainer);
 
-            // Duyệt qua toàn bộ phần tử con của bản sao để dịch màu oklch() sang RGB
-            const allElements = element.querySelectorAll("*");
-            allElements.forEach((el) => {
-              const htmlEl = el as HTMLElement;
-              if (htmlEl.style) {
-                const origEl = targetElement.querySelector(`.${htmlEl.className.split(' ').join('.')}`) || htmlEl;
-                const computed = window.getComputedStyle(origEl);
-                
-                if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
-                  htmlEl.style.backgroundColor = computed.backgroundColor;
-                }
-                if (computed.color && !computed.color.includes("oklch")) {
-                  htmlEl.style.color = computed.color;
-                }
-                if (computed.borderColor && !computed.borderColor.includes("oklch")) {
-                  htmlEl.style.borderColor = computed.borderColor;
-                }
-              }
-            });
+      // 2. Nhân bản phần tử gốc vào container ẩn
+      const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
+      
+      // 3. Reset CSS co giãn tránh làm html2canvas tính sai tọa độ chữ
+      clonedNode.style.transform = "none";
+      clonedNode.style.transformOrigin = "initial";
+      clonedNode.style.margin = "0";
+      clonedNode.style.width = "510px";
+      clonedNode.style.display = "block";
+      
+      hiddenContainer.appendChild(clonedNode);
+
+      // 4. Tiến hành quét toàn bộ thẻ con bên trong bản clone để dẹp sạch màu oklch() rác
+      const allElements = clonedNode.querySelectorAll("*");
+      allElements.forEach((el) => {
+        const htmlEl = el as HTMLElement;
+        if (htmlEl.style) {
+          // Lấy thuộc tính màu thực tế đã được trình duyệt phân rã ra RGB ở giao diện chính
+          const origEl = targetElement.querySelector(`.${htmlEl.className.split(' ').join('.')}`) || htmlEl;
+          const computed = window.getComputedStyle(origEl);
+          
+          if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
+            htmlEl.style.backgroundColor = computed.backgroundColor;
+          }
+          if (computed.color && !computed.color.includes("oklch")) {
+            htmlEl.style.color = computed.color;
+          }
+          if (computed.borderColor && !computed.borderColor.includes("oklch")) {
+            htmlEl.style.borderColor = computed.borderColor;
           }
         }
       });
 
+      // 5. Chạy html2canvas trên khối bản sao sạch màu oklch
+      const canvas = await html2canvas(clonedNode, {
+        scale: 3, // Giữ độ phân giải siêu nét x3
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#ffffff", // Luôn giữ nền trắng
+        logging: false
+      });
+
+      // 6. Giải phóng vùng nhớ dọn dẹp container ẩn
+      document.body.removeChild(hiddenContainer);
+
+      // 7. Tải ảnh PNG về máy
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       const link = document.createElement("a");
       link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
@@ -183,43 +202,49 @@ export default function TeacherPage() {
       link.click();
 
     } catch (error) {
-      console.error("Lỗi xuất ảnh hoàn toàn bằng html2canvas:", error);
-      alert("Có lỗi xảy ra khi tải ảnh, b bấm tải lại phát nữa nhen b!");
+      console.error("Lỗi tiến trình chụp ảnh:", error);
+      alert("Không thể dựng ảnh lúc này. Bạn hãy dùng tạm chức năng Xuất file PDF nhé!");
     }
   };
 
-  // 🖨️ HÀM XUẤT FILE PDF QUA WINDOW.PRINT: Ép ẩn toàn bộ trang web, chỉ chừa duy nhất khối phiếu học tập cực nét
+  // 🖨️ HÀM XUẤT PDF CHUẨN HÓA - ẨN GIAO DIỆN THỪA, IN ĐẦY ĐỦ PHIẾU HỌC TẬP KHÍT KÍCH THƯỚC VÀ MÀU SẮC
   const handlePrintPDF = () => {
     const style = document.createElement("style");
     style.innerHTML = `
       @media print {
-        /* Ẩn sạch sành sanh toàn bộ các thành phần giao diện trên website */
-        body * { 
-          display: none !important; 
-        }
-        /* Chỉ hiển thị duy nhất vùng container chứa phiếu học tập .print-target */
-        .print-target, .print-target * { 
-          display: block !important; 
-        }
-        .print-target { 
-          position: absolute !important;
-          left: 0 !important;
-          top: 0 !important;
-          width: 100% !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          box-shadow: none !important;
+        body { 
           -webkit-print-color-adjust: exact !important; 
           print-color-adjust: exact !important; 
+          background: white !important;
+        }
+        /* Ẩn thanh menu đầu trang, danh sách học sinh bên trái, footer và các nút tiện ích */
+        header, main > div:first-child, .grid-cols-4, footer, button {
+          display: none !important;
+        }
+        main {
+          display: block !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        main > div:last-child {
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          background: white !important;
+        }
+        /* Đưa phiếu học tập về lại tỉ lệ 100% nguyên bản, đầy đủ thông tin khi in */
+        main > div:last-child > div > div {
+          transform: none !important;
+          margin: 0 auto !important;
+          width: 510px !important;
+          height: auto !important;
         }
       }
     `;
     document.head.appendChild(style);
     
-    // Kích hoạt hộp thoại in mặc định hệ thống
     window.print();
-    
-    // Dọn dẹp thẻ style thừa sau khi tắt hộp thoại in để bảo toàn CSS gốc
     document.head.removeChild(style);
   };
 
@@ -276,7 +301,7 @@ export default function TeacherPage() {
             </div>
           </div>
 
-          {/* User Profile Info Control */}
+          {/* User Profile Info Control Area */}
           <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
             
             {/* Theme toggle */}
@@ -342,7 +367,7 @@ export default function TeacherPage() {
       </header>
 
       {/* Main Workspace Frame */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <main className="max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-startflex-1">
         
         {/* Left Side: Student Class list and Attendance */}
         <div className="lg:col-span-7 flex flex-col gap-4">
@@ -447,7 +472,7 @@ export default function TeacherPage() {
                   type="button"
                   onClick={handlePrintPDF}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
-                  title="Xuất file PDF cực nét trùng khớp 100% với file ảnh"
+                  title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
                 >
                   <Printer className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
                   <span className="text-[10px] font-black leading-tight text-center">Xuất file PDF</span>
@@ -475,7 +500,7 @@ export default function TeacherPage() {
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
               <div className="relative">
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
-                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
+                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
                   <FileText className="w-10 h-10 text-indigo-500" />
                 </div>
               </div>
@@ -582,7 +607,7 @@ export default function TeacherPage() {
       />
 
       {/* Humble aesthetic footer */}
-      <footer className="py-6 border-t border-slate-100 dark:border-slate-900/60 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
           <span className="opacity-50">•</span>
