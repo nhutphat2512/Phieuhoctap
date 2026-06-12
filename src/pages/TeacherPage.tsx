@@ -7,7 +7,7 @@ import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
-import { jsPDF } from "jspdf"; // Import jsPDF để đóng gói PDF từ ảnh canvas
+import { jsPDF } from "jspdf";
 import {
   LogOut,
   User as UserIcon,
@@ -130,9 +130,8 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🔄 HÀM CHUNG ĐỂ RENDER CANVAS KHÔNG LỖI GRADIENT & KHÔNG LỖI CO GIÃN CHỮ
+  // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN CHUẨN XÁC CAO
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
-    // Tạo container ẩn ngoài màn hình để cô lập phần tử chụp
     const hiddenContainer = document.createElement("div");
     hiddenContainer.style.position = "fixed";
     hiddenContainer.style.top = "-9999px";
@@ -149,28 +148,18 @@ export default function TeacherPage() {
     hiddenContainer.appendChild(clonedNode);
 
     const canvas = await html2canvas(clonedNode, {
-      scale: 3, // Siêu nét x3
+      scale: 3, // Giữ độ phân giải siêu nét x3
       useCORS: true,
       allowTaint: true,
       backgroundColor: "#ffffff",
-      logging: false,
-      onclone: (clonedDoc) => {
-        // 🔥 FIX LỖI Ô GRADIENT CHE CHỮ: Ép chữ header về màu Solid thuần khi chụp
-        const gradientHeader = clonedDoc.querySelector("h1") as HTMLHeadingElement;
-        if (gradientHeader) {
-          gradientHeader.style.backgroundImage = "none";
-          gradientHeader.style.backgroundClip = "initial";
-          gradientHeader.style.webkitBackgroundClip = "initial";
-          gradientHeader.style.color = "#4f46e5"; // Ép về màu Indigo chuẩn
-        }
-      }
+      logging: false
     });
 
     document.body.removeChild(hiddenContainer);
     return canvas;
   };
 
-  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG) SẠCH ĐẸP KHÔNG Ô CHE
+  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG)
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -194,7 +183,7 @@ export default function TeacherPage() {
     }
   };
 
-  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF Y CHANG FILE ẢNH (DÙNG JSPDF ĐÓNG GÓI)
+  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ TRÙNG KHỚP 100% VỚI FILE ẢNH
   const handlePrintPDF = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -205,16 +194,12 @@ export default function TeacherPage() {
 
     try {
       await document.fonts.ready;
-      // Lấy chính canvas sạch đẹp đã fix lỗi ô màu để đưa vào PDF
       const canvas = await generateCleanCanvas(targetElement);
-      
       const imgData = canvas.toDataURL("image/png", 1.0);
       
-      // Tính toán kích thước chuẩn theo Pixel của Canvas gốc để ép PDF trùng khớp hoàn toàn
-      const imgWidth = canvas.width / 3; // Chia 3 vì scale hệ số 3 ở trên
+      const imgWidth = canvas.width / 3; 
       const imgHeight = canvas.height / 3;
 
-      // Khởi tạo file PDF với kích thước tùy chỉnh khít hoàn toàn với ảnh phiếu học tập
       const pdf = new jsPDF({
         orientation: "portrait",
         unit: "pt",
@@ -225,7 +210,7 @@ export default function TeacherPage() {
       pdf.save(`Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.pdf`);
 
     } catch (error) {
-      console.error("Lỗi tiến trình xuất PDF hình ảnh:", error);
+      console.error("Lỗi tiến trình xuất PDF:", error);
       alert("Có lỗi xảy ra khi đóng gói tệp PDF.");
     }
   };
@@ -260,7 +245,7 @@ export default function TeacherPage() {
       <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-sm">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Brand Logo & Name Area */}
+          {/* Brand Logo Area Area - ĐÃ FIX TRIỆT ĐỂ LỖI Ô MÀU GRADIENT BẰNG SVG INLINE TEXT */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <div className="relative group flex items-center justify-center p-1 bg-gradient-to-tr from-indigo-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-850">
               <img
@@ -274,10 +259,20 @@ export default function TeacherPage() {
               />
             </div>
             <div className="flex flex-col">
-              <h1 className="text-base sm:text-xl md:text-2xl font-black bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-600 dark:from-indigo-400 dark:via-violet-400 dark:to-sky-455 bg-clip-text text-transparent tracking-tight leading-none">
-                Phiếu Học Tập
-              </h1>
-              <span className="text-[8px] sm:text-[10px] md:text-xs font-bold text-slate-400 tracking-widest uppercase mt-1">
+              {/* Thay thế cụm h1 text-transparent cũ bằng cấu trúc SVG Text Gradient an toàn tuyệt đối cho canvas */}
+              <svg className="w-[130px] sm:w-[170px] md:w-[190px] h-[20px] sm:h-[26px] md:h-[30px]" select-none="true">
+                <defs>
+                  <linearGradient id="brand-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#4f46e5" />
+                    <stop offset="50%" stopColor="#7c3aed" />
+                    <stop offset="100%" stopColor="#0284c7" />
+                  </linearGradient>
+                </defs>
+                <text x="0" y="80%" fill="url(#brand-grad)" className="text-base sm:text-xl md:text-2xl font-black tracking-tight font-sans">
+                  Phiếu Học Tập
+                </text>
+              </svg>
+              <span className="text-[8px] sm:text-[10px] md:text-xs font-bold text-slate-400 tracking-widest uppercase mt-0.5">
                 Báo Cáo Học Phí & Điểm Danh
               </span>
             </div>
