@@ -129,7 +129,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH - DÙNG HTML2CANVAS CÓ SẴN ĐÃ SỬA TRIỆT ĐỂ LỖI DỰNG SVG/CORS
+  // 🚀 SIÊU HÀM TẢI ẢNH CHUẨN HÓA - ĐÃ FIX TRIỆT ĐỂ LỖI DỒN CHỮ & VỠ CHỮ
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -141,23 +141,39 @@ export default function TeacherPage() {
     try {
       await document.fonts.ready;
 
-      // Cấu hình html2canvas vượt rào bảo mật tài nguyên chéo và xử lý mượt mà khối vẽ ảnh
-      const canvas = await html2canvas(targetElement, {
-        scale: 3, // Tăng chất lượng ảnh x3 siêu sắc nét
-        useCORS: true, // Cho phép tải hình từ server khác về canvas (QR, avatar, logo)
-        allowTaint: true, // Chấp nhận vẽ các luồng dữ liệu ngoại lai để tránh crash luồng
-        backgroundColor: "#ffffff", // Ép luôn giữ màu nền trắng khi xuất ảnh kể cả khi bật Dark Mode
-        logging: false,
-        onclone: (clonedDoc) => {
-          const element = clonedDoc.querySelector(".print-target") as HTMLDivElement;
-          if (element) {
-            element.style.transform = "none";
-            element.style.margin = "0";
-          }
-        }
+      // 1. Tạo một container ẩn hoàn toàn ngoài viewport để xử lý biệt lập
+      const hiddenContainer = document.createElement("div");
+      hiddenContainer.style.position = "fixed";
+      hiddenContainer.style.top = "-9999px";
+      hiddenContainer.style.left = "-9999px";
+      hiddenContainer.style.width = "510px"; // Kích thước gốc không bị scale của phiếu
+      document.body.appendChild(hiddenContainer);
+
+      // 2. Nhân bản phần tử gốc vào container ẩn
+      const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
+      
+      // 3. Reset CSS co giãn tránh làm html2canvas tính sai tọa độ chữ
+      clonedNode.style.transform = "none";
+      clonedNode.style.transformOrigin = "initial";
+      clonedNode.style.margin = "0";
+      clonedNode.style.width = "510px";
+      clonedNode.style.display = "block";
+      
+      hiddenContainer.appendChild(clonedNode);
+
+      // 4. Tiến hành chụp ảnh trên phần tử sạch
+      const canvas = await html2canvas(clonedNode, {
+        scale: 3, // Giữ độ phân giải siêu nét x3
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#ffffff", // Luôn giữ nền trắng
+        logging: false
       });
 
-      // Trích xuất chuỗi dữ liệu base64 để kích hoạt tải file về máy nhanh chóng
+      // 5. Giải phóng vùng nhớ dọn dẹp container ẩn
+      document.body.removeChild(hiddenContainer);
+
+      // 6. Tải ảnh PNG về máy
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       const link = document.createElement("a");
       link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
@@ -165,26 +181,49 @@ export default function TeacherPage() {
       link.click();
 
     } catch (error) {
-      console.error("Lỗi xuất ảnh hoàn toàn bằng html2canvas:", error);
-      alert("Trình duyệt từ chối dựng hình vẽ. Bạn hãy sử dụng tính năng 'Xuất file PDF' để lấy bản cực nét nhé!");
+      console.error("Lỗi tiến trình chụp ảnh:", error);
+      alert("Không thể dựng ảnh lúc này. Bạn hãy dùng tạm chức năng Xuất file PDF nhé!");
     }
   };
 
-  // 🖨️ HÀM XỬ LÝ ÉP TRÌNH DUYỆT GIỮ NGUYÊN MÀU SẮC LAYOUT KHI IN / XUẤT FILE PDF
+  // 🖨️ HÀM XUẤT PDF CHUẨN HÓA - ẨN GIAO DIỆN THỪA, CHỈ IN ĐÚNG PHIẾU HỌC TẬP MÀU SẮC
   const handlePrintPDF = () => {
     const style = document.createElement("style");
     style.innerHTML = `
       @media print {
-        body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        .no-print { display: none !important; }
+        body { 
+          -webkit-print-color-adjust: exact !important; 
+          print-color-adjust: exact !important; 
+          background: white !important;
+        }
+        /* Ẩn thanh menu đầu trang, list học sinh bên trái, footer và các button tiện ích */
+        header, main > div:first-child, .grid-cols-4, footer, button {
+          display: none !important;
+        }
+        main {
+          display: block !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        main > div:last-child {
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          background: white !important;
+        }
+        /* Đưa phiếu học tập về lại tỉ lệ 100% nguyên bản khi in */
+        main > div:last-child > div > div {
+          transform: none !important;
+          margin: 0 auto !important;
+          width: 510px !important;
+          height: auto !important;
+        }
       }
     `;
     document.head.appendChild(style);
     
-    // Khởi chạy hộp thoại in mặc định của hệ thống máy tính
     window.print();
-    
-    // Dọn dẹp thẻ style thừa sau khi tắt hộp thoại in để bảo toàn CSS gốc
     document.head.removeChild(style);
   };
 
@@ -218,7 +257,7 @@ export default function TeacherPage() {
       <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-sm">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Brand Logo & Name Area - 03 Custom Logo Request Integrated */}
+          {/* Brand Logo & Name Area */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <div className="relative group flex items-center justify-center p-1 bg-gradient-to-tr from-indigo-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-850">
               <img
@@ -241,7 +280,7 @@ export default function TeacherPage() {
             </div>
           </div>
 
-          {/* User Profile Info Control - 04 Clicking triggers Profile Modal directly */}
+          {/* User Profile Info Control Area */}
           <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
             
             {/* Theme toggle */}
@@ -284,7 +323,6 @@ export default function TeacherPage() {
                   navigate("/login");
                 } else {
                   setIsConfirmingLogout(true);
-                  // Auto reset after 3 seconds
                   setTimeout(() => {
                     setIsConfirmingLogout(false);
                   }, 3000);
@@ -310,7 +348,7 @@ export default function TeacherPage() {
       {/* Main Workspace Frame */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         
-        {/* Left Side: Student Class list and Attendance (Grid length: 7 on desktop) */}
+        {/* Left Side: Student Class list and Attendance */}
         <div className="lg:col-span-7 flex flex-col gap-4">
           <ClassManager
             students={teacherStudents}
@@ -335,13 +373,13 @@ export default function TeacherPage() {
           />
         </div>
 
-        {/* Right Side: Live preview only, scaled to fit perfectly within its box container (Grid length: 5 on desktop) */}
+        {/* Right Side: Live preview */}
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10">
           
           {selectedStudentId && localDraft ? (
             <div className="space-y-4">
               
-              {/* Header Title with Student Details - Minimalist */}
+              {/* Header Title with Student Details */}
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -354,7 +392,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Framed static-size scaled viewport with top alignment to fit perfectly without clipping */}
+              {/* Framed static-size scaled viewport */}
               <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-hidden h-[630px] w-full shadow-inner pt-3">
                 <div 
                   style={{
@@ -362,7 +400,7 @@ export default function TeacherPage() {
                     transformOrigin: 'top center',
                     width: '510px',
                     height: '880px',
-                    marginBottom: '-260px' // Offset scale blank lines
+                    marginBottom: '-260px'
                   }}
                   className="flex-shrink-0"
                 >
@@ -383,7 +421,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Quick Actions grid for rapid invoice transmission */}
+              {/* Quick Actions grid */}
               <div className="grid grid-cols-4 gap-2 pt-1">
                 
                 {/* Sửa nhận xét */}
@@ -437,9 +475,8 @@ export default function TeacherPage() {
             </div>
           ) : (
             
-            /* High-fidelity Empty State Placeholder */
+            /* Empty State Placeholder */
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
-              
               <div className="relative">
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
                 <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
@@ -461,7 +498,6 @@ export default function TeacherPage() {
                   <MonitorPlay className="w-3.5 h-3.5" /> Workspace Ready
                 </div>
               </div>
-
             </div>
           )}
 
@@ -549,7 +585,7 @@ export default function TeacherPage() {
         forceTeacherId={currentUser.id}
       />
 
-      {/* Humble aesthetic footer */}
+      {/* Footer */}
       <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
