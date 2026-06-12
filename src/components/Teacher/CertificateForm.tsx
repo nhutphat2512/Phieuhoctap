@@ -73,7 +73,7 @@ export function CertificateForm({
     }
   };
 
-  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG GỐC - CHẤP HẾT MỌI LOẠI OKLAB/OKLCH CỦA TAILWIND V4
+  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG GỐC
   const handleDownloadImage = async () => {
     const targetElement = document.querySelector(
       ".print-target"
@@ -90,7 +90,6 @@ export function CertificateForm({
       const width = 500;
       const height = targetElement.offsetHeight;
 
-      // 1. Nhân bản phần tử ngầm để đóng gói cấu trúc
       const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
       clonedNode.style.width = `${width}px`;
       clonedNode.style.transform = "none";
@@ -98,22 +97,19 @@ export function CertificateForm({
       clonedNode.style.position = "relative";
       clonedNode.style.boxSizing = "border-box";
 
-      // 2. Thu thập toàn bộ CSS Style thực tế của ứng dụng (bao gồm Tailwind v4) để nhúng thẳng vào khối ảnh
       let stylesHtml = "";
       for (const sheet of Array.from(document.styleSheets)) {
         try {
           const rules = Array.from(sheet.cssRules || sheet.rules);
           stylesHtml += rules.map(rule => rule.cssText).join("\n");
         } catch (e) {
-          // Bỏ qua lỗi CORS bảo mật nếu có stylesheet bên ngoài
+          // Bỏ qua lỗi CORS
         }
       }
 
-      // Sửa lại các ký tự đặc biệt nguy hiểm trong text XML để tránh lỗi thẻ SVG
       const htmlString = new XMLSerializer().serializeToString(clonedNode)
         .replace(/&nbsp;/g, "&#160;");
 
-      // 3. Khởi tạo cấu trúc chuỗi SVG thuần (Vượt qua mọi rào cản sập nguồn của thư viện cũ)
       const svgString = `
         <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
           <defs>
@@ -130,7 +126,6 @@ export function CertificateForm({
         </svg>
       `;
 
-      // 4. Đẩy chuỗi vào Canvas của trình duyệt để kết xuất ra file PNG siêu nét x3
       const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
       const urlHelper = window.URL || (window as any).webkitURL;
       const blobUrl = urlHelper.createObjectURL(svgBlob);
@@ -140,7 +135,7 @@ export function CertificateForm({
       
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = width * 3; // Nâng chất lượng x3 nét căng đét
+        canvas.width = width * 3;
         canvas.height = height * 3;
         
         const context = canvas.getContext("2d");
@@ -281,10 +276,10 @@ export function CertificateForm({
         />
       </div>
 
-      {/* Sessions Details editor */}
+      {/* Sessions Details editor - ĐÃ TỐI ƯU CHUYỂN THÀNH SLOT, XÓA Ô TRÒN RÁC, BỎ CHỮ HỌC PHÍ, KÉO DÀI GHI CHÚ CHỐNG TRÀN */}
       {draft.studentId && draft.attendedDays && draft.attendedDays.filter((d: any) => !d.isAbsent).length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2 select-none">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
               <span className="flex items-center justify-center w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-black">✓</span>
               Tùy chỉnh riêng từng buổi học
@@ -294,18 +289,19 @@ export function CertificateForm({
             </span>
           </div>
 
-          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
             {draft.attendedDays
               .filter((d: any) => !d.isAbsent)
               .sort((a: any, b: any) => a.day - b.day)
               .map((dayRecord: any) => (
                 <div 
                   key={dayRecord.day} 
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 bg-slate-55 border border-slate-200/60 rounded-xl gap-3"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white border border-slate-200/70 rounded-2xl gap-3 shadow-sm transition-all hover:border-slate-300"
                 >
-                  <div className="flex items-center gap-2.5 shrink-0 justify-between sm:justify-start">
-                    <span className="font-extrabold text-slate-700 bg-white px-2.5 py-1 text-xs rounded-lg border border-slate-200 shadow-sm shrink-0">
-                      Buổi Ngày {dayRecord.day}
+                  {/* Cột trái: Đổi thành từ Slot, Tag trạng thái bài tập */}
+                  <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-start select-none">
+                    <span className="font-extrabold text-indigo-600 bg-indigo-50 px-3 py-1.5 text-xs rounded-xl border border-indigo-100 shadow-sm shrink-0">
+                      Slot Ngày {dayRecord.day}
                     </span>
                     <span className={`text-[9px] font-black px-2 py-0.5 rounded tracking-wide uppercase shrink-0 ${
                       dayRecord.homework === "done" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
@@ -317,7 +313,8 @@ export function CertificateForm({
                     </span>
                   </div>
 
-                  <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center gap-2.5 w-full flex-1">
+                  {/* Cột phải: Ô ghi chú kéo dài tối đa (flex-1) và ô nhập tiền co giãn hoàn hảo không sợ tràn nút */}
+                  <div className="flex items-center gap-3 flex-1 min-w-0 justify-end w-full">
                     <input
                       type="text"
                       value={dayRecord.note || ""}
@@ -327,33 +324,30 @@ export function CertificateForm({
                         );
                         setDraft({ ...draft, attendedDays: newAttendedDays });
                       }}
-                      placeholder="Ghi chú (nhận xét nhanh buổi học)..."
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                      placeholder="Ghi chú nhận xét nhanh buổi học..."
+                      className="w-full flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium shadow-inner transition-all focus:bg-white"
                     />
 
-                    <div className="flex items-center gap-1.5 shrink-0 justify-between min-[480px]:justify-end w-full min-[480px]:w-auto">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Học phí:</span>
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="text"
-                          value={
-                            dayRecord.price === undefined || dayRecord.price === null
-                              ? ""
-                              : dayRecord.price.toLocaleString("vi-VN")
-                          }
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, "");
-                            const numVal = val ? Number(val) : undefined;
-                            const newAttendedDays = draft.attendedDays.map((d: any) =>
-                              d.day === dayRecord.day ? { ...d, price: numVal } : d
-                            );
-                            setDraft({ ...draft, attendedDays: newAttendedDays });
-                          }}
-                          placeholder={(draft.pricePerSession || 0).toLocaleString("vi-VN")}
-                          className="w-24 text-right bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-                        <span className="text-[10px] text-slate-400 font-extrabold">đ</span>
-                      </div>
+                    <div className="flex items-center gap-1.5 shrink-0 relative w-full max-w-[105px] sm:max-w-[125px]">
+                      <input
+                        type="text"
+                        value={
+                          dayRecord.price === undefined || dayRecord.price === null
+                            ? ""
+                            : dayRecord.price.toLocaleString("vi-VN")
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "");
+                          const numVal = val ? Number(val) : undefined;
+                          const newAttendedDays = draft.attendedDays.map((d: any) =>
+                            d.day === dayRecord.day ? { ...d, price: numVal } : d
+                          );
+                          setDraft({ ...draft, attendedDays: newAttendedDays });
+                        }}
+                        placeholder={(draft.pricePerSession || 0).toLocaleString("vi-VN")}
+                        className="w-full text-right pr-6 pl-2 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
+                      />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-extrabold pointer-events-none select-none">đ</span>
                     </div>
                   </div>
                 </div>
