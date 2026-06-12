@@ -113,13 +113,17 @@ export default function TeacherPage() {
     updateDraft(selectedStudentId, next);
   };
 
-  // 🔄 ĐÃ FIX: Logged-out guard kết hợp tự động kích hoạt kéo dữ liệu từ đám mây khi vừa mở app
+  // 🔄 ĐÃ FIX AN TOÀN: Kiểm tra hàm tồn tại trước khi chạy để tránh màn hình trắng xóa hoàn toàn
   useEffect(() => {
     if (!currentUser) {
       navigate("/login");
     } else {
-      // Gọi hàm kéo dữ liệu certificates/drafts đồng bộ từ server về điện thoại/laptop ngay lập tức
-      useStore.getState().syncFromCloud();
+      const storeState: any = useStore.getState();
+      if (typeof storeState.syncFromCloud === "function") {
+        storeState.syncFromCloud();
+      } else {
+        console.warn("[TeacherPage] Không tìm thấy hàm syncFromCloud trong store.");
+      }
     }
   }, [currentUser, navigate]);
 
