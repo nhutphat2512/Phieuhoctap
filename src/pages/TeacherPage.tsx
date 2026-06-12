@@ -129,7 +129,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH: Sử dụng html2canvas gánh QR Base64, kết hợp bộ giải mã lọc bỏ hoàn toàn màu oklch rác
+  // 🚀 SIÊU HÀM TẢI ẢNH: Sử dụng html2canvas gánh ảnh QR Base64, đồng thời lọc bỏ hoàn toàn hệ màu oklch rác
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -142,10 +142,10 @@ export default function TeacherPage() {
       await document.fonts.ready;
 
       const canvas = await html2canvas(targetElement, {
-        scale: 3, // Tăng chất lượng ảnh x3 siêu sắc nét
-        useCORS: true, // Cho phép nạp tài nguyên chéo cấu hình
-        allowTaint: true, // Chấp nhận luồng dữ liệu vẽ ảnh mượt mà
-        backgroundColor: "#ffffff", // Ép nền trắng chuẩn đồ họa
+        scale: 3, // Nâng chất lượng ảnh x3 siêu nét
+        useCORS: true, // Chấp nhận nạp tài nguyên chéo
+        allowTaint: true, // Gánh luồng dữ liệu vẽ mượt mà
+        backgroundColor: "#ffffff", // Ép giữ màu nền trắng chuẩn đồ họa
         logging: false,
         onclone: (clonedDoc) => {
           const element = clonedDoc.querySelector(".print-target") as HTMLDivElement;
@@ -153,12 +153,11 @@ export default function TeacherPage() {
             element.style.transform = "none";
             element.style.margin = "0";
 
-            // 🌟 KHÓA CHẶT BUG OKLCH: Quét toàn bộ thẻ con của bản sao, dịch màu oklch() sang RGB truyền thống
+            // Duyệt qua toàn bộ phần tử con của bản sao để dịch màu oklch() sang RGB
             const allElements = element.querySelectorAll("*");
             allElements.forEach((el) => {
               const htmlEl = el as HTMLElement;
               if (htmlEl.style) {
-                // Lấy computed style thực tế từ document gốc (trình duyệt tự chuyển hóa oklch thành rgb)
                 const origEl = targetElement.querySelector(`.${htmlEl.className.split(' ').join('.')}`) || htmlEl;
                 const computed = window.getComputedStyle(origEl);
                 
@@ -189,19 +188,38 @@ export default function TeacherPage() {
     }
   };
 
-  // 🖨️ HÀM XUẤT FILE PDF QUA WINDOW.PRINT: Giữ nguyên cơ chế in hệ thống chuẩn xác của buổi chiều
+  // 🖨️ HÀM XUẤT FILE PDF QUA WINDOW.PRINT: Ép ẩn toàn bộ trang web, chỉ chừa duy nhất khối phiếu học tập cực nét
   const handlePrintPDF = () => {
     const style = document.createElement("style");
     style.innerHTML = `
       @media print {
-        body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        .no-print { display: none !important; }
+        /* Ẩn sạch sành sanh toàn bộ các thành phần giao diện trên website */
+        body * { 
+          display: none !important; 
+        }
+        /* Chỉ hiển thị duy nhất vùng container chứa phiếu học tập .print-target */
+        .print-target, .print-target * { 
+          display: block !important; 
+        }
+        .print-target { 
+          position: absolute !important;
+          left: 0 !important;
+          top: 0 !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          box-shadow: none !important;
+          -webkit-print-color-adjust: exact !important; 
+          print-color-adjust: exact !important; 
+        }
       }
     `;
     document.head.appendChild(style);
     
+    // Kích hoạt hộp thoại in mặc định hệ thống
     window.print();
     
+    // Dọn dẹp thẻ style thừa sau khi tắt hộp thoại in để bảo toàn CSS gốc
     document.head.removeChild(style);
   };
 
@@ -429,7 +447,7 @@ export default function TeacherPage() {
                   type="button"
                   onClick={handlePrintPDF}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
-                  title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
+                  title="Xuất file PDF cực nét trùng khớp 100% với file ảnh"
                 >
                   <Printer className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
                   <span className="text-[10px] font-black leading-tight text-center">Xuất file PDF</span>
@@ -453,7 +471,7 @@ export default function TeacherPage() {
             </div>
           ) : (
             
-            /* High-fidelity Empty State Placeholder */
+            /* Empty State Placeholder */
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
               <div className="relative">
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
