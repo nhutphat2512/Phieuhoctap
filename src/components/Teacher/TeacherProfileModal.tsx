@@ -1,0 +1,916 @@
+import React, { useState, useRef, useEffect } from "react";
+import { useStore } from "../../store";
+import {
+  X,
+  CreditCard,
+  Upload,
+  User,
+  Palette,
+  Crown,
+  Check,
+  ChevronDown,
+} from "lucide-react";
+import jsQR from "jsqr";
+import QRCode from "qrcode";
+
+export const VIET_BANKS = [
+  {
+    bin: "",
+    shortName: "NONE",
+    name: "Không cấu hình ngân hàng",
+    logo: "",
+  },
+  {
+    bin: "970415",
+    shortName: "VietinBank",
+    name: "Ngân hàng TMCP Công thương Việt Nam",
+    logo: "https://cdn.vietqr.io/img/ICB.png",
+  },
+  {
+    bin: "970436",
+    shortName: "Vietcombank",
+    name: "Ngân hàng TMCP Ngoại Thương Việt Nam",
+    logo: "https://cdn.vietqr.io/img/VCB.png",
+  },
+  {
+    bin: "970418",
+    shortName: "BIDV",
+    name: "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam",
+    logo: "https://cdn.vietqr.io/img/BIDV.png",
+  },
+  {
+    bin: "970405",
+    shortName: "Agribank",
+    name: "Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam",
+    logo: "https://cdn.vietqr.io/img/VBA.png",
+  },
+  {
+    bin: "970448",
+    shortName: "OCB",
+    name: "Ngân hàng TMCP Phương Đông",
+    logo: "https://cdn.vietqr.io/img/OCB.png",
+  },
+  {
+    bin: "970422",
+    shortName: "MBBank",
+    name: "Ngân hàng TMCP Quân đội",
+    logo: "https://cdn.vietqr.io/img/MB.png",
+  },
+  {
+    bin: "970407",
+    shortName: "Techcombank",
+    name: "Ngân hàng TMCP Kỹ thương Việt Nam",
+    logo: "https://cdn.vietqr.io/img/TCB.png",
+  },
+  {
+    bin: "970416",
+    shortName: "ACB",
+    name: "Ngân hàng TMCP Á Châu",
+    logo: "https://cdn.vietqr.io/img/ACB.png",
+  },
+  {
+    bin: "970432",
+    shortName: "VPBank",
+    name: "Ngân hàng TMCP Việt Nam Thịnh Vượng",
+    logo: "https://cdn.vietqr.io/img/VPB.png",
+  },
+  {
+    bin: "970423",
+    shortName: "TPBank",
+    name: "Ngân hàng TMCP Tiên Phong",
+    logo: "https://cdn.vietqr.io/img/TPB.png",
+  },
+  {
+    bin: "970403",
+    shortName: "Sacombank",
+    name: "Ngân hàng TMCP Sài Gòn Thương Tín",
+    logo: "https://cdn.vietqr.io/img/STB.png",
+  },
+  {
+    bin: "970437",
+    shortName: "HDBank",
+    name: "Ngân hàng TMCP Phát triển Thành phố Hồ Chí Minh",
+    logo: "https://cdn.vietqr.io/img/HDB.png",
+  },
+  {
+    bin: "970454",
+    shortName: "VietCapitalBank",
+    name: "Ngân hàng TMCP Bản Việt",
+    logo: "https://cdn.vietqr.io/img/VCCB.png",
+  },
+  {
+    bin: "970429",
+    shortName: "SCB",
+    name: "Ngân hàng TMCP Sài Gòn",
+    logo: "https://cdn.vietqr.io/img/SCB.png",
+  },
+  {
+    bin: "970441",
+    shortName: "VIB",
+    name: "Ngân hàng TMCP Quốc tế Việt Nam",
+    logo: "https://cdn.vietqr.io/img/VIB.png",
+  },
+  {
+    bin: "970443",
+    shortName: "SHB",
+    name: "Ngân hàng TMCP Sài Gòn - Hà Nội",
+    logo: "https://cdn.vietqr.io/img/SHB.png",
+  },
+  {
+    bin: "970431",
+    shortName: "Eximbank",
+    name: "Ngân hàng TMCP Xuất Nhập khẩu Việt Nam",
+    logo: "https://cdn.vietqr.io/img/EIB.png",
+  },
+  {
+    bin: "970426",
+    shortName: "MSB",
+    name: "Ngân hàng TMCP Hàng Hải Việt Nam",
+    logo: "https://cdn.vietqr.io/img/MSB.png",
+  },
+  {
+    bin: "546034",
+    shortName: "CAKE",
+    name: "Ngân hàng số CAKE by VPBank",
+    logo: "https://cdn.vietqr.io/img/CAKE.png",
+  },
+  {
+    bin: "546035",
+    shortName: "Ubank",
+    name: "Ngân hàng số Ubank by VPBank",
+    logo: "https://cdn.vietqr.io/img/UBANK.png",
+  },
+  {
+    bin: "971005",
+    shortName: "ViettelMoney",
+    name: "ViettelMoney",
+    logo: "https://cdn.vietqr.io/img/VIETTELMONEY.png",
+  },
+  {
+    bin: "963388",
+    shortName: "Timo",
+    name: "Ngân hàng số Timo",
+    logo: "https://vietqr.net/portal-service/resources/icons/TIMO.png",
+  },
+  {
+    bin: "971011",
+    shortName: "VNPTMoney",
+    name: "VNPT Money",
+    logo: "https://cdn.vietqr.io/img/VNPTMONEY.png",
+  },
+  {
+    bin: "970400",
+    shortName: "SaigonBank",
+    name: "Ngân hàng TMCP Sài Gòn Công Thương",
+    logo: "https://cdn.vietqr.io/img/SGICB.png",
+  },
+  {
+    bin: "970409",
+    shortName: "BacABank",
+    name: "Ngân hàng TMCP Bắc Á",
+    logo: "https://cdn.vietqr.io/img/BAB.png",
+  },
+  {
+    bin: "971025",
+    shortName: "MoMo",
+    name: "MoMo",
+    logo: "https://cdn.vietqr.io/img/momo.png",
+  },
+  {
+    bin: "971133",
+    shortName: "PVcomBank Pay",
+    name: "PVcomBank Pay",
+    logo: "https://cdn.vietqr.io/img/PVCB.png",
+  },
+  {
+    bin: "970412",
+    shortName: "PVcomBank",
+    name: "Ngân hàng TMCP Đại Chúng Việt Nam",
+    logo: "https://cdn.vietqr.io/img/PVCB.png",
+  },
+  {
+    bin: "970414",
+    shortName: "MBV",
+    name: "Ngân hàng TNHH MTV Việt Nam Hiện Đại",
+    logo: "https://cdn.vietqr.io/img/MBV.png",
+  },
+  {
+    bin: "970419",
+    shortName: "NCB",
+    name: "Ngân hàng TMCP Quốc Dân",
+    logo: "https://cdn.vietqr.io/img/NCB.png",
+  },
+  {
+    bin: "970424",
+    shortName: "ShinhanBank",
+    name: "Ngân hàng TNHH MTV Shinhan Việt Nam",
+    logo: "https://cdn.vietqr.io/img/SHBVN.png",
+  },
+  {
+    bin: "970425",
+    shortName: "ABBANK",
+    name: "Ngân hàng TMCP An Bình",
+    logo: "https://cdn.vietqr.io/img/ABB.png",
+  },
+  {
+    bin: "970427",
+    shortName: "VietABank",
+    name: "Ngân hàng TMCP Việt Á",
+    logo: "https://cdn.vietqr.io/img/VAB.png",
+  },
+  {
+    bin: "970428",
+    shortName: "NamABank",
+    name: "Ngân hàng TMCP Nam Á",
+    logo: "https://cdn.vietqr.io/img/NAB.png",
+  },
+  {
+    bin: "970430",
+    shortName: "PGBank",
+    name: "Ngân hàng TMCP Thịnh vượng và Phát triển",
+    logo: "https://cdn.vietqr.io/img/PGB.png",
+  },
+  {
+    bin: "970433",
+    shortName: "VietBank",
+    name: "Ngân hàng TMCP Việt Nam Thương Tín",
+    logo: "https://cdn.vietqr.io/img/VIETBANK.png",
+  },
+  {
+    bin: "970438",
+    shortName: "BaoVietBank",
+    name: "Ngân hàng TMCP Bảo Việt",
+    logo: "https://cdn.vietqr.io/img/BVB.png",
+  },
+  {
+    bin: "970440",
+    shortName: "SeABank",
+    name: "Ngân hàng TMCP Đông Nam Á",
+    logo: "https://cdn.vietqr.io/img/SEAB.png",
+  },
+  {
+    bin: "970446",
+    shortName: "COOPBANK",
+    name: "Ngân hàng Hợp tác xã Việt Nam",
+    logo: "https://cdn.vietqr.io/img/COOPBANK.png",
+  },
+  {
+    bin: "970449",
+    shortName: "LPBank",
+    name: "Ngân hàng TMCP Lộc Phát Việt Nam",
+    logo: "https://cdn.vietqr.io/img/LPB.png",
+  },
+  {
+    bin: "970452",
+    shortName: "KienLongBank",
+    name: "Ngân hàng TMCP Kiên Long",
+    logo: "https://cdn.vietqr.io/img/KLB.png",
+  },
+  {
+    bin: "668888",
+    shortName: "KBank",
+    name: "Ngân hàng Đại chúng TNHH Kasikornbank",
+    logo: "https://cdn.vietqr.io/img/KBANK.png",
+  },
+  {
+    bin: "977777",
+    shortName: "MAFC",
+    name: "Công ty Tài chính TNHH MTV Mirae Asset",
+    logo: "https://cdn.vietqr.io/img/MAFC.png",
+  },
+  {
+    bin: "970442",
+    shortName: "HongLeong",
+    name: "Ngân hàng TNHH MTV Hong Leong Việt Nam",
+    logo: "https://cdn.vietqr.io/img/HLBVN.png",
+  },
+  {
+    bin: "970467",
+    shortName: "KEBHANAHN",
+    name: "Ngân hàng KEB Hana HN",
+    logo: "https://cdn.vietqr.io/img/KEBHANAHN.png",
+  },
+  {
+    bin: "970466",
+    shortName: "KEBHanaHCM",
+    name: "Ngân hàng KEB Hana HCM",
+    logo: "https://cdn.vietqr.io/img/KEBHANAHCM.png",
+  },
+  {
+    bin: "533948",
+    shortName: "Citibank",
+    name: "Ngân hàng Citibank.N.A",
+    logo: "https://cdn.vietqr.io/img/CITIBANK.png",
+  },
+  {
+    bin: "970444",
+    shortName: "CBBank",
+    name: "Ngân hàng Thương mại TNHH MTV Xây dựng VN",
+    logo: "https://cdn.vietqr.io/img/CBB.png",
+  },
+  {
+    bin: "422589",
+    shortName: "CIMB",
+    name: "Ngân hàng TNHH MTV CIMB Việt Nam",
+    logo: "https://cdn.vietqr.io/img/CIMB.png",
+  },
+  {
+    bin: "796500",
+    shortName: "DBSBank",
+    name: "DBS Bank Ltd",
+    logo: "https://cdn.vietqr.io/img/DBS.png",
+  },
+  {
+    bin: "970406",
+    shortName: "Vikki",
+    name: "Ngân hàng TNHH MTV Số Vikki",
+    logo: "https://cdn.vietqr.io/img/Vikki.png",
+  },
+  {
+    bin: "999888",
+    shortName: "VBSP",
+    name: "Ngân hàng Chính sách Xã hội",
+    logo: "https://cdn.vietqr.io/img/VBSP.png",
+  },
+  {
+    bin: "970408",
+    shortName: "GPBank",
+    name: "Quỹ tín dụng nhân dân cơ sở",
+    logo: "https://cdn.vietqr.io/img/GPB.png",
+  },
+  {
+    bin: "970463",
+    shortName: "KookminHCM",
+    name: "Ngân hàng Kookmin HCM",
+    logo: "https://cdn.vietqr.io/img/KBHCM.png",
+  },
+  {
+    bin: "970462",
+    shortName: "KookminHN",
+    name: "Ngân hàng Kookmin HN",
+    logo: "https://cdn.vietqr.io/img/KBHN.png",
+  },
+  {
+    bin: "970457",
+    shortName: "Woori",
+    name: "Ngân hàng TNHH MTV Woori Việt Nam",
+    logo: "https://cdn.vietqr.io/img/WVN.png",
+  },
+  {
+    bin: "970421",
+    shortName: "VRB",
+    name: "Ngân hàng Liên doanh Việt - Nga",
+    logo: "https://cdn.vietqr.io/img/VRB.png",
+  },
+  {
+    bin: "458761",
+    shortName: "HSBC",
+    name: "Ngân hàng TNHH MTV HSBC (Việt Nam)",
+    logo: "https://cdn.vietqr.io/img/HSBC.png",
+  },
+  {
+    bin: "970455",
+    shortName: "IBKHEN",
+    name: "Ngân hàng Công nghiệp Hàn Quốc HN",
+    logo: "https://cdn.vietqr.io/img/IBK.png",
+  },
+  {
+    bin: "970456",
+    shortName: "IBKHCM",
+    name: "Ngân hàng Công nghiệp Hàn Quốc HCM",
+    logo: "https://cdn.vietqr.io/img/IBK.png",
+  },
+  {
+    bin: "970434",
+    shortName: "IndovinaBank",
+    name: "Ngân hàng TNHH Indovina",
+    logo: "https://cdn.vietqr.io/img/IVB.png",
+  },
+  {
+    bin: "970458",
+    shortName: "UnitedOverseas",
+    name: "Ngân hàng United Overseas HCM",
+    logo: "https://cdn.vietqr.io/img/UOB.png",
+  },
+  {
+    bin: "801011",
+    shortName: "Nonghyup",
+    name: "Ngân hàng Nonghyup HN",
+    logo: "https://cdn.vietqr.io/img/NHB.png",
+  },
+  {
+    bin: "970410",
+    shortName: "StandardChartered",
+    name: "Standard Chartered Bank Việt Nam",
+    logo: "https://cdn.vietqr.io/img/SCVN.png",
+  },
+  {
+    bin: "970439",
+    shortName: "PublicBank",
+    name: "Ngân hàng TNHH MTV Public Việt Nam",
+    logo: "https://cdn.vietqr.io/img/PBVN.png",
+  },
+];
+
+function CustomBankSelect({
+  value,
+  onChange,
+  banks,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  banks: typeof VIET_BANKS;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [wrapperRef]);
+
+  const selectedBank = banks.find((b) => b.shortName === value);
+  const filteredBanks = banks.filter(
+    (b) =>
+      b.shortName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      b.name.toLowerCase().includes(searchTerm.toLowerCase()),
+  );
+
+  return (
+    <div className="relative" ref={wrapperRef}>
+      <div
+        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 cursor-pointer shadow-sm flex items-center justify-between hover:border-teal-300 transition-colors"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <div className="flex flex-1 items-center gap-3 overflow-hidden">
+          {selectedBank ? (
+            <>
+              {selectedBank.shortName !== "NONE" ? (
+                <img
+                  src={
+                    selectedBank.logo ||
+                    `https://cdn.vietqr.io/img/${selectedBank.shortName}.png`
+                  }
+                  alt={selectedBank.shortName}
+                  className="w-10 h-auto object-contain rounded-sm"
+                />
+              ) : (
+                <div className="w-10 h-6 bg-slate-100 rounded-sm flex items-center justify-center">
+                  <CreditCard className="w-4 h-4 text-slate-400" />
+                </div>
+              )}
+              <span className="text-[14.5px] font-medium text-slate-900 truncate">
+                {selectedBank.shortName === "NONE" ? selectedBank.name : `${selectedBank.shortName} - ${selectedBank.name}`}
+              </span>
+            </>
+          ) : (
+            <span className="text-[14.5px] text-slate-400">
+              Chọn ngân hàng...
+            </span>
+          )}
+        </div>
+        <ChevronDown className="w-5 h-5 text-slate-400 flex-shrink-0 ml-2" />
+      </div>
+
+      {isOpen && (
+        <div className="absolute z-50 top-[calc(100%+8px)] left-0 w-full bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="p-2 border-b border-slate-100 bg-slate-50">
+            <input
+              type="text"
+              placeholder="Tìm tên ngân hàng..."
+              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              autoFocus
+            />
+          </div>
+          <div className="max-h-60 overflow-y-auto custom-scrollbar">
+            {filteredBanks.map((b) => (
+              <div
+                key={b.shortName}
+                className="flex items-center gap-3 px-4 py-3 hover:bg-teal-50 cursor-pointer border-b border-slate-50 last:border-0 transition-colors"
+                onClick={() => {
+                  onChange(b.shortName);
+                  setIsOpen(false);
+                  setSearchTerm("");
+                }}
+              >
+                <div className="w-12 h-8 bg-white border border-slate-100 rounded-md flex items-center justify-center p-1 shadow-sm shrink-0">
+                  {b.shortName !== "NONE" ? (
+                    <img
+                      src={
+                        b.logo || `https://cdn.vietqr.io/img/${b.shortName}.png`
+                      }
+                      alt={b.shortName}
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  ) : (
+                    <CreditCard className="w-4 h-4 text-slate-400" />
+                  )}
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-sm font-bold text-slate-800">
+                    {b.shortName}
+                  </span>
+                  <span className="text-[11px] text-slate-500 font-medium truncate max-w-[220px]">
+                    {b.name}
+                  </span>
+                </div>
+              </div>
+            ))}
+            {filteredBanks.length === 0 && (
+              <div className="p-4 text-center text-sm text-slate-500">
+                Không tìm thấy ngân hàng
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TeacherProfileModal({
+  isOpen,
+  onClose,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const { currentUser, updateUser } = useStore();
+  const [activeTab, setActiveTab] = useState<"profile" | "bank">("profile");
+
+  const [name, setName] = useState(currentUser?.name || "");
+  const [gender, setGender] = useState<"male" | "female" | "other">(
+    currentUser?.gender || "other",
+  );
+
+  const [bankId, setBankId] = useState(currentUser?.bankConfig?.bankId || "MB");
+  const [accountNo, setAccountNo] = useState(
+    currentUser?.bankConfig?.accountNo || "",
+  );
+  const [accountName, setAccountName] = useState(
+    currentUser?.bankConfig?.accountName || "",
+  );
+  const [customQrUrl, setCustomQrUrl] = useState(
+    currentUser?.bankConfig?.customQrUrl || "",
+  );
+  const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatarUrl || "");
+  const [isScanning, setIsScanning] = useState(false);
+  const [successMsg, setSuccessMsg] = useState("");
+
+  if (!isOpen || !currentUser) return null;
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsScanning(true);
+      const imageUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.src = imageUrl;
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("No canvas context");
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height);
+      if (code && code.data) {
+        const cleanQrUrl = await QRCode.toDataURL(code.data, {
+          width: 300,
+          margin: 1,
+          color: { dark: "#000000", light: "#ffffff" },
+        });
+        setCustomQrUrl(cleanQrUrl);
+      } else {
+        alert("Không tìm thấy mã QR hợp lệ trong ảnh.");
+      }
+      URL.revokeObjectURL(imageUrl);
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi tải ảnh QR.");
+    } finally {
+      setIsScanning(false);
+      e.target.value = "";
+    }
+  };
+
+  // 🚀 SIÊU HÀM ĐẬP CHẾT CON BỌ ĐÓNG BĂNG TÊN: Ép Store cập nhật trực tiếp biến currentUser
+  const handleSave = () => {
+    const updatedUserData = {
+      ...currentUser,
+      name: name, // Lấy chuẩn tên mới "Nhựt Phát" b vừa gõ từ input
+      gender,
+      bankConfig: { bankId, accountNo, accountName, customQrUrl },
+      avatarUrl,
+    };
+
+    // 1. Gọi hàm gốc để lưu xuống DB/LocalStorage của b
+    updateUser(updatedUserData);
+
+    // 2. 🔥 THIẾT QUÂN LUẬT ĐỒNG BỘ: Ép biến currentUser toàn cục ngầm trong Store cập nhật ngay tức khắc
+    try {
+      const store = useStore.getState() as any;
+      // Nếu file store.ts của b có hàm gán trực tiếp user
+      if (typeof store.setCurrentUser === "function") {
+        store.setCurrentUser(updatedUserData);
+      } else {
+        // Nếu không có hàm gán riêng, cưỡng chế cập nhật trực tiếp biến currentUser
+        useStore.setState({ currentUser: updatedUserData });
+      }
+    } catch (err) {
+      console.warn("Lỗi đồng bộ State:", err);
+    }
+
+    setSuccessMsg("Lưu thông tin thành công!");
+    setTimeout(() => {
+      setSuccessMsg("");
+      onClose();
+    }, 1500);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-[32px] w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-200 h-[90dvh] md:h-[650px] max-h-[90dvh] md:max-h-[650px]">
+        {/* Sidebar */}
+        <div className="w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 p-4 md:p-6 flex flex-col backdrop-blur-xl shrink-0">
+          <div className="mb-3 md:mb-8">
+            <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+              Cài Đặt<span className="text-indigo-600">.</span>
+            </h2>
+          </div>
+          <div className="flex md:flex-col gap-2">
+            <button
+              onClick={() => setActiveTab("profile")}
+              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "profile" ? "bg-indigo-50 text-indigo-600 border border-indigo-200 shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-700"}`}
+            >
+              <User className="w-4 h-4 md:w-5 md:h-5" /> Thông tin
+            </button>
+            <button
+              onClick={() => setActiveTab("bank")}
+              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "bank" ? "bg-teal-50 text-teal-600 border border-teal-200 shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-700"}`}
+            >
+              <CreditCard className="w-4 h-4 md:w-5 md:h-5" /> Ngân hàng
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 p-5 md:p-8 bg-white/80 backdrop-blur-xl flex flex-col min-h-0">
+          <div className="flex justify-between items-center mb-4 md:mb-6 shrink-0">
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900">
+              {activeTab === "profile" && "Thông tin cá nhân"}
+              {activeTab === "bank" && "Thanh toán & QR"}
+            </h3>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-slate-100 rounded-full text-slate-500 hover:text-slate-700 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
+            {successMsg && (
+              <div className="mb-4 bg-emerald-50 text-emerald-600 p-3 rounded-xl border border-emerald-200 text-sm font-semibold flex flex-col items-center justify-center animate-in zoom-in-95 duration-200 text-center">
+                 <div className="bg-emerald-500 text-white rounded-full w-8 h-8 flex items-center justify-center mb-1">✓</div>
+                 {successMsg}
+              </div>
+            )}
+            
+            {activeTab === "profile" && (
+              <div className="space-y-5 animate-in fade-in slide-in-from-right-4 duration-300">
+                
+                {/* Avatar Section */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2 ml-1">
+                    Ảnh Đại Diện
+                  </label>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center gap-4">
+                       <label className="cursor-pointer w-16 h-16 rounded-full border-2 border-indigo-100 bg-slate-50 overflow-hidden shrink-0 flex items-center justify-center text-slate-300 relative group">
+                         {avatarUrl ? <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" /> : <User className="w-8 h-8" />}
+                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <Upload className="w-5 h-5 text-white" />
+                         </div>
+                         <input
+                           type="file"
+                           accept="image/*"
+                           className="hidden"
+                           onChange={(e) => {
+                             const file = e.target.files?.[0];
+                             if (file) {
+                               const reader = new FileReader();
+                               reader.onload = (event) => {
+                                 setAvatarUrl(event.target?.result as string);
+                               };
+                               reader.readAsDataURL(file);
+                             }
+                           }}
+                         />
+                       </label>
+                       <div className="flex-1">
+                          <label className="cursor-pointer bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 px-4 py-2 rounded-xl text-sm font-medium transition-all shadow-sm inline-flex items-center gap-2">
+                             <Upload className="w-4 h-4" /> Tải ảnh lên
+                             <input
+                               type="file"
+                               accept="image/*"
+                               className="hidden"
+                               onChange={(e) => {
+                                 const file = e.target.files?.[0];
+                                 if (file) {
+                                   const reader = new FileReader();
+                                   reader.onload = (event) => {
+                                     setAvatarUrl(event.target?.result as string);
+                                   };
+                                   reader.readAsDataURL(file);
+                                 }
+                               }}
+                             />
+                          </label>
+                          {avatarUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setAvatarUrl("")}
+                              className="ml-3 text-sm text-slate-500 hover:text-rose-500 transition-colors font-medium"
+                            >
+                              Xoá ảnh
+                            </button>
+                          )}
+                       </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                    Tên hiển thị
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-[14.5px] font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                    Danh xưng
+                  </label>
+                  <div className="grid grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setGender("male")}
+                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "male" ? "border-indigo-200 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                    >
+                      Thầy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGender("female")}
+                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "female" ? "border-indigo-200 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                    >
+                      Cô
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGender("other")}
+                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "other" ? "border-indigo-200 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                    >
+                      Khác
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-4">
+                  <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-2xl flex gap-3 text-indigo-600 items-start shadow-sm">
+                    <p className="text-[13px] font-medium leading-relaxed">
+                      Giờ đây bạn đã có toàn quyền sử dụng{" "}
+                      <strong>Kho Nhận Xét Mẫu</strong> và tính năng{" "}
+                      <strong>Thiết Kế Giao Diện</strong> miễn phí!
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {activeTab === "bank" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                    Ngân Hàng
+                  </label>
+                  <CustomBankSelect
+                    value={bankId}
+                    onChange={setBankId}
+                    banks={VIET_BANKS}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                    Số Tài Khoản
+                  </label>
+                  <input
+                    type="text"
+                    value={accountNo}
+                    onChange={(e) => setAccountNo(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-all text-[14.5px] font-medium text-slate-900 font-mono placeholder:text-slate-400 shadow-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                    Tên Người Thụ Hưởng
+                  </label>
+                  <input
+                    type="text"
+                    value={accountName}
+                    onChange={(e) =>
+                      setAccountName(e.target.value.toUpperCase())
+                    }
+                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-all text-[14.5px] font-bold text-slate-900 placeholder:text-slate-400 shadow-sm"
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-slate-200">
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2 ml-1">
+                    Mã QR Thanh toán tùy chỉnh (Tuỳ chọn)
+                  </label>
+                  {customQrUrl ? (
+                    <div className="relative border border-slate-200 rounded-2xl p-4 bg-slate-50 flex gap-4 items-center">
+                      <img
+                        src={customQrUrl}
+                        alt="Custom QR"
+                        className="w-20 h-20 rounded-xl bg-white border border-slate-200 shadow-sm"
+                      />
+                      <div className="flex-1">
+                        <p className="text-sm font-bold text-emerald-600 mb-1 flex items-center gap-1">
+                          <Check className="w-4 h-4" /> Đã thiết lập QR riêng
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setCustomQrUrl("")}
+                          className="text-xs text-rose-600 font-medium hover:text-rose-500 hover:underline p-1 -ml-1 transition-colors"
+                        >
+                          Xóa mã QR này
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer relative overflow-hidden group">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileUpload}
+                        className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                      />
+                      <Upload className="w-8 h-8 text-slate-400 group-hover:text-teal-500 mx-auto mb-2 transition-colors" />
+                      <p className="text-sm font-bold text-slate-500 group-hover:text-slate-700">
+                        Tải ảnh mã QR lên
+                      </p>
+                      <p className="text-xs font-medium text-slate-400 mt-1">
+                        Hệ thống sẽ trích xuất tạo QR siêu nét
+                      </p>
+                      {isScanning && (
+                        <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-20">
+                          <p className="text-sm text-teal-600 font-bold animate-pulse">
+                            Đang quét mã...
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <div className="pt-4 mt-auto border-t border-slate-200 shrink-0">
+             <button
+               onClick={handleSave}
+               className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-2xl shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2"
+             >
+               Lưu thông tin & Đóng
+             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
