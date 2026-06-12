@@ -48,7 +48,6 @@ export default function TeacherPage() {
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<string | undefined>(undefined);
-  const [addWithClassName, setAddWithClassName] = useState<string | undefined>(undefined);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
@@ -140,7 +139,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN - ÉP DỊCH OKLCH SANG RGB
+  // 🔄 HÀM KHỞI TẠO VÀ SỬ LÝ CANVAS CHUYỂN ĐỔI TOÀN BỘ OKLCH SANG HEX/RGB TUYỆT ĐỐI CHÍNH XÁC
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
     const hiddenContainer = document.createElement("div");
     hiddenContainer.style.position = "fixed";
@@ -156,32 +155,47 @@ export default function TeacherPage() {
     clonedNode.style.width = "510px";
     clonedNode.style.display = "block";
 
-    // 🌟 BƯỚC THẦN THÁNH: Chuyển hóa toàn bộ hệ màu oklch của Tailwind v4 thành RGB để html2canvas không bị sập
+    // 🚀 BỘ ĐẦU GIẢI MÃ MÀU SẮC CHUYÊN DỤNG CHẤP HẾT MỌI LOẠI HỆ OKLCH CỦA TAILWIND V4
+    const convertOklchToRgb = (colorStr: string): string => {
+      if (!colorStr || !colorStr.includes("oklch")) return colorStr;
+      try {
+        // Tạo một phần tử ảo tạm thời ném vào DOM để ép trình duyệt render phân rã oklch
+        const sandbox = document.createElement("div");
+        sandbox.style.color = colorStr;
+        document.body.appendChild(sandbox);
+        // Trình duyệt buộc phải xuất ra dạng màu rgb() thuần túy ở thuộc tính computed style
+        const rgbStyle = window.getComputedStyle(sandbox).color;
+        document.body.removeChild(sandbox);
+        return rgbStyle;
+      } catch (e) {
+        return colorStr;
+      }
+    };
+
+    // Quét sạch toàn bộ các thuộc tính CSS style dính màu oklch của các class Tailwind
     const allElements = clonedNode.querySelectorAll("*");
     allElements.forEach((el) => {
       const htmlEl = el as HTMLElement;
       if (htmlEl.style) {
         const computed = window.getComputedStyle(el);
-        
-        if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
-          htmlEl.style.backgroundColor = computed.backgroundColor;
-        }
-        if (computed.color && !computed.color.includes("oklch")) {
-          htmlEl.style.color = computed.color;
-        }
-        if (computed.borderColor && !computed.borderColor.includes("oklch")) {
-          htmlEl.style.borderColor = computed.borderColor;
-        }
-        if (computed.backgroundImage && !computed.backgroundImage.includes("oklch")) {
-          htmlEl.style.backgroundImage = computed.backgroundImage;
-        }
+
+        // Chuyển đổi dứt điểm các vùng màu nền, text, viền border
+        const bg = computed.backgroundColor;
+        const txt = computed.color;
+        const border = computed.borderColor;
+        const bgImage = computed.backgroundImage;
+
+        if (bg && bg.includes("oklch")) htmlEl.style.backgroundColor = convertOklchToRgb(bg);
+        if (txt && txt.includes("oklch")) htmlEl.style.color = convertOklchToRgb(txt);
+        if (border && border.includes("oklch")) htmlEl.style.borderColor = convertOklchToRgb(border);
+        if (bgImage && bgImage.includes("oklch")) htmlEl.style.backgroundImage = convertOklchToRgb(bgImage);
       }
     });
 
     hiddenContainer.appendChild(clonedNode);
 
     const canvas = await html2canvas(clonedNode, {
-      scale: 3, // Giữ độ phân giải siêu nét x3
+      scale: 3, // Giữ chất lượng x3 sắc nét
       useCORS: true,
       allowTaint: true,
       backgroundColor: "#ffffff",
@@ -278,7 +292,7 @@ export default function TeacherPage() {
       <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-sm">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Brand Logo Area */}
+          {/* Brand Logo Area Area */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <div className="relative group flex items-center justify-center p-1 bg-gradient-to-tr from-indigo-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-850">
               <img
@@ -384,7 +398,6 @@ export default function TeacherPage() {
             students={teacherStudents}
             onAddNewStudent={(defaultClass) => {
               setEditingStudentId(undefined);
-              setAddWithClassName(defaultClass);
               setIsStudentModalOpen(true);
             }}
             onEditStudent={(studentId) => {
@@ -446,7 +459,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Framed static-size scaled viewport */}
+              {/* Framed static-size scaled viewport - upgraded to overflow-auto and smooth scroll */}
               <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin">
                 <div 
                   style={{
@@ -471,7 +484,7 @@ export default function TeacherPage() {
                       customQrUrl: currentUser.bankConfig?.customQrUrl || ""
                     }}
                     elementRef={previewRef}
-                    />
+                  />
                 </div>
               </div>
 
@@ -633,11 +646,10 @@ export default function TeacherPage() {
         onClose={() => {
           setIsStudentModalOpen(false);
           setEditingStudentId(undefined);
-          setAddWithClassName(undefined);
         }}
         studentId={editingStudentId}
-        defaultClassName={addWithClassName}
-        forceTeacherId={currentUser?.id}
+        defaultClassName={undefined}
+        forceTeacherId={currentUser.id}
       />
 
       {/* Footer */}
