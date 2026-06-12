@@ -2,10 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useStore, Student, Certificate } from "../store";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
-
-// 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
-import CertificatePreview from "../components/Teacher/CertificatePreview";
-
+import { CertificatePreview } from "../components/Teacher/CertificatePreview";
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
@@ -132,7 +129,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH - DÙNG HTML2CANVAS ĐÃ SỬA TRIỆT ĐỂ LỖI DỰNG SVG/CORS & LỌC OKLCH
+  // 🚀 SIÊU HÀM TẢI ẢNH: Sử dụng html2canvas gánh QR Base64, kết hợp bộ giải mã lọc bỏ hoàn toàn màu oklch rác
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -144,12 +141,11 @@ export default function TeacherPage() {
     try {
       await document.fonts.ready;
 
-      // Cấu hình html2canvas vượt rào bảo mật tài nguyên chéo và xử lý mượt mà khối vẽ ảnh
       const canvas = await html2canvas(targetElement, {
         scale: 3, // Tăng chất lượng ảnh x3 siêu sắc nét
-        useCORS: true, // Cho phép tải hình từ server khác về canvas (QR, avatar, logo)
-        allowTaint: true, // Chấp nhận vẽ các luồng dữ liệu ngoại lai để tránh crash luồng
-        backgroundColor: "#ffffff", // Ép luôn giữ màu nền trắng khi xuất ảnh kể cả khi bật Dark Mode
+        useCORS: true, // Cho phép nạp tài nguyên chéo cấu hình
+        allowTaint: true, // Chấp nhận luồng dữ liệu vẽ ảnh mượt mà
+        backgroundColor: "#ffffff", // Ép nền trắng chuẩn đồ họa
         logging: false,
         onclone: (clonedDoc) => {
           const element = clonedDoc.querySelector(".print-target") as HTMLDivElement;
@@ -157,12 +153,15 @@ export default function TeacherPage() {
             element.style.transform = "none";
             element.style.margin = "0";
 
-            // 🌟 KHÓA CHẶT BUG OKLCH: Duyệt qua toàn bộ phần tử con trong bản clone để dọn sạch hệ màu oklch
+            // 🌟 KHÓA CHẶT BUG OKLCH: Quét toàn bộ thẻ con của bản sao, dịch màu oklch() sang RGB truyền thống
             const allElements = element.querySelectorAll("*");
             allElements.forEach((el) => {
               const htmlEl = el as HTMLElement;
               if (htmlEl.style) {
-                const computed = window.getComputedStyle(el);
+                // Lấy computed style thực tế từ document gốc (trình duyệt tự chuyển hóa oklch thành rgb)
+                const origEl = targetElement.querySelector(`.${htmlEl.className.split(' ').join('.')}`) || htmlEl;
+                const computed = window.getComputedStyle(origEl);
+                
                 if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
                   htmlEl.style.backgroundColor = computed.backgroundColor;
                 }
@@ -178,7 +177,6 @@ export default function TeacherPage() {
         }
       });
 
-      // Trích xuất chuỗi dữ liệu base64 để kích hoạt tải file về máy nhanh chóng
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       const link = document.createElement("a");
       link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
@@ -191,7 +189,7 @@ export default function TeacherPage() {
     }
   };
 
-  // 🖨️ HÀM XỬ LÝ ÉP TRÌNH DUYỆT GIỮ NGUYÊN MÀU SẮC LAYOUT KHI IN / XUẤT FILE PDF QUA WINDOW.PRINT
+  // 🖨️ HÀM XUẤT FILE PDF QUA WINDOW.PRINT: Giữ nguyên cơ chế in hệ thống chuẩn xác của buổi chiều
   const handlePrintPDF = () => {
     const style = document.createElement("style");
     style.innerHTML = `
@@ -202,10 +200,8 @@ export default function TeacherPage() {
     `;
     document.head.appendChild(style);
     
-    // Khởi chạy hộp thoại in mặc định của hệ thống máy tính
     window.print();
     
-    // Dọn dẹp thẻ style thừa sau khi tắt hộp thoại in để bảo toàn CSS gốc
     document.head.removeChild(style);
   };
 
@@ -433,7 +429,7 @@ export default function TeacherPage() {
                   type="button"
                   onClick={handlePrintPDF}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
-                  title="Xuất file PDF cực nét trùng khớp 100% với file ảnh"
+                  title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
                 >
                   <Printer className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
                   <span className="text-[10px] font-black leading-tight text-center">Xuất file PDF</span>
@@ -457,11 +453,11 @@ export default function TeacherPage() {
             </div>
           ) : (
             
-            /* Empty State Placeholder */
+            /* High-fidelity Empty State Placeholder */
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
               <div className="relative">
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
-                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
+                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
                   <FileText className="w-10 h-10 text-indigo-500" />
                 </div>
               </div>
@@ -568,7 +564,7 @@ export default function TeacherPage() {
       />
 
       {/* Humble aesthetic footer */}
-      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      <footer className="py-6 border-t border-slate-100 dark:border-slate-900/60 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
           <span className="opacity-50">•</span>
