@@ -2,10 +2,15 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useStore, Student, Certificate } from "../store";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
-import { CertificatePreview } from "../components/Teacher/CertificatePreview";
+
+// 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
+import CertificatePreview from "../components/Teacher/CertificatePreview";
+
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import {
   LogOut,
   User as UserIcon,
@@ -32,7 +37,8 @@ export default function TeacherPage() {
     config,
     theme,
     toggleTheme,
-    logout
+    logout,
+    syncWithServer
   } = useStore();
 
   const navigate = useNavigate();
@@ -42,9 +48,11 @@ export default function TeacherPage() {
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<string | undefined>(undefined);
+  const [addWithClassName, setAddWithClassName] = useState<string | undefined>(undefined);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1.0);
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -111,12 +119,16 @@ export default function TeacherPage() {
     updateDraft(selectedStudentId, next);
   };
 
-  // Logged-out guard
+  // Tự động kích hoạt đồng bộ dữ liệu đám mây khi giáo viên vào trang
   useEffect(() => {
     if (!currentUser) {
       navigate("/login");
+    } else {
+      if (typeof syncWithServer === "function") {
+        syncWithServer(false).catch(() => {});
+      }
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, syncWithServer]);
 
   // Render teacher initial names if no avatar available
   const initials = useMemo(() => {
@@ -128,7 +140,36 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG GỐC - HOẠT ĐỘNG TRỰC TIẾP TRÊN PREVIEW REF
+  // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN CHUẨN XÁC CAO
+  const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
+    const hiddenContainer = document.createElement("div");
+    hiddenContainer.style.position = "fixed";
+    hiddenContainer.style.top = "-9999px";
+    hiddenContainer.style.left = "-9999px";
+    hiddenContainer.style.width = "510px";
+    document.body.appendChild(hiddenContainer);
+
+    const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
+    clonedNode.style.transform = "none";
+    clonedNode.style.transformOrigin = "initial";
+    clonedNode.style.margin = "0";
+    clonedNode.style.width = "510px";
+    clonedNode.style.display = "block";
+    hiddenContainer.appendChild(clonedNode);
+
+    const canvas = await html2canvas(clonedNode, {
+      scale: 3, // Giữ độ phân giải siêu nét x3
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: "#ffffff",
+      logging: false
+    });
+
+    document.body.removeChild(hiddenContainer);
+    return canvas;
+  };
+
+  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG)
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -139,82 +180,48 @@ export default function TeacherPage() {
 
     try {
       await document.fonts.ready;
+      const canvas = await generateCleanCanvas(targetElement);
+
+      const pngUrl = canvas.toDataURL("image/png", 1.0);
+      const link = document.createElement("a");
+      link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
+      link.href = pngUrl;
+      link.click();
+    } catch (error) {
+      console.error("Lỗi tiến trình chụp ảnh:", error);
+      alert("Không thể dựng ảnh lúc này.");
+    }
+  };
+
+  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ TRÙNG KHỚP 100% VỚI FILE ẢNH
+  const handlePrintPDF = async () => {
+    const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
+
+    if (!targetElement) {
+      alert("Không tìm thấy phiếu học tập!");
+      return;
+    }
+
+    try {
+      await document.fonts.ready;
+      const canvas = await generateCleanCanvas(targetElement);
+      const imgData = canvas.toDataURL("image/png", 1.0);
       
-      const width = 500;
-      const height = targetElement.offsetHeight;
+      const imgWidth = canvas.width / 3; 
+      const imgHeight = canvas.height / 3;
 
-      // 1. Nhân bản phần tử ngầm để đóng gói cấu trúc
-      const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
-      clonedNode.style.width = `${width}px`;
-      clonedNode.style.transform = "none";
-      clonedNode.style.margin = "0";
-      clonedNode.style.position = "relative";
-      clonedNode.style.boxSizing = "border-box";
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "pt",
+        format: [imgWidth, imgHeight]
+      });
 
-      // 2. Thu thập toàn bộ CSS Style thực tế của ứng dụng
-      let stylesHtml = "";
-      for (const sheet of Array.from(document.styleSheets)) {
-        try {
-          const rules = Array.from(sheet.cssRules || sheet.rules);
-          stylesHtml += rules.map(rule => rule.cssText).join("\n");
-        } catch (e) {
-          // Bỏ qua lỗi CORS stylesheet
-        }
-      }
-
-      const htmlString = new XMLSerializer().serializeToString(clonedNode)
-        .replace(/&nbsp;/g, "&#160;");
-
-      const svgString = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-          <defs>
-            <style type="text/css">
-              ${stylesHtml}
-              .print-target { width: 500px !important; max-width: 500px !important; min-width: 500px !important; }
-            </style>
-          </defs>
-          <foreignObject width="100%" height="100%">
-            <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%;">
-              ${htmlString}
-            </div>
-          </foreignObject>
-        </svg>
-      `;
-
-      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-      const urlHelper = window.URL || (window as any).webkitURL;
-      const blobUrl = urlHelper.createObjectURL(svgBlob);
-
-      const img = new Image();
-      img.src = blobUrl;
-      
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = width * 3; // Nâng chất lượng x3 nét căng
-        canvas.height = height * 3;
-        
-        const context = canvas.getContext("2d");
-        if (context) {
-          context.scale(3, 3);
-          context.drawImage(img, 0, 0, width, height);
-          
-          const pngUrl = canvas.toDataURL("image/png", 1.0);
-          const link = document.createElement("a");
-          link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
-          link.href = pngUrl;
-          link.click();
-        }
-        urlHelper.revokeObjectURL(blobUrl);
-      };
-
-      img.onerror = (e) => {
-        console.error("Lỗi dựng ảnh SVG:", e);
-        alert("Trình duyệt đang bận xử lý, b bấm tải lại phát nữa nhen b!");
-      };
+      pdf.addImage(imgData, "PNG", 0, 0, imgWidth, imgHeight);
+      pdf.save(`Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.pdf`);
 
     } catch (error) {
-      console.error("Lỗi xuất ảnh:", error);
-      alert("Lỗi tiến trình tải ảnh!");
+      console.error("Lỗi tiến trình xuất PDF:", error);
+      alert("Có lỗi xảy ra khi đóng gói tệp PDF.");
     }
   };
 
@@ -248,7 +255,7 @@ export default function TeacherPage() {
       <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-sm">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Brand Logo & Name Area - 03 Custom Logo Request Integrated */}
+          {/* Brand Logo Area Area */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <div className="relative group flex items-center justify-center p-1 bg-gradient-to-tr from-indigo-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-850">
               <img
@@ -262,16 +269,25 @@ export default function TeacherPage() {
               />
             </div>
             <div className="flex flex-col">
-              <h1 className="text-base sm:text-xl md:text-2xl font-black bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-600 dark:from-indigo-400 dark:via-violet-400 dark:to-sky-455 bg-clip-text text-transparent tracking-tight leading-none">
-                Phiếu Học Tập
-              </h1>
-              <span className="text-[8px] sm:text-[10px] md:text-xs font-bold text-slate-400 tracking-widest uppercase mt-1">
+              <svg className="w-[130px] sm:w-[170px] md:w-[190px] h-[20px] sm:h-[26px] md:h-[30px]" select-none="true">
+                <defs>
+                  <linearGradient id="brand-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#4f46e5" />
+                    <stop offset="50%" stopColor="#7c3aed" />
+                    <stop offset="100%" stopColor="#0284c7" />
+                  </linearGradient>
+                </defs>
+                <text x="0" y="80%" fill="url(#brand-grad)" className="text-base sm:text-xl md:text-2xl font-black tracking-tight font-sans">
+                  Phiếu Học Tập
+                </text>
+              </svg>
+              <span className="text-[8px] sm:text-[10px] md:text-xs font-bold text-slate-400 tracking-widest uppercase mt-0.5">
                 Báo Cáo Học Phí & Điểm Danh
               </span>
             </div>
           </div>
 
-          {/* User Profile Info Control - 04 Clicking triggers Profile Modal directly */}
+          {/* User Profile Info Control */}
           <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
             
             {/* Theme toggle */}
@@ -314,7 +330,6 @@ export default function TeacherPage() {
                   navigate("/login");
                 } else {
                   setIsConfirmingLogout(true);
-                  // Auto reset after 3 seconds
                   setTimeout(() => {
                     setIsConfirmingLogout(false);
                   }, 3000);
@@ -338,14 +353,15 @@ export default function TeacherPage() {
       </header>
 
       {/* Main Workspace Frame */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         
-        {/* Left Side: Student Class list and Attendance (Grid length: 7 on desktop) */}
+        {/* Left Side: Student Class list and Attendance */}
         <div className="lg:col-span-7 flex flex-col gap-4">
           <ClassManager
             students={teacherStudents}
-            onAddNewStudent={() => {
+            onAddNewStudent={(defaultClass) => {
               setEditingStudentId(undefined);
+              setAddWithClassName(defaultClass);
               setIsStudentModalOpen(true);
             }}
             onEditStudent={(studentId) => {
@@ -365,14 +381,14 @@ export default function TeacherPage() {
           />
         </div>
 
-        {/* Right Side: Live preview only, scaled to fit perfectly within its box container (Grid length: 5 on desktop) */}
+        {/* Right Side: Live preview */}
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10">
           
           {selectedStudentId && localDraft ? (
             <div className="space-y-4">
               
-              {/* Header Title with Student Details - Minimalist */}
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2 flex-wrap">
+              {/* Header Title with Student Details & Dynamic Zoom controls */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Học sinh:
@@ -382,19 +398,42 @@ export default function TeacherPage() {
                     <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
                   </span>
                 </div>
+
+                {/* Intelligent Zoom System */}
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-[11px] font-black shadow-xs">
+                  <button 
+                    type="button"
+                    onClick={() => setZoomLevel(prev => Math.max(0.6, parseFloat((prev - 0.1).toFixed(2))))} 
+                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
+                    title="Thu nhỏ xem dưới dạng thu gọn"
+                  >
+                    -
+                  </button>
+                  <span className="min-w-[34px] text-center text-slate-700 dark:text-slate-300 font-mono">
+                    {Math.round(zoomLevel * 100)}%
+                  </span>
+                  <button 
+                    type="button"
+                    onClick={() => setZoomLevel(prev => Math.min(1.2, parseFloat((prev + 0.1).toFixed(2))))}
+                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
+                    title="Phóng to để nhìn chữ siêu lớn"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
 
-              {/* Framed static-size scaled viewport with top alignment to fit perfectly without clipping */}
-              <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-hidden h-[630px] w-full shadow-inner pt-3">
+              {/* Framed static-size scaled viewport - upgraded to overflow-auto and smooth scroll */}
+              <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin">
                 <div 
                   style={{
-                    transform: 'scale(0.7)',
+                    transform: `scale(${zoomLevel})`,
                     transformOrigin: 'top center',
                     width: '510px',
-                    height: '880px',
-                    marginBottom: '-260px' // Offset scale blank lines
+                    height: '840px',
+                    marginBottom: `${840 * (zoomLevel - 1)}px`
                   }}
-                  className="flex-shrink-0"
+                  className="flex-shrink-0 transition-transform duration-200 ease-out"
                 >
                   <CertificatePreview
                     draft={localDraft}
@@ -413,7 +452,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Quick Actions grid for rapid invoice transmission */}
+              {/* Quick Actions grid */}
               <div className="grid grid-cols-4 gap-2 pt-1">
                 
                 {/* Sửa nhận xét */}
@@ -441,9 +480,9 @@ export default function TeacherPage() {
                 {/* In / PDF */}
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={handlePrintPDF}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
-                  title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
+                  title="Xuất file PDF cực nét trùng khớp 100% với file ảnh"
                 >
                   <Printer className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
                   <span className="text-[10px] font-black leading-tight text-center">Xuất file PDF</span>
@@ -467,13 +506,11 @@ export default function TeacherPage() {
             </div>
           ) : (
             
-            /* High-fidelity Empty State Placeholder */
+            /* Empty State Placeholder */
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
-              
               <div className="relative">
-                {/* Visual design with layered circles and icon */}
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
-                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
+                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
                   <FileText className="w-10 h-10 text-indigo-500" />
                 </div>
               </div>
@@ -492,7 +529,6 @@ export default function TeacherPage() {
                   <MonitorPlay className="w-3.5 h-3.5" /> Workspace Ready
                 </div>
               </div>
-
             </div>
           )}
 
@@ -508,7 +544,7 @@ export default function TeacherPage() {
             </div>
             <div className="space-y-1">
               <h4 className="font-extrabold text-slate-950 dark:text-slate-100">Đang xuất hàng loạt...</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500 font-medium font-semibold">
+              <p className="text-xs text-slate-400 dark:text-slate-500 font-semibold">
                 Quá trình đóng gói toàn bộ phiếu học sinh vào file ZIP đang được xử lý. Vui lòng không đóng cửa sổ này.
               </p>
             </div>
@@ -519,7 +555,7 @@ export default function TeacherPage() {
       {/* Report Form / Certificate Config Modal */}
       {isReportModalOpen && selectedStudentId && localDraft && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-lg w-full flex flex-col max-h-[90vh]">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-2xl md:max-w-3xl w-full flex flex-col max-h-[90vh]">
             
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
@@ -574,14 +610,15 @@ export default function TeacherPage() {
         onClose={() => {
           setIsStudentModalOpen(false);
           setEditingStudentId(undefined);
+          setAddWithClassName(undefined);
         }}
         studentId={editingStudentId}
-        defaultClassName={undefined}
-        forceTeacherId={currentUser.id}
+        defaultClassName={addWithClassName}
+        forceTeacherId={currentUser?.id}
       />
 
-      {/* Humble aesthetic footer */}
-      <footer className="py-6 border-t border-slate-100 dark:border-slate-900/60 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      {/* Footer */}
+      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
           <span className="opacity-50">•</span>
