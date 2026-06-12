@@ -1,175 +1,157 @@
-import express from "express";
-import path from "path";
-import { createServer as createViteServer } from "vite";
-import fs from "fs";
+import { create } from 'zustand';
 
-const DB_FILE = path.join(process.cwd(), "database.json");
+// Định nghĩa cấu trúc TypeScript chuẩn theo cơ sở dữ liệu server.ts
+export interface AttendedDay {
+  day: number;
+  isAbsent: boolean;
+  homework: 'done' | 'late' | 'not_done';
+  note?: string;
+}
 
-// In-memory server-side database
-let memoryDb: any = {
-  users: [
-    { id: 'a1', name: 'Quản Trị Viên', username: 'admin', password: 'admin2026', role: 'admin' }
-  ],
+export interface Certificate {
+  id: string;
+  studentId: string;
+  studentName: string;
+  className: string;
+  month: number;
+  year: number;
+  paymentMethod: 'monthly' | 'package';
+  attendedDays: AttendedDay[];
+  pricePerSession: number;
+  additionalFees: number;
+  feeReason: string;
+  deductions: number;
+  deductionReason: string;
+  totalFee: number;
+  teacherId: string;
+  teacherName: string;
+  comments: string;
+  dateCreated: string;
+  paymentStatus: 'paid' | 'unpaid';
+  customPaymentInfo?: string;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  className: string;
+  teacherId: string;
+  pricePerSession: number;
+  paymentMethod?: 'monthly' | 'package';
+  phone?: string;
+  packageRemainingSessions?: number;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  username: string;
+  role: 'admin' | 'teacher';
+  avatarUrl?: string;
+  bankConfig?: {
+    bankId: string;
+    accountNo: string;
+    accountName: string;
+    customQrUrl?: string;
+  };
+}
+
+export interface SystemConfig {
+  [key: string]: any;
+}
+
+interface StoreState {
+  currentUser: User | null;
+  students: Student[];
+  drafts: Record<string, Certificate>; // Ánh xạ cục bộ studentId -> Certificate để Frontend chạy mượt
+  config: SystemConfig;
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
+  logout: () => void;
+  updateDraft: (studentId: string, nextDraftData: Certificate) => Promise<void>;
+  syncFromCloud: () => Promise<void>;
+  updateStudent: (updatedStudent: Student) => void;
+}
+
+export const useStore = create<StoreState>((set, get) => ({
+  currentUser: null,
   students: [],
-  certificates: []
-};
+  drafts: {},
+  config: {},
+  theme: 'light',
 
-// Safe startup load of database.json
-try {
-  if (fs.existsSync(DB_FILE)) {
-    const raw = fs.readFileSync(DB_FILE, "utf-8");
-    const parsed = JSON.parse(raw);
-    memoryDb = {
-      users: Array.isArray(parsed.users) ? parsed.users : memoryDb.users,
-      students: Array.isArray(parsed.students) ? parsed.students : [],
-      certificates: Array.isArray(parsed.certificates) ? parsed.certificates : []
-    };
-    console.log("[Server] Loaded existing database.json smoothly.");
-  } else {
-    fs.writeFileSync(DB_FILE, JSON.stringify(memoryDb, null, 2), "utf-8");
-    console.log("[Server] Initialized new database.json smoothly.");
-  }
-} catch (e) {
-  console.error("[Server] Error loading database.json, using memory:", e);
-}
-
-// Deep clean & smart data merge helper
-function mergeDb(local: any, incoming: any) {
-  const merged = { ...local };
+  toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
   
-  // Merge users
-  const userMap = new Map();
-  (local.users || []).forEach((u: any) => {
-    if (u && u.id) userMap.set(u.id, u);
-  });
-  (incoming.users || []).forEach((u: any) => {
-    if (u && u.id) {
-      const existingUser = userMap.get(u.id);
-      if (u.username === 'admin' || u.role === 'admin') {
-        userMap.set(u.id, { ...existingUser, ...u, role: 'admin' });
-      } else {
-        userMap.set(u.id, { ...existingUser, ...u });
-      }
-    }
-  });
-  merged.users = Array.from(userMap.values());
+  logout: () => set({ currentUser: null, students: [], drafts: {} }),
 
-  // Merge students
-  const studentMap = new Map();
-  (local.students || []).forEach((s: any) => {
-    if (s && s.id) studentMap.set(s.id, s);
-  });
-  (incoming.students || []).forEach((s: any) => {
-    if (s && s.id) {
-      studentMap.set(s.id, { ...studentMap.get(s.id), ...s });
-    }
-  });
-  merged.students = Array.from(studentMap.values());
+  updateStudent: (updatedStudent: Student) => set((state) => ({
+    students: state.students.map(s => s.id === updatedStudent.id ? updatedStudent : s)
+  })),
 
-  // Merge certificates
-  const certMap = new Map();
-  (local.certificates || []).forEach((c: any) => {
-    if (c && c.id) certMap.set(c.id, c);
-  });
-  (incoming.certificates || []).forEach((c: any) => {
-    if (c && c.id) {
-      certMap.set(c.id, { ...certMap.get(c.id), ...c });
-    }
-  });
-  merged.certificates = Array.from(certMap.values());
-
-  return merged;
-}
-
-async function startServer() {
-  const app = express();
-  const PORT = 3000;
-
-  // Configure JSON limit for large uploads (e.g. customized images, lists)
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
-
-  // Health check
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
-  });
-
-  // Pull database state
-  app.get("/api/db", (req, res) => {
-    res.json(memoryDb);
-  });
-
-  // Dual push + merge endpoint to make sync perfect across client devices
-  app.post("/api/db", async (req, res) => {
+  // 🔄 HÀM 1: TỰ ĐỘNG KÉO TOÀN BỘ DỮ LIỆU TỪ ĐÁM MÂY VỀ MÁY (PULL)
+  // Gọi trực tiếp API GET /api/db của server.ts để đồng bộ sang điện thoại
+  syncFromCloud: async () => {
     try {
-      const incoming = req.body;
-      if (!incoming) {
-        return res.status(400).json({ error: "Missing body" });
-      }
-
-      const merged = mergeDb(memoryDb, incoming);
-      memoryDb = merged;
-
-      // Safe non-blocking write to file
-      fs.promises.writeFile(DB_FILE, JSON.stringify(memoryDb, null, 2), "utf-8")
-        .then(() => {
-          console.log("[Server] Database.json updated smoothly.");
-        })
-        .catch((err) => {
-          console.error("[Server] Error saving file, using RAM backup:", err);
+      const response = await fetch('/api/db');
+      if (!response.ok) throw new Error("Giao thức mạng phản hồi lỗi");
+      
+      const cloudDb = await response.json();
+      
+      // Chuyển đổi mảng certificates từ server.ts thành cấu trúc object drafts cục bộ để giao diện không bị vỡ
+      const localDrafts: Record<string, Certificate> = {};
+      if (Array.isArray(cloudDb.certificates)) {
+        cloudDb.certificates.forEach((cert: Certificate) => {
+          if (cert && cert.studentId) {
+            localDrafts[cert.studentId] = cert;
+          }
         });
-
-      return res.json(memoryDb);
-    } catch (e: any) {
-      console.error("[Server] Update database.json error:", e);
-      return res.status(500).json({ error: e.message });
-    }
-  });
-
-  // Safe Same-Origin QR Code Proxy
-  app.get("/api/proxy-qr", async (req, res) => {
-    try {
-      const targetUrl = req.query.url as string;
-      if (!targetUrl) {
-        return res.status(400).send("Missing target URL parameter");
       }
 
-      const response = await fetch(targetUrl);
-      if (!response.ok) {
-        return res.status(response.status).send(`Failed to fetch QR image: ${response.statusText}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-
-      res.setHeader("Content-Type", response.headers.get("content-type") || "image/jpeg");
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Cache-Control", "public, max-age=31536000"); // Cache up to 1 year
-      return res.send(buffer);
-    } catch (err: any) {
-      console.error("Proxy QR error in server.ts:", err);
-      return res.status(500).send("Proxy QR failed: " + err.message);
+      set({
+        students: Array.isArray(cloudDb.students) ? cloudDb.students : [],
+        drafts: localDrafts
+      });
+      console.log("[Store] Đã kéo dữ liệu điểm danh mới nhất từ mây về thiết bị thành công!");
+    } catch (error) {
+      console.error("[Store] Lỗi khi tự động kéo đồng bộ đám mây:", error);
     }
-  });
+  },
 
-  // Vite integration as middleware depending on environment configuration
-  if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
+  // 🚀 HÀM 2: ĐẨY DỮ LIỆU ĐIỂM DANH / SỐ BUỔI MỚI NHẤT LÊN ĐÁM MÂY (PUSH)
+  // Tích hợp trực tiếp cấu trúc Merge mạng của endpoint POST /api/db trên server.ts
+  updateDraft: async (studentId: string, nextDraftData: Certificate) => {
+    // Bước A: Cập nhật state cục bộ ngay lập tức trên màn hình để giáo viên bấm không bị delay
+    set((state) => {
+      const updatedDrafts = {
+        ...state.drafts,
+        [studentId]: nextDraftData,
+      };
+
+      // Bước B: Chuyển đổi toàn bộ danh sách drafts ngược thành mảng certificates chuẩn theo server.ts cần nhận
+      const certificatesArray = Object.values(updatedDrafts);
+
+      // Bước C: Gọi API POST /api/db để đẩy luồng dữ liệu chạy ngầm lưu cứng vào RAM server và file database.json
+      fetch('/api/db', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          certificates: certificatesArray
+        }),
+      })
+      .then(async (res) => {
+        if (res.ok) {
+          console.log("[Store] Đã đẩy luồng dữ liệu đồng bộ lên đám mây thành công!");
+        } else {
+          console.warn("[Store] Server trả về trạng thái từ chối đồng bộ");
+        }
+      })
+      .catch((err) => {
+        console.error("[Store] Lỗi mất kết nối mạng ngầm, không thể đẩy dữ liệu lên mây:", err);
+      });
+
+      return { drafts: updatedDrafts };
     });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
-  }
-
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`[Server] Running and listing on port ${PORT}`);
-  });
-}
-
-startServer();
+  },
+}));
