@@ -132,7 +132,22 @@ export function CertificatePreview({
                 className="w-full h-full object-cover" 
               />
             </div>
-            <h1 style={{ fontSize: '30px', lineHeight: '42px', textAlign: 'center', width: '100%', fontFamily: 'Arial, sans-serif' }} className="text-transparent bg-clip-text bg-gradient-to-r from-[#14b8a6] to-[#4f46e5] font-extrabold mt-1.5 mb-2 tracking-tight block w-full">PHIẾU HỌC TẬP</h1>
+
+            {/* 🌟 ĐÃ FIX: Thay thế h1 text-transparent cũ bằng cấu trúc SVG Text Gradient an toàn tuyệt đối để html2canvas chụp ảnh không bị ra ô màu xanh/tím che chữ */}
+            <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }} className="select-none mb-2 mt-1.5">
+              <svg style={{ width: '260px', height: '36px' }} viewBox="0 0 260 36">
+                <defs>
+                  <linearGradient id="preview-title-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#14b8a6" />
+                    <stop offset="100%" stopColor="#4f46e5" />
+                  </linearGradient>
+                </defs>
+                <text x="50%" y="28" textAnchor="middle" fill="url(#preview-title-grad)" style={{ fontFamily: 'Arial, sans-serif' }} className="text-2xl font-black tracking-tight uppercase">
+                  PHIẾU HỌC TẬP
+                </text>
+              </svg>
+            </div>
+
             <div style={{ display: 'inline-flex', margin: '0 auto', textAlign: 'center', paddingTop: '8px', paddingBottom: '8px' }} className="items-center justify-center px-5 bg-[#ffffff] backdrop-blur-sm border border-[#e2e8f0] rounded-full shadow-sm">
               <span style={{ fontSize: '12px', textAlign: 'center', fontFamily: 'Arial, sans-serif', lineHeight: '16px' }} className="text-[#475569] font-bold tracking-wider uppercase">
                 Tháng {draft.month || new Date().getMonth() + 1} <span className="text-[#818cf8] mx-1">•</span> Năm {draft.year || new Date().getFullYear()}
