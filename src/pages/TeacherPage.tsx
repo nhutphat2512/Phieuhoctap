@@ -3,12 +3,12 @@ import { useStore, Student, Certificate } from "../store";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
 
-// 🌟 ĐÃ FIX TRIỆT ĐỂ: Thay đổi cách import linh hoạt để chấp hết mọi kiểu export từ file CertificatePreview
-import * as PreviewModule from "../components/Teacher/CertificatePreview";
-const CertificatePreview = (PreviewModule as any).CertificatePreview || (PreviewModule as any).default || PreviewModule;
+// 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
+import CertificatePreview from "../components/Teacher/CertificatePreview";
 
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
+import { useNavigate } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
