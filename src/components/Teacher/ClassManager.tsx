@@ -26,7 +26,7 @@ import html2canvas from "html2canvas";
 
 interface Props {
   students: Student[];
-  onAddNewStudent: () => void;
+  onAddNewStudent: (defaultClass?: string) => void;
   onEditStudent: (id: string) => void;
   onEditDraft: (id: string) => void;
   selectedStudentId?: string;
@@ -267,6 +267,15 @@ export function ClassManager({
   }, [students]);
 
   const [selectedClass, setSelectedClass] = useState<string>("");
+
+  React.useEffect(() => {
+    if (selectedStudentId) {
+      const activeStudent = students.find((s) => s.id === selectedStudentId);
+      if (activeStudent && activeStudent.className) {
+        setSelectedClass(activeStudent.className);
+      }
+    }
+  }, [selectedStudentId, students]);
 
   const filteredStudents = useMemo(() => {
     return students
@@ -609,7 +618,7 @@ export function ClassManager({
           </div>
         </div>
         <button
-          onClick={onAddNewStudent}
+          onClick={() => onAddNewStudent(selectedClass || undefined)}
           className="bg-indigo-600 hover:bg-indigo-500 w-full sm:w-auto text-white font-medium px-4 py-2.5 rounded-lg text-sm transition-colors flex items-center justify-center gap-2 mt-2 sm:mt-0 ring-1 ring-indigo-500/20 shadow-sm shrink-0"
         >
           <Plus className="w-4 h-4" /> Thêm HS

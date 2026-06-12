@@ -48,6 +48,7 @@ export default function TeacherPage() {
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<string | undefined>(undefined);
+  const [addWithClassName, setAddWithClassName] = useState<string | undefined>(undefined);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
@@ -358,8 +359,9 @@ export default function TeacherPage() {
         <div className="lg:col-span-7 flex flex-col gap-4">
           <ClassManager
             students={teacherStudents}
-            onAddNewStudent={() => {
+            onAddNewStudent={(defaultClass) => {
               setEditingStudentId(undefined);
+              setAddWithClassName(defaultClass);
               setIsStudentModalOpen(true);
             }}
             onEditStudent={(studentId) => {
@@ -608,10 +610,11 @@ export default function TeacherPage() {
         onClose={() => {
           setIsStudentModalOpen(false);
           setEditingStudentId(undefined);
+          setAddWithClassName(undefined);
         }}
         studentId={editingStudentId}
-        defaultClassName={undefined}
-        forceTeacherId={currentUser.id}
+        defaultClassName={addWithClassName}
+        forceTeacherId={currentUser?.id}
       />
 
       {/* Footer */}

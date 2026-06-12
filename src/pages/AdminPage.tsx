@@ -3,7 +3,8 @@ import { useStore, Student, User } from '../store';
 import { 
   Users, LogOut, Database, UserPlus, CreditCard, ShieldCheck, 
   Activity, Sun, Moon, Menu, X, Search, Filter, GraduationCap, 
-  FileText, CheckCircle, AlertCircle, Edit, Trash2, Coins, TrendingUp 
+  FileText, CheckCircle, AlertCircle, Edit, Trash2, Coins, TrendingUp,
+  Plus
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -495,11 +496,20 @@ export default function AdminPage() {
               exit={{ opacity: 0, y: -20 }}
               className="max-w-6xl mx-auto space-y-8 animate-none"
             >
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
                 <div>
                   <h2 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Học Sinh <span className="text-indigo-600 dark:text-indigo-400">Hệ Thống</span></h2>
                   <p className="text-slate-500 dark:text-slate-400 font-medium">Danh bạ tra cứu, quản lý học sinh và đóng phí của toàn trường.</p>
                 </div>
+                <button
+                  onClick={() => {
+                    setSelectedStudentId(undefined);
+                    setIsStudentModalOpen(true);
+                  }}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-3 rounded-2xl text-sm transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-indigo-500/20 active:scale-95 cursor-pointer max-w-xs"
+                >
+                  <Plus className="w-4 h-4" /> Thêm HS mới
+                </button>
               </div>
 
               {/* Filtering Controls */}

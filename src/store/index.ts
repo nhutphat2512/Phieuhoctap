@@ -117,6 +117,11 @@ interface AppState {
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
 }
 
+let lastLocalMutationTime = 0;
+const registerLocalMutation = () => {
+  lastLocalMutationTime = Date.now();
+};
+
 const mockTeachers: User[] = [
   { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', password: 'phat251204@', role: 'admin' }
 ];
@@ -263,34 +268,43 @@ export const useStore = create<AppState>()(
         return { users: nextUsers };
       }),
 
-      addStudent: (student) => set((state) => {
-        const nextStudents = [...state.students, student];
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { students: nextStudents };
-      }),
-      updateStudent: (updated) => set((state) => {
-        const nextStudents = state.students.map(s => s.id === updated.id ? updated : s);
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { students: nextStudents };
-      }),
+      addStudent: (student) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextStudents = [...state.students, student];
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { students: nextStudents };
+        });
+      },
+      updateStudent: (updated) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextStudents = state.students.map(s => s.id === updated.id ? updated : s);
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { students: nextStudents };
+        });
+      },
 
-      deleteStudent: (id) => set((state) => {
-        const nextStudents = state.students.filter(s => s.id !== id);
-        const nextCertificates = state.certificates.filter(c => c.studentId !== id);
-        
-        const forceClean = {
-          users: state.users,
-          students: nextStudents,
-          certificates: nextCertificates
-        };
+      deleteStudent: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextStudents = state.students.filter(s => s.id !== id);
+          const nextCertificates = state.certificates.filter(c => c.studentId !== id);
+          
+          const forceClean = {
+            users: state.users,
+            students: nextStudents,
+            certificates: nextCertificates
+          };
 
-        setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
-        
-        return { 
-          students: nextStudents,
-          certificates: nextCertificates
-        };
-      }),
+          setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
+          
+          return { 
+            students: nextStudents,
+            certificates: nextCertificates
+          };
+        });
+      },
 
       updateConfig: (config) => {
         set({ config });
@@ -328,6 +342,7 @@ export const useStore = create<AppState>()(
           const docRef = doc(db, "app_data", "global_store");
           
           if (forceCleanData) {
+            registerLocalMutation();
             const filteredUsers = forceCleanData.users.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin');
             if (!filteredUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
               filteredUsers.push(mockTeachers[0]);
@@ -347,10 +362,12 @@ export const useStore = create<AppState>()(
           let data = null;
 
           if (pushState) {
+            registerLocalMutation();
             const docSnap = await getDoc(docRef);
-            let mergedUsers = [...state.users];
-            let mergedStudents = [...state.students];
-            let mergedCertificates = [...state.certificates];
+            const latestState = get();
+            let mergedUsers = [...latestState.users];
+            let mergedStudents = [...latestState.students];
+            let mergedCertificates = [...latestState.certificates];
 
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
@@ -421,10 +438,27 @@ export const useStore = create<AppState>()(
                 finalUsers = [...finalUsers, mockTeachers[0]];
               }
 
+              const serverStudents = Array.isArray(data.students) ? data.students : prev.students;
+              const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
+
+              const finalStudents = [...serverStudents];
+              prev.students.forEach((localS) => {
+                if (!finalStudents.some((s) => s.id === localS.id)) {
+                  finalStudents.push(localS);
+                }
+              });
+
+              const finalCertificates = [...serverCertificates];
+              prev.certificates.forEach((localC) => {
+                if (!finalCertificates.some((c) => c.id === localC.id)) {
+                  finalCertificates.push(localC);
+                }
+              });
+
               return {
                 users: finalUsers,
-                students: Array.isArray(data.students) ? data.students : prev.students,
-                certificates: Array.isArray(data.certificates) ? data.certificates : prev.certificates,
+                students: finalStudents,
+                certificates: finalCertificates,
                 currentUser: nextCurrentUser
               };
             });
@@ -442,10 +476,14 @@ export const useStore = create<AppState>()(
 
 if (typeof window !== 'undefined') {
   setTimeout(() => {
-    useStore.getState().syncWithServer(false).catch(() => {});
+    if (Date.now() - lastLocalMutationTime > 6500) {
+      useStore.getState().syncWithServer(false).catch(() => {});
+    }
   }, 1000);
 
   setInterval(() => {
-    useStore.getState().syncWithServer(false).catch(() => {});
+    if (Date.now() - lastLocalMutationTime > 6500) {
+      useStore.getState().syncWithServer(false).catch(() => {});
+    }
   }, 4500);
 }
