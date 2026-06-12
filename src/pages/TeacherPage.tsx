@@ -9,7 +9,6 @@ import CertificatePreview from "../components/Teacher/CertificatePreview";
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import {
@@ -39,7 +38,7 @@ export default function TeacherPage() {
     theme,
     toggleTheme,
     logout,
-    syncFromCloud
+    syncWithServer
   } = useStore();
 
   const navigate = useNavigate();
@@ -52,6 +51,7 @@ export default function TeacherPage() {
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1.0);
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -123,11 +123,11 @@ export default function TeacherPage() {
     if (!currentUser) {
       navigate("/login");
     } else {
-      if (typeof syncFromCloud === "function") {
-        syncFromCloud();
+      if (typeof syncWithServer === "function") {
+        syncWithServer(false).catch(() => {});
       }
     }
-  }, [currentUser, navigate, syncFromCloud]);
+  }, [currentUser, navigate, syncWithServer]);
 
   // Render teacher initial names if no avatar available
   const initials = useMemo(() => {
@@ -352,7 +352,7 @@ export default function TeacherPage() {
       </header>
 
       {/* Main Workspace Frame */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         
         {/* Left Side: Student Class list and Attendance */}
         <div className="lg:col-span-7 flex flex-col gap-4">
@@ -385,8 +385,8 @@ export default function TeacherPage() {
           {selectedStudentId && localDraft ? (
             <div className="space-y-4">
               
-              {/* Header Title with Student Details */}
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2 flex-wrap">
+              {/* Header Title with Student Details & Dynamic Zoom controls */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Học sinh:
@@ -396,19 +396,42 @@ export default function TeacherPage() {
                     <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
                   </span>
                 </div>
+
+                {/* Intelligent Zoom System */}
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-[11px] font-black shadow-xs">
+                  <button 
+                    type="button"
+                    onClick={() => setZoomLevel(prev => Math.max(0.6, parseFloat((prev - 0.1).toFixed(2))))} 
+                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
+                    title="Thu nhỏ xem dưới dạng thu gọn"
+                  >
+                    -
+                  </button>
+                  <span className="min-w-[34px] text-center text-slate-700 dark:text-slate-300 font-mono">
+                    {Math.round(zoomLevel * 100)}%
+                  </span>
+                  <button 
+                    type="button"
+                    onClick={() => setZoomLevel(prev => Math.min(1.2, parseFloat((prev + 0.1).toFixed(2))))}
+                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
+                    title="Phóng to để nhìn chữ siêu lớn"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
 
-              {/* Framed static-size scaled viewport */}
-              <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-hidden h-[630px] w-full shadow-inner pt-3">
+              {/* Framed static-size scaled viewport - upgraded to overflow-auto and smooth scroll */}
+              <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin">
                 <div 
                   style={{
-                    transform: 'scale(0.7)',
+                    transform: `scale(${zoomLevel})`,
                     transformOrigin: 'top center',
                     width: '510px',
-                    height: '880px',
-                    marginBottom: '-260px'
+                    height: '840px',
+                    marginBottom: `${840 * (zoomLevel - 1)}px`
                   }}
-                  className="flex-shrink-0"
+                  className="flex-shrink-0 transition-transform duration-200 ease-out"
                 >
                   <CertificatePreview
                     draft={localDraft}
@@ -530,7 +553,7 @@ export default function TeacherPage() {
       {/* Report Form / Certificate Config Modal */}
       {isReportModalOpen && selectedStudentId && localDraft && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-lg w-full flex flex-col max-h-[90vh]">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-2xl md:max-w-3xl w-full flex flex-col max-h-[90vh]">
             
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">

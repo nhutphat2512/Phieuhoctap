@@ -25,6 +25,7 @@ export function CertificateForm({
   config: SystemConfig;
 }) {
   const [searchTerm] = useState("");
+  const [isConfirmingClearComments, setIsConfirmingClearComments] = useState(false);
 
   const filteredStudents = useMemo(() => {
     if (!searchTerm.trim()) return students;
@@ -103,7 +104,7 @@ export function CertificateForm({
           const rules = Array.from(sheet.cssRules || sheet.rules);
           stylesHtml += rules.map(rule => rule.cssText).join("\n");
         } catch (e) {
-          // Bỏ qua lỗi CORS nếu có stylesheet bên ngoài
+          // Bỏ qua lỗi CORS
         }
       }
 
@@ -200,14 +201,13 @@ export function CertificateForm({
             </label>
             <select
               value={draft.month}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setDraft((prev: any) => ({
-                  ...prev,
-                  month: val,
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  month: Number(e.target.value),
                   attendedDays: [],
-                }));
-              }}
+                })
+              }
               className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-900 shadow-sm"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -225,14 +225,13 @@ export function CertificateForm({
             <input
               type="number"
               value={draft.year}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setDraft((prev: any) => ({
-                  ...prev,
-                  year: val,
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  year: Number(e.target.value),
                   attendedDays: [],
-                }));
-              }}
+                })
+              }
               className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-900 shadow-sm"
             />
           </div>
@@ -246,40 +245,59 @@ export function CertificateForm({
             Nhận xét giáo viên
           </label>
           {config.commentBank.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm("Xóa toàn bộ nhận xét mẫu?")) {
-                  useStore
-                    .getState()
-                    .updateConfig({
-                      ...config,
-                      commentBank: [],
-                    });
-                }
-              }}
-              className="text-[11px] font-bold text-rose-500"
-            >
-              Xóa tất cả
-            </button>
+            <div className="flex items-center gap-1.5">
+              {isConfirmingClearComments ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      useStore
+                        .getState()
+                        .updateConfig({
+                          ...config,
+                          commentBank: [],
+                        });
+                      setIsConfirmingClearComments(false);
+                    }}
+                    className="text-[11px] font-black text-rose-600 animate-pulse bg-rose-50 dark:bg-rose-950/40 px-2 py-1 rounded-lg cursor-pointer"
+                  >
+                    Chắc chắn xóa?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsConfirmingClearComments(false)}
+                    className="text-[11px] font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded-lg cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingClearComments(true)}
+                  className="text-[11px] font-bold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-lg cursor-pointer bg-rose-50/40 sm:bg-transparent"
+                >
+                  Xóa tất cả
+                </button>
+              )}
+            </div>
           )}
         </div>
 
         <textarea
           value={draft.comments}
-          onChange={(e) => {
-            const val = e.target.value;
-            setDraft((prev: any) => ({
-              ...prev,
-              comments: val,
-            }));
-          }}
+          onChange={(e) =>
+            setDraft({
+              ...draft,
+              comments: e.target.value,
+            })
+          }
           placeholder="Nhập nhận xét học sinh..."
-          className="w-full min-h-[120px] bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm resize-none outline-none"
+          className="w-full min-h-[75px] bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs resize-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400"
         />
       </div>
 
-      {/* Sessions Details editor - ĐÃ CHUYỂN TOÀN BỘ SANG TRUYỀN CALLBACK (PREV) AN TOÀN TUYỆT ĐỐI CHỐNG LỖI #130 */}
+      {/* Sessions Details editor - ĐÃ TỐI ƯU CHUYỂN THÀNH SLOT, XÓA Ô TRÒN RÁC, BỎ CHỮ HỌC PHÍ, KÉO DÀI GHI CHÚ CHỐNG TRÀN */}
       {draft.studentId && draft.attendedDays && draft.attendedDays.filter((d: any) => !d.isAbsent).length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2 select-none">
@@ -299,14 +317,14 @@ export function CertificateForm({
               .map((dayRecord: any) => (
                 <div 
                   key={dayRecord.day} 
-                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white border border-slate-200/70 rounded-2xl gap-3 shadow-sm transition-all hover:border-slate-300"
+                  className="flex flex-row items-center justify-between p-2.5 bg-white border border-slate-200/70 rounded-2xl gap-3 shadow-sm transition-all hover:border-slate-300 w-full"
                 >
-                  {/* Cột trái: Slot Ngày & Tag trạng thái bài tập */}
-                  <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-start select-none">
-                    <span className="font-extrabold text-indigo-600 bg-indigo-50 px-3 py-1.5 text-xs rounded-xl border border-indigo-100 shadow-sm shrink-0">
-                      Slot Ngày {dayRecord.day}
+                  {/* Cột trái: 3 cái nằm kế nhau gồm Ngày, BTVN, Ô tiền */}
+                  <div className="flex items-center gap-2 shrink-0 select-none">
+                    <span className="font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-1.5 text-xs rounded-xl border border-indigo-100 shadow-sm shrink-0">
+                      Ngày {dayRecord.day}
                     </span>
-                    <span className={`text-[9px] font-black px-2 py-0.5 rounded tracking-wide uppercase shrink-0 ${
+                    <span className={`text-[9px] font-black px-1.5 py-1 rounded tracking-wide uppercase shrink-0 ${
                       dayRecord.homework === "done" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
                       dayRecord.homework === "late" ? "bg-amber-50 text-amber-600 border border-amber-100" :
                       dayRecord.homework === "not_done" ? "bg-rose-50 text-rose-500 border border-rose-100" :
@@ -314,28 +332,9 @@ export function CertificateForm({
                     }`}>
                       {dayRecord.homework === "done" ? "Đủ bài" : dayRecord.homework === "late" ? "Nộp trễ" : dayRecord.homework === "not_done" ? "Thiếu bài" : "K.Có bài"}
                     </span>
-                  </div>
-
-                  {/* Cột phải: Ô ghi chú kéo dài flex-1 và Ô nhập tiền co giãn theo pixel màn hình, sạch bóng ô tròn rác */}
-                  <div className="flex items-center gap-3 flex-1 min-w-0 justify-end w-full">
-                    <input
-                      type="text"
-                      value={dayRecord.note || ""}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setDraft((prev: any) => {
-                          if (!prev) return prev;
-                          const newAttendedDays = prev.attendedDays.map((d: any) =>
-                            d.day === dayRecord.day ? { ...d, note: val } : d
-                          );
-                          return { ...prev, attendedDays: newAttendedDays };
-                        });
-                      }}
-                      placeholder="Ghi chú nhận xét nhanh buổi học..."
-                      className="w-full flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium shadow-inner transition-all focus:bg-white"
-                    />
-
-                    <div className="flex items-center gap-1.5 shrink-0 relative w-full max-w-[105px] sm:max-w-[125px]">
+                    
+                    {/* Ô tiền nhỏ gọn đặt cạnh trạng thái bài tập */}
+                    <div className="flex items-center gap-1.5 relative w-[95px] shrink-0">
                       <input
                         type="text"
                         value={
@@ -346,19 +345,32 @@ export function CertificateForm({
                         onChange={(e) => {
                           const val = e.target.value.replace(/\D/g, "");
                           const numVal = val ? Number(val) : undefined;
-                          setDraft((prev: any) => {
-                            if (!prev) return prev;
-                            const newAttendedDays = prev.attendedDays.map((d: any) =>
-                              d.day === dayRecord.day ? { ...d, price: numVal } : d
-                            );
-                            return { ...prev, attendedDays: newAttendedDays };
-                          });
+                          const newAttendedDays = draft.attendedDays.map((d: any) =>
+                            d.day === dayRecord.day ? { ...d, price: numVal } : d
+                          );
+                          setDraft({ ...draft, attendedDays: newAttendedDays });
                         }}
                         placeholder={(draft.pricePerSession || 0).toLocaleString("vi-VN")}
                         className="w-full text-right pr-6 pl-2 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
                       />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-extrabold pointer-events-none select-none">đ</span>
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-slate-400 font-extrabold pointer-events-none">đ</span>
                     </div>
+                  </div>
+
+                  {/* Cột phải: Ô lớn để nhận xét/ghi chú nhanh */}
+                  <div className="flex-1 min-w-0">
+                    <input
+                      type="text"
+                      value={dayRecord.note || ""}
+                      onChange={(e) => {
+                        const newAttendedDays = draft.attendedDays.map((d: any) =>
+                          d.day === dayRecord.day ? { ...d, note: e.target.value } : d
+                        );
+                        setDraft({ ...draft, attendedDays: newAttendedDays });
+                      }}
+                      placeholder="Ghi chú, nhận xét nhanh buổi học..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white placeholder-slate-400"
+                    />
                   </div>
                 </div>
               ))}
@@ -369,49 +381,55 @@ export function CertificateForm({
       {/* Financial */}
       <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 md:p-6 shadow-sm overflow-hidden relative">
         <div className="relative z-10 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="w-full sm:max-w-[200px]">
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
                 Đơn giá/buổi
               </label>
-              <input
-                type="text"
-                value={
-                  draft.pricePerSession === 0
-                    ? ""
-                    : draft.pricePerSession.toLocaleString("vi-VN")
-                }
-                onChange={(e) => {
-                  const val = Number(e.target.value.replace(/\D/g, ""));
-                  setDraft((prev: any) => ({
-                    ...prev,
-                    pricePerSession: val
-                  }));
-                }}
-                className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  value={
+                    draft.pricePerSession === 0
+                      ? ""
+                      : draft.pricePerSession.toLocaleString("vi-VN")
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "");
+                    setDraft({
+                      ...draft,
+                      pricePerSession: Number(val),
+                    });
+                  }}
+                  className="w-full bg-white border border-slate-200 rounded-2xl pl-4 pr-10 py-3 text-sm font-bold text-slate-900 shadow-sm"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">đ</span>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1">
+            <div className="w-full sm:max-w-[200px]">
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
                 Phụ thu
               </label>
-              <input
-                type="text"
-                value={
-                  draft.additionalFees === 0
-                    ? ""
-                    : draft.additionalFees.toLocaleString("vi-VN")
-                }
-                onChange={(e) => {
-                  const val = Number(e.target.value.replace(/\D/g, ""));
-                  setDraft((prev: any) => ({
-                    ...prev,
-                    additionalFees: val
-                  }));
-                }}
-                className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  value={
+                    draft.additionalFees === 0
+                      ? ""
+                      : draft.additionalFees.toLocaleString("vi-VN")
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "");
+                    setDraft({
+                      ...draft,
+                      additionalFees: Number(val),
+                    });
+                  }}
+                  className="w-full bg-white border border-slate-200 rounded-2xl pl-4 pr-10 py-3 text-sm font-bold text-slate-900 shadow-sm"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">đ</span>
+              </div>
             </div>
           </div>
 

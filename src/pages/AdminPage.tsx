@@ -45,6 +45,7 @@ export default function AdminPage() {
   const [studentPlanFilter, setStudentPlanFilter] = useState<'all' | 'monthly' | 'package'>('all');
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+  const [deletingStudentId, setDeletingStudentId] = useState<string | undefined>(undefined);
 
   // Receipt directory states
   const [receiptSearch, setReceiptSearch] = useState('');
@@ -610,17 +611,33 @@ export default function AdminPage() {
                                 >
                                   <Edit className="w-3.5 h-3.5" />
                                 </button>
-                                <button
-                                  onClick={() => {
-                                    if (window.confirm(`Xác nhận xóa bỏ học sinh ${student.name} khỏi hệ thống toàn trường? Hành động này cũng sẽ dọn các phiếu của học sinh.`)) {
-                                      deleteStudent(student.id);
-                                    }
-                                  }}
-                                  className="p-2 border border-rose-200/60 bg-rose-50/50 hover:bg-rose-100/60 text-rose-500 dark:text-rose-400 rounded-xl transition-all cursor-pointer"
-                                  title="Xóa học sinh"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                                {deletingStudentId === student.id ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      onClick={() => {
+                                        deleteStudent(student.id);
+                                        setDeletingStudentId(undefined);
+                                      }}
+                                      className="px-2.5 py-1 text-[11px] font-black bg-rose-600 hover:bg-rose-700 text-white rounded-lg animate-pulse cursor-pointer shadow-md"
+                                    >
+                                      Xóa thật?
+                                    </button>
+                                    <button
+                                      onClick={() => setDeletingStudentId(undefined)}
+                                      className="px-2 py-1 text-[11px] font-extrabold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg cursor-pointer border border-slate-200/50 dark:border-slate-800"
+                                    >
+                                      Hủy
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => setDeletingStudentId(student.id)}
+                                    className="p-2 border border-rose-200/60 bg-rose-50/50 hover:bg-rose-100/60 text-rose-500 dark:text-rose-400 rounded-xl transition-all cursor-pointer"
+                                    title="Xóa học sinh"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>

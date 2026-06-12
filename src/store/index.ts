@@ -28,6 +28,8 @@ export interface User {
   gender?: 'male' | 'female' | 'other';
   bankConfig?: BankConfig;
   avatarUrl?: string;
+  centerName?: string;
+  centerSlogan?: string;
 }
 
 export type PaymentMethod = 'monthly' | 'package';
