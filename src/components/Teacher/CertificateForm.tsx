@@ -103,7 +103,7 @@ export function CertificateForm({
           const rules = Array.from(sheet.cssRules || sheet.rules);
           stylesHtml += rules.map(rule => rule.cssText).join("\n");
         } catch (e) {
-          // Bỏ qua lỗi CORS
+          // Bỏ qua lỗi CORS nếu có stylesheet bên ngoài
         }
       }
 
@@ -279,7 +279,7 @@ export function CertificateForm({
         />
       </div>
 
-      {/* Sessions Details editor - ĐÃ FIX CALLBACK AN TOÀN TRUYỀN PREV CHỐNG LỖI REACT CHILD #130 */}
+      {/* Sessions Details editor - ĐÃ CHUYỂN TOÀN BỘ SANG TRUYỀN CALLBACK (PREV) AN TOÀN TUYỆT ĐỐI CHỐNG LỖI #130 */}
       {draft.studentId && draft.attendedDays && draft.attendedDays.filter((d: any) => !d.isAbsent).length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2 select-none">
@@ -316,7 +316,7 @@ export function CertificateForm({
                     </span>
                   </div>
 
-                  {/* Cột phải: Ô ghi chú kéo dài flex-1 và Ô nhập tiền co giãn theo pixel màn hình */}
+                  {/* Cột phải: Ô ghi chú kéo dài flex-1 và Ô nhập tiền co giãn theo pixel màn hình, sạch bóng ô tròn rác */}
                   <div className="flex items-center gap-3 flex-1 min-w-0 justify-end w-full">
                     <input
                       type="text"
