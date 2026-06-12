@@ -6,7 +6,6 @@ import { CertificatePreview } from "../components/Teacher/CertificatePreview";
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
-import html2canvas from "html2canvas";
 import {
   LogOut,
   User as UserIcon,
@@ -129,7 +128,7 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🚀 SIÊU HÀM TẢI ẢNH CHUẨN HÓA - ĐÃ KHÓA CHẶT BUG OKLCH BẰNG ONCLONE COMPUTED STYLE
+  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG GỐC - HOẠT ĐỘNG TRỰC TIẾP TRÊN PREVIEW REF
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -140,112 +139,83 @@ export default function TeacherPage() {
 
     try {
       await document.fonts.ready;
+      
+      const width = 500;
+      const height = targetElement.offsetHeight;
 
-      // 1. Tạo một container ẩn hoàn toàn ngoài viewport để xử lý biệt lập
-      const hiddenContainer = document.createElement("div");
-      hiddenContainer.style.position = "fixed";
-      hiddenContainer.style.top = "-9999px";
-      hiddenContainer.style.left = "-9999px";
-      hiddenContainer.style.width = "510px"; // Kích thước gốc của phiếu
-      document.body.appendChild(hiddenContainer);
-
-      // 2. Nhân bản phần tử gốc vào container ẩn
+      // 1. Nhân bản phần tử ngầm để đóng gói cấu trúc
       const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
-      
-      // 3. Reset CSS co giãn tránh làm html2canvas tính sai tọa độ chữ
+      clonedNode.style.width = `${width}px`;
       clonedNode.style.transform = "none";
-      clonedNode.style.transformOrigin = "initial";
       clonedNode.style.margin = "0";
-      clonedNode.style.width = "510px";
-      clonedNode.style.display = "block";
-      
-      hiddenContainer.appendChild(clonedNode);
+      clonedNode.style.position = "relative";
+      clonedNode.style.boxSizing = "border-box";
 
-      // 4. Tiến hành quét toàn bộ thẻ con bên trong bản clone để dẹp sạch màu oklch() rác
-      const allElements = clonedNode.querySelectorAll("*");
-      allElements.forEach((el) => {
-        const htmlEl = el as HTMLElement;
-        if (htmlEl.style) {
-          // Lấy thuộc tính màu thực tế đã được trình duyệt phân rã ra RGB ở giao diện chính
-          const origEl = targetElement.querySelector(`.${htmlEl.className.split(' ').join('.')}`) || htmlEl;
-          const computed = window.getComputedStyle(origEl);
-          
-          if (computed.backgroundColor && !computed.backgroundColor.includes("oklch")) {
-            htmlEl.style.backgroundColor = computed.backgroundColor;
-          }
-          if (computed.color && !computed.color.includes("oklch")) {
-            htmlEl.style.color = computed.color;
-          }
-          if (computed.borderColor && !computed.borderColor.includes("oklch")) {
-            htmlEl.style.borderColor = computed.borderColor;
-          }
-        }
-      });
-
-      // 5. Chạy html2canvas trên khối bản sao sạch màu oklch
-      const canvas = await html2canvas(clonedNode, {
-        scale: 3, // Giữ độ phân giải siêu nét x3
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: "#ffffff", // Luôn giữ nền trắng
-        logging: false
-      });
-
-      // 6. Giải phóng vùng nhớ dọn dẹp container ẩn
-      document.body.removeChild(hiddenContainer);
-
-      // 7. Tải ảnh PNG về máy
-      const pngUrl = canvas.toDataURL("image/png", 1.0);
-      const link = document.createElement("a");
-      link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
-      link.href = pngUrl;
-      link.click();
-
-    } catch (error) {
-      console.error("Lỗi tiến trình chụp ảnh:", error);
-      alert("Không thể dựng ảnh lúc này. Bạn hãy dùng tạm chức năng Xuất file PDF nhé!");
-    }
-  };
-
-  // 🖨️ HÀM XUẤT PDF CHUẨN HÓA - ẨN GIAO DIỆN THỪA, IN ĐẦY ĐỦ PHIẾU HỌC TẬP KHÍT KÍCH THƯỚC VÀ MÀU SẮC
-  const handlePrintPDF = () => {
-    const style = document.createElement("style");
-    style.innerHTML = `
-      @media print {
-        body { 
-          -webkit-print-color-adjust: exact !important; 
-          print-color-adjust: exact !important; 
-          background: white !important;
-        }
-        /* Ẩn thanh menu đầu trang, danh sách học sinh bên trái, footer và các nút tiện ích */
-        header, main > div:first-child, .grid-cols-4, footer, button {
-          display: none !important;
-        }
-        main {
-          display: block !important;
-          padding: 0 !important;
-          margin: 0 !important;
-        }
-        main > div:last-child {
-          border: none !important;
-          box-shadow: none !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          background: white !important;
-        }
-        /* Đưa phiếu học tập về lại tỉ lệ 100% nguyên bản, đầy đủ thông tin khi in */
-        main > div:last-child > div > div {
-          transform: none !important;
-          margin: 0 auto !important;
-          width: 510px !important;
-          height: auto !important;
+      // 2. Thu thập toàn bộ CSS Style thực tế của ứng dụng
+      let stylesHtml = "";
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          const rules = Array.from(sheet.cssRules || sheet.rules);
+          stylesHtml += rules.map(rule => rule.cssText).join("\n");
+        } catch (e) {
+          // Bỏ qua lỗi CORS stylesheet
         }
       }
-    `;
-    document.head.appendChild(style);
-    
-    window.print();
-    document.head.removeChild(style);
+
+      const htmlString = new XMLSerializer().serializeToString(clonedNode)
+        .replace(/&nbsp;/g, "&#160;");
+
+      const svgString = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+          <defs>
+            <style type="text/css">
+              ${stylesHtml}
+              .print-target { width: 500px !important; max-width: 500px !important; min-width: 500px !important; }
+            </style>
+          </defs>
+          <foreignObject width="100%" height="100%">
+            <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%;">
+              ${htmlString}
+            </div>
+          </foreignObject>
+        </svg>
+      `;
+
+      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+      const urlHelper = window.URL || (window as any).webkitURL;
+      const blobUrl = urlHelper.createObjectURL(svgBlob);
+
+      const img = new Image();
+      img.src = blobUrl;
+      
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = width * 3; // Nâng chất lượng x3 nét căng
+        canvas.height = height * 3;
+        
+        const context = canvas.getContext("2d");
+        if (context) {
+          context.scale(3, 3);
+          context.drawImage(img, 0, 0, width, height);
+          
+          const pngUrl = canvas.toDataURL("image/png", 1.0);
+          const link = document.createElement("a");
+          link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
+          link.href = pngUrl;
+          link.click();
+        }
+        urlHelper.revokeObjectURL(blobUrl);
+      };
+
+      img.onerror = (e) => {
+        console.error("Lỗi dựng ảnh SVG:", e);
+        alert("Trình duyệt đang bận xử lý, b bấm tải lại phát nữa nhen b!");
+      };
+
+    } catch (error) {
+      console.error("Lỗi xuất ảnh:", error);
+      alert("Lỗi tiến trình tải ảnh!");
+    }
   };
 
   const handleOpenZalo = () => {
@@ -278,7 +248,7 @@ export default function TeacherPage() {
       <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-sm">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          {/* Brand Logo & Name Area */}
+          {/* Brand Logo & Name Area - 03 Custom Logo Request Integrated */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <div className="relative group flex items-center justify-center p-1 bg-gradient-to-tr from-indigo-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-inner border border-slate-100 dark:border-slate-850">
               <img
@@ -301,7 +271,7 @@ export default function TeacherPage() {
             </div>
           </div>
 
-          {/* User Profile Info Control Area */}
+          {/* User Profile Info Control - 04 Clicking triggers Profile Modal directly */}
           <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
             
             {/* Theme toggle */}
@@ -344,6 +314,7 @@ export default function TeacherPage() {
                   navigate("/login");
                 } else {
                   setIsConfirmingLogout(true);
+                  // Auto reset after 3 seconds
                   setTimeout(() => {
                     setIsConfirmingLogout(false);
                   }, 3000);
@@ -367,9 +338,9 @@ export default function TeacherPage() {
       </header>
 
       {/* Main Workspace Frame */}
-      <main className="max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-startflex-1">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         
-        {/* Left Side: Student Class list and Attendance */}
+        {/* Left Side: Student Class list and Attendance (Grid length: 7 on desktop) */}
         <div className="lg:col-span-7 flex flex-col gap-4">
           <ClassManager
             students={teacherStudents}
@@ -394,13 +365,13 @@ export default function TeacherPage() {
           />
         </div>
 
-        {/* Right Side: Live preview */}
+        {/* Right Side: Live preview only, scaled to fit perfectly within its box container (Grid length: 5 on desktop) */}
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10">
           
           {selectedStudentId && localDraft ? (
             <div className="space-y-4">
               
-              {/* Header Title with Student Details */}
+              {/* Header Title with Student Details - Minimalist */}
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -413,7 +384,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Framed static-size scaled viewport */}
+              {/* Framed static-size scaled viewport with top alignment to fit perfectly without clipping */}
               <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-hidden h-[630px] w-full shadow-inner pt-3">
                 <div 
                   style={{
@@ -421,7 +392,7 @@ export default function TeacherPage() {
                     transformOrigin: 'top center',
                     width: '510px',
                     height: '880px',
-                    marginBottom: '-260px'
+                    marginBottom: '-260px' // Offset scale blank lines
                   }}
                   className="flex-shrink-0"
                 >
@@ -442,7 +413,7 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Quick Actions grid */}
+              {/* Quick Actions grid for rapid invoice transmission */}
               <div className="grid grid-cols-4 gap-2 pt-1">
                 
                 {/* Sửa nhận xét */}
@@ -470,7 +441,7 @@ export default function TeacherPage() {
                 {/* In / PDF */}
                 <button
                   type="button"
-                  onClick={handlePrintPDF}
+                  onClick={() => window.print()}
                   className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-all active:scale-95 cursor-pointer text-center group"
                   title="Dùng hộp thoại in hệ thống để Xuất file PDF cực nét"
                 >
@@ -496,11 +467,13 @@ export default function TeacherPage() {
             </div>
           ) : (
             
-            /* Empty State Placeholder */
+            /* High-fidelity Empty State Placeholder */
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
+              
               <div className="relative">
+                {/* Visual design with layered circles and icon */}
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
-                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
+                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100 dark:border-slate-800 shadow-md relative z-10">
                   <FileText className="w-10 h-10 text-indigo-500" />
                 </div>
               </div>
@@ -519,6 +492,7 @@ export default function TeacherPage() {
                   <MonitorPlay className="w-3.5 h-3.5" /> Workspace Ready
                 </div>
               </div>
+
             </div>
           )}
 
@@ -534,7 +508,7 @@ export default function TeacherPage() {
             </div>
             <div className="space-y-1">
               <h4 className="font-extrabold text-slate-950 dark:text-slate-100">Đang xuất hàng loạt...</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500 font-semibold">
+              <p className="text-xs text-slate-400 dark:text-slate-500 font-medium font-semibold">
                 Quá trình đóng gói toàn bộ phiếu học sinh vào file ZIP đang được xử lý. Vui lòng không đóng cửa sổ này.
               </p>
             </div>
@@ -607,7 +581,7 @@ export default function TeacherPage() {
       />
 
       {/* Humble aesthetic footer */}
-      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      <footer className="py-6 border-t border-slate-100 dark:border-slate-900/60 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
           <span className="opacity-50">•</span>

@@ -26,7 +26,7 @@ import html2canvas from "html2canvas";
 
 interface Props {
   students: Student[];
-  onAddNewStudent: (defaultClass?: string) => void;
+  onAddNewStudent: () => void;
   onEditStudent: (id: string) => void;
   onEditDraft: (id: string) => void;
   selectedStudentId?: string;
@@ -71,14 +71,14 @@ const StudentRow = React.memo(
         onClick={() => onSelect(student.id)}
       >
         {/* Name Column - Đã dọn sạch tag lớp và nút Zalo dư thừa */}
-        <div className="flex-[2] min-w-[200px] pr-2">
+        <div className="flex-1 min-w-0 pr-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm md:text-base block truncate">
             {student.name || "Chưa nhập tên"}
           </span>
         </div>
 
         {/* Attendance (Compact) */}
-        <div className="flex-[1] min-w-[100px] shrink-0 flex flex-col justify-center items-center">
+        <div className="w-[60px] sm:w-[75px] md:w-[85px] lg:w-[95px] shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -106,7 +106,7 @@ const StudentRow = React.memo(
         </div>
          
         {/* Homework (Compact) */}
-        <div className="flex-[1.2] min-w-[120px] shrink-0 flex flex-col justify-center items-center">
+        <div className="w-[65px] sm:w-[85px] md:w-[100px] lg:w-[110px] shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -114,7 +114,7 @@ const StudentRow = React.memo(
               onCycleHomework(student);
             }}
             className={cn(
-              "w-full max-w-[110px] h-7 sm:h-8 px-1 md:px-2 rounded-[8px] sm:rounded-[10px] text-[8px] sm:text-[10px] md:text-[11px] font-extrabold tracking-tight md:tracking-wider transition-all border cursor-pointer active:scale-95 shadow-sm md:shadow-none flex items-center justify-center text-center leading-tight whitespace-nowrap shrink-0",
+              "w-full h-7 sm:h-8 px-1 md:px-2 rounded-[8px] sm:rounded-[10px] text-[8px] sm:text-[10px] md:text-[11px] font-extrabold tracking-tight md:tracking-wider transition-all border cursor-pointer active:scale-95 shadow-sm md:shadow-none flex items-center justify-center text-center leading-tight whitespace-nowrap shrink-0",
               !record || record.homework === "none"
                 ? "bg-white md:bg-slate-100 border-slate-200 text-slate-400 md:text-slate-500 dark:bg-slate-800 dark:border-slate-700 md:hover:bg-slate-200"
                 : record.homework === "done"
@@ -146,14 +146,14 @@ const StudentRow = React.memo(
         </div>
 
         {/* Session count */}
-        <div className="flex-[1] min-w-[80px] shrink-0 flex items-center justify-center">
+        <div className="w-[45px] sm:w-[55px] md:w-[60px] lg:w-[70px] shrink-0 flex items-center justify-center">
           <span className="font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-sm md:text-base text-center">
             {presentDays}
           </span>
         </div>
 
         {/* Actions Column - Đã đập bỏ menu 3 chấm, đưa toàn bộ tính năng dàn hàng ngang trực diện bên ngoài bảng */}
-        <div className="flex-[2.5] min-w-[250px] shrink-0 flex items-center justify-end gap-1.5">
+        <div className="w-[180px] sm:w-[220px] md:w-[240px] lg:w-[260px] shrink-0 flex items-center justify-end gap-1">
           <button
             type="button"
             onClick={(e) => {
@@ -267,15 +267,6 @@ export function ClassManager({
   }, [students]);
 
   const [selectedClass, setSelectedClass] = useState<string>("");
-
-  React.useEffect(() => {
-    if (selectedStudentId) {
-      const activeStudent = students.find((s) => s.id === selectedStudentId);
-      if (activeStudent && activeStudent.className) {
-        setSelectedClass(activeStudent.className);
-      }
-    }
-  }, [selectedStudentId, students]);
 
   const filteredStudents = useMemo(() => {
     return students
@@ -618,7 +609,7 @@ export function ClassManager({
           </div>
         </div>
         <button
-          onClick={() => onAddNewStudent(selectedClass || undefined)}
+          onClick={onAddNewStudent}
           className="bg-indigo-600 hover:bg-indigo-500 w-full sm:w-auto text-white font-medium px-4 py-2.5 rounded-lg text-sm transition-colors flex items-center justify-center gap-2 mt-2 sm:mt-0 ring-1 ring-indigo-500/20 shadow-sm shrink-0"
         >
           <Plus className="w-4 h-4" /> Thêm HS
@@ -654,14 +645,14 @@ export function ClassManager({
 
       {/* List Table - Thiết lập responsive cuộn ngang bao rộng rãi */}
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-x-auto custom-scrollbar">
-        <div className="min-w-[850px] flex flex-col">
+        <div className="min-w-[700px] flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-2 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in">
-            <div className="flex-[2] min-w-[200px]">Học sinh</div>
-            <div className="flex-[1] min-w-[100px] text-center">Điểm danh</div>
-            <div className="flex-[1.2] min-w-[120px] text-center">BTVN</div>
-            <div className="flex-[1] min-w-[80px] text-center">Số buổi</div>
-            <div className="flex-[2.5] min-w-[250px] text-right">Thao tác</div>
+          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-2 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl">
+            <div className="flex-1 min-w-0">Học sinh</div>
+            <div className="w-[60px] sm:w-[75px] md:w-[85px] lg:w-[95px] shrink-0 text-center">Điểm danh</div>
+            <div className="w-[65px] sm:w-[85px] md:w-[100px] lg:w-[110px] shrink-0 text-center">BTVN</div>
+            <div className="w-[45px] sm:w-[55px] md:w-[60px] lg:w-[70px] shrink-0 text-center">Số buổi</div>
+            <div className="w-[180px] sm:w-[220px] md:w-[240px] lg:w-[260px] shrink-0 text-right">Thao tác</div>
           </div>
 
           {/* Table Body */}

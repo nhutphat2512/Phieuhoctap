@@ -3,14 +3,8 @@ import { useStore, Student } from '../store';
 import { X, Check } from 'lucide-react';
 
 export function StudentModal({ isOpen, onClose, studentId, defaultClassName, forceTeacherId, onSaved }: { isOpen: boolean; onClose: () => void; studentId?: string; defaultClassName?: string; forceTeacherId?: string; onSaved?: (id: string) => void }) {
-  const { students, addStudent, updateStudent, users } = useStore();
+  const { students, addStudent, updateStudent } = useStore();
   
-  const teachers = React.useMemo(() => {
-    return (users || []).filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com');
-  }, [users]);
-
-  const [selectedTeacherId, setSelectedTeacherId] = useState('');
-
   const existingClasses = React.useMemo(() => {
     if (!students) return [];
     const classes = new Set<string>();
@@ -31,57 +25,46 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
   const [pricePerSession, setPricePerSession] = useState(100000);
   const [packageTotal, setPackageTotal] = useState(10);
   const [packageRemaining, setPackageRemaining] = useState(10);
-  const [hasInitialized, setHasInitialized] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) {
-      setHasInitialized(false);
-      return;
-    }
-
-    if (isOpen && !hasInitialized) {
-      if (studentId) {
-        const s = students.find(s => s.id === studentId);
-        if (s) {
-          setName(s.name);
-          setPhone(s.phone || '');
-          setClassName(s.className);
-          setPaymentMethod(s.paymentMethod);
-          setSelectedTeacherId(s.teacherId || '');
-          if (s.paymentMethod === 'monthly') {
-             setPricePerSession(s.pricePerSession);
-          } else {
-             setPackageTotal(s.packageTotalSessions || 10);
-             setPackageRemaining(s.packageRemainingSessions || 10);
-          }
+    if (isOpen && studentId) {
+      const s = students.find(s => s.id === studentId);
+      if (s) {
+        setName(s.name);
+        setPhone(s.phone || '');
+        setClassName(s.className);
+        setPaymentMethod(s.paymentMethod);
+        if (s.paymentMethod === 'monthly') {
+           setPricePerSession(s.pricePerSession);
+        } else {
+           setPackageTotal(s.packageTotalSessions || 10);
+           setPackageRemaining(s.packageRemainingSessions || 10);
+        }
+      }
+    } else if (isOpen && !studentId) {
+      const initialClass = defaultClassName || (existingClasses.length > 0 ? existingClasses[existingClasses.length - 1] : '');
+      setName('');
+      setPhone('');
+      setClassName(initialClass);
+      
+      const peer = students?.find(s => s.className === initialClass && s.teacherId === forceTeacherId);
+      if (peer) {
+        setPaymentMethod(peer.paymentMethod);
+        if (peer.paymentMethod === 'monthly') {
+          setPricePerSession(peer.pricePerSession);
+          setPackageTotal(10);
+        } else {
+          setPackageTotal(peer.packageTotalSessions || 10);
+          setPricePerSession(100000);
         }
       } else {
-        const initialClass = defaultClassName || (existingClasses.length > 0 ? existingClasses[existingClasses.length - 1] : '');
-        setName('');
-        setPhone('');
-        setClassName(initialClass);
-        setSelectedTeacherId(forceTeacherId || (teachers.length > 0 ? teachers[0].id : ''));
-        
-        const peer = students?.find(s => s.className === initialClass && (!forceTeacherId || s.teacherId === forceTeacherId));
-        if (peer) {
-          setPaymentMethod(peer.paymentMethod);
-          if (peer.paymentMethod === 'monthly') {
-            setPricePerSession(peer.pricePerSession);
-            setPackageTotal(10);
-          } else {
-            setPackageTotal(peer.packageTotalSessions || 10);
-            setPricePerSession(100000);
-          }
-        } else {
-          setPaymentMethod('monthly');
-          setPricePerSession(100000);
-          setPackageTotal(10);
-        }
-        setPackageRemaining(10);
+        setPaymentMethod('monthly');
+        setPricePerSession(100000);
+        setPackageTotal(10);
       }
-      setHasInitialized(true);
+      setPackageRemaining(10);
     }
-  }, [isOpen, studentId, hasInitialized, defaultClassName, existingClasses, forceTeacherId, students, teachers]);
+  }, [isOpen, studentId]);
 
   if (!isOpen) return null;
 
@@ -101,14 +84,13 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
           pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
           packageTotalSessions: paymentMethod === 'package' ? packageTotal : undefined,
           packageRemainingSessions: paymentMethod === 'package' ? packageRemaining : undefined,
-          teacherId: forceTeacherId || selectedTeacherId || undefined,
         });
       }
       if (onSaved) onSaved(studentId);
     } else {
       const newStudent: Student = {
         id: Math.random().toString(36).substring(2, 9),
-        teacherId: forceTeacherId || selectedTeacherId || undefined,
+        teacherId: forceTeacherId,
         name,
         phone,
         className: className || 'Lớp chưa đặt tên',
@@ -126,7 +108,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
 
   const handleClassNameChange = (newClassName: string) => {
     setClassName(newClassName);
-    const peer = students?.find(s => s.className === newClassName && (!forceTeacherId || s.teacherId === forceTeacherId));
+    const peer = students?.find(s => s.className === newClassName && s.teacherId === forceTeacherId);
     if (peer) {
       setPaymentMethod(peer.paymentMethod);
       if (peer.paymentMethod === 'monthly') {
@@ -148,22 +130,6 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {!forceTeacherId && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Giáo viên phụ trách</label>
-              <select
-                value={selectedTeacherId}
-                onChange={(e) => setSelectedTeacherId(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 shadow-sm cursor-pointer"
-                required
-              >
-                <option value="" disabled>-- Chọn Giáo Viên --</option>
-                {teachers.map(t => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Tên Học Sinh</label>
             <input
