@@ -140,6 +140,56 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
+  // 🎨 HÀM KHỬ MÀU OKLCH/LAB/COLOR(...) -> RGB ĐỂ HTML2CANVAS KHÔNG CRASH
+  // html2canvas chưa hỗ trợ parse các hàm màu CSS hiện đại (oklch, lab, color-mix...).
+  // Ta dùng getComputedStyle (trình duyệt tự resolve về rgb/rgba) rồi ép inline style
+  // lên TỪNG phần tử trong cây clone, vì html2canvas đọc inline style trước tiên.
+  const COLOR_PROPS = [
+    "color",
+    "backgroundColor",
+    "borderColor",
+    "borderTopColor",
+    "borderRightColor",
+    "borderBottomColor",
+    "borderLeftColor",
+    "outlineColor",
+    "textDecorationColor",
+    "fill",
+    "stroke",
+    "boxShadow",
+    "background"
+  ] as const;
+
+  const sanitizeColors = (originalEl: Element, clonedEl: Element) => {
+    const computed = window.getComputedStyle(originalEl as Element);
+    const htmlClonedEl = clonedEl as HTMLElement;
+
+    COLOR_PROPS.forEach((prop) => {
+      try {
+        const value = computed.getPropertyValue(
+          prop.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())
+        );
+        if (value && value.includes("oklch")) {
+          // Nếu computed style vẫn còn oklch (trường hợp hiếm), fallback an toàn
+          (htmlClonedEl.style as any)[prop] = prop === "color" ? "rgb(0,0,0)" : "transparent";
+        } else if (value) {
+          (htmlClonedEl.style as any)[prop] = value;
+        }
+      } catch {
+        // ignore unsupported props
+      }
+    });
+
+    // Đệ quy cho toàn bộ con
+    const originalChildren = originalEl.children;
+    const clonedChildren = clonedEl.children;
+    for (let i = 0; i < originalChildren.length; i++) {
+      if (clonedChildren[i]) {
+        sanitizeColors(originalChildren[i], clonedChildren[i]);
+      }
+    }
+  };
+
   // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN CHUẨN XÁC CAO
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
     const hiddenContainer = document.createElement("div");
@@ -156,6 +206,9 @@ export default function TeacherPage() {
     clonedNode.style.width = "510px";
     clonedNode.style.display = "block";
     hiddenContainer.appendChild(clonedNode);
+
+    // ⚠️ Khử toàn bộ màu oklch/lab/color(...) -> rgb trước khi render canvas
+    sanitizeColors(targetElement, clonedNode);
 
     const canvas = await html2canvas(clonedNode, {
       scale: 3, // Giữ độ phân giải siêu nét x3
