@@ -71,9 +71,10 @@ export default function CertificatePreview({
             <h1 className="text-2xl font-black text-[#1e293b] tracking-wider uppercase font-serif">
               Phiếu Học Tập
             </h1>
-            <div className="mt-1.5 flex flex-row items-center justify-center gap-1.5 bg-[#ebf0f5] text-[#1e293b] px-3 py-1 rounded-full border border-[#f59e0b]/30 shadow-xs">
+            {/* 🌟 ĐÃ FIX: Viên thuốc Tháng/Năm bù trừ cao độ trục dọc pt-1 pb-1.5 chống tụt chữ */}
+            <div className="mt-1.5 inline-flex flex-row items-center justify-center gap-1.5 bg-[#ebf0f5] text-[#1e293b] px-3 pt-1 pb-1.5 rounded-full border border-[#f59e0b]/30 shadow-xs leading-normal">
               <Calendar className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />
-              <span className="text-[10px] font-black uppercase font-mono">Tháng {draft.month} / {draft.year}</span>
+              <div className="text-[10px] font-black uppercase tracking-wider font-mono">Tháng {draft.month} / {draft.year}</div>
             </div>
           </div>
  
@@ -86,9 +87,10 @@ export default function CertificatePreview({
               </div>
               <p className="text-base font-black text-[#1e293b]">{draft.studentName}</p>
               <div className="flex items-center gap-1">
-                <span className="text-[11px] font-bold text-[#475569] bg-[#e2e8f0]/60 px-2 py-0.5 rounded">
+                {/* 🌟 ĐÃ FIX: Hộp tag Lớp đổi thành khối block pt-1 pb-1.5 chống tràn viền dưới */}
+                <div className="text-[11px] font-bold text-[#475569] bg-[#e2e8f0]/60 px-2 pt-1 pb-1.5 rounded inline-block leading-normal">
                   Lớp: {className || draft.className}
-                </span>
+                </div>
               </div>
             </div>
  
@@ -98,8 +100,8 @@ export default function CertificatePreview({
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Giáo viên phụ trách</span>
               </div>
               <p className="text-base font-black text-[#1e293b]">{teacherName}</p>
-              {/* 🌟 ĐÃ FIX: Chuyển block tự do chống méo khung chữ */}
-              <div className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 py-0.5 rounded border border-[#a7f3d0]/30 text-center inline-block">
+              {/* 🌟 ĐÃ FIX: Tag Đồng bộ hệ thống nới rộng không gian pt-1 pb-1.5 cân bằng chữ tuyệt đối */}
+              <div className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 pt-1 pb-1.5 rounded border border-[#a7f3d0]/30 text-center inline-block leading-normal">
                 Đã đồng bộ hệ thống
               </div>
             </div>
@@ -268,7 +270,6 @@ export default function CertificatePreview({
                   </div>
                 )}
  
-                {/* 🌟 ĐÃ FIX TRIỆT ĐỂ LỖI ĐÈ CHỮ: Bứng sạch truncate, ép cứng block line kèm space-y-1 */}
                 <div className="text-[10px] font-bold text-[#243242] flex-1 min-w-0 flex flex-col justify-start space-y-1">
                   {teacherBank.bankId ? (
                     <div className="w-full block">
