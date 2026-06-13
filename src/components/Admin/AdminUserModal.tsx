@@ -2,13 +2,24 @@ import React, { useState, useEffect } from 'react';
 import { useStore, User } from '../../store';
 import { X, Check } from 'lucide-react';
 
+// 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Chuyển mật khẩu thô thành chuỗi băm không thể đảo ngược
+const hashPassword = async (password: string): Promise<string> => {
+  if (!password) return '';
+  const msgBuffer = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+};
+
 export function AdminUserModal({ isOpen, onClose, userId }: { isOpen: boolean; onClose: () => void; userId?: string }) {
-  // 🚀 CẬP NHẬT: Lôi hàm updateUser xịn và currentUser ra để làm tường lửa bảo mật
   const { users, addUser, updateUser, currentUser } = useStore(); 
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'teacher' | 'admin'>('teacher');
+  
+  // State ngầm để theo dõi xem Admin có thực sự gõ đổi mật khẩu mới hay không
+  const [originalPasswordHash, setOriginalPasswordHash] = useState('');
 
   useEffect(() => {
     if (isOpen && userId) {
@@ -17,19 +28,22 @@ export function AdminUserModal({ isOpen, onClose, userId }: { isOpen: boolean; o
         setName(u.name);
         setUsername(u.username);
         setPassword(u.password || '');
+        setOriginalPasswordHash(u.password || ''); // Ghi nhớ chuỗi băm cũ
         setRole(u.role);
       }
     } else if (isOpen && !userId) {
       setName('');
       setUsername('');
       setPassword('');
+      setOriginalPasswordHash('');
       setRole('teacher');
     }
   }, [isOpen, userId, users]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // 🚀 CẬP NHẬT: Chuyển sang hàm async để đợi tiến trình băm mật khẩu bảo mật
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     // 🛡️ TƯỜNG LỬA CHẶN BOT SPAM: Chỉ đích danh Admin tối cao mới được phép bấm nút Tạo/Sửa tài khoản
@@ -41,24 +55,35 @@ export function AdminUserModal({ isOpen, onClose, userId }: { isOpen: boolean; o
 
     if (!name.trim() || !username.trim() || !password.trim()) return;
 
+    // Xử lý logic băm bảo mật trước khi lưu dữ liệu
+    let securePassword = password;
+    
     if (userId) {
+      // Nếu ở chế độ SỬA: Chỉ băm nếu Admin thực sự gõ mật khẩu mới khác hoàn toàn với chuỗi hash cũ
+      if (password !== originalPasswordHash) {
+        securePassword = await hashPassword(password);
+      }
+      
       const existing = users.find(st => st.id === userId);
       if (existing) {
-         // 🚀 NÂNG CẤP: Dùng hàm updateUser chính chủ đã fix đồng bộ đám mây, không xài hack xóa-tạo-lại nữa
-         updateUser({
-           ...existing,
-           name,
-           username,
-           password,
-           role // Giá trị này sẽ được khóa cứng ở giao diện select phía dưới
-         });
+        // 🚀 NÂNG CẤP: Đẩy thông tin lên đồng bộ với mật khẩu đã mã hóa an toàn
+        updateUser({
+          ...existing,
+          name,
+          username,
+          password: securePassword,
+          role
+        });
       }
     } else {
+      // Nếu ở chế độ TẠO MỚI: Băm nát mật khẩu thô ngay lập tức trước khi đổ vào Database
+      const securePasswordHash = await hashPassword(password);
+      
       const newUser: User = {
         id: Math.random().toString(36).substring(2, 9),
         name,
         username,
-        password,
+        password: securePasswordHash,
         role
       };
       addUser(newUser);
@@ -121,7 +146,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: { isOpen: boolean; o
              <select
                  value={role}
                  onChange={(e) => setRole(e.target.value as any)}
-                 disabled={!!userId} // 🚀 FIX BẢO MẬT: Khóa cứng ô chọn này khi ở chế độ CHỈNH SỬA, mờ đi và cấm click đổi bậy bạ
+                 disabled={!!userId} 
                  className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-teal-400 focus:bg-white transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
              >
                 <option value="teacher">Giáo viên</option>
