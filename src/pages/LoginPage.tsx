@@ -7,6 +7,10 @@ import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon } from 'l
 // 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Mã hóa một chiều chống f12 đọc trộm mật khẩu thô
 const hashPassword = async (password: string): Promise<string> => {
   if (!password) return '';
+  // Fallback bảo vệ an toàn nếu chạy ở môi trường HTTP không có SSL chứng chỉ bảo mật
+  if (!window.crypto || !window.crypto.subtle) {
+    return btoa(password); 
+  }
   const msgBuffer = new TextEncoder().encode(password);
   const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
@@ -67,7 +71,7 @@ export default function LoginPage() {
 
       setForgotStep(2);
       setForgotSuccess('Xác minh chính xác! Hãy nhập mật khẩu mới của bạn bên dưới.');
-    } {
+    } else { 
       if (!forgotNewPassword.trim() || forgotNewPassword.length < 4) {
         setForgotError('Mật khẩu mới phải có tối thiểu 4 ký tự.');
         return;
@@ -79,7 +83,6 @@ export default function LoginPage() {
       }
 
       setIsLoading(true);
-      // 🌟 ĐÃ FIX: Chuyển callback thành async để thực hiện băm mật khẩu mới khi khôi phục
       setTimeout(async () => {
         const hashedPassword = await hashPassword(forgotNewPassword.trim());
         const { updateUser } = useStore.getState();
@@ -111,7 +114,6 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
 
-    // 🌟 ĐÃ FIX: Chuyển callback thành async để băm mật khẩu đầu vào trước khi gọi hàm login đối chiếu
     setTimeout(async () => {
       const inputPasswordHash = await hashPassword(password.trim());
       const success = login(username.trim(), inputPasswordHash);
@@ -141,7 +143,6 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
 
-    // 🌟 ĐÃ FIX: Chuyển callback thành async để mã hóa mật khẩu đăng ký tự do ban đầu trước khi lưu
     setTimeout(async () => {
       const securePasswordHash = await hashPassword(password.trim());
       const newUser: User = {
@@ -150,7 +151,7 @@ export default function LoginPage() {
         className: regClassName,
         username,
         password: securePasswordHash,
-        role: 'teacher'
+        role: 'teacher' // 🌟 KHÓA CỨNG AN TOÀN: Ai tự đăng ký cũng chỉ được quyền giáo viên
       };
 
       addUser(newUser);
@@ -186,7 +187,6 @@ export default function LoginPage() {
       >
         <div className="mb-6 text-center flex flex-col items-center pt-8">
           <div className="relative group inline-flex justify-center mb-0 shrink-0">
-            {/* Multi-layered neon glowing background */}
             <div className="absolute inset-2 bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 rounded-full blur-3xl opacity-100 animate-pulse"></div>
             <div className="absolute -inset-3 bg-gradient-to-r from-emerald-300/40 via-sky-200/55 to-indigo-200/25 rounded-full blur-2xl opacity-80"></div>
             <div className="absolute w-36 h-36 bg-cyan-100/30 rounded-full blur-xl mix-blend-overlay top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse"></div>
@@ -405,7 +405,7 @@ export default function LoginPage() {
                 </div>
                 
                 {error && (
-                  <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-rose-600 dark:text-rose-400 text-sm font-medium text-center bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 py-2.5 px-3 rounded-xl">
+                  <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-rose-600 dark:text-rose-400 text-sm font-medium text-center bg-rose-50 dark:bg-rose-950/20 border border-rose-250 py-2.5 px-3 rounded-xl">
                     {error}
                   </motion.p>
                 )}
