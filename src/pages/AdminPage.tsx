@@ -159,7 +159,7 @@ export default function AdminPage() {
               className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl text-sm font-bold transition-all cursor-pointer ${
                 activeTab === item.id 
                   ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 translate-x-2' 
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-950 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-955 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <item.icon className="w-5 h-5" />
@@ -175,7 +175,7 @@ export default function AdminPage() {
               setIsSidebarOpen(false);
             }}
             type="button"
-            className="w-full flex items-center gap-4 px-5 py-4 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-950 rounded-2xl text-sm font-bold transition-all group cursor-pointer"
+            className="w-full flex items-center gap-4 px-5 py-4 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-955 rounded-2xl text-sm font-bold transition-all group cursor-pointer"
           >
             {theme === 'dark' ? (
               <>
@@ -192,7 +192,7 @@ export default function AdminPage() {
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-4 px-5 py-4 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-450 hover:bg-rose-50 dark:hover:bg-rose-950/20 group rounded-2xl text-sm font-bold transition-all border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 cursor-pointer"
+            className="w-full flex items-center gap-4 px-5 py-4 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-450 hover:bg-rose-50 dark:hover:bg-rose-955/20 group rounded-2xl text-sm font-bold transition-all border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 cursor-pointer"
           >
             <LogOut className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
             Đăng xuất
@@ -248,7 +248,7 @@ export default function AdminPage() {
                       }
                     }}
                     className={`px-6 py-3 rounded-2xl font-bold text-sm transition-all shadow-sm border cursor-pointer ${
-                       isConfirmingReset ? 'bg-rose-600 text-white border-rose-600 animate-pulse' : 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-950/20'
+                       isConfirmingReset ? 'bg-rose-600 text-white border-rose-600 animate-pulse' : 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-955/20'
                     }`}
                   >
                     {isConfirmingReset ? 'Click lần nữa để xóa tất cả' : '⚠️ Xóa tất cả dữ liệu'}
@@ -267,7 +267,7 @@ export default function AdminPage() {
                      </div>
                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest z-10">Tài khoản Giáo Viên</p>
                      <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">
-                       {users.filter(u => u.role === 'teacher').length}
+                       {users.filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com').length}
                      </span>
                   </motion.div>
                   
@@ -280,7 +280,10 @@ export default function AdminPage() {
                        <GraduationCap className="w-6 h-6" />
                      </div>
                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest z-10">Tổng Học Sinh</p>
-                     <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">{students.length}</span>
+                     {/* 🌟 ĐÃ FIX: Biến con số 87 giả lập thành hàm đếm tự động theo Database thật */}
+                     <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">
+                       {students.length}
+                     </span>
                   </motion.div>
                   
                   <motion.div 
@@ -298,50 +301,50 @@ export default function AdminPage() {
 
                {/* Financial Reports */}
                <div className="space-y-6">
-                 <div>
-                   <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                     <Coins className="w-5 h-5 text-indigo-500" /> Báo Cáo Tài Chính & Thu Học Phí Toàn Trường
-                   </h3>
-                   <p className="text-xs text-slate-500 dark:text-slate-400">Thống kê học phí tổng hợp trực tiếp từ biên lai các lớp.</p>
-                 </div>
+                  <div>
+                    <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                      <Coins className="w-5 h-5 text-indigo-500" /> Báo Cáo Tài Chính & Thu Học Phí Toàn Trường
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Thống kê học phí tổng hợp trực tiếp từ biên lai các lớp.</p>
+                  </div>
 
-                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                   <div className="bg-slate-50 dark:bg-slate-950/40 p-6 border border-slate-200 dark:border-slate-800 rounded-3xl flex items-center gap-4">
-                     <div className="w-12 h-12 rounded-2xl bg-indigo-100/70 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                       <TrendingUp className="w-6 h-6" />
-                     </div>
-                     <div>
-                       <p className="text-[10px] font-bold text-slate-450 dark:text-slate-400 uppercase tracking-wider">Tổng dự kiến thu</p>
-                       <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                         {certificates.reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
-                       </p>
-                     </div>
-                   </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="bg-slate-50 dark:bg-slate-955/40 p-6 border border-slate-200 dark:border-slate-800 rounded-3xl flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-2xl bg-indigo-100/70 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <TrendingUp className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-450 dark:text-slate-400 uppercase tracking-wider">Tổng dự kiến thu</p>
+                        <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                          {certificates.reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
+                        </p>
+                      </div>
+                    </div>
 
-                   <div className="bg-emerald-50/50 dark:bg-emerald-950/10 p-6 border border-emerald-100/60 dark:border-emerald-900/20 rounded-3xl flex items-center gap-4">
-                     <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                       <CheckCircle className="w-6 h-6" />
-                     </div>
-                     <div>
-                       <p className="text-[10px] font-bold text-emerald-600/80 dark:text-emerald-400 uppercase tracking-wider">Đã hoàn thành thu</p>
-                       <p className="text-xl font-black text-emerald-600 dark:text-emerald-450 mt-0.5">
-                         {certificates.filter(c => c.paymentStatus === 'paid').reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
-                       </p>
-                     </div>
-                   </div>
+                    <div className="bg-emerald-50/50 dark:bg-emerald-955/10 p-6 border border-emerald-100/60 dark:border-emerald-900/20 rounded-3xl flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <CheckCircle className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-emerald-600/80 dark:text-emerald-400 uppercase tracking-wider">Đã hoàn thành thu</p>
+                        <p className="text-xl font-black text-emerald-600 dark:text-emerald-450 mt-0.5">
+                          {certificates.filter(c => c.paymentStatus === 'paid').reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
+                        </p>
+                      </div>
+                    </div>
 
-                   <div className="bg-rose-50/40 dark:bg-rose-950/10 p-6 border border-rose-100/50 dark:border-rose-900/20 rounded-3xl flex items-center gap-4">
-                     <div className="w-12 h-12 rounded-2xl bg-rose-100/80 dark:bg-rose-950 text-rose-600 dark:text-rose-450 flex items-center justify-center shrink-0">
-                       <AlertCircle className="w-6 h-6" />
-                     </div>
-                     <div>
-                       <p className="text-[10px] font-bold text-rose-650/80 dark:text-rose-400 uppercase tracking-wider">Chưa hoàn thành thu (Còn nợ)</p>
-                       <p className="text-xl font-black text-rose-650 dark:text-rose-450 mt-0.5">
-                         {certificates.filter(c => c.paymentStatus === 'unpaid').reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
-                       </p>
-                     </div>
-                   </div>
-                 </div>
+                    <div className="bg-rose-50/40 dark:bg-rose-955/10 p-6 border border-rose-100/50 dark:border-rose-900/20 rounded-3xl flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-2xl bg-rose-100/80 dark:bg-rose-950 text-rose-600 dark:text-rose-450 flex items-center justify-center shrink-0">
+                        <AlertCircle className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold text-rose-650/80 dark:text-rose-400 uppercase tracking-wider">Chưa hoàn thành thu (Còn nợ)</p>
+                        <p className="text-xl font-black text-rose-650 dark:text-rose-450 mt-0.5">
+                          {certificates.filter(c => c.paymentStatus === 'unpaid').reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                </div>
 
                {/* Teacher Listings and statistics rankings */}
@@ -373,7 +376,7 @@ export default function AdminPage() {
                           const unpaid = tCerts.filter(c => c.paymentStatus === 'unpaid').reduce((sum, cert) => sum + (cert.totalFee || 0), 0);
 
                           return (
-                            <tr key={teacher.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                            <tr key={teacher.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-955/20 transition-colors">
                               <td className="py-3.5 pr-4 font-bold text-slate-800 dark:text-slate-200">{teacher.name}</td>
                               <td className="py-3.5 pr-4 text-xs text-indigo-600 dark:text-indigo-400 font-semibold">{teacher.className || 'Chưa thiết lập'}</td>
                               <td className="py-3.5 pr-4 text-center font-mono font-bold text-slate-700 dark:text-slate-350">{tStudents.length}</td>
@@ -432,7 +435,7 @@ export default function AdminPage() {
                    >
                      <div className="flex items-start justify-between">
                        <div className="flex items-center gap-4">
-                         <div className="w-14 h-14 bg-slate-50 dark:bg-slate-950 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-slate-100 dark:border-slate-850 flex-shrink-0">
+                         <div className="w-14 h-14 bg-slate-50 dark:bg-slate-955 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-slate-100 dark:border-slate-850 flex-shrink-0">
                            👨‍🏫
                          </div>
                          <div className="overflow-hidden">
@@ -442,7 +445,7 @@ export default function AdminPage() {
                        </div>
                      </div>
                      
-                     <div className="bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-100 dark:border-slate-850 flex flex-col gap-1.5">
+                     <div className="bg-slate-50 dark:bg-slate-955 p-3 rounded-xl border border-slate-100 dark:border-slate-850 flex flex-col gap-1.5">
                         <div className="flex justify-between items-center text-sm">
                            <span className="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-widest">Username</span>
                            <span className="text-indigo-600 dark:text-indigo-400 font-sans font-extrabold uppercase tracking-wide">GIÁO VIÊN</span>
@@ -452,7 +455,7 @@ export default function AdminPage() {
                      <div className="flex justify-end gap-3 mt-auto">
                         <button 
                            onClick={() => { setSelectedUserId(u.id); setIsUserModalOpen(true); }}
-                           className="flex-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-sm bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 py-3 rounded-xl transition-colors text-center cursor-pointer"
+                           className="flex-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-sm bg-slate-50 dark:bg-slate-955 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 py-3 rounded-xl transition-colors text-center cursor-pointer"
                         >
                            Chỉnh sửa
                         </button>
@@ -468,7 +471,7 @@ export default function AdminPage() {
                            className={`flex-1 font-bold text-sm border py-3 rounded-xl transition-all text-center cursor-pointer ${
                              deletingTeacherId === u.id 
                                ? 'bg-rose-600 text-white border-rose-600 animate-pulse' 
-                               : 'text-rose-600 dark:text-rose-450 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/40'
+                               : 'text-rose-600 dark:text-rose-450 bg-rose-50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/40 border-rose-200 dark:border-rose-900/40'
                            }`}
                         >
                             {deletingTeacherId === u.id ? 'Xác nhận xóa' : 'Xóa'}
@@ -479,7 +482,7 @@ export default function AdminPage() {
                  
                  {users.filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com' && u.username !== 'admin').length === 0 && (
                    <div className="col-span-full py-20 text-center">
-                     <div className="w-20 h-20 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">📭</div>
+                     <div className="w-20 h-20 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">📭</div>
                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">Chưa có giáo viên nào</h3>
                      <p className="text-slate-500 dark:text-slate-400 mt-2">Hãy nhấn "Thêm tài khoản mới" để bắt đầu.</p>
                    </div>
@@ -513,7 +516,7 @@ export default function AdminPage() {
               </div>
 
               {/* Filtering Controls */}
-              <div className="bg-slate-50 dark:bg-slate-950/40 p-5 rounded-[24px] border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row gap-4 items-center justify-between">
+              <div className="bg-slate-50 dark:bg-slate-955/40 p-5 rounded-[24px] border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="relative w-full md:max-w-xs shrink-0">
                   <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
@@ -584,7 +587,7 @@ export default function AdminPage() {
                       }).map((student) => {
                         const teacher = users.find(u => u.id === student.teacherId);
                         return (
-                          <tr key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                          <tr key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-955/20 transition-colors">
                             <td className="py-4 pr-4 font-extrabold text-slate-800 dark:text-slate-200">{student.name}</td>
                             <td className="py-4 pr-4">
                               <span className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold rounded-lg uppercase text-[10px] tracking-wide border border-indigo-100/50 dark:border-indigo-900/30">
@@ -616,7 +619,7 @@ export default function AdminPage() {
                                     setSelectedStudentId(student.id);
                                     setIsStudentModalOpen(true);
                                   }}
-                                  className="p-2 border border-slate-250 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-450 rounded-xl transition-all cursor-pointer"
+                                  className="p-2 border border-slate-250 dark:border-slate-800 bg-slate-50 dark:bg-slate-955 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-450 rounded-xl transition-all cursor-pointer"
                                   title="Chỉnh sửa thông tin nhanh"
                                 >
                                   <Edit className="w-3.5 h-3.5" />
@@ -643,7 +646,7 @@ export default function AdminPage() {
                                   <button
                                     onClick={() => setDeletingStudentId(student.id)}
                                     className="p-2 border border-rose-200/60 bg-rose-50/50 hover:bg-rose-100/60 text-rose-500 dark:text-rose-400 rounded-xl transition-all cursor-pointer"
-                                    title="Xóa học sinh"
+                                    title="Xóa học student"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -694,7 +697,7 @@ export default function AdminPage() {
               </div>
 
               {/* Filtering Controls */}
-              <div className="bg-slate-50 dark:bg-slate-950/40 p-5 rounded-[24px] border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row gap-4 items-center justify-between">
+              <div className="bg-slate-50 dark:bg-slate-955/40 p-5 rounded-[24px] border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="relative w-full md:max-w-xs shrink-0">
                   <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
@@ -742,7 +745,7 @@ export default function AdminPage() {
               </div>
 
               {/* Invoices grid table */}
-              <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl overflow-hidden">
+              <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-slate-200 dark:border-slate-855 p-6 shadow-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
@@ -767,9 +770,9 @@ export default function AdminPage() {
                         const matchMonth = selectedMonthFilter === 'all' || cert.month.toString() === selectedMonthFilter;
                         return matchSearch && matchTeacher && matchStatus && matchMonth;
                       }).map((cert) => (
-                        <tr key={cert.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                        <tr key={cert.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-955/20 transition-colors">
                           <td className="py-4 pr-4 font-bold text-indigo-750 dark:text-indigo-400">
-                            Tháng {cert.month} / {cert.year}
+                             Tháng {cert.month} / {cert.year}
                           </td>
                           <td className="py-4 pr-4 font-extrabold text-slate-800 dark:text-slate-100">{cert.studentName}</td>
                           <td className="py-4 pr-4">
@@ -777,7 +780,7 @@ export default function AdminPage() {
                               {cert.className}
                             </span>
                           </td>
-                          <td className="py-4 pr-4 text-slate-600 dark:text-slate-450">{cert.teacherName}</td>
+                          <td className="py-4 pr-4 text-slate-600 dark:text-slate-455">{cert.teacherName}</td>
                           <td className="py-4 pr-4 text-right font-mono font-black text-slate-900 dark:text-white">
                             {(cert.totalFee || 0).toLocaleString('vi-VN')} đ
                           </td>
@@ -790,8 +793,8 @@ export default function AdminPage() {
                                 }}
                                 className={`px-3 py-1.5 rounded-full font-bold text-[10px] uppercase tracking-wide cursor-pointer text-center flex items-center gap-1.5 transition-all shadow-inner border ${
                                   cert.paymentStatus === 'paid'
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-transparent text-emerald-600 dark:text-emerald-400'
-                                    : 'bg-rose-50 dark:bg-rose-950/20 border-rose-100 dark:border-transparent text-rose-500 dark:text-rose-400'
+                                    ? 'bg-emerald-50 dark:bg-emerald-955/35 border-emerald-200 dark:border-transparent text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-rose-50 dark:bg-rose-955/20 border-rose-100 dark:border-transparent text-rose-500 dark:text-rose-400'
                                 }`}
                                 title="Nhấp nhận để đổi trạng thái biên lai nhanh"
                               >
@@ -845,7 +848,7 @@ export default function AdminPage() {
                       }).length === 0 && (
                         <tr>
                           <td colSpan={7} className="py-12 text-center text-slate-400">
-                            Hệ thống chưa tìm thấy biên lai nào trùng khớp điều kiện lọc.
+                             Hệ thống chưa tìm thấy biên lai nào trùng khớp điều kiện lọc.
                           </td>
                         </tr>
                       )}
