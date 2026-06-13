@@ -71,9 +71,9 @@ export default function CertificatePreview({
             <h1 className="text-2xl font-black text-[#1e293b] tracking-wider uppercase font-serif">
               Phiếu Học Tập
             </h1>
-            <div className="mt-1.5 flex items-center justify-center gap-1.5 bg-[#ebf0f5] text-[#1e293b] px-3 py-1 rounded-full border border-[#f59e0b]/30 shadow-xs">
-              <Calendar className="w-3.5 h-3.5 text-[#f59e0b]" />
-              <span className="text-[10px] font-black uppercase tracking-wider font-mono">Tháng {draft.month} / {draft.year}</span>
+            <div className="mt-1.5 flex flex-row items-center justify-center gap-1.5 bg-[#ebf0f5] text-[#1e293b] px-3 py-1 rounded-full border border-[#f59e0b]/30 shadow-xs">
+              <Calendar className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />
+              <span className="text-[10px] font-black uppercase font-mono">Tháng {draft.month} / {draft.year}</span>
             </div>
           </div>
  
@@ -98,9 +98,10 @@ export default function CertificatePreview({
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Giáo viên phụ trách</span>
               </div>
               <p className="text-base font-black text-[#1e293b]">{teacherName}</p>
-              <span className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 py-0.5 rounded border border-[#a7f3d0]/30 block w-max">
+              {/* 🌟 ĐÃ FIX: Chuyển block tự do chống méo khung chữ */}
+              <div className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 py-0.5 rounded border border-[#a7f3d0]/30 text-center inline-block">
                 Đã đồng bộ hệ thống
-              </span>
+              </div>
             </div>
           </div>
  
@@ -199,7 +200,7 @@ export default function CertificatePreview({
           </div>
         </div>
  
-        {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN - DÙNG KHỐI TRUYỀN THỐNG CHỐNG TRÀN CHỮ */}
+        {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN */}
         <div>
           <div className="flex flex-row gap-3.5 border-t-2 border-[#f1f5f9] pt-4 mt-2 mb-2 w-full items-start">
             
@@ -261,26 +262,26 @@ export default function CertificatePreview({
                     />
                   </div>
                 ) : (
-                  <div className="w-18 h-18 bg-[#f1f5f9] border border-[#e2e8f0] rounded-lg flex flex-col items-center justify-center shrink-0">
+                  <div className="w-18 h-18 bg-[#f1f5f9] border border-[#e2e8f0]/60 rounded-lg flex flex-col items-center justify-center shrink-0">
                     <Wallet className="w-5 h-5 text-[#cbd5e1]" />
                     <span className="text-[7px] font-bold text-center text-[#94a3b8] uppercase mt-1">Chưa có QR</span>
                   </div>
                 )}
  
-                {/* 🌟 ĐÃ FIX TRIỆT ĐỂ: Tạo khoảng cách dòng rạch ròi bằng leading-normal và margin-bottom để html2canvas không bao giờ tính sai vị trí */}
-                <div className="text-[10px] font-bold text-[#243242] flex-1 min-w-0 flex flex-col justify-start">
+                {/* 🌟 ĐÃ FIX TRIỆT ĐỂ LỖI ĐÈ CHỮ: Bứng sạch truncate, ép cứng block line kèm space-y-1 */}
+                <div className="text-[10px] font-bold text-[#243242] flex-1 min-w-0 flex flex-col justify-start space-y-1">
                   {teacherBank.bankId ? (
                     <div className="w-full block">
-                      <div className="text-[#0f172a] font-black text-[12px] tracking-wide block mb-1 leading-normal uppercase truncate" title={teacherBank.bankId}>
+                      <div className="text-[#0f172a] font-black text-[11.5px] tracking-wide block leading-normal uppercase">
                         {teacherBank.bankId}
                       </div>
-                      <div className="font-mono text-[#1e293b] select-all text-[11px] block mb-1 leading-normal font-bold">
-                        STK: <span className="font-black text-[#e11d48]">{teacherBank.accountNo}</span>
+                      <div className="font-mono text-[#1e293b] text-[10.5px] block leading-normal font-bold">
+                        STK: <span className="font-black text-[#e11d48] select-all">{teacherBank.accountNo}</span>
                       </div>
-                      <div className="uppercase text-[#64748b] font-extrabold text-[8.5px] block mb-1.5 leading-normal truncate" title={teacherBank.accountName}>
+                      <div className="uppercase text-[#64748b] font-extrabold text-[8.5px] block leading-normal pt-0.5">
                         {teacherBank.accountName}
                       </div>
-                      <div className="text-[9px] font-bold text-[#d97706] bg-[#fef3c7]/70 border border-[#fde68a]/50 p-1.5 rounded-md mt-1 select-all block leading-normal w-full">
+                      <div className="text-[9px] font-bold text-[#d97706] bg-[#fef3c7]/70 border border-[#fde68a]/50 p-1.5 rounded-md mt-1.5 block leading-normal w-full select-all">
                         <span className="text-[#92400e] uppercase text-[7.5px] tracking-wider block font-black mb-0.5">Nội dung (ND):</span>
                         <span className="font-mono block break-all leading-normal">{txInfo}</span>
                       </div>
