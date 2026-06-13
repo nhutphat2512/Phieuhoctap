@@ -4,6 +4,15 @@ import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon } from 'lucide-react';
 
+// 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Mã hóa một chiều chống f12 đọc trộm mật khẩu thô
+const hashPassword = async (password: string): Promise<string> => {
+  if (!password) return '';
+  const msgBuffer = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+};
+
 export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
   
@@ -58,7 +67,7 @@ export default function LoginPage() {
 
       setForgotStep(2);
       setForgotSuccess('Xác minh chính xác! Hãy nhập mật khẩu mới của bạn bên dưới.');
-    } else {
+    } {
       if (!forgotNewPassword.trim() || forgotNewPassword.length < 4) {
         setForgotError('Mật khẩu mới phải có tối thiểu 4 ký tự.');
         return;
@@ -70,11 +79,13 @@ export default function LoginPage() {
       }
 
       setIsLoading(true);
-      setTimeout(() => {
+      // 🌟 ĐÃ FIX: Chuyển callback thành async để thực hiện băm mật khẩu mới khi khôi phục
+      setTimeout(async () => {
+        const hashedPassword = await hashPassword(forgotNewPassword.trim());
         const { updateUser } = useStore.getState();
         updateUser({
           ...foundUser,
-          password: forgotNewPassword.trim()
+          password: hashedPassword
         });
         setIsLoading(false);
         setForgotSuccess('Khôi phục mật khẩu thành công! Hãy đăng nhập lại bằng mật khẩu mới.');
@@ -100,8 +111,10 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
 
-    setTimeout(() => {
-      const success = login(username.trim(), password.trim());
+    // 🌟 ĐÃ FIX: Chuyển callback thành async để băm mật khẩu đầu vào trước khi gọi hàm login đối chiếu
+    setTimeout(async () => {
+      const inputPasswordHash = await hashPassword(password.trim());
+      const success = login(username.trim(), inputPasswordHash);
       if (success) {
         const user = useStore.getState().currentUser;
         setSuccessMsg(user?.role === 'admin' ? 'Đăng nhập Admin thành công...' : 'Đăng nhập Giáo viên thành công...');
@@ -128,13 +141,15 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
 
-    setTimeout(() => {
+    // 🌟 ĐÃ FIX: Chuyển callback thành async để mã hóa mật khẩu đăng ký tự do ban đầu trước khi lưu
+    setTimeout(async () => {
+      const securePasswordHash = await hashPassword(password.trim());
       const newUser: User = {
         id: Math.random().toString(36).substring(2, 9),
         name: regName,
         className: regClassName,
         username,
-        password,
+        password: securePasswordHash,
         role: 'teacher'
       };
 
@@ -142,7 +157,7 @@ export default function LoginPage() {
       setSuccessMsg('Tạo tài khoản thành công! Đang chuyển hướng...');
       
       setTimeout(() => {
-        login(username, password);
+        login(username, securePasswordHash);
         navigate('/teacher');
       }, 1000);
     }, 800);
@@ -184,7 +199,6 @@ export default function LoginPage() {
               />
             </div>
           </div>
-          {/* Pulling the text closer to counteract whitespace inside the image logo itself */}
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 md:p-8 rounded-2xl shadow-sm transition-colors duration-200">
@@ -211,7 +225,7 @@ export default function LoginPage() {
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                 }`}
               >
-                <UserPlus className="w-4 h-4" /> Đăng ký
+                <UserPlus className="w-4 h-4 " /> Đăng ký
               </button>
             </div>
           )}
@@ -313,7 +327,7 @@ export default function LoginPage() {
                   initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
                   className="bg-emerald-50 border border-emerald-200 text-emerald-600 px-6 py-10 rounded-2xl text-center shadow-inner"
                >
-                  <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, ease: "linear" }} className="w-12 h-12 rounded-full border-2 border-emerald-500 border-t-transparent mx-auto mb-4" />
+                  <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-12 h-12 rounded-full border-2 border-emerald-500 border-t-transparent mx-auto mb-4" />
                   <p className="font-semibold">{successMsg}</p>
                </motion.div>
             ) : (
@@ -424,4 +438,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
