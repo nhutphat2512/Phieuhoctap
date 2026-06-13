@@ -78,8 +78,8 @@ export default function CertificatePreview({
           </div>
  
           {/* THÔNG TIN HỌC SINH & GIÁO VIÊN */}
-          <div className="bg-[#f8fafc] border border-[#e2e8f0]/65 rounded-xl p-4 grid grid-cols-2 gap-4 mb-5 select-none">
-            <div className="space-y-1.5">
+          <div className="bg-[#f8fafc] border border-[#e2e8f0]/65 rounded-xl p-4 flex flex-row mb-5 select-none w-full items-stretch">
+            <div className="w-[50%] space-y-1.5 pr-2">
               <div className="flex items-center gap-1.5">
                 <User className="w-4 h-4 text-[#64748b] shrink-0" />
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Học sinh</span>
@@ -92,13 +92,13 @@ export default function CertificatePreview({
               </div>
             </div>
  
-            <div className="space-y-1.5 border-l border-[#e2e8f0] pl-4">
+            <div className="w-[50%] space-y-1.5 border-l border-[#e2e8f0] pl-4">
               <div className="flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-[#64748b] shrink-0" />
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Giáo viên phụ trách</span>
               </div>
               <p className="text-base font-black text-[#1e293b]">{teacherName}</p>
-              <span className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 py-0.5 rounded border border-[#a7f3d0]/30">
+              <span className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 py-0.5 rounded border border-[#a7f3d0]/30 block w-max">
                 Đã đồng bộ hệ thống
               </span>
             </div>
@@ -199,34 +199,34 @@ export default function CertificatePreview({
           </div>
         </div>
  
-        {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN */}
+        {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN - DÙNG KHỐI TRUYỀN THỐNG CHỐNG TRÀN CHỮ */}
         <div>
-          <div className="grid grid-cols-[1.15fr_0.85fr] gap-3.5 border-t-2 border-[#f1f5f9] pt-4 mt-2 mb-2">
+          <div className="flex flex-row gap-3.5 border-t-2 border-[#f1f5f9] pt-4 mt-2 mb-2 w-full items-start">
             
-            {/* THÔNG TIN CHI TIẾT TIỀN HỌC PHÍ */}
-            <div className="flex flex-col justify-start select-none space-y-2">
+            {/* THÔNG TIN CHI TIẾT TIỀN HỌC PHÍ - CHIẾM 54% CHIỀU RỘNG */}
+            <div className="w-[54%] flex flex-col justify-start select-none space-y-2 shrink-0">
               <div className="flex items-center gap-1.5">
                 <Wallet className="w-4 h-4 text-[#334155]" />
                 <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Bảng kê học phí</span>
               </div>
               
-              <div className="space-y-1.5 text-[11px] font-semibold text-[#475569] bg-[#f8fafc] p-3 rounded-xl border border-[#e2e8f0]/60">
-                <div className="flex justify-between items-center gap-2 whitespace-nowrap">
+              <div className="space-y-1.5 text-[11px] font-semibold text-[#475569] bg-[#f8fafc] p-3 rounded-xl border border-[#e2e8f0]/60 w-full">
+                <div className="flex flex-row justify-between items-center gap-2 whitespace-nowrap w-full">
                   <span>Số buổi học:</span>
                   <span className="font-black text-[#1e293b]">{attendedDaysCount} buổi</span>
                 </div>
-                <div className="flex justify-between items-center gap-2 whitespace-nowrap">
+                <div className="flex flex-row justify-between items-center gap-2 whitespace-nowrap w-full">
                   <span>Học phí mỗi buổi:</span>
                   <span className="font-black text-[#1e293b]">{draft.pricePerSession?.toLocaleString('vi-VN')} đ</span>
                 </div>
                 {draft.additionalFees > 0 && (
-                  <div className="flex justify-between items-center gap-2 text-[#854d0e] whitespace-nowrap">
+                  <div className="flex flex-row justify-between items-center gap-2 text-[#854d0e] whitespace-nowrap w-full">
                     <span>Phụ thu ({draft.feeReason || "Khác"}):</span>
                     <span className="font-black">+{draft.additionalFees?.toLocaleString('vi-VN')} đ</span>
                   </div>
                 )}
                 {draft.deductions > 0 && (
-                  <div className="flex justify-between items-center gap-2 text-[#047857] whitespace-nowrap">
+                  <div className="flex flex-row justify-between items-center gap-2 text-[#047857] whitespace-nowrap w-full">
                     <span>Giảm trừ ({draft.deductionReason || "Phép"}):</span>
                     <span className="font-black">-{draft.deductions?.toLocaleString('vi-VN')} đ</span>
                   </div>
@@ -234,8 +234,7 @@ export default function CertificatePreview({
                 
                 <div className="border-t border-[#e2e8f0] my-1.5 pb-1.5"></div>
                 
-                {/* Học phí cần thanh toán trên 1 dòng duy nhất */}
-                <div className="flex justify-between items-center gap-1.5 text-[11px] whitespace-nowrap">
+                <div className="flex flex-row justify-between items-center gap-1.5 text-[11px] whitespace-nowrap w-full">
                   <span className="font-black text-[#1e293b] uppercase tracking-wide text-[10px] shrink-0">Cần thanh toán:</span>
                   <span className="font-black text-[#e11d48] text-[14px] font-mono shrink-0 select-all">
                     {draft.totalFee?.toLocaleString('vi-VN')} đ
@@ -244,14 +243,14 @@ export default function CertificatePreview({
               </div>
             </div>
  
-            {/* THÔNG TIN THANH TOÁN QR */}
-            <div className="flex flex-col space-y-2">
+            {/* THÔNG TIN THANH TOÁN QR - CHIẾM 46% CHIỀU RỘNG CHỐNG TRỒNG TOA CHỮ */}
+            <div className="w-[46%] flex flex-col space-y-2 shrink-0">
               <div className="flex items-center gap-1.5">
                 <Landmark className="w-4 h-4 text-[#334155]" />
                 <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Thông tin chuyển khoản</span>
               </div>
  
-              <div className="flex gap-2 bg-[#f8fafc] p-2 border border-[#e2e8f0]/60 rounded-xl items-center min-h-[140px] select-none">
+              <div className="flex flex-row gap-2 bg-[#f8fafc] p-2 border border-[#e2e8f0]/60 rounded-xl items-center min-h-[140px] select-none w-full">
                 {qrCodeUrl ? (
                   <div className="relative w-18 h-18 bg-[#ffffff] p-1 rounded-lg border border-[#e2e8f0] flex items-center justify-center shadow-sm shrink-0">
                     <img 
@@ -268,19 +267,26 @@ export default function CertificatePreview({
                   </div>
                 )}
  
-                <div className="text-[10px] font-bold text-[#243242] leading-relaxed flex-1 min-w-0">
+                {/* 🌟 ĐÃ FIX TRIỆT ĐỂ: Tạo khoảng cách dòng rạch ròi bằng leading-normal và margin-bottom để html2canvas không bao giờ tính sai vị trí */}
+                <div className="text-[10px] font-bold text-[#243242] flex-1 min-w-0 flex flex-col justify-start">
                   {teacherBank.bankId ? (
-                    <div className="space-y-0.5">
-                      <p className="text-[#0f172a] font-extrabold text-[10px] whitespace-nowrap overflow-hidden text-ellipsis leading-tight" title={teacherBank.bankId}>{teacherBank.bankId}</p>
-                      <p className="font-mono text-[#1e293b] select-all text-[11px] whitespace-nowrap leading-tight">STK: <span className="font-black text-[#e11d48]">{teacherBank.accountNo}</span></p>
-                      <p className="uppercase text-[#64748b] font-extrabold text-[8.5px] whitespace-nowrap overflow-hidden text-ellipsis leading-tight" title={teacherBank.accountName}>{teacherBank.accountName}</p>
-                      <div className="text-[9px] font-bold text-[#d97706] bg-[#fef3c7]/70 border border-[#fde68a]/50 p-1.5 rounded-md mt-1 select-all whitespace-normal break-words leading-normal">
+                    <div className="w-full block">
+                      <div className="text-[#0f172a] font-black text-[12px] tracking-wide block mb-1 leading-normal uppercase truncate" title={teacherBank.bankId}>
+                        {teacherBank.bankId}
+                      </div>
+                      <div className="font-mono text-[#1e293b] select-all text-[11px] block mb-1 leading-normal font-bold">
+                        STK: <span className="font-black text-[#e11d48]">{teacherBank.accountNo}</span>
+                      </div>
+                      <div className="uppercase text-[#64748b] font-extrabold text-[8.5px] block mb-1.5 leading-normal truncate" title={teacherBank.accountName}>
+                        {teacherBank.accountName}
+                      </div>
+                      <div className="text-[9px] font-bold text-[#d97706] bg-[#fef3c7]/70 border border-[#fde68a]/50 p-1.5 rounded-md mt-1 select-all block leading-normal w-full">
                         <span className="text-[#92400e] uppercase text-[7.5px] tracking-wider block font-black mb-0.5">Nội dung (ND):</span>
-                        <span className="font-mono">{txInfo}</span>
+                        <span className="font-mono block break-all leading-normal">{txInfo}</span>
                       </div>
                     </div>
                   ) : (
-                    <p className="text-[#94a3b8] leading-normal italic text-[10px]">
+                    <p className="text-[#94a3b8] leading-normal italic text-[10px] block">
                       Chưa cấu hình thông tin ngân hàng.
                     </p>
                   )}
