@@ -140,13 +140,61 @@ export default function TeacherPage() {
     return currentUser.name.slice(0, 2).toUpperCase();
   }, [currentUser]);
 
-  // 🎨 HÀM KHỬ MÀU OKLCH/LAB/COLOR(...) -> RGB ĐỂ HTML2CANVAS KHÔNG CRASH
-  // html2canvas chưa hỗ trợ parse các hàm màu CSS hiện đại (oklch, lab, color-mix...).
-  // Ta dùng getComputedStyle (trình duyệt tự resolve về rgb/rgba) rồi ép inline style
-  // lên TỪNG phần tử trong cây clone, vì html2canvas đọc inline style trước tiên.
+  // ============================================================
+  // 🎨 BỘ KHỬ MÀU CSS4 (oklch/oklab/lab/lch/color(...)) -> RGB
+  // html2canvas KHÔNG hỗ trợ parse các hàm màu CSS hiện đại.
+  // Tailwind v4 dùng oklch/oklab cho rất nhiều biến màu, và
+  // getComputedStyle trên Chrome mới VẪN trả về dạng oklch/oklab
+  // (không tự convert sang rgb), nên gán thẳng lại vẫn lỗi.
+  //
+  // => Dùng "mẹo Canvas 2D": gán màu vào ctx.fillStyle, trình
+  // duyệt sẽ tự chuẩn hoá nội bộ, đọc lại ctx.fillStyle luôn ra
+  // dạng #rrggbb hoặc rgba(...) — không bao giờ còn oklch/oklab.
+  // Áp dụng cho từng "hàm màu" tìm được bằng regex, để xử lý
+  // được cả các giá trị phức tạp như gradient, box-shadow.
+  // ============================================================
+
+  // Regex tìm các hàm màu CSS Color Module 4 chưa được html2canvas hỗ trợ
+  const MODERN_COLOR_FN_REGEX = /(oklch|oklab|lch|lab|color)\([^)]*\)/gi;
+
+  let _conversionCtx: CanvasRenderingContext2D | null = null;
+  const getConversionCtx = (): CanvasRenderingContext2D | null => {
+    if (_conversionCtx) return _conversionCtx;
+    const c = document.createElement("canvas");
+    c.width = 1;
+    c.height = 1;
+    _conversionCtx = c.getContext("2d");
+    return _conversionCtx;
+  };
+
+  // Convert 1 đoạn màu (ví dụ "oklch(0.6 0.1 250)") -> rgb tương đương
+  const toRgbColor = (raw: string): string => {
+    const ctx = getConversionCtx();
+    if (!ctx) return raw;
+    try {
+      // Reset về 1 màu mặc định trước, để nếu gán thất bại thì biết ngay
+      ctx.fillStyle = "#000000";
+      ctx.fillStyle = raw;
+      return ctx.fillStyle; // Luôn trả về #rrggbb hoặc rgba(...)
+    } catch {
+      return raw;
+    }
+  };
+
+  // Tìm & convert TẤT CẢ hàm màu CSS4 nằm trong 1 chuỗi style
+  // (xử lý được cả gradient nhiều màu, box-shadow nhiều lớp...)
+  const sanitizeColorString = (value: string): string => {
+    if (!value || value === "none" || value === "transparent") return value;
+    if (!/(oklch|oklab|lch|lab|color)\(/i.test(value)) return value;
+    return value.replace(MODERN_COLOR_FN_REGEX, (match) => toRgbColor(match));
+  };
+
+  // Các thuộc tính có thể chứa hàm màu cần khử
   const COLOR_PROPS = [
     "color",
     "backgroundColor",
+    "background",
+    "backgroundImage",
     "borderColor",
     "borderTopColor",
     "borderRightColor",
@@ -154,33 +202,34 @@ export default function TeacherPage() {
     "borderLeftColor",
     "outlineColor",
     "textDecorationColor",
+    "boxShadow",
     "fill",
     "stroke",
-    "boxShadow",
-    "background"
+    "caretColor",
+    "accentColor"
   ] as const;
 
+  // Đệ quy đi qua cây gốc <-> cây clone, ép inline style đã được khử màu
   const sanitizeColors = (originalEl: Element, clonedEl: Element) => {
     const computed = window.getComputedStyle(originalEl as Element);
     const htmlClonedEl = clonedEl as HTMLElement;
 
     COLOR_PROPS.forEach((prop) => {
       try {
-        const value = computed.getPropertyValue(
-          prop.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())
-        );
-        if (value && value.includes("oklch")) {
-          // Nếu computed style vẫn còn oklch (trường hợp hiếm), fallback an toàn
-          (htmlClonedEl.style as any)[prop] = prop === "color" ? "rgb(0,0,0)" : "transparent";
-        } else if (value) {
-          (htmlClonedEl.style as any)[prop] = value;
+        const cssProp = prop.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
+        const value = computed.getPropertyValue(cssProp);
+        if (!value) return;
+
+        const cleaned = sanitizeColorString(value);
+        if (cleaned !== value) {
+          (htmlClonedEl.style as any)[prop] = cleaned;
         }
       } catch {
-        // ignore unsupported props
+        // ignore unsupported / readonly props
       }
     });
 
-    // Đệ quy cho toàn bộ con
+    // Đệ quy cho toàn bộ phần tử con
     const originalChildren = originalEl.children;
     const clonedChildren = clonedEl.children;
     for (let i = 0; i < originalChildren.length; i++) {
@@ -207,7 +256,7 @@ export default function TeacherPage() {
     clonedNode.style.display = "block";
     hiddenContainer.appendChild(clonedNode);
 
-    // ⚠️ Khử toàn bộ màu oklch/lab/color(...) -> rgb trước khi render canvas
+    // ⚠️ Khử toàn bộ oklch/oklab/lab/lch/color(...) -> rgb trước khi render canvas
     sanitizeColors(targetElement, clonedNode);
 
     const canvas = await html2canvas(clonedNode, {
@@ -246,7 +295,7 @@ export default function TeacherPage() {
     }
   };
 
-  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF KHÍT KÍCH THƯỚC VÀ TRÙNG KHỚP 100% VỚI FILE ẢNH
+  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF (Y NHƯ ẢNH, CHỈ ĐỔI ĐỊNH DẠNG)
   const handlePrintPDF = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
