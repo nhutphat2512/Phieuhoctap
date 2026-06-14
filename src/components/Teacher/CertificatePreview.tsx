@@ -189,17 +189,19 @@ export default function CertificatePreview({
           })()}
  
           {/* NHẬN XÉT CỦA GIÁO VIÊN */}
-          <div className="mb-5">
-            <div className="flex items-center gap-1.5 mb-1.5 select-none font-sans">
-              <FileText className="w-4 h-4 text-[#1e293b]" />
-              <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Nhận xét của giáo viên</span>
+          {draft.comments && draft.comments.trim() && (
+            <div className="mb-5">
+              <div className="flex items-center gap-1.5 mb-1.5 select-none font-sans">
+                <FileText className="w-4 h-4 text-[#1e293b]" />
+                <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Nhận xét của giáo viên</span>
+              </div>
+              <div className="bg-[#f8fafc] border border-[#e2e8f0]/60 p-4 rounded-xl shadow-sm">
+                <p className="text-[13px] text-[#151f32] italic font-bold leading-relaxed whitespace-pre-line">
+                  {draft.comments}
+                </p>
+              </div>
             </div>
-            <div className="bg-[#f8fafc] border border-[#e2e8f0]/60 p-4 rounded-xl shadow-sm">
-              <p className="text-[13px] text-[#151f32] italic font-bold leading-relaxed whitespace-pre-line">
-                {draft.comments || "Bé học tập tiến bộ, có tinh thần tương tác tốt trong lớp. Luôn cố gắng tự làm bài tập và lắng nghe bài giảng cẩn thận."}
-              </p>
-            </div>
-          </div>
+          )}
         </div>
  
         {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN */}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { getDaysInMonth } from "date-fns";
 import { cn } from "../../lib/utils";
 import {
@@ -19,10 +19,22 @@ import {
   Settings,
   Trash2,
   Edit2,
+  QrCode,
+  Camera,
+  Check,
+  X,
+  Volume2,
+  Sparkles,
+  Printer,
+  User,
+  Clock,
+  ArrowRight
 } from "lucide-react";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import html2canvas from "html2canvas";
+import QRCode from "qrcode";
+import jsQR from "jsqr";
 
 interface Props {
   students: Student[];
@@ -33,6 +45,7 @@ interface Props {
   onSelectStudent: (id: string) => void;
   previewRef: React.RefObject<HTMLDivElement>;
   setIsGeneratingBatch: (val: boolean) => void;
+  onSwitchToQrTab?: () => void;
 }
 
 const StudentRow = React.memo(
@@ -47,6 +60,7 @@ const StudentRow = React.memo(
     onEditDraft,
     onEditStudent,
     onDelete,
+    onShowStudentCard,
   }: {
     student: Student;
     draft: any;
@@ -58,7 +72,9 @@ const StudentRow = React.memo(
     onEditDraft: (id: string) => void;
     onEditStudent: (id: string) => void;
     onDelete: (id: string) => void;
+    onShowStudentCard: (student: Student) => void;
   }) => {
+    const [showDropdown, setShowDropdown] = useState(false);
     const presentDaysList = draft?.attendedDays?.filter((r: any) => !r.isAbsent) || [];
     const presentDays = presentDaysList.length;
 
@@ -71,14 +87,14 @@ const StudentRow = React.memo(
         onClick={() => onSelect(student.id)}
       >
         {/* Name Column - Đã dọn sạch tag lớp và nút Zalo dư thừa */}
-        <div className="flex-[2] min-w-[200px] pr-2">
+        <div className="flex-[1.5] sm:flex-[2] min-w-0 pr-1 sm:pr-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm md:text-base block truncate">
             {student.name || "Chưa nhập tên"}
           </span>
         </div>
 
         {/* Attendance (Compact) */}
-        <div className="flex-[1] min-w-[100px] shrink-0 flex flex-col justify-center items-center">
+        <div className="w-12 sm:w-16 md:w-20 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -106,7 +122,7 @@ const StudentRow = React.memo(
         </div>
          
         {/* Homework (Compact) */}
-        <div className="flex-[1.2] min-w-[120px] shrink-0 flex flex-col justify-center items-center">
+        <div className="w-14 sm:w-20 md:w-24 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -146,14 +162,14 @@ const StudentRow = React.memo(
         </div>
 
         {/* Session count */}
-        <div className="flex-[1] min-w-[80px] shrink-0 flex items-center justify-center">
+        <div className="w-10 sm:w-16 md:w-20 shrink-0 flex items-center justify-center">
           <span className="font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-sm md:text-base text-center">
             {presentDays}
           </span>
         </div>
 
         {/* Actions Column - Đã đập bỏ menu 3 chấm, đưa toàn bộ tính năng dàn hàng ngang trực diện bên ngoài bảng */}
-        <div className="flex-[2.5] min-w-[250px] shrink-0 flex items-center justify-end gap-1.5">
+        <div className="flex-[1.2] sm:flex-[2.5] min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -195,31 +211,76 @@ const StudentRow = React.memo(
             <span className="hidden sm:inline">Zalo</span>
           </button>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEditStudent(student.id);
-            }}
-            className="h-8 px-2 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-950/20 dark:text-sky-400 dark:hover:bg-sky-900/30 border border-sky-100/50 dark:border-transparent transition-all active:scale-90 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0"
-            title="Sửa hồ sơ học sinh"
-          >
-            <Edit2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Sửa</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowDropdown(!showDropdown);
+              }}
+              className={cn(
+                "h-8 px-2 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0",
+                showDropdown
+                  ? "bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                  : "bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-950/20 dark:text-sky-400 dark:hover:bg-sky-900/30 border-sky-100/50 dark:border-transparent"
+              )}
+              title="Sửa hồ sơ, lập phiếu, in thẻ học sinh"
+            >
+              <Edit2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Sửa</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEditDraft(student.id);
-            }}
-            className="h-8 px-2 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/20 dark:text-indigo-400 dark:hover:bg-indigo-900/30 border border-indigo-100/50 dark:border-transparent transition-all active:scale-90 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0"
-            title="Nhận xét và tính học phí"
-          >
-            <Settings className="w-3.5 h-3.5 shrink-0" />
-            <span>Phiếu</span>
-          </button>
+            {showDropdown && (
+              <>
+                {/* Backdrop component */}
+                <div 
+                  className="fixed inset-0 z-40 bg-transparent" 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowDropdown(false);
+                  }}
+                />
+                <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowDropdown(false);
+                      onEditStudent(student.id);
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    <span>Sửa hồ sơ chi tiết</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowDropdown(false);
+                      onShowStudentCard(student);
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>In thẻ QR điểm danh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowDropdown(false);
+                      onEditDraft(student.id);
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>Lập Phiếu & Nhận xét</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
           <button
             type="button"
@@ -248,6 +309,7 @@ export function ClassManager({
   onSelectStudent,
   previewRef,
   setIsGeneratingBatch,
+  onSwitchToQrTab,
 }: Props) {
   const { drafts, updateDraft, config, deleteStudent } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
@@ -258,6 +320,280 @@ export function ClassManager({
   );
   const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
   const [selectedDay, setSelectedDay] = useState(currentDate.getDate());
+
+  // --- QR SCANNERS & CARDS FUNCTIONAL DESIGN SECTIONS ---
+  const { currentUser } = useStore();
+  const [selectedStudentForCard, setSelectedStudentForCard] = useState<Student | null>(null);
+  const [studentCardQr, setStudentCardQr] = useState<string>("");
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanLog, setScanLog] = useState<Array<{ time: string; studentName: string; className: string; status: string }>>([]);
+  const [recentScannedStudent, setRecentScannedStudent] = useState<{ name: string; className: string; status: string; time: string } | null>(null);
+  const [simulatedStudentId, setSimulatedStudentId] = useState<string>("");
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastScannedRef = useRef<{ id: string; time: number }>({ id: "", time: 0 });
+  const toastTimeoutRef = useRef<any>(null);
+
+  // Sound generator
+  const playSuccessSound = () => {
+    try {
+      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      osc.type = "sine";
+      // Chime chord
+      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.08); // A5
+      gainNode.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.35);
+    } catch (e) {
+      console.log("Audio play failed on this device container context:", e);
+    }
+  };
+
+  const getDraftForUpdate = React.useCallback(
+    (student: Student) => {
+      const draft = drafts[student.id];
+      if (draft) return draft;
+      return {
+        id: `${student.id}-${selectedMonth}-${selectedYear}`,
+        studentId: student.id,
+        studentName: student.name,
+        className: student.className,
+        paymentMethod: student.paymentMethod,
+        pricePerSession: student.pricePerSession,
+        month: selectedMonth,
+        year: selectedYear,
+        attendedDays: [],
+        additionalFees: 0,
+        feeReason: "Tài liệu",
+        deductions: 0,
+        deductionReason: "",
+        comments: "",
+      };
+    },
+    [drafts, selectedMonth, selectedYear],
+  );
+
+  const handleShowStudentCard = useCallback(async (st: Student) => {
+    setSelectedStudentForCard(st);
+    try {
+      const dataUrl = await QRCode.toDataURL(`PHIEUHOCTAP-STU-${st.id}`, {
+        width: 300,
+        margin: 1,
+        color: {
+          dark: "#1e1b4b", // deep indigo
+          light: "#ffffff",
+        },
+      });
+      setStudentCardQr(dataUrl);
+    } catch (err) {
+      console.error("QR Student Card generation error:", err);
+    }
+  }, []);
+
+  const handleScannedData = useCallback((data: string) => {
+    if (!data.startsWith("PHIEUHOCTAP-STU-")) return;
+    const studentId = data.replace("PHIEUHOCTAP-STU-", "");
+    
+    // Lookup student
+    const student = students.find((s) => s.id === studentId);
+    if (!student) return;
+
+    // Debounce
+    const now = Date.now();
+    if (lastScannedRef.current.id === studentId && now - lastScannedRef.current.time < 4000) {
+      return;
+    }
+    lastScannedRef.current = { id: studentId, time: now };
+
+    // Update Attendance (mark present for activeDay)
+    const draft = getDraftForUpdate(student);
+    let records = draft.attendedDays ? [...draft.attendedDays] : [];
+    const existingIndex = records.findIndex((r) => r.day === selectedDay);
+
+    let statusText = "";
+    if (existingIndex >= 0) {
+      const existing = records[existingIndex];
+      if (existing.isAbsent) {
+        records[existingIndex] = { ...existing, isAbsent: false, homework: existing.homework || "none" };
+        statusText = "Điểm danh (Có mặt)";
+      } else {
+        statusText = "Đã có mặt";
+      }
+    } else {
+      records.push({ day: selectedDay, homework: "none", isAbsent: false });
+      statusText = "Có mặt";
+    }
+
+    updateDraft(student.id, { ...draft, attendedDays: records });
+    playSuccessSound();
+
+    setRecentScannedStudent({
+      name: student.name,
+      className: student.className,
+      status: statusText,
+      time: new Date().toLocaleTimeString()
+    });
+
+    setScanLog((prev) => [
+      {
+        time: new Date().toLocaleTimeString(),
+        studentName: student.name,
+        className: student.className,
+        status: statusText,
+      },
+      ...prev
+    ]);
+
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => {
+      setRecentScannedStudent(null);
+    }, 3000);
+  }, [students, selectedDay, getDraftForUpdate, updateDraft]);
+
+  // Webcam effect
+  useEffect(() => {
+    let animationId: number;
+    let streamObj: MediaStream | null = null;
+    let active = true;
+
+    const startCam = async () => {
+      if (!isQrScannerOpen || !scanning || !videoRef.current) return;
+      try {
+        let stream: MediaStream;
+        try {
+          // Attempt standard back camera constraints as ideal
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } }
+          });
+        } catch (e) {
+          console.log("No back camera available or constraints overconstrained in ClassManager modal, trying generic video stream", e);
+          // Fallback to any general camera
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true
+          });
+        }
+
+        if (!active) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        streamObj = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.setAttribute("playsinline", "true");
+          videoRef.current.play().catch(e => console.log("video play error", e));
+          requestAnimationFrame(tick);
+        }
+      } catch (err) {
+        console.error("Camera access failed:", err);
+      }
+    };
+
+    const tick = () => {
+      if (!active || !videoRef.current || !canvasRef.current || !isQrScannerOpen || !scanning) return;
+      if (videoRef.current.readyState === videoRef.current.HAVE_CURRENT_DATA) {
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (ctx) {
+          canvas.width = videoRef.current.videoWidth;
+          canvas.height = videoRef.current.videoHeight;
+          ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const qrCode = jsQR(imgData.data, imgData.width, imgData.height);
+          if (qrCode && qrCode.data) {
+            handleScannedData(qrCode.data);
+          }
+        }
+      }
+      animationId = requestAnimationFrame(tick);
+    };
+
+    if (isQrScannerOpen && scanning) {
+      startCam();
+    }
+
+    return () => {
+      active = false;
+      if (animationId) cancelAnimationFrame(animationId);
+      if (streamObj) {
+        streamObj.getTracks().forEach(t => t.stop());
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+    };
+  }, [isQrScannerOpen, scanning, handleScannedData]);
+
+  const testTriggerScan = (stId: string) => {
+    if (!stId) return;
+    handleScannedData(`PHIEUHOCTAP-STU-${stId}`);
+  };
+
+  const handleDownloadCard = async (studentName: string) => {
+    const cardEl = document.getElementById("student-card-render-area");
+    if (!cardEl) return;
+    try {
+      const canvas = await html2canvas(cardEl, { scale: 3, useCORS: true });
+      const imgData = canvas.toDataURL("image/png");
+      const link = document.createElement("a");
+      link.download = `The_Hoc_Vien_${studentName.replace(/\s+/g, "_")}.png`;
+      link.href = imgData;
+      link.click();
+    } catch (err) {
+      console.error("Error downloading card:", err);
+    }
+  };
+
+  const handlePrintCardDirectly = () => {
+    const cardEl = document.getElementById("student-card-render-area");
+    if (!cardEl) return;
+    
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>In Thẻ Học Viên</title>
+          <style>
+            body {
+              display: flex;
+              justify-content: center;
+              align-items: center;
+              height: 100vh;
+              margin: 0;
+              font-family: sans-serif;
+              background: #fff;
+            }
+            .card-wrapper {
+              transform: scale(1.2);
+              display: inline-block;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="card-wrapper">
+            ${cardEl.outerHTML}
+          </div>
+          <script>
+            setTimeout(() => {
+              window.print();
+              setTimeout(() => { window.close(); }, 500);
+            }, 1000);
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
 
   const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
 
@@ -289,31 +625,6 @@ export function ClassManager({
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [students, searchTerm, selectedClass]);
-
-  const getDraftForUpdate = React.useCallback(
-    (student: Student) => {
-      const draft = drafts[student.id];
-      if (draft) return draft;
-
-      return {
-        studentId: student.id,
-        studentName: student.name,
-        className: student.className,
-        paymentMethod: student.paymentMethod,
-        pricePerSession: student.pricePerSession,
-        month: selectedMonth,
-        year: selectedYear,
-        attendedDays: [],
-        additionalFees: 0,
-        feeReason: "Tài liệu",
-        deductions: 0,
-        deductionReason: "",
-        comments: "",
-      };
-    },
-    [drafts, selectedMonth, selectedYear],
-  );
-
   const toggleAttendance = React.useCallback(
     (student: Student) => {
       const draft = getDraftForUpdate(student);
@@ -575,7 +886,7 @@ export function ClassManager({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-slate-805 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-505 cursor-pointer text-center"
+                className="w-full flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-base md:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
               >
                 {Array.from({ length: 12 }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
@@ -586,7 +897,7 @@ export function ClassManager({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-slate-805 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-505 cursor-pointer text-center"
+                className="w-full flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-base md:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
               >
                 {[
                   currentDate.getFullYear() - 1,
@@ -607,7 +918,7 @@ export function ClassManager({
             <select
               value={selectedDay}
               onChange={(e) => setSelectedDay(Number(e.target.value))}
-              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-base md:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
             >
               {Array.from({ length: daysInMonth }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
@@ -617,12 +928,28 @@ export function ClassManager({
             </select>
           </div>
         </div>
-        <button
-          onClick={() => onAddNewStudent(selectedClass || undefined)}
-          className="bg-indigo-600 hover:bg-indigo-500 w-full sm:w-auto text-white font-medium px-4 py-2.5 rounded-lg text-sm transition-colors flex items-center justify-center gap-2 mt-2 sm:mt-0 ring-1 ring-indigo-500/20 shadow-sm shrink-0"
-        >
-          <Plus className="w-4 h-4" /> Thêm HS
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 mt-2 sm:mt-0 shrink-0 w-full sm:w-auto">
+          <button
+            onClick={() => onAddNewStudent(selectedClass || undefined)}
+            className="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-lg text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Thêm HS
+          </button>
+          <button
+            onClick={() => {
+              if (onSwitchToQrTab) {
+                onSwitchToQrTab();
+              } else {
+                setIsQrScannerOpen(true);
+                setScanning(true);
+              }
+            }}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-lg text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+            title="Điểm danh bằng quét mã QR của thẻ học viên tại cửa"
+          >
+            <QrCode className="w-4 h-4" /> Điểm danh QR
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 relative w-full">
@@ -635,13 +962,13 @@ export function ClassManager({
             placeholder="Tìm học sinh theo tên..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-9 pr-4 py-2.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-sm text-slate-900 dark:text-white transition-all font-medium"
+            className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-9 pr-4 py-2.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-base md:text-sm text-slate-900 dark:text-white transition-all font-medium"
           />
         </div>
         <select
           value={selectedClass}
           onChange={(e) => setSelectedClass(e.target.value)}
-          className="w-full sm:w-1/3 min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+          className="w-full sm:w-1/3 min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
         >
           <option value="">Tất cả các lớp</option>
           {classes.map((c) => (
@@ -652,16 +979,16 @@ export function ClassManager({
         </select>
       </div>
 
-      {/* List Table - Thiết lập responsive cuộn ngang bao rộng rãi */}
-      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-x-auto custom-scrollbar">
-        <div className="min-w-[850px] flex flex-col">
+      {/* List Table - Thiết lập responsive tự thích ứng, triệt tiêu cuộn ngang trên tablet/desktop */}
+      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-hidden">
+        <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-2 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in">
-            <div className="flex-[2] min-w-[200px]">Học sinh</div>
-            <div className="flex-[1] min-w-[100px] text-center">Điểm danh</div>
-            <div className="flex-[1.2] min-w-[120px] text-center">BTVN</div>
-            <div className="flex-[1] min-w-[80px] text-center">Số buổi</div>
-            <div className="flex-[2.5] min-w-[250px] text-right">Thao tác</div>
+          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-2 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
+            <div className="flex-[1.5] sm:flex-[2] min-w-0">Học sinh</div>
+            <div className="w-12 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
+            <div className="w-14 sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
+            <div className="w-10 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
+            <div className="flex-[1.2] sm:flex-[2.5] min-w-0 text-right">Thao tác</div>
           </div>
 
           {/* Table Body */}
@@ -711,6 +1038,7 @@ export function ClassManager({
                           onEditDraft={onEditDraft}
                           onEditStudent={onEditStudent}
                           onDelete={handleDeleteStudent}
+                          onShowStudentCard={handleShowStudentCard}
                         />
                       );
                     })}
@@ -732,6 +1060,108 @@ export function ClassManager({
           <Download className="w-4 h-4" /> Xuất ZIP Nhóm / Lớp hiện tại
         </button>
       </div>
+
+      {/* --- MODAL 1: STUDENT QR CARD --- */}
+      {selectedStudentForCard && (
+        <div className="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl max-w-sm w-full border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
+              <h3 className="font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <QrCode className="w-5 h-5 text-indigo-500" /> Thẻ Học Viên QR
+              </h3>
+              <button
+                onClick={() => setSelectedStudentForCard(null)}
+                className="p-1 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Simulated printable boundary block */}
+            <div className="flex flex-col items-center justify-center p-2">
+              <div 
+                id="student-card-render-area" 
+                className="w-[270px] bg-slate-50 dark:bg-slate-950 border-2 border-dashed border-indigo-400/80 rounded-2xl p-4 flex flex-col items-center justify-between text-center relative shadow-sm overflow-hidden"
+              >
+                {/* Visual Accent */}
+                <div className="absolute top-0 inset-x-0 h-2.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600" />
+                
+                {/* Brand Title */}
+                <div className="mt-2.5">
+                  <h4 className="text-[12px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">
+                    {currentUser?.centerName || "Học Viện Phiếu Học Tập"}
+                  </h4>
+                  <p className="text-[8px] font-semibold text-slate-400 uppercase tracking-widest mt-0.5">
+                    {currentUser?.centerSlogan || "Học tập để kiến tạo tương lai"}
+                  </p>
+                </div>
+
+                {/* Avatar Placeholder / Graphic */}
+                <div className="my-3 w-14 h-14 rounded-full bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center border border-indigo-100 dark:border-indigo-900 shadow-inner">
+                  <User className="w-7 h-7 text-indigo-500" />
+                </div>
+
+                {/* Student Details */}
+                <div className="mb-2">
+                  <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 px-2 line-clamp-1 uppercase">
+                    {selectedStudentForCard.name}
+                  </h3>
+                  <p className="text-[10px] font-extrabold text-indigo-500 tracking-wider mt-0.5 px-2.5 py-0.5 bg-indigo-50/60 dark:bg-indigo-950/40 rounded-full inline-block">
+                    Lớp: {selectedStudentForCard.className}
+                  </p>
+                </div>
+
+                {/* QR Code Container */}
+                <div className="p-1 bg-white rounded-xl border border-slate-200/80 shadow-md">
+                  {studentCardQr ? (
+                    <img
+                      src={studentCardQr}
+                      alt="Student Card QR Code"
+                      className="w-28 h-28 object-contain"
+                      id="card-qr-element"
+                    />
+                  ) : (
+                    <div className="w-28 h-28 bg-slate-100 flex items-center justify-center text-[10px] font-semibold text-slate-400">
+                      Đang tạo mã QR...
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer notes on the card */}
+                <p className="text-[7px] font-bold text-slate-400 tracking-widest uppercase mt-3">
+                  Mã thẻ: PHIEUHOCTAP-STU-{selectedStudentForCard.id.slice(0, 8)}
+                </p>
+                <div className="text-[6px] text-indigo-400 dark:text-indigo-500 mt-1 font-bold">
+                  Vui lòng đưa thẻ này ra trước camera quét khi vào lớp
+                </div>
+              </div>
+            </div>
+
+            {/* Instruction Callout */}
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium text-center bg-slate-50 dark:bg-slate-950 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 my-4 leading-relaxed">
+              💡 <strong>Mẹo hay:</strong> Bạn có thể tải ảnh này về để in màu, ép dẻo làm thẻ đeo cổ hoặc móc khoá dán lên balo cho bé mang đi quét tiện lợi.
+            </p>
+
+            {/* Action buttons */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleDownloadCard(selectedStudentForCard.name)}
+                className="flex items-center justify-center gap-1 py-2.5 px-3 bg-[#bd4444] hover:bg-[#a63939] text-white rounded-xl font-bold text-xs cursor-pointer transition-all active:scale-95 shadow-sm"
+              >
+                <Download className="w-3.5 h-3.5" /> Tải ảnh thẻ
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedStudentForCard(null)}
+                className="flex items-center justify-center gap-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs cursor-pointer transition-all active:scale-95 border border-slate-200 dark:border-slate-700 shadow-sm"
+              >
+                Đóng lại
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

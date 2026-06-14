@@ -216,27 +216,9 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Hình thức đóng phí</label>
-            <div className="grid grid-cols-2 gap-2">
-               <button
-                 type="button"
-                 onClick={() => setPaymentMethod('monthly')}
-                 className={`py-2.5 rounded-xl text-sm font-bold border transition-all ${paymentMethod === 'monthly' ? 'border-indigo-200 bg-indigo-50 text-indigo-600 shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'}`}
-               >
-                 Theo Tháng
-               </button>
-               <button
-                 type="button"
-                 onClick={() => setPaymentMethod('package')}
-                 className={`py-2.5 rounded-xl text-sm font-bold border transition-all ${paymentMethod === 'package' ? 'border-teal-200 bg-teal-50 text-teal-600 shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'}`}
-               >
-                 Theo Khoá
-               </button>
-            </div>
-          </div>
 
-          {paymentMethod === 'monthly' ? (
+
+          {false ? (
              <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Đơn giá / buổi (VNĐ)</label>
                 <input
@@ -249,7 +231,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
                   className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
                 />
              </div>
-          ) : (
+          ) : false ? (
              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Tổng buổi</label>
@@ -270,7 +252,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
                   />
                 </div>
              </div>
-          )}
+          ) : null}
 
           <button
             type="submit"

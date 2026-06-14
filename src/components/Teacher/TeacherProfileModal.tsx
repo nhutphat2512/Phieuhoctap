@@ -697,6 +697,32 @@ export function TeacherProfileModal({
             {activeTab === "profile" && (
               <div className="space-y-5 animate-in fade-in slide-in-from-right-4 duration-300">
                 
+                {/* Account Status / Package Banner */}
+                <div className="p-4 rounded-2xl border flex items-center justify-between gap-4 shadow-sm bg-slate-50/50 border-slate-150">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-150 shadow-xs flex items-center justify-center">
+                      <Crown className={`w-5 h-5 ${currentUser?.isPremiumActive ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} />
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Cấp độ tài khoản</span>
+                      <span className="text-[13px] font-black text-slate-900 block leading-tight">
+                        {currentUser?.isPremiumActive ? 'Premium' : 'Standard'}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    {currentUser?.isPremiumActive ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-500 text-[10px] font-extrabold uppercase tracking-wide border border-amber-500/20">
+                        PRO ACTIVE 🚀
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-550 text-[10px] font-extrabold uppercase tracking-wide border border-slate-200">
+                        STANDARD
+                      </span>
+                    )}
+                  </div>
+                </div>
+                
                 {/* Avatar Section */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2 ml-1">

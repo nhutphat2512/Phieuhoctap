@@ -130,7 +130,7 @@ export default function LoginPage() {
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regName || !regClassName || !username || !password) {
+    if (!regName || !username || !password) {
       setError('Vui lòng nhập đầy đủ thông tin');
       return;
     }
@@ -148,7 +148,6 @@ export default function LoginPage() {
       const newUser: User = {
         id: Math.random().toString(36).substring(2, 9),
         name: regName,
-        className: regClassName,
         username,
         password: securePasswordHash,
         role: 'teacher' // 🌟 KHÓA CỨNG AN TOÀN: Ai tự đăng ký cũng chỉ được quyền giáo viên
@@ -165,7 +164,18 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-transparent transition-colors duration-300 relative overflow-hidden font-sans text-slate-900 dark:text-slate-100">
+    <div 
+      className="min-h-screen flex items-center justify-center lg:justify-end p-4 lg:pr-32 xl:pr-48 bg-cover bg-center bg-no-repeat transition-all duration-300 relative overflow-hidden font-sans text-slate-900 dark:text-slate-100"
+      style={{
+        backgroundImage: theme === 'dark'
+          ? "linear-gradient(rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.9)), url('/login_banner.png')"
+          : "url('/login_banner.png')",
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        backgroundColor: theme === 'dark' ? '#060814' : '#eaf6ec'
+      }}
+    >
       
       {/* Floating Theme Toggle */}
       <div className="absolute top-6 right-6 z-50">
@@ -349,14 +359,6 @@ export default function LoginPage() {
                         type="text" value={regName} onChange={(e) => { setRegName(e.target.value); setError(''); }}
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         placeholder="VD: Nguyễn Văn A" autoComplete="new-password"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest px-1">Lớp (Môn)</label>
-                      <input
-                        type="text" value={regClassName} onChange={(e) => { setRegClassName(e.target.value); setError(''); }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                        placeholder="VD: Toán Lớp 9A" autoComplete="new-password"
                       />
                     </div>
                   </>

@@ -293,7 +293,7 @@ export function CertificateForm({
             })
           }
           placeholder="Nhập nhận xét học sinh..."
-          className="w-full min-h-[75px] bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs resize-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400"
+          className="w-full min-h-[75px] bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-base md:text-xs resize-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400"
         />
       </div>
 
@@ -351,7 +351,7 @@ export function CertificateForm({
                           setDraft({ ...draft, attendedDays: newAttendedDays });
                         }}
                         placeholder={(draft.pricePerSession || 0).toLocaleString("vi-VN")}
-                        className="w-full text-right pr-6 pl-2 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
+                        className="w-full text-right pr-6 pl-2 py-1.5 bg-white border border-slate-200 rounded-xl text-base md:text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
                       />
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-slate-400 font-extrabold pointer-events-none">đ</span>
                     </div>
@@ -369,7 +369,7 @@ export function CertificateForm({
                         setDraft({ ...draft, attendedDays: newAttendedDays });
                       }}
                       placeholder="Ghi chú, nhận xét nhanh buổi học..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white placeholder-slate-400"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-base md:text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white placeholder-slate-400"
                     />
                   </div>
                 </div>

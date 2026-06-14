@@ -30,6 +30,8 @@ export interface User {
   avatarUrl?: string;
   centerName?: string;
   centerSlogan?: string;
+  adminPermissions?: string[];
+  isPremiumActive?: boolean;
 }
 
 export type PaymentMethod = 'monthly' | 'package';
@@ -88,6 +90,11 @@ export interface BankConfig {
 
 export interface SystemConfig {
   commentBank: string[];
+  premiumPrice?: number;
+  premiumBankName?: string;
+  premiumAccountNo?: string;
+  premiumAccountName?: string;
+  premiumActivationCode?: string;
 }
 
 interface AppState {
@@ -97,6 +104,7 @@ interface AppState {
   certificates: Certificate[];
   drafts: Record<string, Partial<Certificate>>;
   config: SystemConfig;
+  deletedIds: string[];
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
   clearDraft: (studentId: string) => void;
   login: (username: string, password?: string) => boolean;
@@ -136,8 +144,14 @@ export const useStore = create<AppState>()(
       students: mockStudents,
       certificates: [],
       drafts: {},
+      deletedIds: [],
       config: {
-        commentBank: []
+        commentBank: [],
+        premiumPrice: 49000,
+        premiumBankName: 'MB Bank',
+        premiumAccountNo: '0012512049999',
+        premiumAccountName: 'DOAN NHUT PHAT',
+        premiumActivationCode: 'PREMIUM49K'
       },
 
       updateDraft: (studentId, updates) => set((state) => ({
@@ -179,7 +193,8 @@ export const useStore = create<AppState>()(
             const cleanPayload = {
               users: latestState.users,
               students: latestState.students,
-              certificates: latestState.certificates
+              certificates: latestState.certificates,
+              deletedIds: latestState.deletedIds || []
             };
             get().syncWithServer(true, cleanPayload).catch(() => {});
           }, 100);
@@ -231,13 +246,18 @@ export const useStore = create<AppState>()(
 
       deleteCertificate: (id) => set((state) => {
         const nextCertificates = state.certificates.filter(c => c.id !== id);
+        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
         const forceClean = {
           users: state.users,
           students: state.students,
-          certificates: nextCertificates
+          certificates: nextCertificates,
+          deletedIds: nextDeletedIds
         };
         setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
-        return { certificates: nextCertificates };
+        return { 
+          certificates: nextCertificates,
+          deletedIds: nextDeletedIds
+        };
       }),
 
       addUser: (user) => set((state) => {
@@ -257,15 +277,20 @@ export const useStore = create<AppState>()(
 
       deleteUser: (id) => set((state) => {
         const nextUsers = state.users.filter(u => u.id !== id);
+        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
         
         const forceClean = {
           users: nextUsers,
           students: state.students,
-          certificates: state.certificates
+          certificates: state.certificates,
+          deletedIds: nextDeletedIds
         };
         
         setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
-        return { users: nextUsers };
+        return { 
+          users: nextUsers,
+          deletedIds: nextDeletedIds
+        };
       }),
 
       addStudent: (student) => {
@@ -290,18 +315,21 @@ export const useStore = create<AppState>()(
         return set((state) => {
           const nextStudents = state.students.filter(s => s.id !== id);
           const nextCertificates = state.certificates.filter(c => c.studentId !== id);
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
           
           const forceClean = {
             users: state.users,
             students: nextStudents,
-            certificates: nextCertificates
+            certificates: nextCertificates,
+            deletedIds: nextDeletedIds
           };
 
           setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
           
           return { 
             students: nextStudents,
-            certificates: nextCertificates
+            certificates: nextCertificates,
+            deletedIds: nextDeletedIds
           };
         });
       },
@@ -319,7 +347,8 @@ export const useStore = create<AppState>()(
         const forceClean = {
           users: nextUsers,
           students: [],
-          certificates: []
+          certificates: [],
+          deletedIds: []
         };
 
         // Đồng bộ cưỡng bức thẳng lên Firebase và bắt hệ thống đợi lệnh này hoàn thành xong xuôi
@@ -329,7 +358,8 @@ export const useStore = create<AppState>()(
         set({
           students: [],
           certificates: [],
-          users: nextUsers
+          users: nextUsers,
+          deletedIds: []
         });
       },
 
@@ -347,11 +377,23 @@ export const useStore = create<AppState>()(
             if (!filteredUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
               filteredUsers.push(mockTeachers[0]);
             }
+            
+            const mergedDeletedIds = Array.from(new Set([
+              ...(state.deletedIds || []),
+              ...(forceCleanData.deletedIds || [])
+            ]));
+
+            // Lọc dữ liệu sạch không chứa ID bị xóa
+            const finalUsersClean = filteredUsers.filter((u: any) => !mergedDeletedIds.includes(u.id));
+            const finalStudentsClean = forceCleanData.students.filter((s: any) => !mergedDeletedIds.includes(s.id));
+            const finalCertificatesClean = forceCleanData.certificates.filter((c: any) => !mergedDeletedIds.includes(c.id));
+
             const cleanPayload = JSON.parse(
               JSON.stringify({
-                users: filteredUsers,
-                students: forceCleanData.students,
-                certificates: forceCleanData.certificates,
+                users: finalUsersClean,
+                students: finalStudentsClean,
+                certificates: finalCertificatesClean,
+                deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
             );
@@ -365,6 +407,21 @@ export const useStore = create<AppState>()(
             registerLocalMutation();
             const docSnap = await getDoc(docRef);
             const latestState = get();
+            
+            let cloudDeletedIds: string[] = [];
+            if (docSnap.exists()) {
+              const cloudData = docSnap.data();
+              if (cloudData && Array.isArray(cloudData.deletedIds)) {
+                cloudDeletedIds = cloudData.deletedIds;
+              }
+            }
+
+            // Gộp danh sách ID đã xóa từ đám mây và dưới máy
+            const mergedDeletedIds = Array.from(new Set([
+              ...(latestState.deletedIds || []),
+              ...cloudDeletedIds
+            ]));
+
             let mergedUsers = [...latestState.users];
             let mergedStudents = [...latestState.students];
             let mergedCertificates = [...latestState.certificates];
@@ -395,7 +452,11 @@ export const useStore = create<AppState>()(
               }
             }
 
-            mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin');
+            // Loại bỏ hoàn toàn các ID bị xóa ra khỏi payload gửi lên mây
+            mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
+            mergedStudents = mergedStudents.filter(s => !mergedDeletedIds.includes(s.id));
+            mergedCertificates = mergedCertificates.filter(c => !mergedDeletedIds.includes(c.id));
+
             if (!mergedUsers.some(u => u.username === 'admin@phieuhoctap.com')) {
               mergedUsers.push(mockTeachers[0]);
             }
@@ -405,12 +466,18 @@ export const useStore = create<AppState>()(
                 users: mergedUsers,
                 students: mergedStudents,
                 certificates: mergedCertificates,
+                deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
             );
 
             await setDoc(docRef, cleanData, { merge: true });
-            data = { users: mergedUsers, students: mergedStudents, certificates: mergedCertificates };
+            data = { 
+              users: mergedUsers, 
+              students: mergedStudents, 
+              certificates: mergedCertificates,
+              deletedIds: mergedDeletedIds
+            };
           } else {
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
@@ -427,12 +494,21 @@ export const useStore = create<AppState>()(
               } else if (prev.currentUser && Array.isArray(data.users)) {
                 const refreshed = data.users.find((u: any) => u.id === prev.currentUser?.id);
                 if (refreshed) {
-                  nextCurrentUser = refreshed;
+                  const hasChanged = JSON.stringify(refreshed) !== JSON.stringify(prev.currentUser);
+                  if (hasChanged) {
+                    nextCurrentUser = refreshed;
+                  }
                 }
               }
 
+              const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+              const mergedDeletedIds = Array.from(new Set([
+                ...(prev.deletedIds || []),
+                ...cloudDeletedIds
+              ]));
+
               let finalUsers = Array.isArray(data.users) ? data.users : prev.users;
-              finalUsers = finalUsers.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin');
+              finalUsers = finalUsers.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
               
               if (!finalUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
                 finalUsers = [...finalUsers, mockTeachers[0]];
@@ -441,16 +517,17 @@ export const useStore = create<AppState>()(
               const serverStudents = Array.isArray(data.students) ? data.students : prev.students;
               const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
 
-              const finalStudents = [...serverStudents];
+              // Lọc sạch rác khi kéo dữ liệu từ server
+              const finalStudents = serverStudents.filter(s => !mergedDeletedIds.includes(s.id));
               prev.students.forEach((localS) => {
-                if (!finalStudents.some((s) => s.id === localS.id)) {
+                if (!mergedDeletedIds.includes(localS.id) && !finalStudents.some((s) => s.id === localS.id)) {
                   finalStudents.push(localS);
                 }
               });
 
-              const finalCertificates = [...serverCertificates];
+              const finalCertificates = serverCertificates.filter(c => !mergedDeletedIds.includes(c.id));
               prev.certificates.forEach((localC) => {
-                if (!finalCertificates.some((c) => c.id === localC.id)) {
+                if (!mergedDeletedIds.includes(localC.id) && !finalCertificates.some((c) => c.id === localC.id)) {
                   finalCertificates.push(localC);
                 }
               });
@@ -459,7 +536,8 @@ export const useStore = create<AppState>()(
                 users: finalUsers,
                 students: finalStudents,
                 certificates: finalCertificates,
-                currentUser: nextCurrentUser
+                currentUser: nextCurrentUser,
+                deletedIds: mergedDeletedIds
               };
             });
           }
@@ -469,7 +547,7 @@ export const useStore = create<AppState>()(
       }
     }),
     {
-      name: 'phieubengoan-storage-v2',
+      name: 'phieuhoctap-storage-v2',
     }
   )
 );
