@@ -175,10 +175,7 @@ export default function LoginPage() {
           repeat: Infinity, 
           ease: "easeInOut" 
         }}
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat blur-[5px] transition-all duration-500 animate-fade-in"
-        style={{
-          backgroundImage: "url('/login_banner.png')",
-        }}
+        className="absolute inset-0 bg-cover bg-[position:center_20%] md:bg-[position:center_30%] bg-no-repeat blur-[5px] transition-all duration-500 animate-fade-in bg-[url('/login_banner_vertical.png')] lg:bg-[url('/login_banner.png')] lg:bg-center"
       />
 
       {/* Gentle responsive tint overlay that tames bright glares in light mode and preserves contrast */}
