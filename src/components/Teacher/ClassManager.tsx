@@ -81,7 +81,8 @@ const StudentRow = React.memo(
     return (
       <div
         className={cn(
-          "flex items-center p-3 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-2 sm:gap-3 lg:gap-4 w-full group relative z-10",
+          "flex items-center p-3 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-2 sm:gap-3 lg:gap-4 w-full group relative",
+          showDropdown ? "z-25" : "z-10",
           isSelected && "bg-indigo-50/50 dark:bg-indigo-900/20"
         )}
         onClick={() => onSelect(student.id)}
@@ -980,7 +981,7 @@ export function ClassManager({
       </div>
 
       {/* List Table - Thiết lập responsive tự thích ứng, triệt tiêu cuộn ngang trên tablet/desktop */}
-      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-hidden">
+      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
           <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-2 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">

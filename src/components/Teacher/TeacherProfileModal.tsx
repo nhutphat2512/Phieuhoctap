@@ -448,7 +448,7 @@ function CustomBankSelect({
   return (
     <div className="relative" ref={wrapperRef}>
       <div
-        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 cursor-pointer shadow-sm flex items-center justify-between hover:border-teal-300 transition-colors"
+        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 cursor-pointer shadow-sm flex items-center justify-between hover:border-teal-300 dark:hover:border-teal-500 transition-colors"
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="flex flex-1 items-center gap-3 overflow-hidden">
@@ -464,30 +464,30 @@ function CustomBankSelect({
                   className="w-10 h-auto object-contain rounded-sm"
                 />
               ) : (
-                <div className="w-10 h-6 bg-slate-100 rounded-sm flex items-center justify-center">
-                  <CreditCard className="w-4 h-4 text-slate-400" />
+                <div className="w-10 h-6 bg-slate-100 dark:bg-slate-900 rounded-sm flex items-center justify-center">
+                  <CreditCard className="w-4 h-4 text-slate-400 dark:text-slate-500" />
                 </div>
               )}
-              <span className="text-[14.5px] font-medium text-slate-900 truncate">
+              <span className="text-[14.5px] font-medium text-slate-900 dark:text-slate-150 truncate">
                 {selectedBank.shortName === "NONE" ? selectedBank.name : `${selectedBank.shortName} - ${selectedBank.name}`}
               </span>
             </>
           ) : (
-            <span className="text-[14.5px] text-slate-400">
+            <span className="text-[14.5px] text-slate-400 dark:text-slate-500">
               Chọn ngân hàng...
             </span>
           )}
         </div>
-        <ChevronDown className="w-5 h-5 text-slate-400 flex-shrink-0 ml-2" />
+        <ChevronDown className="w-5 h-5 text-slate-400 dark:text-slate-500 flex-shrink-0 ml-2" />
       </div>
 
       {isOpen && (
-        <div className="absolute z-50 top-[calc(100%+8px)] left-0 w-full bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-          <div className="p-2 border-b border-slate-100 bg-slate-50">
+        <div className="absolute z-50 top-[calc(100%+8px)] left-0 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-705 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="p-2 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
             <input
               type="text"
               placeholder="Tìm tên ngân hàng..."
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500"
+              className="w-full bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onClick={(e) => e.stopPropagation()}
@@ -498,14 +498,14 @@ function CustomBankSelect({
             {filteredBanks.map((b) => (
               <div
                 key={b.shortName}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-teal-50 cursor-pointer border-b border-slate-50 last:border-0 transition-colors"
+                className="flex items-center gap-3 px-4 py-3 hover:bg-teal-50 dark:hover:bg-teal-950/40 cursor-pointer border-b border-slate-50 dark:border-slate-700 last:border-0 transition-colors"
                 onClick={() => {
                   onChange(b.shortName);
                   setIsOpen(false);
                   setSearchTerm("");
                 }}
               >
-                <div className="w-12 h-8 bg-white border border-slate-100 rounded-md flex items-center justify-center p-1 shadow-sm shrink-0">
+                <div className="w-12 h-8 bg-white dark:bg-slate-905 border border-slate-100 dark:border-slate-700 rounded-md flex items-center justify-center p-1 shadow-sm shrink-0">
                   {b.shortName !== "NONE" ? (
                     <img
                       src={
@@ -515,21 +515,21 @@ function CustomBankSelect({
                       className="max-w-full max-h-full object-contain"
                     />
                   ) : (
-                    <CreditCard className="w-4 h-4 text-slate-400" />
+                    <CreditCard className="w-4 h-4 text-slate-400 dark:text-slate-500" />
                   )}
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-sm font-bold text-slate-800">
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
                     {b.shortName}
                   </span>
-                  <span className="text-[11px] text-slate-500 font-medium truncate max-w-[220px]">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[220px]">
                     {b.name}
                   </span>
                 </div>
               </div>
             ))}
             {filteredBanks.length === 0 && (
-              <div className="p-4 text-center text-sm text-slate-500">
+              <div className="p-4 text-center text-sm text-slate-500 dark:text-slate-400">
                 Không tìm thấy ngân hàng
               </div>
             )}
@@ -656,24 +656,24 @@ export function TeacherProfileModal({
 
   return (
     <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-[32px] w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-200 h-[90dvh] md:h-[650px] max-h-[90dvh] md:max-h-[650px]">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[32px] w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-200 h-[90dvh] md:h-[650px] max-h-[90dvh] md:max-h-[650px]">
         {/* Sidebar */}
-        <div className="w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 p-4 md:p-6 flex flex-col backdrop-blur-xl shrink-0">
+        <div className="w-full md:w-64 bg-slate-50 dark:bg-slate-950 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-850 p-4 md:p-6 flex flex-col backdrop-blur-xl shrink-0">
           <div className="mb-3 md:mb-8">
-            <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
               Cài Đặt<span className="text-indigo-600">.</span>
             </h2>
           </div>
           <div className="flex md:flex-col gap-2">
             <button
               onClick={() => setActiveTab("profile")}
-              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "profile" ? "bg-indigo-50 text-indigo-600 border border-indigo-200 shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-700"}`}
+              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "profile" ? "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
             >
               <User className="w-4 h-4 md:w-5 md:h-5" /> Thông tin
             </button>
             <button
               onClick={() => setActiveTab("bank")}
-              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "bank" ? "bg-teal-50 text-teal-600 border border-teal-200 shadow-sm" : "text-slate-500 hover:bg-white hover:text-slate-700"}`}
+              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "bank" ? "bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
             >
               <CreditCard className="w-4 h-4 md:w-5 md:h-5" /> Ngân hàng
             </button>
@@ -681,15 +681,15 @@ export function TeacherProfileModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 p-5 md:p-8 bg-white/80 backdrop-blur-xl flex flex-col min-h-0">
+        <div className="flex-1 p-5 md:p-8 bg-white/80 dark:bg-slate-900/90 backdrop-blur-xl flex flex-col min-h-0">
           <div className="flex justify-between items-center mb-4 md:mb-6 shrink-0">
-            <h3 className="text-xl md:text-2xl font-bold text-slate-900">
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100">
               {activeTab === "profile" && "Thông tin cá nhân"}
               {activeTab === "bank" && "Thanh toán & QR"}
             </h3>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-slate-100 rounded-full text-slate-500 hover:text-slate-700 transition-colors"
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -707,14 +707,14 @@ export function TeacherProfileModal({
               <div className="space-y-5 animate-in fade-in slide-in-from-right-4 duration-300">
                 
                 {/* Account Status / Package Banner */}
-                <div className="p-4 rounded-2xl border flex items-center justify-between gap-4 shadow-sm bg-slate-50/50 border-slate-150">
+                <div className="p-4 rounded-2xl border flex items-center justify-between gap-4 shadow-sm bg-slate-50/50 dark:bg-slate-900/50 border-slate-150 dark:border-slate-800">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-white border border-slate-150 shadow-xs flex items-center justify-center">
+                    <div className="p-2.5 rounded-xl bg-white dark:bg-slate-850 border border-slate-150 dark:border-slate-755 shadow-xs flex items-center justify-center">
                       <Crown className={`w-5 h-5 ${currentUser?.isPremiumActive ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} />
                     </div>
                     <div>
-                      <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Cấp độ tài khoản</span>
-                      <span className="text-[13px] font-black text-slate-900 block leading-tight">
+                      <span className="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mb-1">Cấp độ tài khoản</span>
+                      <span className="text-[13px] font-black text-slate-900 dark:text-slate-100 block leading-tight">
                         {currentUser?.isPremiumActive ? 'Premium' : 'Standard'}
                       </span>
                     </div>
@@ -725,7 +725,7 @@ export function TeacherProfileModal({
                         PRO ACTIVE 🚀
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-550 text-[10px] font-extrabold uppercase tracking-wide border border-slate-200">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-extrabold uppercase tracking-wide border border-slate-200 dark:border-slate-700">
                         STANDARD
                       </span>
                     )}
@@ -734,12 +734,12 @@ export function TeacherProfileModal({
                 
                 {/* Avatar Section */}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2 ml-1">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 ml-1">
                     Ảnh Đại Diện
                   </label>
                   <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-4">
-                       <label className="cursor-pointer w-16 h-16 rounded-full border-2 border-indigo-100 bg-slate-50 overflow-hidden shrink-0 flex items-center justify-center text-slate-300 relative group">
+                       <label className="cursor-pointer w-16 h-16 rounded-full border-2 border-indigo-100 dark:border-indigo-950 bg-slate-50 dark:bg-slate-950 overflow-hidden shrink-0 flex items-center justify-center text-slate-300 dark:text-slate-700 relative group">
                          {avatarUrl ? <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" /> : <User className="w-8 h-8" />}
                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <Upload className="w-5 h-5 text-white" />
@@ -761,7 +761,7 @@ export function TeacherProfileModal({
                          />
                        </label>
                        <div className="flex-1">
-                          <label className="cursor-pointer bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 px-4 py-2 rounded-xl text-sm font-medium transition-all shadow-sm inline-flex items-center gap-2">
+                          <label className="cursor-pointer bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-705 hover:border-slate-300 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300 px-4 py-2 rounded-xl text-sm font-medium transition-all shadow-sm inline-flex items-center gap-2">
                              <Upload className="w-4 h-4" /> Tải ảnh lên
                              <input
                                type="file"
@@ -783,7 +783,7 @@ export function TeacherProfileModal({
                             <button
                               type="button"
                               onClick={() => setAvatarUrl("")}
-                              className="ml-3 text-sm text-slate-500 hover:text-rose-500 transition-colors font-medium"
+                              className="ml-3 text-sm text-slate-500 dark:text-slate-400 hover:text-rose-500 transition-colors font-medium"
                             >
                               Xoá ảnh
                             </button>
@@ -794,40 +794,40 @@ export function TeacherProfileModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                     Tên hiển thị
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-[14.5px] font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-[14.5px] font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                     Danh xưng
                   </label>
                   <div className="grid grid-cols-3 gap-3">
                     <button
                       type="button"
                       onClick={() => setGender("male")}
-                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "male" ? "border-indigo-200 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "male" ? "border-indigo-200 dark:border-indigo-900/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200"}`}
                     >
                       Thầy
                     </button>
                     <button
                       type="button"
                       onClick={() => setGender("female")}
-                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "female" ? "border-indigo-200 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "female" ? "border-indigo-200 dark:border-indigo-900/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200"}`}
                     >
                       Cô
                     </button>
                     <button
                       type="button"
                       onClick={() => setGender("other")}
-                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "other" ? "border-indigo-200 bg-indigo-50 text-indigo-600" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                      className={`py-3 rounded-2xl border text-sm font-bold transition-all shadow-sm ${gender === "other" ? "border-indigo-200 dark:border-indigo-900/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200"}`}
                     >
                       Khác
                     </button>
@@ -835,17 +835,17 @@ export function TeacherProfileModal({
                 </div>
 
                 {/* Khối thương hiệu trung tâm - Không bắt buộc */}
-                <div className="border-t border-slate-100 pt-4 mt-2 space-y-4">
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-4 mt-2 space-y-4">
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
-                    <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                    <h4 className="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">
                       Thương hiệu & Thông tin hiển thị phiếu (Tuỳ chọn)
                     </h4>
                   </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                      <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                         Tên Trung tâm / Lớp học
                       </label>
                       <input
@@ -853,12 +853,12 @@ export function TeacherProfileModal({
                         value={centerName}
                         onChange={(e) => setCenterName(e.target.value)}
                         placeholder="Ví dụ: Trung Tâm Sunshine, Lớp Toán Thầy..."
-                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                      <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                         Slogan hoặc Châm ngôn học tập
                       </label>
                       <input
@@ -866,14 +866,14 @@ export function TeacherProfileModal({
                         value={centerSlogan}
                         onChange={(e) => setCenterSlogan(e.target.value)}
                         placeholder="Ví dụ: Động lực vững bước tương lai"
-                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                      <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                         Địa chỉ lớp học
                       </label>
                       <input
@@ -881,12 +881,12 @@ export function TeacherProfileModal({
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         placeholder="Ví dụ: Đại lộ Hòa Bình, Quận Ninh Kiều"
-                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                      <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                         Hotline liên hệ
                       </label>
                       <input
@@ -894,14 +894,14 @@ export function TeacherProfileModal({
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="Ví dụ: 0907.xxx.xxx"
-                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div className="pt-2">
-                  <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-2xl flex gap-3 text-indigo-600 items-start shadow-sm">
+                  <div className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 p-4 rounded-2xl flex gap-3 text-indigo-600 dark:text-indigo-400 items-start shadow-sm">
                     <p className="text-[13px] font-medium leading-relaxed">
                       Giờ đây bạn đã có toàn quyền sử dụng{" "}
                       <strong>Kho Nhận Xét Mẫu</strong> và tính năng{" "}
@@ -915,7 +915,7 @@ export function TeacherProfileModal({
             {activeTab === "bank" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                     Ngân Hàng
                   </label>
                   <CustomBankSelect
@@ -925,18 +925,18 @@ export function TeacherProfileModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                     Số Tài Khoản
                   </label>
                   <input
                     type="text"
                     value={accountNo}
                     onChange={(e) => setAccountNo(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-all text-[14.5px] font-medium text-slate-900 font-mono placeholder:text-slate-400 shadow-sm"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-705 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-all text-[14.5px] font-medium text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                     Tên Người Thụ Hưởng
                   </label>
                   <input
@@ -945,52 +945,52 @@ export function TeacherProfileModal({
                     onChange={(e) =>
                       setAccountName(e.target.value.toUpperCase())
                     }
-                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-all text-[14.5px] font-bold text-slate-900 placeholder:text-slate-400 shadow-sm"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-705 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-all text-[14.5px] font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                   />
                 </div>
 
-                <div className="pt-2 border-t border-slate-200">
-                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2 ml-1">
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 ml-1">
                     Mã QR Thanh toán tùy chỉnh (Tuỳ chọn)
                   </label>
                   {customQrUrl ? (
-                    <div className="relative border border-slate-200 rounded-2xl p-4 bg-slate-50 flex gap-4 items-center">
+                    <div className="relative border border-slate-200 dark:border-slate-800 rounded-2xl p-4 bg-slate-50 dark:bg-slate-950/40 flex gap-4 items-center">
                       <img
                         src={customQrUrl}
                         alt="Custom QR"
-                        className="w-20 h-20 rounded-xl bg-white border border-slate-200 shadow-sm"
+                        className="w-20 h-20 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 shadow-sm"
                       />
                       <div className="flex-1">
-                        <p className="text-sm font-bold text-emerald-600 mb-1 flex items-center gap-1">
+                        <p className="text-sm font-bold text-emerald-600 dark:text-emerald-500 mb-1 flex items-center gap-1">
                           <Check className="w-4 h-4" /> Đã thiết lập QR riêng
                         </p>
                         <button
                           type="button"
                           onClick={() => setCustomQrUrl("")}
-                          className="text-xs text-rose-600 font-medium hover:text-rose-500 hover:underline p-1 -ml-1 transition-colors"
+                          className="text-xs text-rose-600 dark:text-rose-500 font-medium hover:text-rose-500 hover:underline p-1 -ml-1 transition-colors"
                         >
                           Xóa mã QR này
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="border border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer relative overflow-hidden group">
+                    <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-slate-50 dark:bg-slate-950/40 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer relative overflow-hidden group">
                       <input
                         type="file"
                         accept="image/*"
                         onChange={handleFileUpload}
                         className="absolute inset-0 opacity-0 cursor-pointer z-10"
                       />
-                      <Upload className="w-8 h-8 text-slate-400 group-hover:text-teal-500 mx-auto mb-2 transition-colors" />
-                      <p className="text-sm font-bold text-slate-500 group-hover:text-slate-700">
+                      <Upload className="w-8 h-8 text-slate-400 dark:text-slate-500 group-hover:text-teal-500 mx-auto mb-2 transition-colors" />
+                      <p className="text-sm font-bold text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-300">
                         Tải ảnh mã QR lên
                       </p>
-                      <p className="text-xs font-medium text-slate-400 mt-1">
+                      <p className="text-xs font-medium text-slate-400 dark:text-slate-500 mt-1">
                         Hệ thống sẽ trích xuất tạo QR siêu nét
                       </p>
                       {isScanning && (
-                        <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-20">
-                          <p className="text-sm text-teal-600 font-bold animate-pulse">
+                        <div className="absolute inset-0 bg-white/80 dark:bg-slate-900/90 backdrop-blur-sm flex items-center justify-center z-20">
+                          <p className="text-sm text-teal-600 dark:text-teal-400 font-bold animate-pulse">
                             Đang quét mã...
                           </p>
                         </div>
@@ -1002,10 +1002,10 @@ export function TeacherProfileModal({
             )}
           </div>
           
-          <div className="pt-4 mt-auto border-t border-slate-200 shrink-0">
+          <div className="pt-4 mt-auto border-t border-slate-200 dark:border-slate-800 shrink-0">
              <button
                onClick={handleSave}
-               className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-2xl shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2"
+               className="w-full bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold py-3.5 rounded-2xl shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2"
              >
                Lưu thông tin & Đóng
              </button>

@@ -16,6 +16,8 @@ import {
 import { AdminUserModal } from '../components/Admin/AdminUserModal';
 import { StudentModal } from '../components/StudentModal';
 
+import { sha256Sync } from '../utils/hash';
+
 export default function AdminPage() {
   const { 
     currentUser, 
@@ -168,14 +170,7 @@ export default function AdminPage() {
       return;
     }
 
-    const hashPasswordHelper = async (raw: string) => {
-      const msgBuffer = new TextEncoder().encode(raw);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-    };
-
-    const hashedPassword = await hashPasswordHelper(adminPassword);
+    const hashedPassword = sha256Sync(adminPassword.trim());
 
     const newAdmin: User = {
       id: "adm_" + Math.random().toString(36).substring(2, 9),
@@ -209,13 +204,7 @@ export default function AdminPage() {
 
     let updatedPassword = admin.password;
     if (editAdminPassword.trim()) {
-      const hashPasswordHelper = async (raw: string) => {
-        const msgBuffer = new TextEncoder().encode(raw);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-      };
-      updatedPassword = await hashPasswordHelper(editAdminPassword);
+      updatedPassword = sha256Sync(editAdminPassword.trim());
     }
 
     const updatedAdmin: User = {

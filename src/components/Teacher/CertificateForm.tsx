@@ -196,7 +196,7 @@ export function CertificateForm({
       {draft.studentId && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="min-w-0">
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
               Tháng
             </label>
             <select
@@ -208,10 +208,10 @@ export function CertificateForm({
                   attendedDays: [],
                 })
               }
-              className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-900 shadow-sm"
+              className="w-full min-w-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 shadow-sm"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
+                <option key={m} value={m} className="dark:bg-slate-800 dark:text-slate-100">
                   Tháng {m}
                 </option>
               ))}
@@ -219,7 +219,7 @@ export function CertificateForm({
           </div>
 
           <div className="min-w-0">
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1 ml-1">
+            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
               Năm
             </label>
             <input
@@ -232,14 +232,14 @@ export function CertificateForm({
                   attendedDays: [],
                 })
               }
-              className="w-full min-w-0 bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm text-slate-900 shadow-sm"
+              className="w-full min-w-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 shadow-sm"
             />
           </div>
         </div>
       )}
 
       {/* Teacher Comment */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm space-y-4 overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 md:p-5 shadow-sm space-y-4 overflow-hidden">
         <div className="flex items-center justify-between gap-3">
           <label className="text-xs font-semibold text-slate-500 uppercase tracking-widest">
             Nhận xét giáo viên
@@ -293,14 +293,14 @@ export function CertificateForm({
             })
           }
           placeholder="Nhập nhận xét học sinh..."
-          className="w-full min-h-[85px] bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-base md:text-xs resize-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400"
+          className="w-full min-h-[85px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-base md:text-xs resize-none outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400 text-slate-800 dark:text-slate-100"
         />
 
         {/* Trợ lý Gợi ý Lời Phê Động Viên Nhanh */}
-        <div className="pt-2 border-t border-slate-100 space-y-3">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-1.5">
             <span className="w-1.5 h-3.5 bg-indigo-500 rounded-full"></span>
-            <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            <span className="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">
               Gợi ý nhận xét động lực nhanh
             </span>
           </div>
@@ -327,7 +327,7 @@ export function CertificateForm({
                         comments: currentVal + space + txt
                       });
                     }}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50/40 text-slate-700 hover:text-indigo-600 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-indigo-800 bg-white dark:bg-slate-800 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
                     title={txt}
                   >
                     {txt}
@@ -338,7 +338,7 @@ export function CertificateForm({
 
             {/* Category 2 */}
             <div>
-              <span className="text-[9px] font-black text-teal-600 tracking-wider uppercase block mb-1">📈 Học thuật & Tiến bộ</span>
+              <span className="text-[9px] font-black text-teal-600 dark:text-teal-500 tracking-wider uppercase block mb-1">📈 Học thuật & Tiến bộ</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   "Thầy cô nhận thấy con có tiến bộ rõ rệt qua từng buổi học.",
@@ -357,7 +357,7 @@ export function CertificateForm({
                         comments: currentVal + space + txt
                       });
                     }}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-teal-300 bg-white hover:bg-teal-50/40 text-slate-700 hover:text-teal-600 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 hover:border-teal-300 dark:hover:border-teal-850 bg-white dark:bg-slate-800 hover:bg-teal-50/40 dark:hover:bg-teal-950/40 text-slate-700 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
                     title={txt}
                   >
                     {txt}
@@ -368,7 +368,7 @@ export function CertificateForm({
 
             {/* Category 3 */}
             <div>
-              <span className="text-[9px] font-black text-rose-500 tracking-wider uppercase block mb-1">💪 Động viên bứt phá</span>
+              <span className="text-[9px] font-black text-rose-500 dark:text-rose-400 tracking-wider uppercase block mb-1">💪 Động viên bứt phá</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   "Con thông minh lắm, cẩn thận thêm xíu nữa là đạt điểm tuyệt đối nha!",
@@ -387,7 +387,7 @@ export function CertificateForm({
                         comments: currentVal + space + txt
                       });
                     }}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-rose-300 bg-white hover:bg-rose-50/40 text-slate-700 hover:text-rose-600 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 hover:border-rose-300 dark:hover:border-rose-850 bg-white dark:bg-slate-800 hover:bg-rose-50/40 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
                     title={txt}
                   >
                     {txt}
@@ -401,13 +401,13 @@ export function CertificateForm({
 
       {/* Sessions Details editor - ĐÃ TỐI ƯU CHUYỂN THÀNH SLOT, XÓA Ô TRÒN RÁC, BỎ CHỮ HỌC PHÍ, KÉO DÀI GHI CHÚ CHỐNG TRÀN */}
       {draft.studentId && draft.attendedDays && draft.attendedDays.filter((d: any) => !d.isAbsent).length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2 select-none">
-            <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-black">✓</span>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 md:p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 dark:border-slate-850 pb-3 gap-2 select-none">
+            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-xs font-black">✓</span>
               Tùy chỉnh riêng từng buổi học
             </h4>
-            <span className="text-xs text-slate-400 font-medium bg-slate-50 px-2 py-1 rounded-lg">
+            <span className="text-xs text-slate-400 dark:text-slate-500 font-medium bg-slate-50 dark:bg-slate-950 px-2 py-1 rounded-lg">
               Đơn giá cơ bản: {(draft.pricePerSession || 0).toLocaleString("vi-VN")}đ
             </span>
           </div>
@@ -419,24 +419,24 @@ export function CertificateForm({
               .map((dayRecord: any) => (
                 <div 
                   key={dayRecord.day} 
-                  className="flex flex-row items-center justify-between p-2.5 bg-white border border-slate-200/70 rounded-2xl gap-3 shadow-sm transition-all hover:border-slate-300 w-full"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/80 rounded-2xl gap-2.5 sm:gap-3 shadow-sm transition-all hover:border-slate-300 dark:hover:border-slate-650 w-full"
                 >
-                  {/* Cột trái: 3 cái nằm kế nhau gồm Ngày, BTVN, Ô tiền */}
-                  <div className="flex items-center gap-2 shrink-0 select-none">
-                    <span className="font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-1.5 text-xs rounded-xl border border-indigo-100 shadow-sm shrink-0">
+                  {/* Cột trái: 3 cái gồm Ngày, BTVN, Ô tiền */}
+                  <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:justify-start sm:gap-2 shrink-0 select-none w-full sm:w-auto">
+                    <span className="font-extrabold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-1.5 text-xs rounded-xl border border-indigo-100 dark:border-indigo-900/60 shadow-sm shrink-0 text-center flex items-center justify-center h-8">
                       Ngày {dayRecord.day}
                     </span>
-                    <span className={`text-[9px] font-black px-1.5 py-1 rounded tracking-wide uppercase shrink-0 ${
-                      dayRecord.homework === "done" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
-                      dayRecord.homework === "late" ? "bg-amber-50 text-amber-600 border border-amber-100" :
-                      dayRecord.homework === "not_done" ? "bg-rose-50 text-rose-500 border border-rose-100" :
-                      "bg-slate-100 text-slate-400"
+                    <span className={`text-[10px] font-black px-1.5 py-1 rounded-xl tracking-wide uppercase shrink-0 text-center flex items-center justify-center border h-8 ${
+                      dayRecord.homework === "done" ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900/40" :
+                      dayRecord.homework === "late" ? "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/40" :
+                      dayRecord.homework === "not_done" ? "bg-rose-50 text-rose-500 border-rose-100 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-900/40" :
+                      "bg-slate-100 text-slate-400 dark:bg-slate-950 dark:text-slate-600 border-slate-200 dark:border-slate-800"
                     }`}>
                       {dayRecord.homework === "done" ? "Đủ bài" : dayRecord.homework === "late" ? "Nộp trễ" : dayRecord.homework === "not_done" ? "Thiếu bài" : "K.Có bài"}
                     </span>
                     
                     {/* Ô tiền nhỏ gọn đặt cạnh trạng thái bài tập */}
-                    <div className="flex items-center gap-1.5 relative w-[95px] shrink-0">
+                    <div className="flex items-center gap-1.5 relative w-full sm:w-[95px] shrink-0 h-8">
                       <input
                         type="text"
                         value={
@@ -453,14 +453,14 @@ export function CertificateForm({
                           setDraft({ ...draft, attendedDays: newAttendedDays });
                         }}
                         placeholder={(draft.pricePerSession || 0).toLocaleString("vi-VN")}
-                        className="w-full text-right pr-6 pl-2 py-1.5 bg-white border border-slate-200 rounded-xl text-base md:text-xs font-bold text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
+                        className="w-full h-full text-right pr-6 pl-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
                       />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-slate-400 font-extrabold pointer-events-none">đ</span>
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-slate-400 dark:text-slate-500 font-extrabold pointer-events-none">đ</span>
                     </div>
                   </div>
 
                   {/* Cột phải: Ô lớn để nhận xét/ghi chú nhanh */}
-                  <div className="flex-1 min-w-0">
+                  <div className="w-full sm:flex-1 min-w-0">
                     <input
                       type="text"
                       value={dayRecord.note || ""}
@@ -471,7 +471,7 @@ export function CertificateForm({
                         setDraft({ ...draft, attendedDays: newAttendedDays });
                       }}
                       placeholder="Ghi chú, nhận xét nhanh buổi học..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-base md:text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white placeholder-slate-400"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white dark:focus:bg-slate-800 placeholder-slate-400 text-slate-800 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -481,11 +481,11 @@ export function CertificateForm({
       )}
 
       {/* Financial */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 md:p-6 shadow-sm overflow-hidden relative">
+      <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 md:p-6 shadow-sm overflow-hidden relative">
         <div className="relative z-10 space-y-5">
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="w-full sm:max-w-[200px]">
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                 Đơn giá/buổi
               </label>
               <div className="relative">
@@ -503,14 +503,14 @@ export function CertificateForm({
                       pricePerSession: Number(val),
                     });
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-2xl pl-4 pr-10 py-3 text-sm font-bold text-slate-900 shadow-sm"
+                  className="w-full bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-2xl pl-4 pr-10 py-3 text-sm font-bold text-slate-900 dark:text-slate-100 shadow-sm"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">đ</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-slate-500 pointer-events-none">đ</span>
               </div>
             </div>
 
             <div className="w-full sm:max-w-[200px]">
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
                 Phụ thu
               </label>
               <div className="relative">
@@ -528,24 +528,24 @@ export function CertificateForm({
                       additionalFees: Number(val),
                     });
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-2xl pl-4 pr-10 py-3 text-sm font-bold text-slate-900 shadow-sm"
+                  className="w-full bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-2xl pl-4 pr-10 py-3 text-sm font-bold text-slate-900 dark:text-slate-100 shadow-sm"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">đ</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-slate-500 pointer-events-none">đ</span>
               </div>
             </div>
           </div>
 
-          <div className="border-t border-slate-200 pt-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm text-slate-600">
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm text-slate-600 dark:text-slate-400">
               <span>
                 Tiền học ({draft.attendedDays?.filter((d: any) => !d.isAbsent).length || 0} buổi)
               </span>
-              <span className="font-bold text-slate-900">
+              <span className="font-bold text-slate-900 dark:text-slate-200">
                 {(draft.attendedDays?.filter((d: any) => !d.isAbsent) || []).reduce((sum: number, d: any) => sum + (d.price !== undefined && d.price !== null ? d.price : (draft.pricePerSession || 0)), 0).toLocaleString("vi-VN")} VNĐ
               </span>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-lg font-extrabold text-rose-600">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-lg font-extrabold text-rose-600 dark:text-rose-500">
               <span>TỔNG CẦN ĐÓNG</span>
               <span>
                 {((draft.attendedDays?.filter((d: any) => !d.isAbsent) || []).reduce((sum: number, d: any) => sum + (d.price !== undefined && d.price !== null ? d.price : (draft.pricePerSession || 0)), 0) + draft.additionalFees - draft.deductions).toLocaleString("vi-VN")} VNĐ

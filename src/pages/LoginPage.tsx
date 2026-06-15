@@ -4,17 +4,12 @@ import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon } from 'lucide-react';
 
+import { sha256Sync } from '../utils/hash';
+
 // 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Mã hóa một chiều chống f12 đọc trộm mật khẩu thô
 const hashPassword = async (password: string): Promise<string> => {
   if (!password) return '';
-  // Fallback bảo vệ an toàn nếu chạy ở môi trường HTTP không có SSL chứng chỉ bảo mật
-  if (!window.crypto || !window.crypto.subtle) {
-    return btoa(password); 
-  }
-  const msgBuffer = new TextEncoder().encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return sha256Sync(password);
 };
 
 export default function LoginPage() {

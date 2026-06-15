@@ -238,79 +238,97 @@ export const useStore = create<AppState>()(
       
       logout: () => set({ currentUser: null }),
       
-      addCertificate: (cert) => set((state) => {
-        let updatedStudents = state.students;
-        if (cert.paymentMethod === 'package') {
-          updatedStudents = updatedStudents.map(s => {
-            if (s.id === cert.studentId && s.packageRemainingSessions !== undefined) {
-              const presentDays = cert.attendedDays.filter(d => !d.isAbsent).length;
-              return { ...s, packageRemainingSessions: Math.max(0, s.packageRemainingSessions - presentDays) };
-            }
-            return s;
-          });
-        }
-        const nextCertificates = [cert, ...state.certificates];
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { 
-          certificates: nextCertificates,
-          students: updatedStudents 
-        };
-      }),
+      addCertificate: (cert) => {
+        registerLocalMutation();
+        return set((state) => {
+          let updatedStudents = state.students;
+          if (cert.paymentMethod === 'package') {
+            updatedStudents = updatedStudents.map(s => {
+              if (s.id === cert.studentId && s.packageRemainingSessions !== undefined) {
+                const presentDays = cert.attendedDays.filter(d => !d.isAbsent).length;
+                return { ...s, packageRemainingSessions: Math.max(0, s.packageRemainingSessions - presentDays) };
+              }
+              return s;
+            });
+          }
+          const nextCertificates = [cert, ...state.certificates];
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { 
+            certificates: nextCertificates,
+            students: updatedStudents 
+          };
+        });
+      },
       
-      updateCertificateStatus: (id, status) => set((state) => {
-        const nextCertificates = state.certificates.map(c => c.id === id ? { ...c, paymentStatus: status } : c);
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { certificates: nextCertificates };
-      }),
+      updateCertificateStatus: (id, status) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextCertificates = state.certificates.map(c => c.id === id ? { ...c, paymentStatus: status } : c);
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { certificates: nextCertificates };
+        });
+      },
 
-      deleteCertificate: (id) => set((state) => {
-        const nextCertificates = state.certificates.filter(c => c.id !== id);
-        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
-        const forceClean = {
-          users: state.users,
-          students: state.students,
-          certificates: nextCertificates,
-          deletedIds: nextDeletedIds
-        };
-        setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
-        return { 
-          certificates: nextCertificates,
-          deletedIds: nextDeletedIds
-        };
-      }),
+      deleteCertificate: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextCertificates = state.certificates.filter(c => c.id !== id);
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          const forceClean = {
+            users: state.users,
+            students: state.students,
+            certificates: nextCertificates,
+            deletedIds: nextDeletedIds
+          };
+          setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
+          return { 
+            certificates: nextCertificates,
+            deletedIds: nextDeletedIds
+          };
+        });
+      },
 
-      addUser: (user) => set((state) => {
-        const nextUsers = [...state.users, user];
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { users: nextUsers };
-      }),
-      updateUser: (updated) => set((state) => {
-        const nextUsers = state.users.map(u => u.id === updated.id ? updated : u);
-        const nextCurrentUser = state.currentUser?.id === updated.id ? updated : state.currentUser;
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return {
-          users: nextUsers,
-          currentUser: nextCurrentUser
-        };
-      }),
+      addUser: (user) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextUsers = [...state.users, user];
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
+          return { users: nextUsers };
+        });
+      },
+      updateUser: (updated) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextUsers = state.users.map(u => u.id === updated.id ? updated : u);
+          const nextCurrentUser = state.currentUser?.id === updated.id ? updated : state.currentUser;
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return {
+            users: nextUsers,
+            currentUser: nextCurrentUser
+          };
+        });
+      },
 
-      deleteUser: (id) => set((state) => {
-        const nextUsers = state.users.filter(u => u.id !== id);
-        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
-        
-        const forceClean = {
-          users: nextUsers,
-          students: state.students,
-          certificates: state.certificates,
-          deletedIds: nextDeletedIds
-        };
-        
-        setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
-        return { 
-          users: nextUsers,
-          deletedIds: nextDeletedIds
-        };
-      }),
+      deleteUser: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextUsers = state.users.filter(u => u.id !== id);
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          
+          const forceClean = {
+            users: nextUsers,
+            students: state.students,
+            certificates: state.certificates,
+            deletedIds: nextDeletedIds
+          };
+          
+          setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
+          return { 
+            users: nextUsers,
+            deletedIds: nextDeletedIds
+          };
+        });
+      },
 
       addStudent: (student) => {
         registerLocalMutation();
@@ -354,79 +372,92 @@ export const useStore = create<AppState>()(
       },
 
       updateConfig: (config) => {
+        registerLocalMutation();
         set({ config });
         setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
       },
 
-      addPremiumRequest: (req) => set((state) => {
-        const nextRequests = [req, ...(state.premiumRequests || [])];
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { premiumRequests: nextRequests };
-      }),
-
-      approvePremiumRequest: (id) => set((state) => {
-        let matchedUserId: string | undefined;
-        const nextRequests = (state.premiumRequests || []).map((req) => {
-          if (req.id === id) {
-            matchedUserId = req.userId;
-            return { ...req, status: 'approved' as const, dateUpdated: new Date().toISOString() };
-          }
-          return req;
+      addPremiumRequest: (req) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextRequests = [req, ...(state.premiumRequests || [])];
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { premiumRequests: nextRequests };
         });
+      },
 
-        let nextUsers = state.users;
-        let nextCurrentUser = state.currentUser;
-
-        if (matchedUserId) {
-          const userId = matchedUserId;
-          nextUsers = state.users.map((u) => {
-            if (u.id === userId) {
-              return { ...u, isPremiumActive: true };
+      approvePremiumRequest: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          let matchedUserId: string | undefined;
+          const nextRequests = (state.premiumRequests || []).map((req) => {
+            if (req.id === id) {
+              matchedUserId = req.userId;
+              return { ...req, status: 'approved' as const, dateUpdated: new Date().toISOString() };
             }
-            return u;
+            return req;
           });
-          if (state.currentUser && state.currentUser.id === userId) {
-            nextCurrentUser = { ...state.currentUser, isPremiumActive: true };
-          }
-        }
 
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
-        return { 
-          premiumRequests: nextRequests,
-          users: nextUsers,
-          currentUser: nextCurrentUser
-        };
-      }),
+          let nextUsers = state.users;
+          let nextCurrentUser = state.currentUser;
 
-      rejectPremiumRequest: (id) => set((state) => {
-        const nextRequests = (state.premiumRequests || []).map((req) => {
-          if (req.id === id) {
-            return { ...req, status: 'rejected' as const, dateUpdated: new Date().toISOString() };
+          if (matchedUserId) {
+            const userId = matchedUserId;
+            nextUsers = state.users.map((u) => {
+              if (u.id === userId) {
+                return { ...u, isPremiumActive: true };
+              }
+              return u;
+            });
+            if (state.currentUser && state.currentUser.id === userId) {
+              nextCurrentUser = { ...state.currentUser, isPremiumActive: true };
+            }
           }
-          return req;
+
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
+          return { 
+            premiumRequests: nextRequests,
+            users: nextUsers,
+            currentUser: nextCurrentUser
+          };
         });
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
-        return { premiumRequests: nextRequests };
-      }),
+      },
 
-      cancelPremiumRequest: (id) => set((state) => {
-        const nextRequests = (state.premiumRequests || []).filter((req) => req.id !== id);
-        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
-        
-        const forceClean = {
-          users: state.users,
-          students: state.students,
-          certificates: state.certificates,
-          premiumRequests: nextRequests,
-          deletedIds: nextDeletedIds
-        };
-        
-        setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
-        return { 
-          premiumRequests: nextRequests,
-          deletedIds: nextDeletedIds
-        };
-      }),
+      rejectPremiumRequest: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextRequests = (state.premiumRequests || []).map((req) => {
+            if (req.id === id) {
+              return { ...req, status: 'rejected' as const, dateUpdated: new Date().toISOString() };
+            }
+            return req;
+          });
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { premiumRequests: nextRequests };
+        });
+      },
+
+      cancelPremiumRequest: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextRequests = (state.premiumRequests || []).filter((req) => req.id !== id);
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          
+          const forceClean = {
+            users: state.users,
+            students: state.students,
+            certificates: state.certificates,
+            premiumRequests: nextRequests,
+            deletedIds: nextDeletedIds
+          };
+          
+          setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
+          return { 
+            premiumRequests: nextRequests,
+            deletedIds: nextDeletedIds
+          };
+        });
+      },
       
       // 🚀 FIX TRIỆT ĐỂ: Chuyển resetData thành hàm async cứng, ép ghi đè mây trước khi đổi UI về số 0
       resetData: async () => {
@@ -599,7 +630,12 @@ export const useStore = create<AppState>()(
                 ...cloudDeletedIds
               ]));
 
-              let finalUsers = Array.isArray(data.users) ? data.users : prev.users;
+              let finalUsers = Array.isArray(data.users) ? [...data.users] : [...prev.users];
+              prev.users.forEach((localU) => {
+                if (!mergedDeletedIds.includes(localU.id) && !finalUsers.some((u: any) => u.id === localU.id)) {
+                  finalUsers.push(localU);
+                }
+              });
               finalUsers = finalUsers.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
               
               if (!finalUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {

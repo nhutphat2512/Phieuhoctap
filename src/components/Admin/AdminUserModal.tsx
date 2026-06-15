@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useStore, User } from "../../store";
 import { X, ShieldCheck, UserPlus, Save, AlertCircle } from "lucide-react";
+import { sha256Sync } from "../../utils/hash";
 
 interface AdminUserModalProps {
   isOpen: boolean;
@@ -68,11 +69,18 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       return;
     }
 
+    let finalPassword = password;
+    if (!existingUser || password !== existingUser.password) {
+      if (password.trim() && !/^[a-f0-9]{64}$/i.test(password)) {
+        finalPassword = sha256Sync(password.trim());
+      }
+    }
+
     const userData: User = {
       id: userId || Math.random().toString(36).substr(2, 9),
       name: name.trim(),
       username: username.trim(),
-      password: password,
+      password: finalPassword,
       role: role,
       isPremiumActive: isPremiumActive,
       centerName: centerName.trim() || undefined,
