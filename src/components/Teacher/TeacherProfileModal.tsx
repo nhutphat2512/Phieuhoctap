@@ -554,6 +554,11 @@ export function TeacherProfileModal({
   const [gender, setGender] = useState<"male" | "female" | "other">(
     currentUser?.gender || "other",
   );
+  
+  const [centerName, setCenterName] = useState(currentUser?.centerName || "");
+  const [centerSlogan, setCenterSlogan] = useState(currentUser?.centerSlogan || "");
+  const [address, setAddress] = useState(currentUser?.address || "");
+  const [phone, setPhone] = useState(currentUser?.phone || "");
 
   const [bankId, setBankId] = useState(currentUser?.bankConfig?.bankId || "MB");
   const [accountNo, setAccountNo] = useState(
@@ -619,6 +624,10 @@ export function TeacherProfileModal({
       gender,
       bankConfig: { bankId, accountNo, accountName, customQrUrl },
       avatarUrl,
+      centerName,
+      centerSlogan,
+      address,
+      phone,
     };
 
     // 1. Gọi hàm gốc để lưu xuống DB/LocalStorage của b
@@ -825,7 +834,73 @@ export function TeacherProfileModal({
                   </div>
                 </div>
 
-                <div className="pt-4">
+                {/* Khối thương hiệu trung tâm - Không bắt buộc */}
+                <div className="border-t border-slate-100 pt-4 mt-2 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
+                    <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                      Thương hiệu & Thông tin hiển thị phiếu (Tuỳ chọn)
+                    </h4>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                        Tên Trung tâm / Lớp học
+                      </label>
+                      <input
+                        type="text"
+                        value={centerName}
+                        onChange={(e) => setCenterName(e.target.value)}
+                        placeholder="Ví dụ: Trung Tâm Sunshine, Lớp Toán Thầy..."
+                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                        Slogan hoặc Châm ngôn học tập
+                      </label>
+                      <input
+                        type="text"
+                        value={centerSlogan}
+                        onChange={(e) => setCenterSlogan(e.target.value)}
+                        placeholder="Ví dụ: Động lực vững bước tương lai"
+                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                        Địa chỉ lớp học
+                      </label>
+                      <input
+                        type="text"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        placeholder="Ví dụ: Đại lộ Hòa Bình, Quận Ninh Kiều"
+                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
+                        Hotline liên hệ
+                      </label>
+                      <input
+                        type="text"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Ví dụ: 0907.xxx.xxx"
+                        className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2">
                   <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-2xl flex gap-3 text-indigo-600 items-start shadow-sm">
                     <p className="text-[13px] font-medium leading-relaxed">
                       Giờ đây bạn đã có toàn quyền sử dụng{" "}

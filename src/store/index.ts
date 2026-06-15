@@ -30,6 +30,8 @@ export interface User {
   avatarUrl?: string;
   centerName?: string;
   centerSlogan?: string;
+  address?: string;
+  phone?: string;
   adminPermissions?: string[];
   isPremiumActive?: boolean;
 }
@@ -88,6 +90,17 @@ export interface BankConfig {
   customQrUrl?: string;
 }
 
+export interface PremiumRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  userUsername: string;
+  receiptImage: string;
+  status: 'pending' | 'approved' | 'rejected';
+  dateCreated: string;
+  dateUpdated?: string;
+}
+
 export interface SystemConfig {
   commentBank: string[];
   premiumPrice?: number;
@@ -122,6 +135,11 @@ interface AppState {
   resetData: () => Promise<void>; // Đổi thành Promise<void> vì là hàm async
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+  premiumRequests: PremiumRequest[];
+  addPremiumRequest: (req: PremiumRequest) => void;
+  approvePremiumRequest: (id: string) => void;
+  rejectPremiumRequest: (id: string) => void;
+  cancelPremiumRequest: (id: string) => void;
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
 }
 
@@ -143,6 +161,7 @@ export const useStore = create<AppState>()(
       users: mockTeachers,
       students: mockStudents,
       certificates: [],
+      premiumRequests: [],
       drafts: {},
       deletedIds: [],
       config: {
@@ -338,6 +357,76 @@ export const useStore = create<AppState>()(
         set({ config });
         setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
       },
+
+      addPremiumRequest: (req) => set((state) => {
+        const nextRequests = [req, ...(state.premiumRequests || [])];
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+        return { premiumRequests: nextRequests };
+      }),
+
+      approvePremiumRequest: (id) => set((state) => {
+        let matchedUserId: string | undefined;
+        const nextRequests = (state.premiumRequests || []).map((req) => {
+          if (req.id === id) {
+            matchedUserId = req.userId;
+            return { ...req, status: 'approved' as const, dateUpdated: new Date().toISOString() };
+          }
+          return req;
+        });
+
+        let nextUsers = state.users;
+        let nextCurrentUser = state.currentUser;
+
+        if (matchedUserId) {
+          const userId = matchedUserId;
+          nextUsers = state.users.map((u) => {
+            if (u.id === userId) {
+              return { ...u, isPremiumActive: true };
+            }
+            return u;
+          });
+          if (state.currentUser && state.currentUser.id === userId) {
+            nextCurrentUser = { ...state.currentUser, isPremiumActive: true };
+          }
+        }
+
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
+        return { 
+          premiumRequests: nextRequests,
+          users: nextUsers,
+          currentUser: nextCurrentUser
+        };
+      }),
+
+      rejectPremiumRequest: (id) => set((state) => {
+        const nextRequests = (state.premiumRequests || []).map((req) => {
+          if (req.id === id) {
+            return { ...req, status: 'rejected' as const, dateUpdated: new Date().toISOString() };
+          }
+          return req;
+        });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+        return { premiumRequests: nextRequests };
+      }),
+
+      cancelPremiumRequest: (id) => set((state) => {
+        const nextRequests = (state.premiumRequests || []).filter((req) => req.id !== id);
+        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+        
+        const forceClean = {
+          users: state.users,
+          students: state.students,
+          certificates: state.certificates,
+          premiumRequests: nextRequests,
+          deletedIds: nextDeletedIds
+        };
+        
+        setTimeout(() => get().syncWithServer(true, forceClean).catch(() => {}), 50);
+        return { 
+          premiumRequests: nextRequests,
+          deletedIds: nextDeletedIds
+        };
+      }),
       
       // 🚀 FIX TRIỆT ĐỂ: Chuyển resetData thành hàm async cứng, ép ghi đè mây trước khi đổi UI về số 0
       resetData: async () => {
@@ -393,6 +482,7 @@ export const useStore = create<AppState>()(
                 users: finalUsersClean,
                 students: finalStudentsClean,
                 certificates: finalCertificatesClean,
+                premiumRequests: forceCleanData.premiumRequests || [],
                 deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
@@ -466,6 +556,7 @@ export const useStore = create<AppState>()(
                 users: mergedUsers,
                 students: mergedStudents,
                 certificates: mergedCertificates,
+                premiumRequests: latestState.premiumRequests || [],
                 deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
@@ -476,6 +567,7 @@ export const useStore = create<AppState>()(
               users: mergedUsers, 
               students: mergedStudents, 
               certificates: mergedCertificates,
+              premiumRequests: latestState.premiumRequests || [],
               deletedIds: mergedDeletedIds
             };
           } else {
@@ -516,6 +608,7 @@ export const useStore = create<AppState>()(
 
               const serverStudents = Array.isArray(data.students) ? data.students : prev.students;
               const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
+              const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests : prev.premiumRequests || [];
 
               // Lọc sạch rác khi kéo dữ liệu từ server
               const finalStudents = serverStudents.filter(s => !mergedDeletedIds.includes(s.id));
@@ -532,10 +625,18 @@ export const useStore = create<AppState>()(
                 }
               });
 
+              const finalPremiumRequests = serverPremiumRequests.filter((pr: any) => !mergedDeletedIds.includes(pr.id));
+              (prev.premiumRequests || []).forEach((localPR) => {
+                if (!mergedDeletedIds.includes(localPR.id) && !finalPremiumRequests.some((pr: any) => pr.id === localPR.id)) {
+                  finalPremiumRequests.push(localPR);
+                }
+              });
+
               return {
                 users: finalUsers,
                 students: finalStudents,
                 certificates: finalCertificates,
+                premiumRequests: finalPremiumRequests,
                 currentUser: nextCurrentUser,
                 deletedIds: mergedDeletedIds
               };

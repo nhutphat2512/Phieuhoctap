@@ -293,8 +293,110 @@ export function CertificateForm({
             })
           }
           placeholder="Nhập nhận xét học sinh..."
-          className="w-full min-h-[75px] bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-base md:text-xs resize-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400"
+          className="w-full min-h-[85px] bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-base md:text-xs resize-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400"
         />
+
+        {/* Trợ lý Gợi ý Lời Phê Động Viên Nhanh */}
+        <div className="pt-2 border-t border-slate-100 space-y-3">
+          <div className="flex items-center gap-1.5">
+            <span className="w-1.5 h-3.5 bg-indigo-500 rounded-full"></span>
+            <span className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              Gợi ý nhận xét động lực nhanh
+            </span>
+          </div>
+          
+          <div className="space-y-2.5">
+            {/* Category 1 */}
+            <div>
+              <span className="text-[9px] font-black text-indigo-500 tracking-wider uppercase block mb-1">🌟 Thái độ & Kỷ luật</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Bé học tập rất chủ động, hăng hái phát biểu xây dựng bài.",
+                  "Con vô cùng lễ phép, nghe giảng chăm chú và làm bài tự giác.",
+                  "Bé tiếp thu nhanh, rất cá tính và hợp tác tốt với giáo viên.",
+                  "Rất có trách nhiệm với việc học tập, đi học đúng giờ và nề nếp."
+                ].map((txt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      const currentVal = draft.comments || "";
+                      const space = currentVal ? " " : "";
+                      setDraft({
+                        ...draft,
+                        comments: currentVal + space + txt
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50/40 text-slate-700 hover:text-indigo-600 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
+                    title={txt}
+                  >
+                    {txt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Category 2 */}
+            <div>
+              <span className="text-[9px] font-black text-teal-600 tracking-wider uppercase block mb-1">📈 Học thuật & Tiến bộ</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Thầy cô nhận thấy con có tiến bộ rõ rệt qua từng buổi học.",
+                  "Trình bày bài tập cẩn thận hơn, nét chữ rõ ràng sạch đẹp hơn.",
+                  "Nắm vững kiến thức trọng tâm bài học, làm đúng bài tập thực hành.",
+                  "Bé có tư duy tốt nhạy bén, nhớ từ vựng và cấu trúc rất nhanh."
+                ].map((txt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      const currentVal = draft.comments || "";
+                      const space = currentVal ? " " : "";
+                      setDraft({
+                        ...draft,
+                        comments: currentVal + space + txt
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-teal-300 bg-white hover:bg-teal-50/40 text-slate-700 hover:text-teal-600 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
+                    title={txt}
+                  >
+                    {txt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Category 3 */}
+            <div>
+              <span className="text-[9px] font-black text-rose-500 tracking-wider uppercase block mb-1">💪 Động viên bứt phá</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Con thông minh lắm, cẩn thận thêm xíu nữa là đạt điểm tuyệt đối nha!",
+                  "Thầy cô mong con tự tin phát biểu nhiều hơn nữa để bứt phá học kỳ tới.",
+                  "Luyện tập thêm ở nhà để nhớ bài lâu hơn nhé, thầy cô tin con làm được!",
+                  "Chúc mừng con đã hoàn thành xuất sắc tháng học với sự nỗ lực đáng mong đợi!"
+                ].map((txt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      const currentVal = draft.comments || "";
+                      const space = currentVal ? " " : "";
+                      setDraft({
+                        ...draft,
+                        comments: currentVal + space + txt
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-rose-300 bg-white hover:bg-rose-50/40 text-slate-700 hover:text-rose-600 text-[11px] font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]"
+                    title={txt}
+                  >
+                    {txt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Sessions Details editor - ĐÃ TỐI ƯU CHUYỂN THÀNH SLOT, XÓA Ô TRÒN RÁC, BỎ CHỮ HỌC PHÍ, KÉO DÀI GHI CHÚ CHỐNG TRÀN */}

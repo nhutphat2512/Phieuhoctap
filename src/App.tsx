@@ -1,61 +1,75 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
+import React, { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useStore } from "./store";
+import LoginPage from "./pages/LoginPage";
+import TeacherPage from "./pages/TeacherPage";
+import AdminPage from "./pages/AdminPage";
 
-import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import LoginPage from './pages/LoginPage';
-import TeacherPage from './pages/TeacherPage';
-import AdminPage from './pages/AdminPage';
-import { useStore } from './store';
-import DonateButton from './components/DonateButton';
+// Protected Route for Admin users
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { currentUser } = useStore();
+  if (!currentUser) return <Navigate to="/login" replace />;
+  if (currentUser.role !== "admin") return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
 
-function ProtectedRoute({ children, role }: { children: React.ReactNode, role?: 'teacher' | 'admin' }) {
-  const currentUser = useStore((state) => state.currentUser);
-  
-  if (!currentUser) {
+// Protected Route for Teacher users
+function TeacherRoute({ children }: { children: React.ReactNode }) {
+  const { currentUser } = useStore();
+  if (!currentUser) return <Navigate to="/login" replace />;
+  if (currentUser.role !== "teacher" && currentUser.role !== "admin") {
     return <Navigate to="/login" replace />;
   }
-  
-  if (role && currentUser.role !== role) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 flex-col gap-4">
-        <h1 className="text-2xl font-bold text-red-500">Từ chối truy cập</h1>
-        <p className="text-gray-600">Bạn không có quyền truy cập trang này.</p>
-        <a href={currentUser.role === 'admin' ? '/admin' : '/teacher'} className="text-indigo-600 font-bold hover:underline">
-          Trở về trang của bạn
-        </a>
-      </div>
-    );
-  }
+  return <>{children}</>;
+}
 
-  return children;
+// Root Route - decides where to land based on current login state
+function RootRoute() {
+  const { currentUser } = useStore();
+  if (!currentUser) return <Navigate to="/login" replace />;
+  if (currentUser.role === "admin") return <Navigate to="/admin" replace />;
+  return <Navigate to="/teacher" replace />;
 }
 
 export default function App() {
-  const theme = useStore((state) => state.theme);
+  const { theme } = useStore();
 
+  // Load and apply system theme on initial mount
   useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
+    const root = window.document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
     } else {
-      document.documentElement.classList.remove('dark');
+      root.classList.remove("dark");
     }
   }, [theme]);
 
   return (
-    <Router>
+    <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/teacher" element={<ProtectedRoute role="teacher"><TeacherPage /></ProtectedRoute>} />
-        <Route path="/admin" element={<ProtectedRoute role="admin"><AdminPage /></ProtectedRoute>} />
         
-        {/* Redirect root based on login status */}
-        <Route path="/" element={<Navigate to="/teacher" replace />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminPage />
+            </AdminRoute>
+          }
+        />
+
+        <Route
+          path="/teacher"
+          element={
+            <TeacherRoute>
+              <TeacherPage />
+            </TeacherRoute>
+          }
+        />
+
+        <Route path="/" element={<RootRoute />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <DonateButton />
-    </Router>
+    </BrowserRouter>
   );
 }

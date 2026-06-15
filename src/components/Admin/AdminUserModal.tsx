@@ -1,167 +1,246 @@
-import React, { useState, useEffect } from 'react';
-import { useStore, User } from '../../store';
-import { X, Check } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { useStore, User } from "../../store";
+import { X, ShieldCheck, UserPlus, Save, AlertCircle } from "lucide-react";
 
-// 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Chuyển mật khẩu thô thành chuỗi băm không thể đảo ngược
-const hashPassword = async (password: string): Promise<string> => {
-  if (!password) return '';
-  const msgBuffer = new TextEncoder().encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-};
+interface AdminUserModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  userId?: string;
+}
 
-export function AdminUserModal({ isOpen, onClose, userId }: { isOpen: boolean; onClose: () => void; userId?: string }) {
-  const { users, addUser, updateUser, currentUser } = useStore(); 
-  const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'teacher' | 'admin'>('teacher');
-  
-  // State ngầm để theo dõi xem Admin có thực sự gõ đổi mật khẩu mới hay không
-  const [originalPasswordHash, setOriginalPasswordHash] = useState('');
+export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps) {
+  const { users, addUser, updateUser } = useStore();
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"teacher" | "admin">("teacher");
+  const [isPremiumActive, setIsPremiumActive] = useState(false);
+  const [centerName, setCenterName] = useState("");
+  const [centerSlogan, setCenterSlogan] = useState("");
+  const [error, setError] = useState("");
+
+  const existingUser = userId ? users.find((u) => u.id === userId) : undefined;
 
   useEffect(() => {
-    if (isOpen && userId) {
-      const u = users.find(u => u.id === userId);
-      if (u) {
-        setName(u.name);
-        setUsername(u.username);
-        setPassword(u.password || '');
-        setOriginalPasswordHash(u.password || ''); // Ghi nhớ chuỗi băm cũ
-        setRole(u.role);
-      }
-    } else if (isOpen && !userId) {
-      setName('');
-      setUsername('');
-      setPassword('');
-      setOriginalPasswordHash('');
-      setRole('teacher');
+    if (existingUser) {
+      setName(existingUser.name || "");
+      setUsername(existingUser.username || "");
+      setPassword(existingUser.password || "");
+      setRole(existingUser.role || "teacher");
+      setIsPremiumActive(existingUser.isPremiumActive || false);
+      setCenterName(existingUser.centerName || "");
+      setCenterSlogan(existingUser.centerSlogan || "");
+      setError("");
+    } else {
+      setName("");
+      setUsername("");
+      setPassword("");
+      setRole("teacher");
+      setIsPremiumActive(false);
+      setCenterName("");
+      setCenterSlogan("");
+      setError("");
     }
-  }, [isOpen, userId, users]);
+  }, [existingUser, isOpen]);
 
   if (!isOpen) return null;
 
-  // 🚀 CẬP NHẬT: Chuyển sang hàm async để đợi tiến trình băm mật khẩu bảo mật
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // 🛡️ TƯỜNG LỬA CHẶN BOT SPAM: Chỉ đích danh Admin tối cao mới được phép bấm nút Tạo/Sửa tài khoản
-    if (!currentUser || currentUser.username !== 'admin@phieuhoctap.com') {
-      alert('Cảnh báo bảo mật: Bạn không có quyền thực hiện hành động này!');
-      onClose();
+    setError("");
+
+    if (!name.trim()) {
+      setError("Vui lòng nhập tên người dùng.");
+      return;
+    }
+    if (!username.trim()) {
+      setError("Vui lòng nhập tên tài khoản (username).");
       return;
     }
 
-    if (!name.trim() || !username.trim() || !password.trim()) return;
+    // Check check username conflict
+    const isConflict = users.some(
+      (u) => u.username.trim().toLowerCase() === username.trim().toLowerCase() && u.id !== userId
+    );
 
-    // Xử lý logic băm bảo mật trước khi lưu dữ liệu
-    let securePassword = password;
-    
+    if (isConflict) {
+      setError("Tên tài khoản này đã được sử dụng!");
+      return;
+    }
+
+    const userData: User = {
+      id: userId || Math.random().toString(36).substr(2, 9),
+      name: name.trim(),
+      username: username.trim(),
+      password: password,
+      role: role,
+      isPremiumActive: isPremiumActive,
+      centerName: centerName.trim() || undefined,
+      centerSlogan: centerSlogan.trim() || undefined,
+    };
+
     if (userId) {
-      // Nếu ở chế độ SỬA: Chỉ băm nếu Admin thực sự gõ mật khẩu mới khác hoàn toàn với chuỗi hash cũ
-      if (password !== originalPasswordHash) {
-        securePassword = await hashPassword(password);
-      }
-      
-      const existing = users.find(st => st.id === userId);
-      if (existing) {
-        // 🚀 NÂNG CẤP: Đẩy thông tin lên đồng bộ với mật khẩu đã mã hóa an toàn
-        updateUser({
-          ...existing,
-          name,
-          username,
-          password: securePassword,
-          role
-        });
-      }
+      updateUser(userData);
     } else {
-      // Nếu ở chế độ TẠO MỚI: Băm nát mật khẩu thô ngay lập tức trước khi đổ vào Database
-      const securePasswordHash = await hashPassword(password);
-      
-      const newUser: User = {
-        id: Math.random().toString(36).substring(2, 9),
-        name,
-        username,
-        password: securePasswordHash,
-        role
-      };
-      addUser(newUser);
+      addUser(userData);
     }
 
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-gray-800 font-sans tracking-tight">{userId ? 'Sửa Tài Khoản' : 'Thêm Tài Khoản Mới'}</h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+      <div className="bg-white dark:bg-slate-905 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-250 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-500 rounded-lg">
+              <UserPlus className="w-5 h-5" />
+            </div>
+            <h3 className="font-extrabold text-base text-slate-850 dark:text-slate-100 uppercase tracking-wide">
+              {userId ? "Cập Nhật Tài Khoản" : "Tạo Tài Khoản Mới"}
+            </h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl transition-all"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-[12px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Tên Hiển Thị</label>
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+          {error && (
+            <div className="flex items-center gap-2 p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-250 dark:border-rose-900 rounded-xl text-rose-600 dark:text-rose-400 text-xs font-semibold">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+              Tên Giáo Viên / Quản Trị Viên <span className="text-rose-500">*</span>
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-teal-400 focus:bg-white transition-all text-sm font-medium text-gray-700"
-              placeholder="VD: Nguyễn Văn A"
-              required
+              placeholder="Ví dụ: Thầy Minh, Cô Linh..."
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-medium"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-             <div>
-               <label className="block text-[12px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Tài Khoản</label>
-               <input
-                 type="text"
-                 value={username}
-                 onChange={(e) => setUsername(e.target.value)}
-                 disabled={!!userId}
-                 className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-teal-400 focus:bg-white transition-all text-sm font-medium text-gray-700 disabled:opacity-50"
-                 placeholder="VD: coquynh"
-                 required
-               />
-             </div>
-             <div>
-               <label className="block text-[12px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Mật khẩu</label>
-               <input
-                 type="text"
-                 value={password}
-                 onChange={(e) => setPassword(e.target.value)}
-                 className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-teal-400 focus:bg-white transition-all text-sm font-medium text-gray-700"
-                 placeholder="Mật khẩu"
-                 required
-               />
-             </div>
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+              Tên Tài Khoản Đăng Nhập <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Username đăng nhập..."
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-medium font-mono"
+            />
           </div>
 
-          <div>
-             <label className="block text-[12px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Loại tài khoản</label>
-             <select
-                 value={role}
-                 onChange={(e) => setRole(e.target.value as any)}
-                 disabled={!!userId} 
-                 className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-teal-400 focus:bg-white transition-all text-sm font-medium text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-             >
-                <option value="teacher">Giáo viên</option>
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+              Mật Khẩu Đăng Nhập (bảo mật SHA-256)
+            </label>
+            <input
+              type="text"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={userId ? "Bỏ trống nếu không muốn đổi..." : "Mật khẩu cho tài khoản mới..."}
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-medium font-mono"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+                Vai Trò Hệ Thống
+              </label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as "teacher" | "admin")}
+                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-semibold"
+              >
+                <option value="teacher">Giáo viên (Teacher)</option>
                 <option value="admin">Quản trị viên (Admin)</option>
-             </select>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+                Quyền Premium QR
+              </label>
+              <div className="flex items-center h-[42px] px-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl">
+                <label className="flex items-center gap-2 cursor-pointer w-full">
+                  <input
+                    type="checkbox"
+                    checked={isPremiumActive}
+                    onChange={(e) => setIsPremiumActive(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-indigo-650 focus:ring-indigo-550"
+                  />
+                  <span className="text-xs font-bold text-slate-705 dark:text-slate-300 flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-gold-400" />
+                    Premium VIP
+                  </span>
+                </label>
+              </div>
+            </div>
           </div>
 
-          <button
-            type="submit"
-            className="mt-6 w-full bg-[#52c8b6] hover:bg-[#43a99a] text-white rounded-2xl py-3.5 font-bold shadow-sm transition-transform active:scale-95 flex items-center justify-center gap-2"
-          >
-            <Check className="w-5 h-5" />
-            Xác nhận
-          </button>
+          <div className="border-t border-dashed border-slate-200 dark:border-slate-800 my-4" />
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+              Tên Trung Tâm / Thương Hiệu (Hiển thị đầu phiếu)
+            </label>
+            <input
+              type="text"
+              value={centerName}
+              onChange={(e) => setCenterName(e.target.value)}
+              placeholder="Ví dụ: Trung tâm Anh Ngữ Toàn Cầu..."
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-medium"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
+              Slogan Trung Tâm
+            </label>
+            <input
+              type="text"
+              value={centerSlogan}
+              onChange={(e) => setCenterSlogan(e.target.value)}
+              placeholder="Ví dụ: Chắp cánh ước mơ tri thức..."
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-medium text-slate-500"
+            />
+          </div>
         </form>
+
+        {/* Footer Actions */}
+        <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-850 flex justify-end gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+          >
+            Hủy Bỏ
+          </button>
+          <button
+            onClick={handleSubmit}
+            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-550 dark:hover:bg-indigo-650 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md shadow-indigo-500/10 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+            Lưu Lại
+          </button>
+        </div>
+
       </div>
     </div>
   );

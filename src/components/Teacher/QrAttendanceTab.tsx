@@ -30,7 +30,7 @@ interface QrAttendanceTabProps {
 }
 
 export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
-  const { drafts, updateDraft, currentUser, updateUser, config, syncWithServer } = useStore();
+  const { drafts, updateDraft, currentUser, updateUser, config, syncWithServer, cancelPremiumRequest } = useStore();
 
   const premiumPrice = config?.premiumPrice ?? 49000;
   const premiumBankName = config?.premiumBankName ?? 'MB Bank';
@@ -46,7 +46,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   // Class selection state
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [scanning, setScanning] = useState(true);
+  const [scanning, setScanning] = useState(false);
   const [scanLog, setScanLog] = useState<Array<{ time: string; studentName: string; className: string; status: string; id: string }>>([]);
   const [recentScannedStudent, setRecentScannedStudent] = useState<{ id: string; name: string; className: string; status: string; time: string } | null>(null);
   
@@ -89,29 +89,20 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     return () => clearInterval(checkInterval);
   }, [isPremiumActive, syncWithServer]);
 
-  // Handle receipt image upload, running OCR simulation scan and granting Premium
-  const handleReceiptScan = (file: File) => {
-    if (!file) return;
-
-    // Read and save image preview
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setReceiptPreview(e.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-
+  // Handle receipt image upload, running OCR simulation scan and saving premium activation requests
+  const triggerScanAnimation = (base64Data: string, fileName: string, fileSize: number) => {
     setIsScanning(true);
     setScanProgress(0);
     setScanLogs([]);
 
     const steps = [
-      `[Hệ thống] Đang tải ảnh hóa đơn giao dịch: "${file.name}" (${(file.size / 1024).toFixed(1)} KB)...`,
-      `[OCR-AI] Đang hiệu chuẩn và phân tích dải điểm ảnh (Pixel Alignment)...`,
-      `[OCR-AI] Phát hiện định dạng hóa đơn ngân hàng Việt Nam (VietQR Standard)...`,
-      `[AI Engine] Đang rà soát tham chiếu thụ hưởng: "${premiumAccountNo}" (${premiumAccountName})...`,
-      `[AI Engine] Tìm thấy dòng biến động hợp lệ: +${premiumPrice.toLocaleString('vi-VN')}đ chuyển khoản thành công.`,
-      `[Matching] Nội dung khớp nhận diện: "Premium QR ${currentUser?.username || "GiaoVien"}"`,
-      `[Hệ thống] SỐ LIỆU ĐỐI HOÀN TOÀN TRÙNG KHỚP! Phê duyệt kích hoạt tự động.`
+      `[Hệ thống] Đang xử lý ảnh hóa đơn giao dịch: "${fileName}" (${(fileSize / 1024).toFixed(1)} KB)...`,
+      `[Hệ thống] Trích xuất siêu dữ liệu và kiểm tra cấu trúc tệp tin hóa đơn đối soát...`,
+      `[AI Engine] Khởi tạo yêu cầu nâng cấp dịch vụ cho: ${currentUser?.username || "GiaoVien"}`,
+      `[AI Engine] Đối chiếu thông tin tài khoản thụ hưởng: "${premiumAccountNo}"`,
+      `[Matching] Ghi nhận giao dịch và tạo yêu cầu duyệt tài khoản trên hệ thống...`,
+      `[Hệ thống] Đã đồng bộ biên lai lên đám mây thành công!`,
+      `[Thông báo] Vui lòng chờ Quản trị viên (Admin) phê duyệt thủ công kết quả đối soát.`
     ];
 
     let currentStep = 0;
@@ -129,9 +120,15 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
         
         setTimeout(() => {
           if (currentUser) {
-            updateUser({
-              ...currentUser,
-              isPremiumActive: true
+            const reqId = 'req_' + Date.now();
+            useStore.getState().addPremiumRequest({
+              id: reqId,
+              userId: currentUser.id,
+              userName: currentUser.name,
+              userUsername: currentUser.username,
+              receiptImage: base64Data,
+              status: 'pending',
+              dateCreated: new Date().toISOString()
             });
           }
           
@@ -139,7 +136,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           setIsScanning(false);
           setScanProgress(100);
 
-          // Confetti!
           try {
             confetti({
               particleCount: 140,
@@ -151,7 +147,19 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           }
         }, 600);
       }
-    }, 600);
+    }, 500);
+  };
+
+  const handleReceiptScan = (file: File) => {
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64Data = e.target?.result as string;
+      setReceiptPreview(base64Data);
+      triggerScanAnimation(base64Data, file.name, file.size);
+    };
+    reader.readAsDataURL(file);
   };
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -299,7 +307,10 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     let active = true;
 
     const startCam = async () => {
-      if (!scanning || !videoRef.current) return;
+      if (!scanning || !videoRef.current || !isPremiumActive) {
+        setScanning(false);
+        return;
+      }
       setCameraError(null);
       try {
         let stream: MediaStream;
@@ -889,277 +900,378 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       </div>
 
       {/* Premium Lock Paywall Overlay */}
-      {!isPremiumActive && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-start py-8 px-4 sm:px-6 rounded-3xl overflow-y-auto min-h-[650px] text-white">
-          <div className="text-center space-y-2 max-w-xl mt-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase tracking-widest text-amber-300">
-              <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300 leading-tight">
-              Kích Hoạt Bàn Điểm Danh Tự Động
-            </h2>
-            <p className="text-xs text-slate-350 leading-relaxed font-semibold">
-              Hệ thống quét thẻ thông minh tự động phát âm thanh, lưu kết quả chấm diện tức thì. Chỉ <strong>{(premiumPrice).toLocaleString('vi-VN')}đ / tháng</strong> giúp tăng tính chuyên nghiệp tuyệt đối cho thương hiệu lớp học.
-            </p>
-          </div>
+      {!isPremiumActive && (() => {
+        const premiumRequests = useStore.getState().premiumRequests || [];
+        const myRequests = currentUser ? premiumRequests.filter(r => r.userId === currentUser.id) : [];
+        const pendingRequest = myRequests.find(r => r.status === 'pending');
+        const rejectedRequest = myRequests.find(r => r.status === 'rejected');
 
-          {/* Payment info block */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl mt-6 p-5 sm:p-6 bg-slate-900/60 rounded-3xl border border-slate-800/80">
-            {/* Left payment fields list */}
-            <div className="space-y-4 flex flex-col justify-center">
-              <h3 className="font-extrabold text-[13px] tracking-wider text-slate-300 uppercase border-b border-slate-800 pb-2 flex items-center gap-1.5">
-                <span className="w-1.5 h-3 bg-amber-400 rounded-sm" /> Thông tin thanh toán
-              </h3>
+        return (
+          <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-start py-8 px-4 sm:px-6 rounded-3xl overflow-y-auto min-h-[650px] text-white">
+            <div className="text-center space-y-2 max-w-xl mt-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase tracking-widest text-amber-300">
+                <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300 leading-tight">
+                Kích Hoạt Bàn Điểm Danh Tự Động
+              </h2>
 
-              <div className="space-y-2.5">
-                {/* Bank account details rows */}
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Ngân hàng thụ hưởng</span>
-                    <span className="text-xs font-bold text-slate-200">{premiumBankName}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(premiumBankName);
-                      setCopiedField("bank");
-                      setTimeout(() => setCopiedField(null), 2000);
-                    }}
-                    className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-450 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép tên ngân hàng"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copiedField === "bank" && (
-                      <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
-                    )}
-                  </button>
-                </div>
-
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Số tài khoản</span>
-                    <span className="text-xs font-bold text-amber-300 font-mono">{premiumAccountNo}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(premiumAccountNo);
-                      setCopiedField("accountNo");
-                      setTimeout(() => setCopiedField(null), 2000);
-                    }}
-                    className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-450 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép số tài khoản"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copiedField === "accountNo" && (
-                      <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
-                    )}
-                  </button>
-                </div>
-
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Chủ tài khoản</span>
-                    <span className="text-xs font-bold text-slate-200">{premiumAccountName}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(premiumAccountName);
-                      setCopiedField("accountName");
-                      setTimeout(() => setCopiedField(null), 2000);
-                    }}
-                    className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-450 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép tên chủ tài khoản"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copiedField === "accountName" && (
-                      <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
-                    )}
-                  </button>
-                </div>
-
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Phí bản quyền</span>
-                    <span className="text-xs font-extrabold text-emerald-400">{(premiumPrice).toLocaleString('vi-VN')}đ / tháng</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Nội dung chuyển khoản</span>
-                    <span className="text-xs font-bold text-amber-300">Premium QR {currentUser?.username || "GiaoVien"}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(`Premium QR ${currentUser?.username || "GiaoVien"}`);
-                      setCopiedField("content");
-                      setTimeout(() => setCopiedField(null), 2000);
-                    }}
-                    className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-450 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép nội dung"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copiedField === "content" && (
-                      <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
-                    )}
-                  </button>
-                </div>
-              </div>
             </div>
 
-            {/* Right VietQR code template visualization */}
-            <div className="flex flex-col items-center justify-center bg-white rounded-3xl p-4 text-stone-900 border border-amber-500/20 shadow-xl max-w-[280px] mx-auto w-full">
-              <div className="flex justify-between items-center w-full px-1 mb-1.5">
-                <span className="text-[9px] font-black text-indigo-700 tracking-tight">VietQR</span>
-                <span className="text-[9px] font-black text-[#004e9c] flex items-center gap-0.5">⭐ {premiumBankName}</span>
-              </div>
+            {pendingRequest ? (
+              <div className="w-full max-w-xl mt-8 p-6 sm:p-8 bg-slate-900 border border-indigo-500/30 text-center space-y-6 shadow-2xl rounded-3xl">
+                <div className="relative inline-flex items-center justify-center p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-full text-indigo-400">
+                  <Clock className="w-10 h-10 animate-spin text-indigo-400" />
+                  <span className="absolute inset-0 rounded-full border border-indigo-500/10 animate-ping" />
+                </div>
 
-              <div className="relative w-full aspect-square bg-slate-100 rounded-xl p-1.5 flex items-center justify-center border border-slate-200">
-                <img
-                  src={`https://img.vietqr.io/image/${premiumBankName.toLowerCase().includes('mb') ? '970422' : '970415'}-${premiumAccountNo}-compact2.jpg?accountName=${encodeURIComponent(premiumAccountName)}&amount=${premiumPrice}&addInfo=Kich%20hoat%2520Premium%2520QR%2520${encodeURIComponent(currentUser?.username || "GiaoVien")}`}
-                  alt="VietQR Premium Pay"
-                  className="w-full h-full object-contain rounded-lg"
-                />
-              </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-black text-slate-150 uppercase tracking-wider">Hóa Đơn Đang Chờ Phê Duyệt</h3>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed font-medium">
+                    Hệ thống đã nhận được hóa đơn chuyển khoản nâng cấp Premium của bạn. Quản trị viên (Admin) sẽ đối soát và kích hoạt tài khoản của thầy cô trong giây lát (thường từ 1 - 10 phút).
+                  </p>
+                </div>
 
-              <span className="text-[8px] font-black text-stone-400 mt-2 uppercase tracking-wider text-center">
-                Quét mã VietQR chuyển khoản nhanh {Math.floor(premiumPrice/1000)}K
-              </span>
-            </div>
-          </div>
-
-          {/* AI Bank Receipt Verifier Zone */}
-          <div className="w-full max-w-3xl mt-6 p-5 sm:p-6 bg-slate-900/80 rounded-3xl border border-slate-800/80 space-y-4 text-left">
-            <h3 className="font-extrabold text-[13px] tracking-wider text-indigo-400 uppercase border-b border-slate-800 pb-2 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-indigo-400 animate-pulse" />
-                Duyệt Chuyển Khoản Tự Động Bằng Trí Tuệ Nhân Tạo (AI Scanner)
-              </span>
-            </h3>
-
-            {!isScanning && !receiptPreview ? (
-              <div 
-                className="border-2 border-dashed border-slate-700/80 hover:border-indigo-500/80 bg-slate-950/40 rounded-2xl p-6 transition-all duration-200 group text-center cursor-pointer relative"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                    handleReceiptScan(e.dataTransfer.files[0]);
-                  }
-                }}
-                onClick={() => document.getElementById("receipt-file-input")?.click()}
-              >
-                <input 
-                  type="file" 
-                  id="receipt-file-input" 
-                  accept="image/*" 
-                  className="hidden" 
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      handleReceiptScan(e.target.files[0]);
-                    }
-                  }}
-                />
-                
-                <div className="flex flex-col items-center justify-center space-y-2 pointer-events-none">
-                  <div className="p-3 bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 group-hover:text-indigo-400 group-hover:border-indigo-500/40 transition-all">
-                    <UploadCloud className="w-6 h-6" />
+                {/* Submitted receipt preview */}
+                <div className="max-w-[170px] mx-auto aspect-[3/4] bg-slate-950/80 border border-slate-800 rounded-2xl overflow-hidden shadow-inner p-1 relative group">
+                  <img 
+                    src={pendingRequest.receiptImage} 
+                    alt="Biên lai chờ duyệt" 
+                    className="w-full h-full object-contain rounded-xl opacity-80"
+                  />
+                  <div className="absolute inset-0 bg-slate-950/20 flex items-end justify-center pb-2">
+                    <span className="text-[8px] font-black tracking-widest text-slate-300 bg-slate-950/95 border border-slate-800 px-2 py-0.5 rounded-md">BIÊN LAI ĐÃ GỬI</span>
                   </div>
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-black text-slate-200 group-hover:text-indigo-300 transition-colors">
-                      Nhấp để chọn ảnh biên lai hoặc Kéo & thả ảnh vào đây
-                    </p>
-                    <p className="text-[10px] text-slate-500 font-semibold">
-                      Chấp nhận PNG, JPG, JPEG (Hỗ trợ chụp màn hình điện thoại / máy tính)
-                    </p>
+                </div>
+
+                <div className="p-4 bg-slate-950/50 border border-slate-850 rounded-2xl text-left space-y-2 max-w-md mx-auto text-xs">
+                  <div className="flex justify-between font-semibold text-slate-400">
+                    <span>Mã yêu cầu:</span>
+                    <span className="font-mono text-indigo-300">{pendingRequest.id}</span>
                   </div>
+                  <div className="flex justify-between font-semibold text-slate-400">
+                    <span>Trạng thái:</span>
+                    <span className="text-yellow-400 font-bold flex items-center gap-1">⌚ Đang chờ đối soát</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-slate-400">
+                    <span>Người gửi:</span>
+                    <span className="text-slate-200">{pendingRequest.userName}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-slate-400">
+                    <span>Gửi lúc:</span>
+                    <span className="text-slate-300">{new Date(pendingRequest.dateCreated).toLocaleTimeString('vi-VN')} - {new Date(pendingRequest.dateCreated).toLocaleDateString('vi-VN')}</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex justify-center gap-4">
+                  <button
+                    onClick={() => {
+                      if (confirm("Thầy cô có chắc chắn muốn hủy yêu cầu hiện tại để tải hóa đơn khác không?")) {
+                        cancelPremiumRequest(pendingRequest.id);
+                        setReceiptPreview(null);
+                      }
+                    }}
+                    className="px-4 py-2 bg-slate-950 hover:bg-slate-805 border border-slate-805 text-slate-450 hover:text-white text-xs font-bold rounded-xl transition-all cursor-pointer"
+                  >
+                    Hủy & Gửi hóa đơn khác
+                  </button>
+                  <a
+                    href="https://zalo.me/0374527815"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 bg-indigo-650 hover:bg-indigo-550 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
+                  >
+                    Báo Zalo Admin 💬
+                  </a>
+                </div>
+              </div>
+            ) : rejectedRequest ? (
+              <div className="w-full max-w-xl mt-8 p-6 sm:p-8 bg-slate-900 border border-rose-500/30 text-center space-y-6 shadow-2xl rounded-3xl">
+                <div className="relative inline-flex items-center justify-center p-4 bg-rose-500/10 border border-rose-500/20 rounded-full text-rose-400">
+                  <X className="w-10 h-10 text-rose-400" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-black text-rose-400 uppercase tracking-wider">YÊU CẦU BỊ TỪ CHỐI</h3>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed font-medium">
+                    Biên lai chuyển khoản trước đó của thầy cô đã bị Quản trị viên từ chối do hình ảnh không khớp hoặc thông tin chuyển khoản chưa chính xác. Vui lòng kiểm tra lại giao dịch và tải lại biên lai hợp lệ khác.
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-center gap-3">
+                  <button
+                    onClick={() => {
+                      cancelPremiumRequest(rejectedRequest.id);
+                      setReceiptPreview(null);
+                    }}
+                    className="px-5 py-2.5 bg-indigo-650 hover:bg-indigo-550 text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow-md inline-flex items-center gap-1.5"
+                  >
+                    <UploadCloud className="w-4 h-4" /> Tải Lại Biên Lai Khác
+                  </button>
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/60 p-4 border border-slate-850 rounded-2xl overflow-hidden">
-                {/* Left: uploaded image preview with scan line overlay */}
-                <div className="relative aspect-[3/4] sm:aspect-[4/5] max-h-[290px] bg-slate-900 rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center">
-                  {receiptPreview && (
-                    <img 
-                      src={receiptPreview} 
-                      alt="Xem trước biên lai" 
-                      className="w-full h-full object-contain opacity-70"
-                    />
-                  )}
-                  
-                  {isScanning && (
-                    <>
-                      {/* Laser scanning line effect */}
-                      <div className="absolute left-0 right-0 h-1 bg-indigo-500/80 shadow-[0_0_15px_#6366f1] animate-[scan_2s_infinite_linear]" />
-                      <div className="absolute inset-0 bg-indigo-500/5 animate-[pulse_1.5s_infinite_ease-in-out]" />
-                    </>
-                  )}
-                  
-                  <div className="absolute top-2 left-2 bg-slate-950/80 border border-slate-800 px-2 py-0.5 rounded text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                    ẢNH HOÁ ĐƠN ĐÃ TẢI
-                  </div>
-                </div>
+              <>
+                {/* Payment info block */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl mt-6 p-5 sm:p-6 bg-slate-900/60 rounded-3xl border border-slate-800/80">
+                  {/* Left payment fields list */}
+                  <div className="space-y-4 flex flex-col justify-center">
+                    <h3 className="font-extrabold text-[13px] tracking-wider text-slate-300 uppercase border-b border-slate-800 pb-2 flex items-center gap-1.5">
+                      <span className="w-1.5 h-3 bg-amber-400 rounded-sm" /> Thông tin thanh toán
+                    </h3>
 
-                {/* Right: progress terminal readout */}
-                <div className="flex flex-col justify-between space-y-3 font-mono text-[10px]">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-bold font-sans">
-                      <span className="text-indigo-400 uppercase tracking-wider text-[11px] font-black">AI OCR Analyzer</span>
-                      <span className={`text-[11px] font-black ${scanProgress === 100 ? "text-emerald-400" : "text-amber-400"}`}>
-                        {scanProgress}% {scanProgress === 100 ? "HOÀN TẤT" : "ĐANG CHẠY"}
-                      </span>
+                    <div className="space-y-2.5">
+                      {/* Bank account details rows */}
+                      <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
+                        <div className="flex flex-col text-left">
+                          <span className="text-[9px] text-slate-500 uppercase font-black">Ngân hàng thụ hưởng</span>
+                          <span className="text-xs font-bold text-slate-200">{premiumBankName}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(premiumBankName);
+                            setCopiedField("bank");
+                            setTimeout(() => setCopiedField(null), 2000);
+                          }}
+                          className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-450 rounded-xl transition-all cursor-pointer relative"
+                          title="Sao chép tên ngân hàng"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          {copiedField === "bank" && (
+                            <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
+                        <div className="flex flex-col text-left">
+                          <span className="text-[9px] text-slate-500 uppercase font-black">Số tài khoản</span>
+                          <span className="text-xs font-bold text-amber-300 font-mono">{premiumAccountNo}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(premiumAccountNo);
+                            setCopiedField("accountNo");
+                            setTimeout(() => setCopiedField(null), 2000);
+                          }}
+                          className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-450 rounded-xl transition-all cursor-pointer relative"
+                          title="Sao chép số tài khoản"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          {copiedField === "accountNo" && (
+                            <span className="absolute right-0 -top-8 bg-amber-550 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
+                        <div className="flex flex-col text-left">
+                          <span className="text-[9px] text-slate-500 uppercase font-black">Chủ tài khoản</span>
+                          <span className="text-xs font-bold text-slate-200">{premiumAccountName}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(premiumAccountName);
+                            setCopiedField("accountName");
+                            setTimeout(() => setCopiedField(null), 2000);
+                          }}
+                          className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-455 rounded-xl transition-all cursor-pointer relative"
+                          title="Sao chép tên chủ tài khoản"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          {copiedField === "accountName" && (
+                            <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
+                        <div className="flex flex-col text-left">
+                          <span className="text-[9px] text-slate-500 uppercase font-black">Phí bản quyền</span>
+                          <span className="text-xs font-extrabold text-emerald-400">{(premiumPrice).toLocaleString('vi-VN')}đ / tháng</span>
+                        </div>
+                      </div>
+
+                      <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
+                        <div className="flex flex-col text-left">
+                          <span className="text-[9px] text-slate-500 uppercase font-black">Nội dung chuyển khoản</span>
+                          <span className="text-xs font-bold text-amber-300 font-mono">Premium QR {currentUser?.username || "GiaoVien"}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(`Premium QR ${currentUser?.username || "GiaoVien"}`);
+                            setCopiedField("content");
+                            setTimeout(() => setCopiedField(null), 2000);
+                          }}
+                          className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-455 rounded-xl transition-all cursor-pointer relative"
+                          title="Sao chép nội dung"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          {copiedField === "content" && (
+                            <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right VietQR code template visualization */}
+                  <div className="flex flex-col items-center justify-center bg-white rounded-3xl p-4 text-stone-900 border border-amber-500/20 shadow-xl max-w-[280px] mx-auto w-full">
+                    <div className="flex justify-between items-center w-full px-1 mb-1.5">
+                      <span className="text-[9px] font-black text-indigo-700 tracking-tight">VietQR</span>
+                      <span className="text-[9px] font-black text-[#004e9c] flex items-center gap-0.5">⭐ {premiumBankName}</span>
                     </div>
 
-                    {/* Progress tracking loading bar */}
-                    <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-850">
-                      <div 
-                        className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300 rounded-full"
-                        style={{ width: `${scanProgress}%` }}
+                    <div className="relative w-full aspect-square bg-slate-100 rounded-xl p-1.5 flex items-center justify-center border border-slate-200">
+                      <img
+                        src={`https://img.vietqr.io/image/${premiumBankName.toLowerCase().includes('mb') ? '970422' : '970415'}-${premiumAccountNo}-compact2.jpg?accountName=${encodeURIComponent(premiumAccountName)}&amount=${premiumPrice}&addInfo=Kich%20hoat%2520Premium%2520QR%2520${encodeURIComponent(currentUser?.username || "GiaoVien")}`}
+                        alt="VietQR Premium Pay"
+                        className="w-full h-full object-contain rounded-lg"
                       />
                     </div>
-                  </div>
 
-                  {/* Log console terminal readouts */}
-                  <div className="flex-1 min-h-[140px] bg-slate-950/80 border border-slate-850 p-3 rounded-xl overflow-y-auto space-y-1.5 text-slate-300 leading-relaxed shadow-inner max-h-[180px]">
-                    {scanLogs.map((log, index) => {
-                      let colorClass = "text-slate-350";
-                      if (log.includes("[Hệ thống]")) colorClass = "text-cyan-400 font-bold";
-                      if (log.includes("[OCR-AI]")) colorClass = "text-indigo-350 font-semibold";
-                      if (log.includes("[AI Engine]")) colorClass = "text-amber-300";
-                      if (log.includes("[Matching]")) colorClass = "text-pink-400 font-bold";
-                      if (log.includes("SỐ LIỆU ĐỐI HOÀN TOÀN TRÙNG KHỚP")) colorClass = "text-emerald-400 font-black animate-pulse";
-                      
-                      return (
-                        <div key={index} className={`font-mono text-[9.5px] leading-relaxed select-none ${colorClass}`}>
-                          {log}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Actions during/after scan */}
-                  <div className="flex gap-2">
-                    {!isScanning ? (
-                      <button
-                        onClick={() => {
-                          setReceiptPreview(null);
-                        }}
-                        className="w-full py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-slate-400 hover:text-slate-200 text-xs font-black uppercase rounded-2xl cursor-pointer tracking-wider font-sans transition-all active:scale-95 text-center"
-                      >
-                        Tải ảnh biên lai khác ↺
-                      </button>
-                    ) : (
-                      <div className="w-full flex items-center justify-center gap-2 py-2 text-slate-400 text-xs font-bold leading-none select-none font-sans bg-slate-900/40 rounded-2xl border border-slate-800/40">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
-                        Đang phân tích OCR biên lai...
-                      </div>
-                    )}
+                    <span className="text-[8px] font-black text-stone-400 mt-2 uppercase tracking-wider text-center">
+                      Quét mã VietQR chuyển khoản nhanh {Math.floor(premiumPrice/1000)}K
+                    </span>
                   </div>
                 </div>
-              </div>
+
+                {/* AI Bank Receipt Verifier Zone */}
+                <div className="w-full max-w-3xl mt-6 p-5 sm:p-6 bg-slate-900/80 rounded-3xl border border-slate-800/80 space-y-4 text-left">
+                  <h3 className="font-extrabold text-[13px] tracking-wider text-indigo-400 uppercase border-b border-slate-800 pb-2 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-indigo-400 animate-pulse" />
+                      Gửi Hóa Đơn Chuyển Khoản Đối Soát Duyệt Premium
+                    </span>
+                  </h3>
+
+                  {!isScanning && !receiptPreview ? (
+                    <div 
+                      className="border-2 border-dashed border-slate-700/80 hover:border-indigo-500/80 bg-slate-950/40 rounded-2xl p-6 transition-all duration-200 group text-center cursor-pointer relative"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                          handleReceiptScan(e.dataTransfer.files[0]);
+                        }
+                      }}
+                      onClick={() => document.getElementById("receipt-file-input")?.click()}
+                    >
+                      <input 
+                        type="file" 
+                        id="receipt-file-input" 
+                        accept="image/*" 
+                        className="hidden" 
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            handleReceiptScan(e.target.files[0]);
+                          }
+                        }}
+                      />
+                      
+                      <div className="flex flex-col items-center justify-center space-y-2 pointer-events-none">
+                        <div className="p-3 bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 group-hover:text-indigo-400 group-hover:border-indigo-500/40 transition-all">
+                          <UploadCloud className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-black text-slate-200 group-hover:text-indigo-300 transition-colors">
+                            Nhấp để chọn ảnh biên lai hoặc Kéo & thả ảnh vào đây
+                          </p>
+                          <p className="text-[10px] text-slate-500 font-semibold">
+                            Chấp nhận PNG, JPG, JPEG (Hỗ trợ chụp màn hình điện thoại / máy tính)
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/60 p-4 border border-slate-850 rounded-2xl overflow-hidden">
+                      {/* Left: uploaded image preview with scan line overlay */}
+                      <div className="relative aspect-[3/4] sm:aspect-[4/5] max-h-[290px] bg-slate-900 rounded-xl border border-slate-855 overflow-hidden flex items-center justify-center">
+                        {receiptPreview && (
+                          <img 
+                            src={receiptPreview} 
+                            alt="Xem trước biên lai" 
+                            className="w-full h-full object-contain opacity-70"
+                          />
+                        )}
+                        
+                        {isScanning && (
+                          <>
+                            {/* Laser scanning line effect */}
+                            <div className="absolute left-0 right-0 h-1 bg-indigo-500/80 shadow-[0_0_15px_#6366f1] animate-[scan_2s_infinite_linear]" />
+                            <div className="absolute inset-0 bg-indigo-500/5 animate-[pulse_1.5s_infinite_ease-in-out]" />
+                          </>
+                        )}
+                        
+                        <div className="absolute top-2 left-2 bg-slate-950/80 border border-slate-855 px-2 py-0.5 rounded text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                          ẢNH HOÁ ĐƠN ĐÃ TẢI
+                        </div>
+                      </div>
+
+                      {/* Right: progress terminal readout */}
+                      <div className="flex flex-col justify-between space-y-3 font-mono text-[10px]">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs font-bold font-sans">
+                            <span className="text-indigo-400 uppercase tracking-wider text-[11px] font-black">AI OCR Analyzer</span>
+                            <span className={`text-[11px] font-black ${scanProgress === 100 ? "text-emerald-400" : "text-amber-400"}`}>
+                              {scanProgress}% {scanProgress === 100 ? "HOÀN TẤT" : "ĐANG CHẠY"}
+                            </span>
+                          </div>
+
+                          {/* Progress tracking loading bar */}
+                          <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-855">
+                            <div 
+                              className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300 rounded-full"
+                              style={{ width: `${scanProgress}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Log console terminal readouts */}
+                        <div className="flex-1 min-h-[140px] bg-slate-950/80 border border-slate-855 p-3 rounded-xl overflow-y-auto space-y-1.5 text-slate-300 leading-relaxed shadow-inner max-h-[180px]">
+                          {scanLogs.map((log, index) => {
+                            let colorClass = "text-slate-350";
+                            if (log.includes("[Hệ thống]")) colorClass = "text-cyan-400 font-bold";
+                            if (log.includes("[OCR-AI]")) colorClass = "text-indigo-350 font-semibold";
+                            if (log.includes("[AI Engine]")) colorClass = "text-amber-300";
+                            if (log.includes("[Matching]")) colorClass = "text-pink-400 font-bold";
+                            if (log.includes("SỐ LIỆU ĐỐI HOÀN TOÀN TRÙNG KHỚP")) colorClass = "text-emerald-400 font-black animate-pulse";
+                            
+                            return (
+                              <div key={index} className={`font-mono text-[9.5px] leading-relaxed select-none ${colorClass}`}>
+                                {log}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Actions during/after scan */}
+                        <div className="flex gap-2">
+                          {!isScanning ? (
+                            <button
+                              onClick={() => {
+                                setReceiptPreview(null);
+                              }}
+                              className="w-full py-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-450 hover:text-white text-xs font-black uppercase rounded-2xl cursor-pointer tracking-wider font-sans transition-all active:scale-95 text-center"
+                            >
+                              Tải ảnh biên lai khác ↺
+                            </button>
+                          ) : (
+                            <div className="w-full flex items-center justify-center gap-2 py-2 text-slate-400 text-xs font-bold leading-none select-none font-sans bg-slate-900/40 rounded-2xl border border-slate-850/40">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+                              Đang phân tích đối soát...
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
     </div>
   );

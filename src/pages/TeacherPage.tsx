@@ -594,33 +594,10 @@ export default function TeacherPage() {
             </div>
           </a>
 
-        </div>
-
-        {/* Sticky Sidebar Footer */}
-        <div className="p-3.5 border-t border-slate-150/60 dark:border-slate-800/60 bg-slate-50/30 dark:bg-slate-900/40 space-y-3 shrink-0 transition-all duration-300">
-          
-          {/* Theme switcher */}
-          <div className={`flex items-center gap-2 transition-all duration-300 h-8 ${
-            isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center" : "justify-between"
-          }`}>
-            <span className={`text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest pl-1 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen ? "opacity-0 max-w-0" : "opacity-100 max-w-[120px]"
-            }`}>
-              Giao diện
-            </span>
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-xl bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200/50 dark:border-slate-800 text-slate-500 dark:text-slate-400 active:scale-95 transition-all text-sm cursor-pointer shadow-xs shrink-0"
-              title="Đổi màu nền tối / sáng"
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-600" />}
-            </button>
-          </div>
-
           {/* Teacher Profile Trigger Card */}
           <div 
             onClick={() => setIsProfileModalOpen(true)}
-            className={`flex items-center rounded-xl border border-indigo-100/50 dark:border-slate-800/80 bg-indigo-50/25 dark:bg-slate-950/40 hover:bg-indigo-50/50 dark:hover:bg-slate-950 text-left cursor-pointer transition-all duration-300 active:scale-98 shadow-xs overflow-hidden ${
+            className={`w-full flex items-center rounded-xl border border-indigo-100/50 dark:border-slate-800/80 bg-indigo-50/25 dark:bg-slate-950/40 hover:bg-indigo-50/50 dark:hover:bg-slate-950 text-left cursor-pointer transition-all duration-300 active:scale-98 shadow-xs overflow-hidden ${
               isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center p-1 gap-0" : "p-1.5 gap-2.5"
             }`}
             title="Sửa thông tin tài khoản & QR ngân hàng"
@@ -656,6 +633,43 @@ export default function TeacherPage() {
             </div>
           </div>
 
+          {/* Theme switcher */}
+          <div className="h-px bg-slate-150/40 dark:bg-slate-800/40 my-2 transition-all duration-300" />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-slate-600 dark:text-slate-350 hover:bg-slate-100/80 dark:hover:bg-slate-850/65 ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Đổi màu nền tối / sáng"
+          >
+            {theme === "dark" ? (
+              <>
+                <Sun className="w-5 h-5 shrink-0 text-amber-500 group-hover:rotate-45 transition-transform" />
+                <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Giao diện sáng
+                </span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-5 h-5 shrink-0 text-slate-500 dark:text-slate-400 group-hover:-rotate-12 transition-transform" />
+                <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Giao diện tối
+                </span>
+              </>
+            )}
+          </button>
+
           {/* Log out */}
           <button
             type="button"
@@ -687,6 +701,7 @@ export default function TeacherPage() {
               {isConfirmingLogout ? "Đăng xuất?" : "Đăng xuất"}
             </span>
           </button>
+
         </div>
       </aside>
 
@@ -815,6 +830,10 @@ export default function TeacherPage() {
                       accountName: currentUser.bankConfig?.accountName || "",
                       customQrUrl: currentUser.bankConfig?.customQrUrl || ""
                     }}
+                    centerName={currentUser.centerName}
+                    centerSlogan={currentUser.centerSlogan}
+                    address={currentUser.address}
+                    phone={currentUser.phone}
                     elementRef={previewRef}
                   />
                 </div>
@@ -1016,10 +1035,6 @@ export default function TeacherPage() {
       <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
-          <span className="opacity-50">•</span>
-          <span className="flex items-center gap-1 lowercase text-rose-500 font-medium">
-            <Heart className="w-3 h-3 fill-current" /> trao lòng biết ơn đến quý thầy cô
-          </span>
         </p>
       </footer>
 

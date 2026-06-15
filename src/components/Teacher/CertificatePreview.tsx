@@ -15,6 +15,10 @@ interface CertificatePreviewProps {
     customQrUrl: string;
   };
   elementRef: React.RefObject<HTMLDivElement | null>;
+  centerName?: string;
+  centerSlogan?: string;
+  address?: string;
+  phone?: string;
 }
 
 export default function CertificatePreview({
@@ -24,7 +28,11 @@ export default function CertificatePreview({
   students,
   config,
   teacherBank,
-  elementRef
+  elementRef,
+  centerName,
+  centerSlogan,
+  address,
+  phone
 }: CertificatePreviewProps) {
 
   // Tính số buổi đi học (không vắng)
@@ -58,6 +66,22 @@ export default function CertificatePreview({
         {/* PHẦN ĐẦU TRANG: Logo & Tiêu đề chính */}
         <div>
           <div className="flex flex-col items-center justify-center border-b-2 border-[#f59e0b]/30 pb-4 mb-4 select-none text-center">
+            
+            {/* Tên trung tâm & Liên hệ nếu có */}
+            {(centerName || address || phone) && (
+              <div className="w-full text-center mb-3 text-[11px] font-bold text-[#475569]/80 uppercase tracking-widest bg-slate-50/60 p-2.5 rounded-xl border border-slate-100">
+                {centerName && <span className="block text-xs font-black text-[#1e293b] tracking-normal mb-0.5 uppercase">{centerName}</span>}
+                {centerSlogan && <span className="block text-[10px] italic text-[#64748b]/90 font-medium normal-case tracking-normal mb-0.5">"{centerSlogan}"</span>}
+                {(address || phone) && (
+                  <span className="block text-[9px] font-semibold text-[#64748b]/80 normal-case tracking-normal leading-tight">
+                    {address && <span>Địa chỉ: {address}</span>}
+                    {address && phone && <span className="mx-1">•</span>}
+                    {phone && <span>Hotline: {phone}</span>}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="mb-2">
               <img 
                 src="/logo.png" 

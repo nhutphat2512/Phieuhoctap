@@ -164,35 +164,101 @@ export default function LoginPage() {
   };
 
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center lg:justify-end p-4 lg:pr-32 xl:pr-48 bg-cover bg-center bg-no-repeat transition-all duration-300 relative overflow-hidden font-sans text-slate-900 dark:text-slate-100"
-      style={{
-        backgroundImage: theme === 'dark'
-          ? "linear-gradient(rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.9)), url('/login_banner.png')"
-          : "url('/login_banner.png')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        backgroundColor: theme === 'dark' ? '#060814' : '#eaf6ec'
-      }}
-    >
+    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden font-sans text-slate-900 dark:text-slate-100">
+      
+      {/* Crisper background banner layer with gentle Ken Burns motion effect (decreased blur to 5px) */}
+      <motion.div 
+        initial={{ scale: 1.02 }}
+        animate={{ scale: [1.02, 1.06, 1.02] }}
+        transition={{ 
+          duration: 30, 
+          repeat: Infinity, 
+          ease: "easeInOut" 
+        }}
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat blur-[5px] transition-all duration-500 animate-fade-in"
+        style={{
+          backgroundImage: "url('/login_banner.png')",
+        }}
+      />
+
+      {/* Gentle responsive tint overlay that tames bright glares in light mode and preserves contrast */}
+      <div 
+        className={`absolute inset-0 transition-colors duration-500 ${
+          theme === 'dark' 
+            ? 'bg-slate-950/75' 
+            : 'bg-black/15'
+        }`}
+      />
+
+      {/* Elegant vignette overlay around the screen edges */}
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_45%,rgba(0,0,0,0.25))]" />
+
+      {/* Beautiful Animated Floating Green Leaves and Glowing Particles under the Login card */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
+        {[...Array(28)].map((_, i) => (
+          <motion.div
+            key={i}
+            initial={{ 
+              opacity: 0,
+              y: "110vh",
+              x: `${2 + (i * 3.5)}vw`,
+              scale: 0.4 + Math.random() * 0.8,
+              rotate: Math.random() * 360
+            }}
+            animate={{ 
+              opacity: [0, 0.85, 0.85, 0],
+              y: "-10vh",
+              x: [
+                `${2 + (i * 3.5)}vw`,
+                `${2 + (i * 3.5) + (Math.sin(i) * 12)}vw`,
+                `${2 + (i * 3.5) - (Math.sin(i) * 8)}vw`
+              ],
+              rotate: Math.random() * 360 + 720
+            }}
+            transition={{
+              duration: 12 + Math.random() * 16,
+              repeat: Infinity,
+              ease: "linear",
+              delay: (i % 7) * 1.5
+            }}
+            className="absolute"
+          >
+            {i % 4 === 0 ? (
+              <span className="text-xl select-none text-emerald-400/70 drop-shadow-sm leading-none">🍃</span>
+            ) : i % 4 === 1 ? (
+              <span className="text-lg select-none text-teal-400/70 drop-shadow-sm leading-none">🌱</span>
+            ) : i % 4 === 2 ? (
+              <span className="text-sm select-none text-lime-400/60 drop-shadow-sm leading-none">☘️</span>
+            ) : (
+              <div className="w-2 h-2 bg-emerald-300/50 rounded-full blur-[1px] shadow-sm shadow-emerald-400/30" />
+            )}
+          </motion.div>
+        ))}
+      </div>
       
       {/* Floating Theme Toggle */}
       <div className="absolute top-6 right-6 z-50">
-        <button
+        <motion.button
           type="button"
           onClick={toggleTheme}
-          className="p-3 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm transition-all flex items-center justify-center cursor-pointer"
+          whileHover={{ scale: 1.1, rotate: 15 }}
+          whileTap={{ scale: 0.9 }}
+          className="p-3 rounded-full bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/20 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 shadow-sm transition-all flex items-center justify-center cursor-pointer"
           title="Giao diện Sáng/Tối"
         >
           {theme === 'dark' ? <Sun className="w-5 h-5 text-slate-400" /> : <Moon className="w-5 h-5 text-slate-500" />}
-        </button>
+        </motion.button>
       </div>
 
       <motion.div 
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.4 }}
+        initial={{ y: 35, opacity: 0, scale: 0.96 }}
+        animate={{ y: 0, opacity: 1, scale: 1 }}
+        transition={{ 
+          type: "spring", 
+          stiffness: 90, 
+          damping: 18,
+          duration: 0.55 
+        }}
         className="w-full max-w-[420px] relative z-10"
       >
         <div className="mb-6 text-center flex flex-col items-center pt-8">
@@ -211,13 +277,15 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 md:p-8 rounded-2xl shadow-sm transition-colors duration-200">
+        <div className="bg-white/75 dark:bg-slate-900/60 backdrop-blur-lg border border-white/30 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200">
           {/* Tabs */}
           {!successMsg && !isForgotPassword && (
-            <div className="flex bg-slate-50 dark:bg-slate-950 p-1.5 rounded-2xl mb-8 border border-slate-200 dark:border-slate-800 transition-colors duration-300">
-              <button
+            <div className="flex bg-slate-50/50 dark:bg-slate-950/40 p-1.5 rounded-2xl mb-8 border border-slate-200/50 dark:border-slate-800/50 transition-colors duration-300">
+              <motion.button
                 onClick={() => { setIsRegister(false); setError(''); }}
                 type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
                 className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition-all ${
                   !isRegister 
                     ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 shadow-sm border border-indigo-200/50 dark:border-indigo-900/40' 
@@ -225,10 +293,12 @@ export default function LoginPage() {
                 }`}
               >
                 <LogIn className="w-4 h-4" /> Đăng nhập
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 onClick={() => { setIsRegister(true); setError(''); }}
                 type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
                 className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition-all ${
                   isRegister 
                     ? 'bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 shadow-sm border border-teal-200/50 dark:border-teal-900/40' 
@@ -236,7 +306,7 @@ export default function LoginPage() {
                 }`}
               >
                 <UserPlus className="w-4 h-4 " /> Đăng ký
-              </button>
+              </motion.button>
             </div>
           )}
 
@@ -307,17 +377,19 @@ export default function LoginPage() {
                   </p>
                 )}
 
-                <button
+                <motion.button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl py-3.5 text-sm transition-all flex items-center justify-center gap-2 shadow-sm active:scale-95 disabled:opacity-75"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full mt-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-650 dark:hover:bg-indigo-550 text-white font-bold rounded-xl py-3.5 text-sm transition-all flex items-center justify-center gap-2 shadow-md disabled:opacity-75 cursor-pointer"
                 >
                   {isLoading ? (
                     <div className="w-5 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
                     forgotStep === 1 ? 'Xác minh ngay' : 'Mật khẩu mới hoạt động'
                   )}
-                </button>
+                </motion.button>
 
                 <button
                   type="button"
@@ -412,10 +484,12 @@ export default function LoginPage() {
                   </motion.p>
                 )}
 
-                <button
+                <motion.button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-2 group relative overflow-hidden bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-md"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full mt-2 group relative overflow-hidden bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-md cursor-pointer"
                 >
                   {isLoading ? (
                     <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
@@ -425,7 +499,7 @@ export default function LoginPage() {
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </>
                   )}
-                </button>
+                </motion.button>
 
               </motion.form>
             )}
