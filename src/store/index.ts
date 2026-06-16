@@ -173,21 +173,30 @@ export const useStore = create<AppState>()(
         premiumActivationCode: 'PREMIUM49K'
       },
 
-      updateDraft: (studentId, updates) => set((state) => ({
-        drafts: {
-          ...state.drafts,
-          [studentId]: {
-            ...state.drafts[studentId],
-            ...updates
-          }
-        }
-      })),
+      updateDraft: (studentId, updates) => {
+        registerLocalMutation();
+        set((state) => {
+          const nextDrafts = {
+            ...state.drafts,
+            [studentId]: {
+              ...state.drafts[studentId],
+              ...updates
+            }
+          };
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 500);
+          return { drafts: nextDrafts };
+        });
+      },
 
-      clearDraft: (studentId) => set((state) => {
-        const newDrafts = { ...state.drafts };
-        delete newDrafts[studentId];
-        return { drafts: newDrafts };
-      }),
+      clearDraft: (studentId) => {
+        registerLocalMutation();
+        set((state) => {
+          const newDrafts = { ...state.drafts };
+          delete newDrafts[studentId];
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 150);
+          return { drafts: newDrafts };
+        });
+      },
 
       login: (username, password) => {
         // 🚀 CƠ CHẾ PHÁ KHÓA CƯỠNG BỨC: Gõ đúng tài khoản tối cao là vào thẳng bất chấp Firebase đang lưu gì
@@ -232,11 +241,20 @@ export const useStore = create<AppState>()(
           }
           return state;
         });
-        setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
+        // 🚀 Khi giáo viên đăng nhập thành công, TRƯỚC HẾT kéo dữ liệu mới nhất từ Firebase về máy để đồng bộ
+        if (success) {
+          setTimeout(() => get().syncWithServer(false).catch(() => {}), 100);
+        }
         return success;
       },
       
-      logout: () => set({ currentUser: null }),
+      logout: () => set({ 
+        currentUser: null,
+        students: [],
+        certificates: [],
+        drafts: {},
+        deletedIds: []
+      }),
       
       addCertificate: (cert) => {
         registerLocalMutation();
@@ -468,6 +486,7 @@ export const useStore = create<AppState>()(
           users: nextUsers,
           students: [],
           certificates: [],
+          drafts: {},
           deletedIds: []
         };
 
@@ -478,6 +497,7 @@ export const useStore = create<AppState>()(
         set({
           students: [],
           certificates: [],
+          drafts: {},
           users: nextUsers,
           deletedIds: []
         });
@@ -514,6 +534,7 @@ export const useStore = create<AppState>()(
                 students: finalStudentsClean,
                 certificates: finalCertificatesClean,
                 premiumRequests: forceCleanData.premiumRequests || [],
+                drafts: forceCleanData.drafts || {},
                 deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
@@ -546,13 +567,14 @@ export const useStore = create<AppState>()(
             let mergedUsers = [...latestState.users];
             let mergedStudents = [...latestState.students];
             let mergedCertificates = [...latestState.certificates];
+            let mergedDrafts = { ...latestState.drafts };
 
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
               if (cloudData) {
                 const cloudUsers: User[] = cloudData.users || [];
                 cloudUsers.forEach(cu => {
-                  if (cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu.id === cu.id)) {
+                   if (cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu.id === cu.id)) {
                     mergedUsers.push(cu);
                   }
                 });
@@ -570,6 +592,20 @@ export const useStore = create<AppState>()(
                     mergedCertificates.push(cc);
                   }
                 });
+
+                // Gộp bản nháp (drafts) từ đám mây
+                const cloudDrafts: Record<string, any> = cloudData.drafts || {};
+                Object.keys(cloudDrafts).forEach(studentId => {
+                  if (!mergedDrafts[studentId] || Object.keys(mergedDrafts[studentId]).length === 0) {
+                    mergedDrafts[studentId] = cloudDrafts[studentId];
+                  } else {
+                    // Trộn các giá trị trường của draft từ mây vào cục bộ, ưu tiên cục bộ nếu trùng
+                    mergedDrafts[studentId] = {
+                      ...cloudDrafts[studentId],
+                      ...mergedDrafts[studentId]
+                    };
+                  }
+                });
               }
             }
 
@@ -577,6 +613,13 @@ export const useStore = create<AppState>()(
             mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
             mergedStudents = mergedStudents.filter(s => !mergedDeletedIds.includes(s.id));
             mergedCertificates = mergedCertificates.filter(c => !mergedDeletedIds.includes(c.id));
+
+            // Loại bỏ các bản ghi nháp của học sinh bị xóa
+            Object.keys(mergedDrafts).forEach(studentId => {
+              if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s.id === studentId)) {
+                delete mergedDrafts[studentId];
+              }
+            });
 
             if (!mergedUsers.some(u => u.username === 'admin@phieuhoctap.com')) {
               mergedUsers.push(mockTeachers[0]);
@@ -588,6 +631,7 @@ export const useStore = create<AppState>()(
                 students: mergedStudents,
                 certificates: mergedCertificates,
                 premiumRequests: latestState.premiumRequests || [],
+                drafts: mergedDrafts,
                 deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
@@ -599,6 +643,7 @@ export const useStore = create<AppState>()(
               students: mergedStudents, 
               certificates: mergedCertificates,
               premiumRequests: latestState.premiumRequests || [],
+              drafts: mergedDrafts,
               deletedIds: mergedDeletedIds
             };
           } else {
@@ -668,11 +713,28 @@ export const useStore = create<AppState>()(
                 }
               });
 
+              // Đồng bộ hoàn toàn bản nháp (drafts) từ máy chủ làm nguồn dữ liệu chuẩn
+              const serverDrafts = data.drafts || {};
+              const finalDrafts: Record<string, any> = {};
+              Object.keys(serverDrafts).forEach((studentId) => {
+                if (!mergedDeletedIds.includes(studentId)) {
+                  finalDrafts[studentId] = serverDrafts[studentId];
+                }
+              });
+
+              // Dọn sạch các bản nháp mồ côi hoặc của học sinh đã bị xóa
+              Object.keys(finalDrafts).forEach(studentId => {
+                if (mergedDeletedIds.includes(studentId) || !finalStudents.some(s => s.id === studentId)) {
+                  delete finalDrafts[studentId];
+                }
+              });
+
               return {
                 users: finalUsers,
                 students: finalStudents,
                 certificates: finalCertificates,
                 premiumRequests: finalPremiumRequests,
+                drafts: finalDrafts,
                 currentUser: nextCurrentUser,
                 deletedIds: mergedDeletedIds
               };

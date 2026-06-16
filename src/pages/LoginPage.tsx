@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
@@ -38,8 +38,15 @@ export default function LoginPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   
-  const { login, addUser, users, theme, toggleTheme } = useStore();
+  const { login, addUser, users, theme, toggleTheme, syncWithServer } = useStore();
   const navigate = useNavigate();
+
+  // 🚀 Phục hồi / tải tất cả tài khoản từ đám mây ngay khi người dùng mở trang Đăng Nhập
+  useEffect(() => {
+    if (typeof syncWithServer === 'function') {
+      syncWithServer(false).catch((e) => console.error('Error fetching cloud users on mount:', e));
+    }
+  }, [syncWithServer]);
 
   const handleRecover = (e: React.FormEvent) => {
     e.preventDefault();
