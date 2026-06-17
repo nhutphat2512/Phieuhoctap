@@ -35,7 +35,6 @@ import { saveAs } from "file-saver";
 import html2canvas from "html2canvas";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
-import { applyComputedStylesRecursively } from "../../utils/styleExporter";
 
 interface Props {
   students: Student[];
@@ -726,11 +725,34 @@ export function ClassManager({
         clonedEl.style.transform = "none";
         clonedEl.style.transformOrigin = "initial";
         clonedEl.style.margin = "0";
-        clonedEl.style.width = "510px";
+        clonedEl.style.width = "494px"; // 510px minus padding for borders
         clonedEl.style.display = "block";
+        clonedEl.style.boxSizing = "border-box";
 
-        // ⚠️ Sao chép kiểu dáng thực tế và căn chỉnh icon giống hệt bản đơn lẻ
-        applyComputedStylesRecursively(targetElement, clonedEl, true);
+        // 🌟 KHÔNG gọi hàm đệ quy getComputedStyle nữa để triệt tiêu tình trạng lag!
+        // Trực tiếp chuẩn hóa kích thước SVG của Lucide Icons cho html2canvas nhận diện hoàn chỉnh (0ms):
+        clonedEl.querySelectorAll("svg").forEach((svg) => {
+          if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
+            svg.setAttribute("width", "16");
+            svg.setAttribute("height", "16");
+          } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
+            svg.setAttribute("width", "14");
+            svg.setAttribute("height", "14");
+          } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
+            svg.setAttribute("width", "20");
+            svg.setAttribute("height", "20");
+          } else if (svg.classList.contains("w-14") || svg.classList.contains("h-14")) {
+            svg.setAttribute("width", "56");
+            svg.setAttribute("height", "56");
+          } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
+            svg.setAttribute("width", "72");
+            svg.setAttribute("height", "72");
+          }
+          svg.style.display = "inline-block";
+          svg.style.verticalAlign = "middle";
+          svg.style.position = "relative";
+          svg.style.top = "-1px";
+        });
 
         batchCloneContainer.appendChild(clonedEl);
         await new Promise((resolve) => setTimeout(resolve, 100));

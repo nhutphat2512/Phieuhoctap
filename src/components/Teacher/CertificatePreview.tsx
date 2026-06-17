@@ -69,7 +69,7 @@ export default function CertificatePreview({
             
             {/* Tên trung tâm & Liên hệ nếu có */}
             {(centerName || address || phone) && (
-              <div className="w-full text-center mb-3 text-[11px] font-bold text-[#475569]/80 uppercase tracking-widest bg-slate-50/60 p-2.5 rounded-xl border border-slate-100">
+              <div className="w-full text-center mb-3 text-[11px] font-bold text-[#475569]/80 uppercase tracking-widest bg-[#f8fafc]/60 p-2.5 rounded-xl border border-[#f1f5f9]">
                 {centerName && <span className="block text-xs font-black text-[#1e293b] tracking-normal mb-0.5 uppercase">{centerName}</span>}
                 {centerSlogan && <span className="block text-[10px] italic text-[#64748b]/90 font-medium normal-case tracking-normal mb-0.5">"{centerSlogan}"</span>}
                 {(address || phone) && (
@@ -96,8 +96,8 @@ export default function CertificatePreview({
               Phiếu Học Tập
             </h1>
             {/* 🌟 ĐÃ FIX: Viên thuốc Tháng/Năm bù trừ cao độ trục dọc pt-1 pb-1.5 chống tụt chữ */}
-            <div className="mt-1.5 inline-flex flex-row items-center justify-center gap-1.5 bg-[#ebf0f5] text-[#1e293b] px-3 pt-1 pb-1.5 rounded-full border border-[#f59e0b]/30 shadow-xs leading-normal">
-              <Calendar className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />
+            <div className="mt-1.5 inline-flex flex-row items-center justify-center bg-[#ebf0f5] text-[#1e293b] px-3 pt-1 pb-1.5 rounded-full border border-[#f59e0b]/30 shadow-xs leading-normal">
+              <Calendar className="w-3.5 h-3.5 text-[#f59e0b] shrink-0 mr-1.5" />
               <div className="text-[10px] font-black uppercase tracking-wider font-mono">Tháng {draft.month} / {draft.year}</div>
             </div>
           </div>
@@ -105,12 +105,12 @@ export default function CertificatePreview({
           {/* THÔNG TIN HỌC SINH & GIÁO VIÊN */}
           <div className="bg-[#f8fafc] border border-[#e2e8f0]/65 rounded-xl p-4 flex flex-row mb-5 select-none w-full items-stretch">
             <div className="w-[50%] space-y-1.5 pr-2">
-              <div className="flex items-center gap-1.5">
-                <User className="w-4 h-4 text-[#64748b] shrink-0" />
+              <div className="flex items-center">
+                <User className="w-4 h-4 text-[#64748b] shrink-0 mr-1.5" />
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Học sinh</span>
               </div>
               <p className="text-base font-black text-[#1e293b]">{draft.studentName}</p>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center">
                 {/* 🌟 ĐÃ FIX: Hộp tag Lớp đổi thành khối block pt-1 pb-1.5 chống tràn viền dưới */}
                 <div className="text-[11px] font-bold text-[#475569] bg-[#e2e8f0]/60 px-2 pt-1 pb-1.5 rounded inline-block leading-normal">
                   Lớp: {className || draft.className}
@@ -119,8 +119,8 @@ export default function CertificatePreview({
             </div>
  
             <div className="w-[50%] space-y-1.5 border-l border-[#e2e8f0] pl-4">
-              <div className="flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-[#64748b] shrink-0" />
+              <div className="flex items-center">
+                <Award className="w-4 h-4 text-[#64748b] shrink-0 mr-1.5" />
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Giáo viên phụ trách</span>
               </div>
               <p className="text-base font-black text-[#1e293b]">{teacherName}</p>
@@ -133,8 +133,8 @@ export default function CertificatePreview({
  
           {/* TIÊU ĐỀ BẢNG ĐIỂM DANH & CHUYÊN CẦN */}
           <div className="flex justify-between items-center mb-3 select-none">
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#1e293b]" />
+            <div className="flex items-center">
+              <CheckCircle2 className="w-4 h-4 text-[#1e293b] mr-1.5" />
               <span className="text-[12px] font-black text-[#1e293b] uppercase tracking-wider">Báo cáo chuyên cần & học tập</span>
             </div>
           </div>
@@ -215,8 +215,8 @@ export default function CertificatePreview({
           {/* NHẬN XÉT CỦA GIÁO VIÊN */}
           {draft.comments && draft.comments.trim() && (
             <div className="mb-5">
-              <div className="flex items-center gap-1.5 mb-1.5 select-none font-sans">
-                <FileText className="w-4 h-4 text-[#1e293b]" />
+              <div className="flex items-center mb-1.5 select-none font-sans">
+                <FileText className="w-4 h-4 text-[#1e293b] mr-1.5" />
                 <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Nhận xét của giáo viên</span>
               </div>
               <div className="bg-[#f8fafc] border border-[#e2e8f0]/60 p-4 rounded-xl shadow-sm">
@@ -230,12 +230,12 @@ export default function CertificatePreview({
  
         {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN */}
         <div>
-          <div className="flex flex-row gap-3.5 border-t-2 border-[#f1f5f9] pt-4 mt-2 mb-2 w-full items-start">
+          <div className="flex flex-row border-t-2 border-[#f1f5f9] pt-4 mt-2 mb-2 w-full items-start">
             
-            {/* THÔNG TIN CHI TIẾT TIỀN HỌC PHÍ - CHIẾM 54% CHIỀU RỘNG */}
-            <div className="w-[54%] flex flex-col justify-start select-none space-y-2 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <Wallet className="w-4 h-4 text-[#334155]" />
+            {/* THÔNG TIN CHI TIẾT TIỀN HỌC PHÍ - CHIẾM 52% CHIỀU RỘNG CHỪA LỀ 4% */}
+            <div className="w-[52%] flex flex-col justify-start select-none space-y-2 shrink-0 mr-[4%]">
+              <div className="flex items-center">
+                <Wallet className="w-4 h-4 text-[#334155] mr-1.5" />
                 <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Bảng kê học phí</span>
               </div>
               
@@ -272,16 +272,16 @@ export default function CertificatePreview({
               </div>
             </div>
  
-            {/* THÔNG TIN THANH TOÁN QR - CHIẾM 46% CHIỀU RỘNG CHỐNG TRỒNG TOA CHỮ */}
-            <div className="w-[46%] flex flex-col space-y-2 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <Landmark className="w-4 h-4 text-[#334155]" />
+            {/* THÔNG TIN THANH TOÁN QR - CHIẾM 44% CHIỀU RỘNG CHỐNG TRỒNG TOA CHỮ */}
+            <div className="w-[44%] flex flex-col space-y-2 shrink-0">
+              <div className="flex items-center">
+                <Landmark className="w-4 h-4 text-[#334155] mr-1.5" />
                 <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Thông tin chuyển khoản</span>
               </div>
  
-              <div className="flex flex-row gap-2 bg-[#f8fafc] p-2 border border-[#e2e8f0]/60 rounded-xl items-center min-h-[140px] select-none w-full">
+              <div className="flex flex-row bg-[#f8fafc] p-2 border border-[#e2e8f0]/60 rounded-xl items-center min-h-[140px] select-none w-full">
                 {qrCodeUrl ? (
-                  <div className="relative w-18 h-18 bg-[#ffffff] p-1 rounded-lg border border-[#e2e8f0] flex items-center justify-center shadow-sm shrink-0">
+                  <div className="relative w-18 h-18 bg-[#ffffff] p-1 rounded-lg border border-[#e2e8f0] flex items-center justify-center shadow-sm shrink-0 mr-2">
                     <img 
                       src={qrCodeUrl} 
                       alt="VietQR code" 
@@ -290,7 +290,7 @@ export default function CertificatePreview({
                     />
                   </div>
                 ) : (
-                  <div className="w-18 h-18 bg-[#f1f5f9] border border-[#e2e8f0]/60 rounded-lg flex flex-col items-center justify-center shrink-0">
+                  <div className="w-18 h-18 bg-[#f1f5f9] border border-[#e2e8f0]/60 rounded-lg flex flex-col items-center justify-center shrink-0 mr-2">
                     <Wallet className="w-5 h-5 text-[#cbd5e1]" />
                     <span className="text-[7px] font-bold text-center text-[#94a3b8] uppercase mt-1">Chưa có QR</span>
                   </div>

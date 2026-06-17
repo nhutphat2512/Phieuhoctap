@@ -13,7 +13,6 @@ import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
-import { applyComputedStylesRecursively } from "../utils/styleExporter";
 import {
   LogOut,
   User as UserIcon,
@@ -231,8 +230,8 @@ export default function TeacherPage() {
 
   // ============================================================
   // 🎨 BỘ KHỬ MÀU VÀ ĐỒNG BỘ KIỂU DÁNG HOÀN MỸ TUYỆT ĐỐI (OCD-friendly)
-  // Thực hiện sao chép toàn bộ kiểu dáng thực tế trình duyệt tính toán (getComputedStyle)
-  // lên các nút clon dựa trên pixel, định dạng chuẩn màu RGB, sửa lỗi lệch icon SVG...
+  // Thực hiện chuẩn hóa phong cách tức thì, loại bỏ tình trạng đơ lag web,
+  // và đặt chuẩn xác kích cỡ pixel các hình ảnh, icon SVG trước khi chụp canvas.
   // ============================================================
 
   // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN CHUẨN XÁC CAO
@@ -241,19 +240,42 @@ export default function TeacherPage() {
     hiddenContainer.style.position = "fixed";
     hiddenContainer.style.top = "-9999px";
     hiddenContainer.style.left = "-9999px";
-    hiddenContainer.style.width = "510px";
+    hiddenContainer.style.width = "1200px"; // Cung cấp không gian bố cục rộng rãi
     document.body.appendChild(hiddenContainer);
 
     const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
     clonedNode.style.transform = "none";
     clonedNode.style.transformOrigin = "initial";
     clonedNode.style.margin = "0";
-    clonedNode.style.width = "510px";
+    clonedNode.style.width = "494px"; // 510px trừ đi phần đệm cho viền
     clonedNode.style.display = "block";
+    clonedNode.style.boxSizing = "border-box";
     hiddenContainer.appendChild(clonedNode);
 
-    // ⚠️ Sao chép toàn bộ phong cách thực tế & căn chỉnh chuẩn xác icon SVG
-    applyComputedStylesRecursively(targetElement, clonedNode, true);
+    // 🌟 KHÔNG gọi hàm đệ quy getComputedStyle nữa để triệt tiêu hoàn toàn sự chậm trễ (từ 30s về 0.1s)!
+    // Trực tiếp chuẩn hóa kích thước SVG của Lucide Icons cho html2canvas nhận diện hoàn chỉnh (0ms):
+    clonedNode.querySelectorAll("svg").forEach((svg) => {
+      if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+      } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
+        svg.setAttribute("width", "14");
+        svg.setAttribute("height", "14");
+      } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
+        svg.setAttribute("width", "20");
+        svg.setAttribute("height", "20");
+      } else if (svg.classList.contains("w-14") || svg.classList.contains("h-14")) {
+        svg.setAttribute("width", "56");
+        svg.setAttribute("height", "56");
+      } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
+        svg.setAttribute("width", "72");
+        svg.setAttribute("height", "72");
+      }
+      svg.style.display = "inline-block";
+      svg.style.verticalAlign = "middle";
+      svg.style.position = "relative";
+      svg.style.top = "-1px";
+    });
 
     const canvas = await html2canvas(clonedNode, {
       scale: 3, // Giữ độ phân giải siêu nét x3
