@@ -35,6 +35,7 @@ import { saveAs } from "file-saver";
 import html2canvas from "html2canvas";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
+import { applyComputedStylesRecursively } from "../../utils/styleExporter";
 
 interface Props {
   students: Student[];
@@ -81,21 +82,21 @@ const StudentRow = React.memo(
     return (
       <div
         className={cn(
-          "flex items-center p-3 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-2 sm:gap-3 lg:gap-4 w-full group relative",
+          "flex items-center p-3 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-1.5 sm:gap-3 lg:gap-4 w-full group relative",
           showDropdown ? "z-25" : "z-10",
           isSelected && "bg-indigo-50/50 dark:bg-indigo-900/20"
         )}
         onClick={() => onSelect(student.id)}
       >
         {/* Name Column - Đã dọn sạch tag lớp và nút Zalo dư thừa */}
-        <div className="flex-[1.5] sm:flex-[2] min-w-0 pr-1 sm:pr-2">
+        <div className="flex-[1.3] sm:flex-[2] min-w-0 pr-1 sm:pr-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm md:text-base block truncate">
             {student.name || "Chưa nhập tên"}
           </span>
         </div>
 
         {/* Attendance (Compact) */}
-        <div className="w-12 sm:w-16 md:w-20 shrink-0 flex flex-col justify-center items-center">
+        <div className="w-11 sm:w-16 md:w-20 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -123,7 +124,7 @@ const StudentRow = React.memo(
         </div>
          
         {/* Homework (Compact) */}
-        <div className="w-14 sm:w-20 md:w-24 shrink-0 flex flex-col justify-center items-center">
+        <div className="w-[52px] sm:w-20 md:w-24 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -163,14 +164,14 @@ const StudentRow = React.memo(
         </div>
 
         {/* Session count */}
-        <div className="w-10 sm:w-16 md:w-20 shrink-0 flex items-center justify-center">
+        <div className="w-11 sm:w-16 md:w-20 shrink-0 flex items-center justify-center">
           <span className="font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-sm md:text-base text-center">
             {presentDays}
           </span>
         </div>
 
         {/* Actions Column - Đã đập bỏ menu 3 chấm, đưa toàn bộ tính năng dàn hàng ngang trực diện bên ngoài bảng */}
-        <div className="flex-[1.2] sm:flex-[2.5] min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
+        <div className="w-[82px] sm:flex-[2.5] sm:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -193,7 +194,7 @@ const StudentRow = React.memo(
               }
             }}
             className={cn(
-              "h-8 px-2 sm:px-2.5 rounded-lg flex items-center justify-center gap-1 text-[10px] sm:text-xs font-bold transition-all active:scale-90 shadow-sm cursor-pointer shrink-0 border",
+              "h-7 sm:h-8 px-1.5 sm:px-2.5 rounded-lg flex items-center justify-center gap-1 text-[10px] sm:text-xs font-bold transition-all active:scale-90 shadow-sm cursor-pointer shrink-0 border",
               student.phone && student.phone.trim()
                 ? "bg-[#0068ff] text-white hover:bg-[#005abe] border-[#0068ff]/30"
                 : "bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/20 text-blue-500 dark:text-blue-400 border-blue-100 dark:border-transparent"
@@ -205,9 +206,9 @@ const StudentRow = React.memo(
             }
           >
             {student.phone && student.phone.trim() ? (
-              <span className="w-4 h-4 rounded-full bg-white text-[#0068ff] flex items-center justify-center font-black text-[10px] select-none shrink-0 shadow-sm">Z</span>
+              <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-white text-[#0068ff] flex items-center justify-center font-black text-[9px] sm:text-[10px] select-none shrink-0 shadow-sm">Z</span>
             ) : (
-              <span className="w-4 h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[10px] select-none shrink-0 shadow-sm">Z</span>
+              <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[9px] sm:text-[10px] select-none shrink-0 shadow-sm">Z</span>
             )}
             <span className="hidden sm:inline">Zalo</span>
           </button>
@@ -220,14 +221,14 @@ const StudentRow = React.memo(
                 setShowDropdown(!showDropdown);
               }}
               className={cn(
-                "h-8 px-2 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0",
+                "h-7 sm:h-8 px-1.5 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0",
                 showDropdown
                   ? "bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   : "bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-950/20 dark:text-sky-400 dark:hover:bg-sky-900/30 border-sky-100/50 dark:border-transparent"
               )}
               title="Sửa hồ sơ, lập phiếu, in thẻ học sinh"
             >
-              <Edit2 className="w-3.5 h-3.5 shrink-0" />
+              <Edit2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span className="hidden sm:inline">Sửa</span>
             </button>
 
@@ -289,16 +290,16 @@ const StudentRow = React.memo(
               e.stopPropagation();
               onDelete(student.id);
             }}
-            className="h-8 px-2 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/20 dark:text-rose-400 dark:hover:bg-rose-900/30 border border-rose-100/50 dark:border-transparent transition-all active:scale-90 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0"
+            className="h-7 sm:h-8 px-1.5 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/20 dark:text-rose-400 dark:hover:bg-rose-900/30 border border-rose-100/50 dark:border-transparent transition-all active:scale-90 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0"
             title="Xoá học sinh"
           >
-            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span className="hidden sm:inline">Xoá</span>
           </button>
         </div>
       </div>
     );
-  },
+  }
 );
 
 export function ClassManager({
@@ -720,26 +721,16 @@ export function ClassManager({
         const element = previewRef.current;
         if (!element) continue;
 
-        const clonedEl = element.cloneNode(true) as HTMLDivElement;
-        clonedEl.style.width = "500px";
-        clonedEl.style.maxWidth = "500px";
+        const targetElement = element.querySelector(".print-target") as HTMLDivElement || element;
+        const clonedEl = targetElement.cloneNode(true) as HTMLDivElement;
         clonedEl.style.transform = "none";
+        clonedEl.style.transformOrigin = "initial";
         clonedEl.style.margin = "0";
+        clonedEl.style.width = "510px";
+        clonedEl.style.display = "block";
 
-        const texts = clonedEl.querySelectorAll("*");
-        texts.forEach((el: any) => {
-          el.style.boxSizing = "border-box";
-          (el.style as any).webkitTextSizeAdjust = "100%";
-          (el.style as any).textSizeAdjust = "100%";
-          el.style.letterSpacing = "normal";
-          el.style.wordSpacing = "normal";
-          el.style.textShadow = "none";
-          if (el.className && typeof el.className === "string" && el.className.includes("text-transparent")) {
-            el.style.webkitTextFillColor = "initial";
-            el.style.color = "#0D9488";
-            el.style.background = "none";
-          }
-        });
+        // ⚠️ Sao chép kiểu dáng thực tế và căn chỉnh icon giống hệt bản đơn lẻ
+        applyComputedStylesRecursively(targetElement, clonedEl, true);
 
         batchCloneContainer.appendChild(clonedEl);
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -748,12 +739,8 @@ export function ClassManager({
           scale: 3,
           useCORS: true,
           allowTaint: false,
-          backgroundColor: "#f8fafc",
+          backgroundColor: "#ffffff",
           logging: false,
-          width: 500,
-          height: clonedEl.offsetHeight,
-          windowWidth: 1200,
-          ignoreElements: (el) => el.tagName === 'IFRAME',
         });
 
         const blob = await new Promise<Blob | null>((resolve) =>
@@ -984,12 +971,12 @@ export function ClassManager({
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-2 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
-            <div className="flex-[1.5] sm:flex-[2] min-w-0">Học sinh</div>
-            <div className="w-12 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
-            <div className="w-14 sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
-            <div className="w-10 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
-            <div className="flex-[1.2] sm:flex-[2.5] min-w-0 text-right">Thao tác</div>
+          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-1.5 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
+            <div className="flex-[1.3] sm:flex-[2] min-w-0">Học sinh</div>
+            <div className="w-11 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
+            <div className="w-[52px] sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
+            <div className="w-11 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
+            <div className="w-[82px] sm:flex-[2.5] sm:min-w-0 shrink-0 text-right">Thao tác</div>
           </div>
 
           {/* Table Body */}

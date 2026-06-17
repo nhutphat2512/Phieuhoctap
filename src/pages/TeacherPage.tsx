@@ -13,6 +13,7 @@ import { StudentModal } from "../components/StudentModal";
 import { useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
+import { applyComputedStylesRecursively } from "../utils/styleExporter";
 import {
   LogOut,
   User as UserIcon,
@@ -67,7 +68,40 @@ export default function TeacherPage() {
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1.0);
+  const [zoomOffset, setZoomOffset] = useState<number>(0);
+  const viewportContainerRef = useRef<HTMLDivElement>(null);
+  const [viewportWidth, setViewportWidth] = useState<number>(510);
+
+  useEffect(() => {
+    if (!viewportContainerRef.current) return;
+    const handleResize = () => {
+      if (viewportContainerRef.current) {
+        setViewportWidth(viewportContainerRef.current.clientWidth);
+      }
+    };
+    handleResize();
+    const observer = new ResizeObserver(() => {
+      handleResize();
+    });
+    observer.observe(viewportContainerRef.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, [selectedStudentId]);
+
+  const calculatedScale = useMemo(() => {
+    const availableWidth = viewportWidth - 28; // 14px padding * 2
+    const fitScale = parseFloat((availableWidth / 510).toFixed(3));
+    return Math.min(1.1, Math.max(0.4, fitScale));
+  }, [viewportWidth]);
+
+  useEffect(() => {
+    setZoomOffset(0);
+  }, [selectedStudentId]);
+
+  const zoomLevel = useMemo(() => {
+    return parseFloat((calculatedScale + zoomOffset).toFixed(3));
+  }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<'workspace' | 'qr'>('workspace');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -196,103 +230,10 @@ export default function TeacherPage() {
   };
 
   // ============================================================
-  // 🎨 BỘ KHỬ MÀU CSS4 (oklch/oklab/lab/lch/color(...)) -> RGB
-  // html2canvas KHÔNG hỗ trợ parse các hàm màu CSS hiện đại.
-  // Tailwind v4 dùng oklch/oklab cho rất nhiều biến màu, và
-  // getComputedStyle trên Chrome mới VẪN trả về dạng oklch/oklab
-  // (không tự convert sang rgb), nên gán thẳng lại vẫn lỗi.
-  //
-  // => Dùng "mẹo Canvas 2D": gán màu vào ctx.fillStyle, trình
-  // duyệt sẽ tự chuẩn hoá nội bộ, đọc lại ctx.fillStyle luôn ra
-  // dạng #rrggbb hoặc rgba(...) — không bao giờ còn oklch/oklab.
-  // Áp dụng cho từng "hàm màu" tìm được bằng regex, để xử lý
-  // được cả các giá trị phức tạp như gradient, box-shadow.
+  // 🎨 BỘ KHỬ MÀU VÀ ĐỒNG BỘ KIỂU DÁNG HOÀN MỸ TUYỆT ĐỐI (OCD-friendly)
+  // Thực hiện sao chép toàn bộ kiểu dáng thực tế trình duyệt tính toán (getComputedStyle)
+  // lên các nút clon dựa trên pixel, định dạng chuẩn màu RGB, sửa lỗi lệch icon SVG...
   // ============================================================
-
-  // Regex tìm các hàm màu CSS Color Module 4 chưa được html2canvas hỗ trợ
-  const MODERN_COLOR_FN_REGEX = /(oklch|oklab|lch|lab|color)\([^)]*\)/gi;
-
-  let _conversionCtx: CanvasRenderingContext2D | null = null;
-  const getConversionCtx = (): CanvasRenderingContext2D | null => {
-    if (_conversionCtx) return _conversionCtx;
-    const c = document.createElement("canvas");
-    c.width = 1;
-    c.height = 1;
-    _conversionCtx = c.getContext("2d");
-    return _conversionCtx;
-  };
-
-  // Convert 1 đoạn màu (ví dụ "oklch(0.6 0.1 250)") -> rgb tương đương
-  const toRgbColor = (raw: string): string => {
-    const ctx = getConversionCtx();
-    if (!ctx) return raw;
-    try {
-      // Reset về 1 màu mặc định trước, để nếu gán thất bại thì biết ngay
-      ctx.fillStyle = "#000000";
-      ctx.fillStyle = raw;
-      return ctx.fillStyle; // Luôn trả về #rrggbb hoặc rgba(...)
-    } catch {
-      return raw;
-    }
-  };
-
-  // Tìm & convert TẤT CẢ hàm màu CSS4 nằm trong 1 chuỗi style
-  // (xử lý được cả gradient nhiều màu, box-shadow nhiều lớp...)
-  const sanitizeColorString = (value: string): string => {
-    if (!value || value === "none" || value === "transparent") return value;
-    if (!/(oklch|oklab|lch|lab|color)\(/i.test(value)) return value;
-    return value.replace(MODERN_COLOR_FN_REGEX, (match) => toRgbColor(match));
-  };
-
-  // Các thuộc tính có thể chứa hàm màu cần khử
-  const COLOR_PROPS = [
-    "color",
-    "backgroundColor",
-    "background",
-    "backgroundImage",
-    "borderColor",
-    "borderTopColor",
-    "borderRightColor",
-    "borderBottomColor",
-    "borderLeftColor",
-    "outlineColor",
-    "textDecorationColor",
-    "boxShadow",
-    "fill",
-    "stroke",
-    "caretColor",
-    "accentColor"
-  ] as const;
-
-  // Đệ quy đi qua cây gốc <-> cây clone, ép inline style đã được khử màu
-  const sanitizeColors = (originalEl: Element, clonedEl: Element) => {
-    const computed = window.getComputedStyle(originalEl as Element);
-    const htmlClonedEl = clonedEl as HTMLElement;
-
-    COLOR_PROPS.forEach((prop) => {
-      try {
-        const cssProp = prop.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
-        const value = computed.getPropertyValue(cssProp);
-        if (!value) return;
-
-        const cleaned = sanitizeColorString(value);
-        if (cleaned !== value) {
-          (htmlClonedEl.style as any)[prop] = cleaned;
-        }
-      } catch {
-        // ignore unsupported / readonly props
-      }
-    });
-
-    // Đệ quy cho toàn bộ phần tử con
-    const originalChildren = originalEl.children;
-    const clonedChildren = clonedEl.children;
-    for (let i = 0; i < originalChildren.length; i++) {
-      if (clonedChildren[i]) {
-        sanitizeColors(originalChildren[i], clonedChildren[i]);
-      }
-    }
-  };
 
   // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN CHUẨN XÁC CAO
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
@@ -311,8 +252,8 @@ export default function TeacherPage() {
     clonedNode.style.display = "block";
     hiddenContainer.appendChild(clonedNode);
 
-    // ⚠️ Khử toàn bộ oklch/oklab/lab/lch/color(...) -> rgb trước khi render canvas
-    sanitizeColors(targetElement, clonedNode);
+    // ⚠️ Sao chép toàn bộ phong cách thực tế & căn chỉnh chuẩn xác icon SVG
+    applyComputedStylesRecursively(targetElement, clonedNode, true);
 
     const canvas = await html2canvas(clonedNode, {
       scale: 3, // Giữ độ phân giải siêu nét x3
@@ -828,7 +769,7 @@ export default function TeacherPage() {
                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-[11px] font-black shadow-xs">
                   <button 
                     type="button"
-                    onClick={() => setZoomLevel(prev => Math.max(0.6, parseFloat((prev - 0.1).toFixed(2))))} 
+                    onClick={() => setZoomOffset(prev => Math.max(-0.4, parseFloat((prev - 0.05).toFixed(3))))} 
                     className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
                     title="Thu nhỏ xem dưới dạng thu gọn"
                   >
@@ -839,7 +780,7 @@ export default function TeacherPage() {
                   </span>
                   <button 
                     type="button"
-                    onClick={() => setZoomLevel(prev => Math.min(1.2, parseFloat((prev + 0.1).toFixed(2))))}
+                    onClick={() => setZoomOffset(prev => Math.min(0.4, parseFloat((prev + 0.05).toFixed(3))))}
                     className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
                     title="Phóng to để nhìn chữ siêu lớn"
                   >
@@ -848,8 +789,11 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Framed static-size scaled viewport - upgraded to overflow-auto and smooth scroll */}
-              <div className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin">
+              {/* Framed static-size-scaled viewport with Auto-Fit Scaling System */}
+              <div 
+                ref={viewportContainerRef} 
+                className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-x-hidden overflow-y-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin"
+              >
                 <div 
                   style={{
                     transform: `scale(${zoomLevel})`,
