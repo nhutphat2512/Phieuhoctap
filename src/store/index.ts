@@ -539,8 +539,8 @@ export const useStore = create<AppState>()(
           orderCode: orderCode,
           amount: finalAmount,
           description: `PHT PREMIUM ${state.currentUser.id}`, 
-          cancelUrl: window.location.origin + '/profile',
-          returnUrl: window.location.origin + `/?status=success&order=${orderCode}`,
+          cancelUrl: window.location.origin + '/teacher',
+          returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`,
           payosClientId: state.config.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
           payosApiKey: state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
           payosChecksumKey: state.config.payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016'
@@ -557,7 +557,7 @@ export const useStore = create<AppState>()(
 
           const result = await response.json();
           if (result && result.data && result.data.checkoutUrl) {
-            window.open(result.data.checkoutUrl, '_blank');
+            window.location.href = result.data.checkoutUrl;
           } else {
             console.error("PayOS response error:", result);
             alert("Lỗi tạo hóa đơn tự động từ PayOS!");
@@ -602,16 +602,23 @@ export const useStore = create<AppState>()(
               currentUser: updatedCurrentUser
             });
 
-            const emailValue = state.currentUser ? (state.currentUser.email || "") : "";
-            const usernameValue = state.currentUser ? (state.currentUser.username || "") : "";
+            const emailValue = updatedCurrentUser ? (updatedCurrentUser.email || "") : "";
+            const usernameValue = updatedCurrentUser ? (updatedCurrentUser.username || "") : "";
             const targetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
               ? emailValue
               : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usernameValue) ? usernameValue : null);
 
             if (targetEmail) {
               const emailTemplateParams = {
-                user_name: state.currentUser ? state.currentUser.name : 'Giáo viên',
+                user_name: updatedCurrentUser ? updatedCurrentUser.name : 'Giáo viên',
+                to_name: updatedCurrentUser ? updatedCurrentUser.name : 'Giáo viên',
+                username: updatedCurrentUser ? updatedCurrentUser.name : 'Giáo viên',
+                recipient_name: updatedCurrentUser ? updatedCurrentUser.name : 'Giáo viên',
                 to_email: targetEmail,
+                email: targetEmail,
+                user_email: targetEmail,
+                message: `Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!`,
+                expiry_date: new Date(expiresAtStr).toLocaleDateString('vi-VN'),
               };
 
               emailjs.send(
@@ -686,7 +693,14 @@ export const useStore = create<AppState>()(
           if (targetEmail) {
             const emailTemplateParams = {
               user_name: userToNotify.name,
+              to_name: userToNotify.name,
+              username: userToNotify.name,
+              recipient_name: userToNotify.name,
               to_email: targetEmail,
+              email: targetEmail,
+              user_email: targetEmail,
+              message: `Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!`,
+              expiry_date: new Date(expiresAtStr).toLocaleDateString('vi-VN'),
             };
 
             emailjs.send(

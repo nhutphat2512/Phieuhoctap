@@ -26,9 +26,10 @@ function TeacherRoute({ children }: { children: React.ReactNode }) {
 // Root Route - decides where to land based on current login state
 function RootRoute() {
   const { currentUser } = useStore();
-  if (!currentUser) return <Navigate to="/login" replace />;
-  if (currentUser.role === "admin") return <Navigate to="/admin" replace />;
-  return <Navigate to="/teacher" replace />;
+  const search = window.location.search;
+  if (!currentUser) return <Navigate to={`/login${search}`} replace />;
+  if (currentUser.role === "admin") return <Navigate to={`/admin${search}`} replace />;
+  return <Navigate to={`/teacher${search}`} replace />;
 }
 
 export default function App() {
