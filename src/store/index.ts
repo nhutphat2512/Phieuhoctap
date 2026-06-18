@@ -108,7 +108,6 @@ export interface SystemConfig {
   premiumAccountNo?: string;
   premiumAccountName?: string;
   premiumActivationCode?: string;
-  // 🌟 Thêm thông số cấu hình tích hợp API PayOS bảo mật
   payosClientId?: string;
   payosApiKey?: string;
   payosChecksumKey?: string;
@@ -145,7 +144,6 @@ interface AppState {
   rejectPremiumRequest: (id: string) => void;
   cancelPremiumRequest: (id: string) => void;
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
-  // 🌟 KHAI BÁO 2 HÀM XỬ LÝ THANH TOÁN TỰ ĐỘNG CHÍNH CHỦ PAYOS
   createPremiumPaymentLink: () => Promise<void>;
   checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
 }
@@ -178,10 +176,10 @@ export const useStore = create<AppState>()(
         premiumAccountNo: '0012512049999',
         premiumAccountName: 'DOAN NHUT PHAT',
         premiumActivationCode: 'PREMIUM49K',
-        // 🌟 Bồ dán 3 mã khóa bốc từ Web PayOS lúc nãy vào đây nhen Phát!
-        payosClientId: 'ĐIỀN_CLIENT_ID_CỦA_BỒ_VÀO_ĐÂY',
-        payosApiKey: 'ĐIỀN_API_KEY_CỦA_BỒ_VÀO_ĐÂY',
-        payosChecksumKey: 'ĐIỀN_CHECKSUM_KEY_CỦA_BỒ_VÀO_ĐÂY'
+        // 🌟 ĐÃ ĐIỀN CHUẨN XÁC 3 KEY BẢO MẬT THẬT CỦA PHÁT VÀO ĐÂY:
+        payosClientId: '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
+        payosApiKey: 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
+        payosChecksumKey: 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016'
       },
 
       updateDraft: (studentId, updates) => {
@@ -511,24 +509,21 @@ export const useStore = create<AppState>()(
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
-      // 🌟 HÀM 1: TỰ ĐỘNG TẠO ĐƠN HÀNG VÀ CALL API SANG PAYOS ĐỂ LẤY KHUNG THANH TOÁN
       createPremiumPaymentLink: async () => {
         const state = get();
         if (!state.currentUser) return;
 
-        // Tạo mã order bằng 6 số cuối của timestamp để không bao giờ trùng
         const orderCode = Number(String(Date.now()).slice(-6)); 
 
         const orderPayload = {
           orderCode: orderCode,
           amount: state.config.premiumPrice || 49000,
-          description: `PHT PREMIUM ${state.currentUser.id}`, // Gắn cứng ID người dùng phục vụ auto check
+          description: `PHT PREMIUM ${state.currentUser.id}`, 
           cancelUrl: window.location.origin + '/profile',
-          returnUrl: window.location.origin + `/profile?status=success&order=${orderCode}`
+          returnUrl: window.location.origin + `/?status=success&order=${orderCode}`
         };
 
         try {
-          // Vì không có server, gọi cổng API công khai tạo đơn hàng của PayOS bằng Header xác thực mã Key của bồ
           const response = await fetch('https://api-merchant.payos.vn/v2/payment-requests', {
             method: 'POST',
             headers: {
@@ -541,7 +536,6 @@ export const useStore = create<AppState>()(
 
           const result = await response.json();
           if (result && result.data && result.data.checkoutUrl) {
-            // Mở trang thanh toán chuẩn VietQR của PayOS ra tab mới cho khách quét
             window.open(result.data.checkoutUrl, '_blank');
           } else {
             alert("Lỗi tạo hóa đơn tự động từ PayOS!");
@@ -552,7 +546,6 @@ export const useStore = create<AppState>()(
         }
       },
 
-      // 🌟 HÀM 2: CHỦ ĐỘNG TRA CỨU SỐ DƯ NGÂN HÀNG TRÊN PAYOS ĐỂ AUTO PHÊ DUYỆT
       checkPremiumPaymentStatus: async (orderCode: number) => {
         const state = get();
         if (!state.currentUser) return false;
@@ -567,11 +560,9 @@ export const useStore = create<AppState>()(
           });
 
           const result = await response.json();
-          // Khi tài khoản ngân hàng của bồ nhận được tiền thật -> PayOS nhả trạng thái 'PAID'
           if (result && result.data && result.data.status === 'PAID') {
             registerLocalMutation();
             
-            // 🚀 TIẾN HÀNH UP PREMIUM THẲNG LÊN FIRESTORE CLOUD TỪ PHÍA CLIENT
             const userId = state.currentUser.id;
             const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true } : u);
             const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true };
@@ -581,7 +572,6 @@ export const useStore = create<AppState>()(
               currentUser: updatedCurrentUser
             });
 
-            // Gói payload dữ liệu sạch đồng bộ đè đứt đuôi lên mây Firebase ngay lập tức
             setTimeout(() => {
               const latestState = get();
               const cleanPayload = {
