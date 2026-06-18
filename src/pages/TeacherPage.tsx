@@ -10,7 +10,7 @@ import CertificatePreview from "../components/Teacher/CertificatePreview";
 
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { StudentModal } from "../components/StudentModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import {
@@ -53,10 +53,14 @@ export default function TeacherPage() {
     theme,
     toggleTheme,
     logout,
-    syncWithServer
+    syncWithServer,
+    // 🌟 ĐÃ THÊM: Kéo 2 hàm kết nối tự động PayOS từ Store ra xài
+    createPremiumPaymentLink,
+    checkPremiumPaymentStatus
   } = useStore();
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams(); // 🌟 ĐÃ THÊM: Để bóc tách biến ?status=success trên URL
 
   // State controls
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
@@ -70,6 +74,24 @@ export default function TeacherPage() {
   const [zoomOffset, setZoomOffset] = useState<number>(0);
   const viewportContainerRef = useRef<HTMLDivElement>(null);
   const [viewportWidth, setViewportWidth] = useState<number>(510);
+
+  // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web
+  useEffect(() => {
+    const status = searchParams.get('status');
+    const orderCode = searchParams.get('order');
+
+    if (status === 'success' && orderCode) {
+      alert("Hệ thống đang đối soát dữ liệu số dư từ tài khoản ngân hàng MB của bạn...");
+      checkPremiumPaymentStatus(Number(orderCode)).then((isPaid) => {
+        if (isPaid) {
+          alert("Kích hoạt tự động thành công! Tài khoản của bồ đã được nâng cấp lên bản Premium VIP! 🎉");
+          window.location.href = '/'; // Reload trang chủ để giải phóng giao diện VIP sạch sẽ
+        } else {
+          alert("Hệ thống chưa nhận được số dư tinh tinh mới. Nếu bồ đã chuyển khoản rồi, hãy chờ 10s rồi bấm F5 nhen!");
+        }
+      });
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!viewportContainerRef.current) return;
@@ -228,32 +250,23 @@ export default function TeacherPage() {
     return `https://img.vietqr.io/image/${bankId}-${premiumAccountNo}-compact2.jpg?accountName=${encodeURIComponent(premiumAccountName)}&addInfo=${info}`;
   };
 
-  // ============================================================
-  // 🎨 BỘ KHỬ MÀU VÀ ĐỒNG BỘ KIỂU DÁNG HOÀN MỸ TUYỆT ĐỐI (OCD-friendly)
-  // Thực hiện chuẩn hóa phong cách tức thì, loại bỏ tình trạng đơ lag web,
-  // và đặt chuẩn xác kích cỡ pixel các hình ảnh, icon SVG trước khi chụp canvas.
-  // ============================================================
-
-  // 🔄 HÀM KHỞI TẠO VÀ XỬ LÝ CANVAS ẨN CHUẨN XÁC CAO
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
     const hiddenContainer = document.createElement("div");
     hiddenContainer.style.position = "fixed";
     hiddenContainer.style.top = "-9999px";
     hiddenContainer.style.left = "-9999px";
-    hiddenContainer.style.width = "1200px"; // Cung cấp không gian bố cục rộng rãi
+    hiddenContainer.style.width = "1200px"; 
     document.body.appendChild(hiddenContainer);
 
     const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
     clonedNode.style.transform = "none";
     clonedNode.style.transformOrigin = "initial";
     clonedNode.style.margin = "0";
-    clonedNode.style.width = "494px"; // 510px trừ đi phần đệm cho viền
+    clonedNode.style.width = "494px"; 
     clonedNode.style.display = "block";
     clonedNode.style.boxSizing = "border-box";
     hiddenContainer.appendChild(clonedNode);
 
-    // 🌟 KHÔNG gọi hàm đệ quy getComputedStyle nữa để triệt tiêu hoàn toàn sự chậm trễ (từ 30s về 0.1s)!
-    // Trực tiếp chuẩn hóa kích thước SVG của Lucide Icons cho html2canvas nhận diện hoàn chỉnh (0ms):
     clonedNode.querySelectorAll("svg").forEach((svg) => {
       if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
         svg.setAttribute("width", "16");
@@ -278,7 +291,7 @@ export default function TeacherPage() {
     });
 
     const canvas = await html2canvas(clonedNode, {
-      scale: 3, // Giữ độ phân giải siêu nét x3
+      scale: 3, 
       useCORS: true,
       allowTaint: false,
       backgroundColor: "#ffffff",
@@ -289,7 +302,6 @@ export default function TeacherPage() {
     return canvas;
   };
 
-  // 🚀 CHỨC NĂNG 1: TẢI ẢNH (PNG)
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -313,7 +325,6 @@ export default function TeacherPage() {
     }
   };
 
-  // 🖨️ CHỨC NĂNG 2: XUẤT FILE PDF (Y NHƯ ẢNH, CHỈ ĐỔI ĐỊNH DẠNG)
   const handlePrintPDF = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -374,11 +385,10 @@ export default function TeacherPage() {
       {/* 📱 Mobile Top Header */}
       <header className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-xs h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 w-full shrink-0">
         <div className="flex items-center gap-2">
-          {/* Menu Hamburger Toggle */}
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="p-2 bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-200/50 dark:border-slate-750 text-slate-600 dark:text-slate-350 cursor-pointer active:scale-95 transition-all"
+            className="p-2 bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-200/50 dark:border-slate-750 text-slate-650 dark:text-slate-350 cursor-pointer active:scale-95 transition-all"
             aria-label="Mở menu"
           >
             <Menu className="w-5 h-5" />
@@ -399,7 +409,6 @@ export default function TeacherPage() {
           </div>
         </div>
 
-        {/* Quick controls on header right */}
         <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
@@ -421,7 +430,7 @@ export default function TeacherPage() {
         </div>
       </header>
 
-      {/* 🗺️ Left Sidebar Navigation Collapsible (Desktop Sidebar + Mobile Slideout Drawer) */}
+      {/* 🗺️ Left Sidebar Navigation Collapsible */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800/85 transition-all duration-300 shadow-xl lg:shadow-none ${
           isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -429,16 +438,15 @@ export default function TeacherPage() {
           isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-72"
         } w-72 h-full shrink-0`}
       >
-        {/* Sidebar Header */}
-        <div className="relative p-4 flex items-center border-b border-slate-150/60 dark:border-slate-800/60 shrink-0 h-16 sm:h-20 transition-all duration-300">
+        <div className="p-4 flex items-center border-b border-slate-150/60 dark:border-slate-800/60 shrink-0 h-16 sm:h-20 transition-all duration-300">
           <div className={`flex items-center transition-all duration-300 w-full overflow-hidden ${
             isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center" : "gap-2.5"
           }`}>
             <div className="p-1 bg-indigo-50/50 dark:bg-slate-850/80 rounded-xl border border-slate-200/20 dark:border-slate-800 shrink-0">
               <img
                 src="/logo.png"
-                alt="Logo Phiếu Học Tập"
-                className="h-8 sm:h-10 w-auto object-contain transition-transform group-hover:scale-105"
+                alt="Logo"
+                className="h-8 sm:h-10 w-auto object-contain"
                 onError={(e) => {
                   e.currentTarget.src = "/mascot.png";
                 }}
@@ -459,7 +467,6 @@ export default function TeacherPage() {
             </div>
           </div>
 
-          {/* Desktop Expansion Toggle - Floats gracefully on the right border line */}
           <button
             type="button"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
@@ -469,7 +476,6 @@ export default function TeacherPage() {
             {isSidebarCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
           </button>
 
-          {/* Close trigger for mobile */}
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(false)}
@@ -479,10 +485,8 @@ export default function TeacherPage() {
           </button>
         </div>
 
-        {/* Navigation Tabs Area */}
         <div className="flex-1 px-3 py-4 space-y-2 overflow-y-auto scrollbar-none">
           
-          {/* Tab 1: Class Config & Printing Workspace */}
           <button
             type="button"
             onClick={() => {
@@ -510,7 +514,6 @@ export default function TeacherPage() {
             </span>
           </button>
 
-          {/* Tab 2: Attendance Board QR */}
           <button
             id="qr-scanner-tab-trigger"
             type="button"
@@ -538,7 +541,6 @@ export default function TeacherPage() {
               Bàn Điểm Danh QR
             </span>
             
-            {/* Lock badge or pulsating reminder */}
             {!currentUser?.isPremiumActive ? (
               <span className={`absolute ${
                 isSidebarCollapsed && !isMobileSidebarOpen 
@@ -561,7 +563,6 @@ export default function TeacherPage() {
             )}
           </button>
 
-          {/* Tab 3: Facebook Fanpage Support Link */}
           <a
             href="https://www.facebook.com/phieuhoctaponline"
             target="_blank"
@@ -584,7 +585,6 @@ export default function TeacherPage() {
             </div>
           </a>
 
-          {/* Teacher Profile Trigger Card */}
           <div 
             onClick={() => setIsProfileModalOpen(true)}
             className={`w-full flex items-center rounded-xl border border-indigo-100/50 dark:border-slate-800/80 bg-indigo-50/25 dark:bg-slate-950/40 hover:bg-indigo-50/50 dark:hover:bg-slate-950 text-left cursor-pointer transition-all duration-300 active:scale-98 shadow-xs overflow-hidden ${
@@ -623,7 +623,6 @@ export default function TeacherPage() {
             </div>
           </div>
 
-          {/* Theme switcher */}
           <div className="h-px bg-slate-150/40 dark:bg-slate-800/40 my-2 transition-all duration-300" />
           <button
             type="button"
@@ -660,7 +659,6 @@ export default function TeacherPage() {
             )}
           </button>
 
-          {/* Log out */}
           <button
             type="button"
             onClick={() => {
@@ -695,7 +693,6 @@ export default function TeacherPage() {
         </div>
       </aside>
 
-      {/* 📱 Mobile Backdrop Overlay */}
       {isMobileSidebarOpen && (
         <div 
           className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-45 lg:hidden animate-in fade-in duration-200"
@@ -703,7 +700,6 @@ export default function TeacherPage() {
         />
       )}
 
-      {/* 💻 Main Workspace (Padded by Sidebar width on desktop) */}
       <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
         isSidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-72"
       }`}>
@@ -729,8 +725,7 @@ export default function TeacherPage() {
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
           >
-          
-          {/* Left Side: Student Class list and Attendance */}
+            
           <div className={`lg:col-span-7 flex flex-col gap-4 ${selectedStudentId ? "hidden lg:flex" : "flex"}`}>
             <ClassManager
               students={teacherStudents}
@@ -757,16 +752,13 @@ export default function TeacherPage() {
             />
           </div>
 
-        {/* Right Side: Live preview */}
         <div className={`lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
           
           {selectedStudentId && localDraft ? (
             <div className="space-y-4">
               
-              {/* Header Title with Student Details & Dynamic Zoom controls */}
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
                 <div className="flex items-center gap-2">
-                  {/* Back button on mobile */}
                   <button
                     type="button"
                     onClick={() => setSelectedStudentId(undefined)}
@@ -787,7 +779,6 @@ export default function TeacherPage() {
                   </div>
                 </div>
 
-                {/* Intelligent Zoom System */}
                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-[11px] font-black shadow-xs">
                   <button 
                     type="button"
@@ -811,7 +802,6 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Framed static-size-scaled viewport with Auto-Fit Scaling System */}
               <div 
                 ref={viewportContainerRef} 
                 className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-x-hidden overflow-y-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin"
@@ -847,10 +837,8 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              {/* Quick Actions grid */}
               <div className="grid grid-cols-3 gap-2 pt-1">
                 
-                {/* Sửa nhận xét */}
                 <button
                   type="button"
                   onClick={() => setIsReportModalOpen(true)}
@@ -861,7 +849,6 @@ export default function TeacherPage() {
                   <span className="text-[10px] font-black leading-tight text-center">Sửa nhận xét</span>
                 </button>
 
-                {/* Tải Phiếu (Ảnh / PDF) - Gộp chung vô 1 tránh rườm rà */}
                 <div className="relative">
                   <button
                     type="button"
@@ -909,7 +896,6 @@ export default function TeacherPage() {
                   )}
                 </div>
 
-                {/* Gửi Zalo */}
                 <button
                   type="button"
                   onClick={handleOpenZalo}
@@ -926,8 +912,6 @@ export default function TeacherPage() {
 
             </div>
           ) : (
-            
-            /* Empty State Placeholder */
             <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
               <div className="relative">
                 <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
@@ -955,10 +939,9 @@ export default function TeacherPage() {
 
         </div>
       </motion.main>
-      )}
+        )}
       </AnimatePresence>
 
-      {/* Floating status loader for Batch Generation */}
       {isGeneratingBatch && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-md w-full flex flex-col items-center justify-center text-center space-y-4">
@@ -975,12 +958,10 @@ export default function TeacherPage() {
         </div>
       )}
 
-      {/* Report Form / Certificate Config Modal */}
       {isReportModalOpen && selectedStudentId && localDraft && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all animate-in fade-in duration-200">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-2xl md:max-w-3xl w-full flex flex-col max-h-[90vh]">
             
-            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
               <div className="flex flex-col">
                 <span className="text-[10px] font-extrabold text-indigo-500 uppercase tracking-widest flex items-center gap-1">
@@ -998,7 +979,6 @@ export default function TeacherPage() {
               </button>
             </div>
 
-            {/* Modal Body with CertificateForm */}
             <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
               <CertificateForm
                 draft={localDraft}
@@ -1008,7 +988,6 @@ export default function TeacherPage() {
               />
             </div>
 
-            {/* Modal Footer */}
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
               <button
                 onClick={() => setIsReportModalOpen(false)}
@@ -1022,7 +1001,6 @@ export default function TeacherPage() {
         </div>
       )}
 
-      {/* Modals injection */}
       <TeacherProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
@@ -1039,6 +1017,8 @@ export default function TeacherPage() {
         defaultClassName={addWithClassName}
         forceTeacherId={currentUser?.id}
       />
+
+      {/* 🌟 NÚT BẤM CHÚ MASCOT: Đã cải tiến thành Trình kích hoạt Cổng Thanh Toán Tự Động VietQR PayOS */}
       <div id="floating-mascot-donate" className="fixed bottom-6 right-6 z-40 flex flex-col items-end">
         <motion.button
           initial={{ scale: 0, opacity: 0 }}
@@ -1055,7 +1035,7 @@ export default function TeacherPage() {
           type="button"
           onClick={() => setIsDonateModalOpen(true)}
           className="group relative flex items-center justify-center w-16 h-16 bg-transparent cursor-pointer focus:outline-none select-none"
-          title="Nuôi em Mascot & Ủng Hộ Tác Giả 💖"
+          title="Nâng Cấp VIP Premium Tự Động 🌟"
         >
           <img
             src="/mascot.png"
@@ -1068,12 +1048,11 @@ export default function TeacherPage() {
         </motion.button>
       </div>
 
-      {/* 💖 STUNNING DONATE MODAL */}
+      {/* 💖 MODAL THANH TOÁN PREMIUM AUTOMATION */}
       {isDonateModalOpen && (
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-55 p-4 transition-all animate-in fade-in duration-200">
           <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/85 rounded-3xl p-6 shadow-2xl max-w-xl md:max-w-3xl w-full flex flex-col max-h-[92vh] overflow-hidden relative transition-all scale-in">
             
-            {/* Top Close */}
             <button
               onClick={() => setIsDonateModalOpen(false)}
               className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-50 dark:bg-slate-850 text-slate-400 hover:text-slate-650 dark:hover:text-slate-350 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center border border-slate-200/50 dark:border-slate-750/50 cursor-pointer shadow-xs transition-all active:scale-90"
@@ -1082,149 +1061,81 @@ export default function TeacherPage() {
               <X className="w-4 h-4" />
             </button>
 
-            {/* Simple Elegant Title */}
             <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 tracking-tight select-none pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 mb-1">
-              <span className="text-base animate-pulse">☕</span>
-              <span>Đồng Hành &amp; Ủng Hộ Phiếu Học Tập 💖</span>
+              <span className="text-base animate-pulse">🌟</span>
+              <span>Nâng Cấp Gói Premium Bản Quyền Tự Động</span>
             </h3>
 
-            {/* Body contents scrollable */}
             <div className="flex-1 overflow-y-auto custom-scrollbar pt-3 pr-1 space-y-4 text-left">
               
               <div className="bg-gradient-to-tr from-indigo-50/40 via-violet-50/15 to-pink-50/15 dark:from-indigo-950/20 dark:via-purple-955/10 dark:to-slate-900 rounded-2xl border border-indigo-100/30 dark:border-slate-800/40 p-4 space-y-2 text-xs text-slate-650 dark:text-slate-300 leading-relaxed shadow-xs">
                 <p className="font-bold flex items-center gap-2 text-indigo-700 dark:text-indigo-300 text-sm">
-                  <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
-                  <span>Kính gửi Quý Thầy Cô,</span>
+                  <Sparkles className="w-4 h-4 text-amber-500 fill-amber-500/10" />
+                  <span>Quyền lợi tài khoản VIP Premium:</span>
                 </p>
                 <p>
-                  Hệ thống <strong>Phiếu Học Tập</strong> được phát triển với tâm huyết sâu sắc nhằm cung cấp bộ công cụ ưu việt, đồng hành và giảm bớt gánh nặng công việc giảng dạy của Quý Thầy Cô.
-                </p>
-                <p>
-                  Sự đồng hành và tiếp sức từ Quý Thầy Cô là nguồn động viên vô giá và thiết thực nhất, giúp chúng tôi trang trải chi phí vận hành máy chủ đám mây tốc độ cao 24/7, duy trì dữ liệu học sinh an toàn, trơn tru, đồng thời tiếp thêm động lực để liên tục nâng cấp hệ thống ngày một tốt hơn.
-                </p>
-                <p className="font-medium text-indigo-650 dark:text-indigo-400 italic">
-                  Xin chân thành bày tỏ lòng biết ơn sâu sắc đến Quý Thầy Cô! Kính chúc Quý Thầy Cô luôn dồi dào sức khỏe và gặt hái thật nhiều thành quả tuyệt vời trong sự nghiệp trồng người!
+                  • Mở khóa 100% tính năng <strong>Bàn Điểm Danh Bằng Mã QR</strong> bảo mật cao.<br />
+                  • Lưu trữ không giới hạn số lượng học sinh và phiếu học phí trên máy chủ Cloud.<br />
+                  • Đồng bộ hóa sao lưu real-time tốc độ cao, không lo mất mát dữ liệu.<br />
+                  • Ưu tiên trải nghiệm trước các tính năng AI tra soát thông minh từ Google AI Studio.
                 </p>
               </div>
 
-              {/* Split layout: Account Details (Left) + VietQR code (Right) */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
                 
-                {/* Account details copy block */}
-                <div className="md:col-span-6 space-y-2">
+                {/* Left block: Description Price info */}
+                <div className="md:col-span-6 space-y-4 text-center md:text-left">
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500">Chi phí gói nâng cấp</span>
+                    <h2 className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
+                      {(config.premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400 text-normal">/ Vĩnh viễn</span>
+                    </h2>
+                  </div>
                   
-                  {/* Ngân hàng */}
-                  <div className="relative bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 p-2 flex items-center justify-between">
-                    <div className="min-w-0 pr-2 pl-1.5">
-                      <span className="block text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider leading-none">Cổng thụ hưởng</span>
-                      <span className="text-xs font-black text-slate-800 dark:text-slate-100 truncate mt-0.5 block">{premiumBankName}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(premiumBankName, 'stk')}
-                      className="p-1 px-2.5 rounded-lg text-[9px] font-black bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-650 dark:text-slate-350 flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
-                    >
-                      {copiedText === 'stk' ? (
-                        <span className="text-emerald-500 block">Đã chép</span>
-                      ) : (
-                        <>
-                          <Copy className="w-2.5 h-2.5 text-slate-400" />
-                          <span>Sao chép</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Hệ thống tích hợp công nghệ ngân hàng số tự động đối soát thông qua cổng <strong>PayOS</strong>. Tài khoản của bồ sẽ được kích hoạt lên VIP ngay lập tức khi ngân hàng MB nhận được tiền thật.
+                  </p>
 
-                  {/* Số tài khoản */}
-                  <div className="relative bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 p-2 flex items-center justify-between">
-                    <div className="min-w-0 pr-2 pl-1.5">
-                      <span className="block text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider leading-none font-sans">Số Tài Khoản</span>
-                      <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 font-mono tracking-wide mt-0.5 block">{premiumAccountNo}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(premiumAccountNo, 'stk')}
-                      className="p-1 px-2.5 rounded-lg text-[9px] font-black bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-650 dark:text-slate-350 flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
-                    >
-                      {copiedText === 'stk' ? (
-                        <span className="text-emerald-500 block">Đã chép</span>
-                      ) : (
-                        <>
-                          <Copy className="w-2.5 h-2.5 text-slate-400" />
-                          <span>Sao chép</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Tên chủ tài khoản */}
-                  <div className="relative bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 p-2 flex items-center justify-between">
-                    <div className="min-w-0 pr-2 pl-1.5">
-                      <span className="block text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider leading-none">Chủ Tài Khoản</span>
-                      <span className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase truncate mt-0.5 block">{premiumAccountName}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(premiumAccountName, 'ten')}
-                      className="p-1 px-2.5 rounded-lg text-[9px] font-black bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-650 dark:text-slate-350 flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
-                    >
-                      {copiedText === 'ten' ? (
-                        <span className="text-emerald-500 block">Đã chép</span>
-                      ) : (
-                        <>
-                          <Copy className="w-2.5 h-2.5 text-slate-400" />
-                          <span>Sao chép</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Nội dung lời nhắn */}
-                  <div className="relative bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 p-2 flex items-center justify-between">
-                    <div className="min-w-0 pr-2 pl-1.5">
-                      <span className="block text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider leading-none">Nội dung Lời Nhắn</span>
-                      <span className="text-xs font-black text-slate-700 dark:text-slate-250 truncate mt-0.5 block">Ung ho Phieu Hoc Tap {currentUser?.username || "GiaoVien"}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(`Ung ho Phieu Hoc Tap ${currentUser?.username || "GiaoVien"}`, 'noidung')}
-                      className="p-1 px-2.5 rounded-lg text-[9px] font-black bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-650 dark:text-slate-350 flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
-                    >
-                      {copiedText === 'noidung' ? (
-                        <span className="text-emerald-500 block">Đã chép</span>
-                      ) : (
-                        <>
-                          <Copy className="w-2.5 h-2.5 text-slate-400" />
-                          <span>Sao chép</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
+                  {/* 🌟 NÚT BẤM KÍCH HOẠT QUÉT MÃ TỰ ĐỘNG CHÍNH CHỦ */}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsDonateModalOpen(false);
+                      await createPremiumPaymentLink();
+                    }}
+                    className="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg shadow-indigo-500/20 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <QrCode className="w-4 h-4" /> Khởi tạo mã QR VietQR Tự Động
+                  </button>
                 </div>
 
-                {/* Live dynamic VietQR display card (Right) */}
-                <div className="md:col-span-6 flex flex-col items-center justify-center p-3.5 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-dashed border-indigo-200 dark:border-slate-800 text-center shadow-xs">
-
-                  <div className="relative w-full max-w-[320px] aspect-square bg-white rounded-2xl p-2.5 shadow-sm flex items-center justify-center border border-slate-100 overflow-hidden">
-                    <img
-                      src={getDonateQrUrl()}
-                      alt="VietQR Mascot Support"
-                      className="w-full h-full object-contain rounded-xl"
-                    />
+                {/* Right block: Manual backup info display card */}
+                <div className="md:col-span-6 space-y-2">
+                  <div className="bg-slate-50 dark:bg-slate-850 p-3 rounded-2xl border border-slate-150 dark:border-slate-800 space-y-2 text-[11px]">
+                    <span className="block text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest text-center">Thông tin chuyển khoản dự phòng</span>
+                    <div className="flex justify-between border-b border-slate-200/40 dark:border-slate-800 pb-1.5">
+                      <span className="text-slate-450 font-medium">Ngân hàng:</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-200">{premiumBankName}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-slate-200/40 dark:border-slate-800 pb-1.5">
+                      <span className="text-slate-450 font-medium">Số tài khoản:</span>
+                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{premiumAccountNo}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-450 font-medium">Chủ tài khoản:</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">{premiumAccountName}</span>
+                    </div>
                   </div>
-
                 </div>
 
               </div>
 
             </div>
 
-            {/* Modal Footer */}
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2 justify-between items-center shrink-0 font-sans">
               <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1">
-                <Gift className="w-3.5 h-3.5 text-pink-500 animate-pulse" />
-                <span>Chúc Quý Thầy Cô giảng dạy thành công tuyệt vời!</span>
+                <Smile className="w-3.5 h-3.5 text-indigo-500 animate-bounce" />
+                <span>Trải nghiệm ngay quy trình tự động hóa thông minh!</span>
               </span>
               <button
                 onClick={() => setIsDonateModalOpen(false)}
@@ -1238,12 +1149,11 @@ export default function TeacherPage() {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      <header className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
         </p>
-      </footer>
+      </header>
 
       </div>
     </div>
