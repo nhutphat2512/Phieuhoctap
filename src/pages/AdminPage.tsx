@@ -134,9 +134,12 @@ export default function AdminPage() {
 
   const handleTogglePremium = (teacher: User) => {
     const isCurrentlyActive = !!teacher.isPremiumActive;
+    const expiresAt = new Date();
+    expiresAt.setMonth(expiresAt.getMonth() + 1);
     const updated = {
       ...teacher,
-      isPremiumActive: !isCurrentlyActive
+      isPremiumActive: !isCurrentlyActive,
+      premiumExpiresAt: !isCurrentlyActive ? expiresAt.toISOString() : undefined
     };
     updateUser(updated);
     alert(`🎉 Đã ${isCurrentlyActive ? "hủy" : "cấp"} thành công quyền Premium cho giáo viên "${teacher.name}"!`);

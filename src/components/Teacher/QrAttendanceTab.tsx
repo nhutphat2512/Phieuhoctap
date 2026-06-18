@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useStore, Student, Certificate } from "../../store";
+import { useStore, Student, Certificate, isUserPremium } from "../../store";
 import {
   QrCode,
   Camera,
@@ -55,7 +55,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   const [cameraError, setCameraError] = useState<string | null>(null);
 
   // Premium Activation state derived from database (Strict premium lock, no bypasses possible)
-  const isPremiumActive = !!(currentUser && currentUser.isPremiumActive);
+  const isPremiumActive = !!(currentUser && isUserPremium(currentUser));
 
   // Clear older browser cache bypasses to ensure clean test state
   useEffect(() => {
@@ -898,7 +898,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
                   <div className="flex flex-col text-left">
                     <span className="text-[9px] text-slate-500 uppercase font-black">Phí bản quyền</span>
-                    <span className="text-xs font-extrabold text-emerald-400">{(premiumPrice).toLocaleString('vi-VN')}đ / Vĩnh viễn</span>
+                    <span className="text-xs font-extrabold text-emerald-400">{(premiumPrice).toLocaleString('vi-VN')}đ / Tháng</span>
                   </div>
                 </div>
 

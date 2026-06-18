@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { useStore, Student, Certificate } from "../store";
+import { useStore, Student, Certificate, isUserPremium } from "../store";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
 import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
@@ -541,7 +541,7 @@ export default function TeacherPage() {
               Bàn Điểm Danh QR
             </span>
             
-            {!currentUser?.isPremiumActive ? (
+            {!isUserPremium(currentUser) ? (
               <span className={`absolute ${
                 isSidebarCollapsed && !isMobileSidebarOpen 
                   ? "top-1.5 right-1.5" 
@@ -607,7 +607,7 @@ export default function TeacherPage() {
                 <span className="text-xs font-black text-slate-800 dark:text-slate-100 truncate flex-1">
                   {currentUser.name}
                 </span>
-                {currentUser.isPremiumActive ? (
+                {isUserPremium(currentUser) ? (
                   <span className="inline-flex items-center px-1.5 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[8px] font-black rounded uppercase tracking-wider shrink-0 scale-90 origin-left">
                     PRO 🌟
                   </span>
@@ -1088,7 +1088,7 @@ export default function TeacherPage() {
                   <div>
                     <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500">Chi phí gói nâng cấp</span>
                     <h2 className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
-                      {(config.premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400 text-normal">/ Vĩnh viễn</span>
+                      {(config.premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400 text-normal">/ Tháng</span>
                     </h2>
                   </div>
                   

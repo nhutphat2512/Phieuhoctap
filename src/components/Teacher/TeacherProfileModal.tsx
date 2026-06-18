@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useStore } from "../../store";
+import { useStore, isUserPremium } from "../../store";
 import {
   X,
   CreditCard,
@@ -712,17 +712,22 @@ export function TeacherProfileModal({
                 <div className="p-4 rounded-2xl border flex items-center justify-between gap-4 shadow-sm bg-slate-50/50 dark:bg-slate-900/50 border-slate-150 dark:border-slate-800">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-xl bg-white dark:bg-slate-850 border border-slate-150 dark:border-slate-755 shadow-xs flex items-center justify-center">
-                      <Crown className={`w-5 h-5 ${currentUser?.isPremiumActive ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} />
+                      <Crown className={`w-5 h-5 ${isUserPremium(currentUser) ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} />
                     </div>
                     <div>
                       <span className="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mb-1">Cấp độ tài khoản</span>
                       <span className="text-[13px] font-black text-slate-900 dark:text-slate-100 block leading-tight">
-                        {currentUser?.isPremiumActive ? 'Premium' : 'Standard'}
+                        {isUserPremium(currentUser) ? 'Premium' : 'Standard'}
                       </span>
+                      {isUserPremium(currentUser) && currentUser?.premiumExpiresAt && (
+                        <span className="block text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-semibold">
+                          Hạn dùng: {new Date(currentUser.premiumExpiresAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div>
-                    {currentUser?.isPremiumActive ? (
+                    {isUserPremium(currentUser) ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-500 text-[10px] font-extrabold uppercase tracking-wide border border-amber-500/20">
                         PRO ACTIVE 🚀
                       </span>

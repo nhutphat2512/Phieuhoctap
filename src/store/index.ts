@@ -36,6 +36,16 @@ export interface User {
   phone?: string;
   adminPermissions?: string[];
   isPremiumActive?: boolean;
+  premiumExpiresAt?: string;
+}
+
+export function isUserPremium(user: User | null | undefined): boolean {
+  if (!user) return false;
+  if (!user.isPremiumActive) return false;
+  if (user.premiumExpiresAt) {
+    return new Date(user.premiumExpiresAt) > new Date();
+  }
+  return true;
 }
 
 export type PaymentMethod = 'monthly' | 'package';
@@ -428,14 +438,17 @@ export const useStore = create<AppState>()(
 
           if (matchedUserId) {
             const userId = matchedUserId;
+            const expiresAt = new Date();
+            expiresAt.setMonth(expiresAt.getMonth() + 1);
+            const expiresAtStr = expiresAt.toISOString();
             nextUsers = state.users.map((u) => {
               if (u.id === userId) {
-                return { ...u, isPremiumActive: true };
+                return { ...u, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
               }
               return u;
             });
             if (state.currentUser && state.currentUser.id === userId) {
-              nextCurrentUser = { ...state.currentUser, isPremiumActive: true };
+              nextCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
             }
           }
 
@@ -565,8 +578,11 @@ export const useStore = create<AppState>()(
             registerLocalMutation();
             
             const userId = state.currentUser.id;
-            const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true } : u);
-            const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true };
+            const expiresAt = new Date();
+            expiresAt.setMonth(expiresAt.getMonth() + 1);
+            const expiresAtStr = expiresAt.toISOString();
+            const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : u);
+            const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
 
             set({
               users: updatedUsers,

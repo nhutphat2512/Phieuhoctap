@@ -76,6 +76,17 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       }
     }
 
+    let expiresAtVal = existingUser?.premiumExpiresAt;
+    if (isPremiumActive) {
+      if (!expiresAtVal) {
+        const date = new Date();
+        date.setMonth(date.getMonth() + 1);
+        expiresAtVal = date.toISOString();
+      }
+    } else {
+      expiresAtVal = undefined;
+    }
+
     const userData: User = {
       id: userId || Math.random().toString(36).substr(2, 9),
       name: name.trim(),
@@ -83,6 +94,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       password: finalPassword,
       role: role,
       isPremiumActive: isPremiumActive,
+      premiumExpiresAt: expiresAtVal,
       centerName: centerName.trim() || undefined,
       centerSlogan: centerSlogan.trim() || undefined,
     };
