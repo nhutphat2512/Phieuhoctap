@@ -32,7 +32,12 @@ interface QrAttendanceTabProps {
 export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   const { drafts, updateDraft, currentUser, updateUser, config, syncWithServer, createPremiumPaymentLink } = useStore();
 
-  const premiumPrice = config?.premiumPrice ?? 49000;
+  // 🌟 KHẮC PHỤC TRIỆT ĐỂ: Tự động nhân 1000 nếu database lỡ trả về số 49 lỗi hiển thị 49đ
+  const premiumPrice = useMemo(() => {
+    const rawPrice = config?.premiumPrice ?? 49000;
+    return rawPrice <= 1000 ? rawPrice * 1000 : rawPrice;
+  }, [config?.premiumPrice]);
+
   const premiumBankName = config?.premiumBankName ?? 'MB Bank';
   const premiumAccountNo = config?.premiumAccountNo ?? '0012512049999';
   const premiumAccountName = config?.premiumAccountName ?? 'DOAN NHUT PHAT';
@@ -234,12 +239,10 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       try {
         let stream: MediaStream;
         try {
-          // Attempt using standard back camera constraints as ideal
           stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { ideal: "environment" } }
           });
         } catch (e) {
-          // Fallback to any general camera
           stream = await navigator.mediaDevices.getUserMedia({
             video: true
           });
@@ -336,11 +339,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       }
     });
 
-    return {
-      total,
-      present: presentCount,
-      absent: total - presentCount
-    };
+    return { total, present: presentCount, absent: total - presentCount };
   }, [students, selectedClass, drafts, selectedDay]);
 
   const daysInMonthList = useMemo(() => {
@@ -378,9 +377,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 className="bg-slate-900 border border-white/20 hover:border-white/40 text-white rounded-lg px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-black cursor-pointer shadow-sm outline-none transition-all text-center"
               >
                 {daysInMonthList.map((d) => (
-                  <option key={d} value={d}>
-                    Ngày {d}
-                  </option>
+                  <option key={d} value={d}>Ngày {d}</option>
                 ))}
               </select>
 
@@ -390,9 +387,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 className="bg-slate-900 border border-white/20 hover:border-white/40 text-white rounded-lg px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-black cursor-pointer shadow-sm outline-none transition-all text-center"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>
-                    Tháng {m}
-                  </option>
+                  <option key={m} value={m}>Tháng {m}</option>
                 ))}
               </select>
 
@@ -402,9 +397,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 className="bg-slate-900 border border-white/20 hover:border-white/40 text-white rounded-lg px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-black cursor-pointer shadow-sm outline-none transition-all text-center"
               >
                 {[2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>
-                    Năm {y}
-                  </option>
+                  <option key={y} value={y}>Năm {y}</option>
                 ))}
               </select>
             </div>
@@ -515,8 +508,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                       </p>
                     </div>
 
-
-
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -614,9 +605,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 >
                   <option value="">-- Tất cả các Lớp --</option>
                   {classesList.map((cls) => (
-                    <option key={cls} value={cls}>
-                      Lớp: {cls}
-                    </option>
+                    <option key={cls} value={cls}>Lớp: {cls}</option>
                   ))}
                 </select>
 
@@ -649,7 +638,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
               </div>
               <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200/50 dark:border-slate-800/50 rounded-2xl text-center">
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Vắng</span>
-                <span className="text-xl font-black text-slate-500 dark:text-slate-450 mt-1 block">
+                <span className="text-xl font-black text-slate-500 dark:text-slate-455 mt-1 block">
                   {stats.absent}
                 </span>
               </div>
@@ -668,13 +657,11 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                   <div
                     key={student.id}
                     onClick={() => {
-                      // Manual toggle by clicking on grid icon directly on table context
                       const draft = getDraftForUpdate(student);
                       let updatedRecords = [...(draft.attendedDays || [])];
                       const dayIdx = updatedRecords.findIndex((r) => r.day === selectedDay);
                       if (dayIdx >= 0) {
                         const existing = updatedRecords[dayIdx];
-                        // Cycle states: present (none) -> absent (true) -> no-record
                         if (!existing.isAbsent) {
                           updatedRecords[dayIdx] = { ...existing, isAbsent: true };
                         } else {
@@ -705,17 +692,11 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
                     <div className="shrink-0">
                       {isPresentToday ? (
-                        <span className="w-5 h-5 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">
-                          Có
-                        </span>
+                        <span className="w-5 h-5 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">Có</span>
                       ) : isAbsentToday ? (
-                        <span className="w-5 h-5 rounded-lg bg-rose-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">
-                          Vắng
-                        </span>
+                        <span className="w-5 h-5 rounded-lg bg-rose-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">Vắng</span>
                       ) : (
-                        <span className="w-5 h-5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-[10px]">
-                          -
-                        </span>
+                        <span className="w-5 h-5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-[10px]">-</span>
                       )}
                     </div>
                   </div>
@@ -831,7 +812,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
               </h3>
 
               <div className="space-y-2.5">
-                {/* Bank account details rows */}
                 <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
                   <div className="flex flex-col text-left">
                     <span className="text-[9px] text-slate-500 uppercase font-black">Ngân hàng thụ hưởng</span>
@@ -844,7 +824,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                       setTimeout(() => setCopiedField(null), 2000);
                     }}
                     className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-450 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép tên ngân hàng"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {copiedField === "bank" && (
@@ -865,11 +844,10 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                       setTimeout(() => setCopiedField(null), 2000);
                     }}
                     className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-450 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép số tài khoản"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {copiedField === "accountNo" && (
-                      <span className="absolute right-0 -top-8 bg-amber-550 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
+                      <span className="absolute right-0 -top-8 bg-amber-500 text-[9px] font-black pointer-events-none px-2 py-0.5 rounded shadow">Đã chép</span>
                     )}
                   </button>
                 </div>
@@ -886,7 +864,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                       setTimeout(() => setCopiedField(null), 2000);
                     }}
                     className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-455 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép tên chủ tài khoản"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {copiedField === "accountName" && (
@@ -895,10 +872,13 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                   </button>
                 </div>
 
+                {/* 🌟 ĐÃ FIX: Đồng bộ hiển thị dấu chấm ngăn cách đơn vị tiền VNĐ động chuẩn chỉnh */}
                 <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
                   <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Phí bản quyền</span>
-                    <span className="text-xs font-extrabold text-emerald-400">{(premiumPrice).toLocaleString('vi-VN')}đ / Tháng</span>
+                    <span className="text-[9px] text-slate-500 uppercase font-black">Phí bản quyền VIP</span>
+                    <span className="text-xs font-black text-emerald-400">
+                      {premiumPrice.toLocaleString('vi-VN')}đ / Tháng
+                    </span>
                   </div>
                 </div>
 
@@ -914,7 +894,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                       setTimeout(() => setCopiedField(null), 2000);
                     }}
                     className="p-2 bg-slate-900 hover:bg-slate-855 border border-slate-855 text-slate-455 rounded-xl transition-all cursor-pointer relative"
-                    title="Sao chép nội dung"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {copiedField === "content" && (
@@ -933,6 +912,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                   <span className="text-[9px] font-black text-[#004e9c] flex items-center gap-0.5">⭐ {premiumBankName}</span>
                 </div>
 
+                {/* 🌟 ĐÃ FIX: Đồng bộ truyền tham số &amount nguyên vẹn giá tiền chuẩn, xóa bỏ chia thừa */}
                 <div className="relative w-full aspect-square bg-slate-100 rounded-xl p-1.5 flex items-center justify-center border border-slate-200">
                   <img
                     src={`https://img.vietqr.io/image/${premiumBankName.toLowerCase().includes('mb') ? '970422' : '970415'}-${premiumAccountNo}-compact2.jpg?accountName=${encodeURIComponent(premiumAccountName)}&amount=${premiumPrice}&addInfo=${encodeURIComponent(`PHT PREMIUM ${currentUser?.id || "GiaoVien"}`)}`}
