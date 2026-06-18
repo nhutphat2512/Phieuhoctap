@@ -530,9 +530,14 @@ export const useStore = create<AppState>()(
 
         const orderCode = Number(String(Date.now()).slice(-6)); 
 
+        let finalAmount = state.config.premiumPrice || 49000;
+        if (finalAmount <= 1000) {
+          finalAmount = finalAmount * 1000;
+        }
+
         const orderPayload = {
           orderCode: orderCode,
-          amount: state.config.premiumPrice || 49000,
+          amount: finalAmount,
           description: `PHT PREMIUM ${state.currentUser.id}`, 
           cancelUrl: window.location.origin + '/profile',
           returnUrl: window.location.origin + `/?status=success&order=${orderCode}`,

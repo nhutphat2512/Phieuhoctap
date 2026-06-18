@@ -1085,7 +1085,7 @@ export default function TeacherPage() {
                 <div className="text-center space-y-2">
                   <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-500 dark:text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN MỞ RỘNG</span>
                   <h3 className="text-3xl font-black text-emerald-500 dark:text-emerald-400">
-                    {(config.premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
+                    {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
                   </h3>
                 </div>
 

@@ -121,9 +121,14 @@ export default function AdminPage() {
   }, [config]);
 
   const handleSavePremiumConfig = () => {
+    let price = premiumPriceInput;
+    if (price > 0 && price <= 1000) {
+      price = price * 1000;
+      setPremiumPriceInput(price);
+    }
     updateConfig({
       ...config,
-      premiumPrice: premiumPriceInput,
+      premiumPrice: price,
       premiumBankName: premiumBankNameInput,
       premiumAccountNo: premiumAccountNoInput,
       premiumAccountName: premiumAccountNameInput,
