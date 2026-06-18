@@ -551,6 +551,7 @@ export function TeacherProfileModal({
   const [activeTab, setActiveTab] = useState<"profile" | "bank">("profile");
 
   const [name, setName] = useState(currentUser?.name || "");
+  const [email, setEmail] = useState(currentUser?.email || "");
   const [gender, setGender] = useState<"male" | "female" | "other">(
     currentUser?.gender || "other",
   );
@@ -621,6 +622,7 @@ export function TeacherProfileModal({
     const updatedUserData = {
       ...currentUser,
       name: name, // Lấy chuẩn tên mới "Nhựt Phát" b vừa gõ từ input
+      email,
       gender,
       bankConfig: { bankId, accountNo, accountName, customQrUrl },
       avatarUrl,
@@ -801,6 +803,19 @@ export function TeacherProfileModal({
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-[14.5px] font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+                    Email nhận thông báo
+                  </label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Ví dụ: hotro@phieuhoctap.com"
                     className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-[14.5px] font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                   />
                 </div>

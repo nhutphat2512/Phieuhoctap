@@ -45,7 +45,7 @@ export default function AdminPage() {
   } = useStore();
   
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'students' | 'receipts' | 'comments' | 'admins' | 'premium' | 'premium_approvals'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'students' | 'receipts' | 'comments' | 'admins' | 'premium'>('stats');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   
@@ -339,8 +339,7 @@ export default function AdminPage() {
     { id: 'receipts', label: 'Sổ học phí & Phiếu thu', icon: FileText },
     { id: 'comments', label: 'Nhận xét mẫu', icon: MessageSquare },
     { id: 'admins', label: 'Tài khoản Admin', icon: ShieldCheck },
-    { id: 'premium', label: 'Cấu hình Premium', icon: Sparkles },
-    { id: 'premium_approvals', label: 'Duyệt Premium', icon: CheckCircle }
+    { id: 'premium', label: 'Cấu hình Premium', icon: Sparkles }
   ] as const;
 
   const allowedNavItems = navItems.filter((item) => {
@@ -351,7 +350,6 @@ export default function AdminPage() {
     if (item.id === 'comments') return hasPermission('manage_comments');
     if (item.id === 'admins') return currentUser?.username === 'admin@phieuhoctap.com';
     if (item.id === 'premium') return currentUser?.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
-    if (item.id === 'premium_approvals') return currentUser?.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
     return true;
   });
 
@@ -365,7 +363,6 @@ export default function AdminPage() {
         if (item.id === 'comments') return hasPermission('manage_comments');
         if (item.id === 'admins') return currentUser.username === 'admin@phieuhoctap.com';
         if (item.id === 'premium') return currentUser.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
-        if (item.id === 'premium_approvals') return currentUser.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
         return true;
       });
       if (allowed.length > 0 && !allowed.some(item => item.id === activeTab)) {
@@ -451,9 +448,6 @@ export default function AdminPage() {
 
         <nav className="flex-1 p-4 space-y-2">
           {allowedNavItems.map((item) => {
-            const isApprovalTab = item.id === 'premium_approvals';
-            const pendingCount = isApprovalTab ? (premiumRequests || []).filter(r => r.status === 'pending').length : 0;
-
             return (
               <button
                 key={item.id}
@@ -478,13 +472,6 @@ export default function AdminPage() {
                     {item.label}
                   </span>
                 </div>
-                {pendingCount > 0 && (
-                  <span className={`px-2 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full animate-bounce shrink-0 ${
-                    isSidebarCollapsed ? 'absolute -top-1 -right-1 z-20 shadow-md' : ''
-                  }`}>
-                    {pendingCount}
-                  </span>
-                )}
               </button>
             );
           })}
@@ -1878,214 +1865,6 @@ export default function AdminPage() {
                     </div>
                   </div>
                 </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'premium_approvals' && (
-            <motion.div
-              key="premium_approvals"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="max-w-6xl mx-auto space-y-8 animate-none"
-            >
-              {/* Header block */}
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
-                <div>
-                  <h2 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">
-                    Duyệt Yêu Cầu <span className="text-indigo-650 dark:text-indigo-400">Premium Upgrade</span>
-                  </h2>
-                  <p className="text-slate-500 dark:text-slate-400 font-medium">
-                    Hãy rà soát kỹ hóa đơn chuyển khoản nâng cấp Premium của giáo viên và phê duyệt / từ chối thủ công.
-                  </p>
-                </div>
-                
-                {/* Stats recap badges */}
-                <div className="flex gap-3 flex-wrap">
-                  <div className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs font-bold text-slate-650 dark:text-slate-350">
-                    Chờ duyệt: <span className="text-yellow-500 font-black">{(premiumRequests || []).filter(r => r.status === 'pending').length}</span>
-                  </div>
-                  <div className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs font-bold text-slate-650 dark:text-slate-350">
-                    Đã duyệt: <span className="text-emerald-500 font-black">{(premiumRequests || []).filter(r => r.status === 'approved').length}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Filtering Controls */}
-              <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800/40 pb-4 flex-wrap">
-                {(['all', 'pending', 'approved', 'rejected'] as const).map((status) => {
-                  let label = "Tất cả";
-                  if (status === 'pending') { label = "Chờ duyệt"; }
-                  if (status === 'approved') { label = "Đã duyệt"; }
-                  if (status === 'rejected') { label = "Bị từ chối"; }
-
-                  const isActive = approvalFilter === status;
-
-                  return (
-                    <button
-                      key={status}
-                      onClick={() => setApprovalFilter(status)}
-                      className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-indigo-505 text-white shadow-md'
-                          : 'bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-855 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {label} ({(premiumRequests || []).filter(r => status === 'all' ? true : r.status === status).length})
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Grid of upgrade requests */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {(premiumRequests || [])
-                  .filter(r => approvalFilter === 'all' ? true : r.status === approvalFilter)
-                  .map((req) => {
-                    const reqDate = new Date(req.dateCreated);
-                    const isPending = req.status === 'pending';
-                    const isApproved = req.status === 'approved';
-
-                    return (
-                      <div
-                        key={req.id}
-                        className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-850 p-5 shadow-xl flex flex-col justify-between space-y-4 hover:shadow-2xl transition-all"
-                      >
-                        {/* Request Header */}
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h4 className="font-extrabold text-sm text-slate-850 dark:text-white leading-tight">
-                              {req.userName}
-                            </h4>
-                            <span className="text-[11px] text-indigo-500 dark:text-indigo-400 font-mono font-bold">
-                              @{req.userUsername}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                              isPending 
-                                ? 'bg-amber-100 dark:bg-amber-955/40 text-amber-600 dark:text-amber-400 animate-pulse' 
-                                : isApproved 
-                                  ? 'bg-emerald-100 dark:bg-emerald-955/40 text-emerald-600 dark:text-emerald-400' 
-                                  : 'bg-rose-100 dark:bg-rose-955/40 text-rose-600 dark:text-rose-450'
-                            }`}>
-                              {isPending ? 'Chờ duyệt' : isApproved ? 'Đã duyệt' : 'Từ chối'}
-                            </span>
-
-                            {confirmDeleteId === req.id ? (
-                              <div className="flex items-center gap-1 animate-in fade-in zoom-in-95 duration-150">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    cancelPremiumRequest(req.id);
-                                    setConfirmDeleteId(null);
-                                  }}
-                                  className="px-2 py-1 text-[10px] font-black text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-all cursor-pointer shadow-sm active:scale-95"
-                                >
-                                  Xoá!
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setConfirmDeleteId(null);
-                                  }}
-                                  className="px-2 py-1 text-[10px] font-black text-slate-500 hover:text-slate-700 bg-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-750 dark:hover:text-slate-200 rounded-lg transition-all cursor-pointer active:scale-95"
-                                >
-                                  Hủy
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setConfirmDeleteId(req.id);
-                                }}
-                                className="p-1 px-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-955/30 rounded-lg transition-all cursor-pointer flex items-center justify-center active:scale-95"
-                                title="Xóa đơn đăng ký"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Bill Image Box */}
-                        <div 
-                          onClick={() => setZoomedReceipt(req.receiptImage)}
-                          className="relative aspect-[3/4] bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden cursor-zoom-in group shadow-inner"
-                        >
-                          <img
-                            src={req.receiptImage}
-                            alt="Bill chuyển khoản"
-                            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <span className="bg-slate-900/90 text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-widest border border-slate-800">
-                              Xem biên lai chuyển tiền
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Details */}
-                        <div className="text-[11px] space-y-1.5 p-3 bg-slate-50 dark:bg-slate-955 rounded-2xl border border-slate-100 dark:border-slate-800/40">
-                          <div className="flex justify-between text-slate-500 font-bold">
-                            <span>Mã yêu cầu:</span>
-                            <span className="font-mono text-slate-700 dark:text-slate-350">{req.id}</span>
-                          </div>
-                          <div className="flex justify-between text-slate-500 font-bold">
-                            <span>Gửi lúc:</span>
-                            <span className="text-slate-700 dark:text-slate-300">
-                              {reqDate.toLocaleTimeString('vi-VN')} - {reqDate.toLocaleDateString('vi-VN')}
-                            </span>
-                          </div>
-                          {req.dateUpdated && (
-                            <div className="flex justify-between text-slate-500 font-bold">
-                              <span>Xử lý lúc:</span>
-                              <span className="text-slate-700 dark:text-slate-350">
-                                {new Date(req.dateUpdated).toLocaleTimeString('vi-VN')} - {new Date(req.dateUpdated).toLocaleDateString('vi-VN')}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Actions block */}
-                        {isPending && (
-                          <div className="grid grid-cols-2 gap-3 pt-1">
-                            <button
-                              onClick={() => {
-                                rejectPremiumRequest(req.id);
-                              }}
-                              className="py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-955/20 dark:hover:bg-rose-955/40 dark:text-rose-400 text-xs font-black uppercase rounded-2xl border border-rose-200 dark:border-rose-900/30 cursor-pointer text-center select-none"
-                            >
-                              Từ chối
-                            </button>
-                            
-                            <button
-                              onClick={() => {
-                                approvePremiumRequest(req.id);
-                              }}
-                              className="py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase rounded-2xl shadow-md cursor-pointer text-center select-none"
-                            >
-                              Phê Duyệt
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                {/* Empty State */}
-                {(premiumRequests || []).filter(r => approvalFilter === 'all' ? true : r.status === approvalFilter).length === 0 && (
-                  <div className="col-span-full py-12 text-center text-slate-400 dark:text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-slate-50/40 dark:bg-slate-900/10">
-                    <CheckCircle className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto mb-2.5" />
-                    <p className="text-xs font-bold uppercase tracking-wider">Không có yêu cầu nâng cấp nào trong bộ lọc này</p>
-                  </div>
-                )}
               </div>
             </motion.div>
           )}

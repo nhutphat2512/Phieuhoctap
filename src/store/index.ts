@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
+import emailjs from '@emailjs/browser';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -22,6 +23,7 @@ export interface User {
   id: string;
   name: string;
   username: string;
+  email?: string; 
   password?: string;
   role: UserRole;
   className?: string;
@@ -176,7 +178,6 @@ export const useStore = create<AppState>()(
         premiumAccountNo: '0012512049999',
         premiumAccountName: 'DOAN NHUT PHAT',
         premiumActivationCode: 'PREMIUM49K',
-        // 🌟 ĐÃ ĐIỀN CHUẨN XÁC 3 KEY BẢO MẬT THẬT CỦA PHÁT VÀO ĐÂY:
         payosClientId: '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
         payosApiKey: 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
         payosChecksumKey: 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016'
@@ -571,6 +572,28 @@ export const useStore = create<AppState>()(
               users: updatedUsers,
               currentUser: updatedCurrentUser
             });
+
+            const targetEmail = state.currentUser.email || state.currentUser.username;
+
+            if (targetEmail) {
+              const emailTemplateParams = {
+                user_name: state.currentUser.name,
+                to_email: targetEmail,
+              };
+
+              emailjs.send(
+                'service_7orlchd',     
+                'template_ed7lam3',    
+                emailTemplateParams,
+                'O8Ky1P7kGCTgJqN1X'   // 🌟 ĐÃ CẬP NHẬT CHÍNH XÁC PUBLIC KEY BỒ VỪA GỬI
+              )
+              .then(() => {
+                console.log('Đã gửi email kích hoạt Premium thành công!');
+              })
+              .catch((error) => {
+                console.error('Lỗi bắn mail EmailJS:', error);
+              });
+            }
 
             setTimeout(() => {
               const latestState = get();
