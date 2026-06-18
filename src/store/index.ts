@@ -401,14 +401,14 @@ export const useStore = create<AppState>()(
           return { 
             students: nextStudents,
             certificates: nextCertificates,
-            deletedIds: nextDeletedIds
+            deletedIds: mergedDeletedIds
           };
         });
       },
 
-      updateConfig: (config) => {
+      updateConfig: (newConfig) => {
         registerLocalMutation();
-        set({ config });
+        set({ config: newConfig });
         setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
       },
 
@@ -523,18 +523,21 @@ export const useStore = create<AppState>()(
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
+      // 🌟 ĐÃ SỬA LỖI POPUP BLOCK & LỆCH URL REDIRECT CỦA PHÁT
       createPremiumPaymentLink: async () => {
         const state = get();
         if (!state.currentUser) return;
 
         const orderCode = Number(String(Date.now()).slice(-6)); 
+        const rawPrice = state.config.premiumPrice ?? 49000;
+        const currentPrice = rawPrice <= 1000 ? rawPrice * 1000 : rawPrice; // Tự nhân 1000 nếu lỡ lưu số 49 lỗi
 
         const orderPayload = {
           orderCode: orderCode,
-          amount: state.config.premiumPrice || 49000,
-          description: `PHT PREMIUM ${state.currentUser.id}`, 
-          cancelUrl: window.location.origin + '/profile',
-          returnUrl: window.location.origin + `/?status=success&order=${orderCode}`
+          amount: currentPrice,
+          description: `PHT PREMIUM ${state.currentUser.id}`.slice(0, 25), 
+          cancelUrl: window.location.origin + '/teacher', // Đồng bộ trùng khít về view teacher bồ đang chạy
+          returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`
         };
 
         try {
@@ -542,21 +545,23 @@ export const useStore = create<AppState>()(
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-client-id': state.config.payosClientId || '',
-              'x-api-key': state.config.payosApiKey || ''
+              'x-client-id': state.config.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
+              'x-api-key': state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87'
             },
             body: JSON.stringify(orderPayload)
           });
 
           const result = await response.json();
           if (result && result.data && result.data.checkoutUrl) {
-            window.open(result.data.checkoutUrl, '_blank');
+            // 🔥 THAY THẾ _BLANK THÀNH _SELF: Ép nhảy trực tiếp trên tab hiện tại, gạt bỏ 100% cơ chế block popup của Chrome!
+            window.open(result.data.checkoutUrl, '_self'); 
           } else {
-            alert("Lỗi tạo hóa đơn tự động từ PayOS!");
+            console.error("PayOS Err Payload:", result);
+            alert("Cổng PayOS từ chối tạo đơn! Check tab Network/Cài đặt PayOS.");
           }
         } catch (err) {
           console.error("PayOS Error:", err);
-          alert("Không thể kết nối cổng thanh toán tự động!");
+          alert("Không thể khởi tạo kết nối PayOS tự động!");
         }
       },
 
@@ -568,8 +573,8 @@ export const useStore = create<AppState>()(
           const response = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
             method: 'GET',
             headers: {
-              'x-client-id': state.config.payosClientId || '',
-              'x-api-key': state.config.payosApiKey || ''
+              'x-client-id': state.config.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
+              'x-api-key': state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87'
             }
           });
 
@@ -601,7 +606,7 @@ export const useStore = create<AppState>()(
                 'service_7orlchd',     
                 'template_ed7lam3',    
                 emailTemplateParams,
-                'O8Ky1P7kGCTgJqN1X'   // 🌟 ĐÃ CẬP NHẬT CHÍNH XÁC PUBLIC KEY BỒ VỪA GỬI
+                'O8Ky1P7kGCTgJqN1X'   
               )
               .then(() => {
                 console.log('Đã gửi email kích hoạt Premium thành công!');
@@ -866,17 +871,3 @@ export const useStore = create<AppState>()(
     }
   )
 );
-
-if (typeof window !== 'undefined') {
-  setTimeout(() => {
-    if (Date.now() - lastLocalMutationTime > 6500) {
-      useStore.getState().syncWithServer(false).catch(() => {});
-    }
-  }, 1000);
-
-  setInterval(() => {
-    if (Date.now() - lastLocalMutationTime > 6500) {
-      useStore.getState().syncWithServer(false).catch(() => {});
-    }
-  }, 4500);
-}
