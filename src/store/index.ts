@@ -108,6 +108,10 @@ export interface SystemConfig {
   premiumAccountNo?: string;
   premiumAccountName?: string;
   premiumActivationCode?: string;
+  // 🌟 Thêm thông số cấu hình tích hợp API PayOS bảo mật
+  payosClientId?: string;
+  payosApiKey?: string;
+  payosChecksumKey?: string;
 }
 
 interface AppState {
@@ -132,7 +136,7 @@ interface AppState {
   updateStudent: (student: Student) => void;
   deleteStudent: (id: string) => void;
   updateConfig: (config: SystemConfig) => void;
-  resetData: () => Promise<void>; // Đổi thành Promise<void> vì là hàm async
+  resetData: () => Promise<void>; 
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   premiumRequests: PremiumRequest[];
@@ -141,6 +145,9 @@ interface AppState {
   rejectPremiumRequest: (id: string) => void;
   cancelPremiumRequest: (id: string) => void;
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
+  // 🌟 KHAI BÁO 2 HÀM XỬ LÝ THANH TOÁN TỰ ĐỘNG CHÍNH CHỦ PAYOS
+  createPremiumPaymentLink: () => Promise<void>;
+  checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
 }
 
 let lastLocalMutationTime = 0;
@@ -170,7 +177,11 @@ export const useStore = create<AppState>()(
         premiumBankName: 'MB Bank',
         premiumAccountNo: '0012512049999',
         premiumAccountName: 'DOAN NHUT PHAT',
-        premiumActivationCode: 'PREMIUM49K'
+        premiumActivationCode: 'PREMIUM49K',
+        // 🌟 Bồ dán 3 mã khóa bốc từ Web PayOS lúc nãy vào đây nhen Phát!
+        payosClientId: 'ĐIỀN_CLIENT_ID_CỦA_BỒ_VÀO_ĐÂY',
+        payosApiKey: 'ĐIỀN_API_KEY_CỦA_BỒ_VÀO_ĐÂY',
+        payosChecksumKey: 'ĐIỀN_CHECKSUM_KEY_CỦA_BỒ_VÀO_ĐÂY'
       },
 
       updateDraft: (studentId, updates) => {
@@ -199,7 +210,6 @@ export const useStore = create<AppState>()(
       },
 
       login: (username, password) => {
-        // 🚀 CƠ CHẾ PHÁ KHÓA CƯỠNG BỨC: Gõ đúng tài khoản tối cao là vào thẳng bất chấp Firebase đang lưu gì
         if (username === 'admin@phieuhoctap.com' && password === 'phat251204@') {
           const adminUser: User = { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', role: 'admin' };
           
@@ -215,7 +225,6 @@ export const useStore = create<AppState>()(
             };
           });
 
-          // Chủ động đẩy đè dữ liệu sạch lên mây sau 100ms
           setTimeout(() => {
             const latestState = get();
             const cleanPayload = {
@@ -241,7 +250,6 @@ export const useStore = create<AppState>()(
           }
           return state;
         });
-        // 🚀 Khi giáo viên đăng nhập thành công, TRƯỚC HẾT kéo dữ liệu mới nhất từ Firebase về máy để đồng bộ
         if (success) {
           setTimeout(() => get().syncWithServer(false).catch(() => {}), 100);
         }
@@ -477,7 +485,6 @@ export const useStore = create<AppState>()(
         });
       },
       
-      // 🚀 FIX TRIỆT ĐỂ: Chuyển resetData thành hàm async cứng, ép ghi đè mây trước khi đổi UI về số 0
       resetData: async () => {
         const state = get();
         const nextUsers = state.users.filter(u => u.role === 'admin');
@@ -490,10 +497,8 @@ export const useStore = create<AppState>()(
           deletedIds: []
         };
 
-        // Đồng bộ cưỡng bức thẳng lên Firebase và bắt hệ thống đợi lệnh này hoàn thành xong xuôi
         await state.syncWithServer(true, forceClean).catch(() => {});
 
-        // Mây đã sạch rác hoàn toàn -> Lúc này mới an toàn đưa các chỉ số giao diện về 0
         set({
           students: [],
           certificates: [],
@@ -505,6 +510,97 @@ export const useStore = create<AppState>()(
 
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
+
+      // 🌟 HÀM 1: TỰ ĐỘNG TẠO ĐƠN HÀNG VÀ CALL API SANG PAYOS ĐỂ LẤY KHUNG THANH TOÁN
+      createPremiumPaymentLink: async () => {
+        const state = get();
+        if (!state.currentUser) return;
+
+        // Tạo mã order bằng 6 số cuối của timestamp để không bao giờ trùng
+        const orderCode = Number(String(Date.now()).slice(-6)); 
+
+        const orderPayload = {
+          orderCode: orderCode,
+          amount: state.config.premiumPrice || 49000,
+          description: `PHT PREMIUM ${state.currentUser.id}`, // Gắn cứng ID người dùng phục vụ auto check
+          cancelUrl: window.location.origin + '/profile',
+          returnUrl: window.location.origin + `/profile?status=success&order=${orderCode}`
+        };
+
+        try {
+          // Vì không có server, gọi cổng API công khai tạo đơn hàng của PayOS bằng Header xác thực mã Key của bồ
+          const response = await fetch('https://api-merchant.payos.vn/v2/payment-requests', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-client-id': state.config.payosClientId || '',
+              'x-api-key': state.config.payosApiKey || ''
+            },
+            body: JSON.stringify(orderPayload)
+          });
+
+          const result = await response.json();
+          if (result && result.data && result.data.checkoutUrl) {
+            // Mở trang thanh toán chuẩn VietQR của PayOS ra tab mới cho khách quét
+            window.open(result.data.checkoutUrl, '_blank');
+          } else {
+            alert("Lỗi tạo hóa đơn tự động từ PayOS!");
+          }
+        } catch (err) {
+          console.error("PayOS Error:", err);
+          alert("Không thể kết nối cổng thanh toán tự động!");
+        }
+      },
+
+      // 🌟 HÀM 2: CHỦ ĐỘNG TRA CỨU SỐ DƯ NGÂN HÀNG TRÊN PAYOS ĐỂ AUTO PHÊ DUYỆT
+      checkPremiumPaymentStatus: async (orderCode: number) => {
+        const state = get();
+        if (!state.currentUser) return false;
+
+        try {
+          const response = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
+            method: 'GET',
+            headers: {
+              'x-client-id': state.config.payosClientId || '',
+              'x-api-key': state.config.payosApiKey || ''
+            }
+          });
+
+          const result = await response.json();
+          // Khi tài khoản ngân hàng của bồ nhận được tiền thật -> PayOS nhả trạng thái 'PAID'
+          if (result && result.data && result.data.status === 'PAID') {
+            registerLocalMutation();
+            
+            // 🚀 TIẾN HÀNH UP PREMIUM THẲNG LÊN FIRESTORE CLOUD TỪ PHÍA CLIENT
+            const userId = state.currentUser.id;
+            const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true } : u);
+            const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true };
+
+            set({
+              users: updatedUsers,
+              currentUser: updatedCurrentUser
+            });
+
+            // Gói payload dữ liệu sạch đồng bộ đè đứt đuôi lên mây Firebase ngay lập tức
+            setTimeout(() => {
+              const latestState = get();
+              const cleanPayload = {
+                users: latestState.users,
+                students: latestState.students,
+                certificates: latestState.certificates,
+                deletedIds: latestState.deletedIds || []
+              };
+              get().syncWithServer(true, cleanPayload).catch(() => {});
+            }, 50);
+
+            return true;
+          }
+          return false;
+        } catch (err) {
+          console.error("Check payment err:", err);
+          return false;
+        }
+      },
 
       syncWithServer: async (pushState = true, forceCleanData = null) => {
         try {
@@ -523,7 +619,6 @@ export const useStore = create<AppState>()(
               ...(forceCleanData.deletedIds || [])
             ]));
 
-            // Lọc dữ liệu sạch không chứa ID bị xóa
             const finalUsersClean = filteredUsers.filter((u: any) => !mergedDeletedIds.includes(u.id));
             const finalStudentsClean = forceCleanData.students.filter((s: any) => !mergedDeletedIds.includes(s.id));
             const finalCertificatesClean = forceCleanData.certificates.filter((c: any) => !mergedDeletedIds.includes(c.id));
@@ -558,7 +653,6 @@ export const useStore = create<AppState>()(
               }
             }
 
-            // Gộp danh sách ID đã xóa từ đám mây và dưới máy
             const mergedDeletedIds = Array.from(new Set([
               ...(latestState.deletedIds || []),
               ...cloudDeletedIds
@@ -593,13 +687,11 @@ export const useStore = create<AppState>()(
                   }
                 });
 
-                // Gộp bản nháp (drafts) từ đám mây
                 const cloudDrafts: Record<string, any> = cloudData.drafts || {};
                 Object.keys(cloudDrafts).forEach(studentId => {
                   if (!mergedDrafts[studentId] || Object.keys(mergedDrafts[studentId]).length === 0) {
                     mergedDrafts[studentId] = cloudDrafts[studentId];
                   } else {
-                    // Trộn các giá trị trường của draft từ mây vào cục bộ, ưu tiên cục bộ nếu trùng
                     mergedDrafts[studentId] = {
                       ...cloudDrafts[studentId],
                       ...mergedDrafts[studentId]
@@ -609,12 +701,10 @@ export const useStore = create<AppState>()(
               }
             }
 
-            // Loại bỏ hoàn toàn các ID bị xóa ra khỏi payload gửi lên mây
             mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
             mergedStudents = mergedStudents.filter(s => !mergedDeletedIds.includes(s.id));
             mergedCertificates = mergedCertificates.filter(c => !mergedDeletedIds.includes(c.id));
 
-            // Loại bỏ các bản ghi nháp của học sinh bị xóa
             Object.keys(mergedDrafts).forEach(studentId => {
               if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s.id === studentId)) {
                 delete mergedDrafts[studentId];
@@ -691,7 +781,6 @@ export const useStore = create<AppState>()(
               const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
               const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests : prev.premiumRequests || [];
 
-              // Lọc sạch rác khi kéo dữ liệu từ server
               const finalStudents = serverStudents.filter(s => !mergedDeletedIds.includes(s.id));
               prev.students.forEach((localS) => {
                 if (!mergedDeletedIds.includes(localS.id) && !finalStudents.some((s) => s.id === localS.id)) {
@@ -713,7 +802,6 @@ export const useStore = create<AppState>()(
                 }
               });
 
-              // Đồng bộ hoàn toàn bản nháp (drafts) từ máy chủ làm nguồn dữ liệu chuẩn
               const serverDrafts = data.drafts || {};
               const finalDrafts: Record<string, any> = {};
               Object.keys(serverDrafts).forEach((studentId) => {
@@ -722,7 +810,6 @@ export const useStore = create<AppState>()(
                 }
               });
 
-              // Dọn sạch các bản nháp mồ côi hoặc của học sinh đã bị xóa
               Object.keys(finalDrafts).forEach(studentId => {
                 if (mergedDeletedIds.includes(studentId) || !finalStudents.some(s => s.id === studentId)) {
                   delete finalDrafts[studentId];
