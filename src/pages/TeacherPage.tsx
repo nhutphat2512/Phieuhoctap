@@ -1081,53 +1081,37 @@ export default function TeacherPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                
-                {/* Left block: Description Price info */}
-                <div className="md:col-span-6 space-y-4 text-center md:text-left">
-                  <div>
-                    <span className="text-[10px] font-extrabold uppercase text-slate-400 dark:text-slate-500">Chi phí gói nâng cấp</span>
-                    <h2 className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
-                      {(config.premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400 text-normal">/ Tháng</span>
-                    </h2>
-                  </div>
-                  
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Hệ thống tích hợp công nghệ ngân hàng số tự động đối soát thông qua cổng <strong>PayOS</strong>. Tài khoản của bồ sẽ được kích hoạt lên VIP ngay lập tức khi ngân hàng MB nhận được tiền thật.
-                  </p>
+              <div className="space-y-6 max-w-xl mx-auto pt-2">
+                <div className="text-center space-y-2">
+                  <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-500 dark:text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN MỞ RỘNG</span>
+                  <h3 className="text-3xl font-black text-emerald-500 dark:text-emerald-400">
+                    {(config.premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
+                  </h3>
+                </div>
 
-                  {/* 🌟 NÚT BẤM KÍCH HOẠT QUÉT MÃ TỰ ĐỘNG CHÍNH CHỦ */}
+                <p className="text-xs text-slate-650 dark:text-slate-300 leading-relaxed text-center">
+                  Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của bồ sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành giao dịch thông qua cổng thanh toán này.
+                </p>
+
+                <div className="pt-2 text-center">
                   <button
                     type="button"
                     onClick={async () => {
                       setIsDonateModalOpen(false);
-                      await createPremiumPaymentLink();
+                      await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy sang cổng PayOS
                     }}
-                    className="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg shadow-indigo-500/20 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-4 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
                   >
-                    <QrCode className="w-4 h-4" /> Khởi tạo mã QR VietQR Tự Động
+                    <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀
                   </button>
                 </div>
 
-                {/* Right block: Manual backup info display card */}
-                <div className="md:col-span-6 space-y-2">
-                  <div className="bg-slate-50 dark:bg-slate-850 p-3 rounded-2xl border border-slate-150 dark:border-slate-800 space-y-2 text-[11px]">
-                    <span className="block text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest text-center">Thông tin chuyển khoản dự phòng</span>
-                    <div className="flex justify-between border-b border-slate-200/40 dark:border-slate-800 pb-1.5">
-                      <span className="text-slate-450 font-medium">Ngân hàng:</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200">{premiumBankName}</span>
-                    </div>
-                    <div className="flex justify-between border-b border-slate-200/40 dark:border-slate-800 pb-1.5">
-                      <span className="text-slate-450 font-medium">Số tài khoản:</span>
-                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{premiumAccountNo}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-450 font-medium">Chủ tài khoản:</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">{premiumAccountName}</span>
-                    </div>
-                  </div>
+                <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-150 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-2">
+                  <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">🛡️ Bảo mật & Giao dịch tự động:</p>
+                  <p>• Nhận diện giao dịch cực kỳ chuẩn xác và xử lý tức thì.</p>
+                  <p>• Mở khóa hoàn toàn tính năng điểm danh QR & quản lý học sinh cloud.</p>
+                  <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức sau 1-2 phút.</p>
                 </div>
-
               </div>
 
             </div>

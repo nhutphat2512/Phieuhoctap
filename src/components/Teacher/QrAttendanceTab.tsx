@@ -1,26 +1,18 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useStore, Student, Certificate, isUserPremium } from "../../store";
+import { useStore, Student, isUserPremium } from "../../store";
 import {
   QrCode,
   Camera,
   CameraOff,
   Check,
-  X,
   Sparkles,
   Clock,
-  User,
   Volume2,
   ListChecks,
-  MonitorPlay,
-  Users,
   Search,
   Bell,
   RefreshCw,
-  Copy,
-  UploadCloud,
-  FileImage,
-  ShieldCheck,
-  Loader2
+  Copy
 } from "lucide-react";
 import jsQR from "jsqr";
 import confetti from "canvas-confetti";
@@ -30,7 +22,7 @@ interface QrAttendanceTabProps {
 }
 
 export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
-  const { drafts, updateDraft, currentUser, updateUser, config, syncWithServer, createPremiumPaymentLink } = useStore();
+  const { drafts, updateDraft, currentUser, config, syncWithServer, createPremiumPaymentLink } = useStore();
 
   // Tự động sửa lỗi hiển thị 49đ nếu database lỡ trả về số 49
   const premiumPrice = useMemo(() => {
@@ -41,7 +33,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   const premiumBankName = config?.premiumBankName ?? 'MB Bank';
   const premiumAccountNo = config?.premiumAccountNo ?? '0012512049999';
   const premiumAccountName = config?.premiumAccountName ?? 'DOAN NHUT PHAT';
-  const premiumActivationCode = config?.premiumActivationCode ?? 'PREMIUM49K';
 
   const currentDate = new Date();
   const [selectedMonth, setSelectedMonth] = useState(currentDate.getMonth() + 1);
@@ -120,6 +111,13 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       osc2.start();
       osc1.stop(audioCtx.currentTime + 0.4);
       osc2.stop(audioCtx.currentTime + 0.4);
+
+      // Thêm confetti khi điểm danh
+      confetti({
+        particleCount: 50,
+        spread: 60,
+        origin: { y: 0.8 }
+      });
     } catch (e) {
       console.log("Audio constraints block.", e);
     }
@@ -298,7 +296,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
         videoRef.current.srcObject = null;
       }
     };
-  }, [scanning, handleScannedData]);
+  }, [scanning, handleScannedData, isPremiumActive]);
 
   const testTriggerScan = (stId: string) => {
     if (!stId) return;
@@ -469,6 +467,33 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
                 <video ref={videoRef} className="w-full h-full object-cover" playsInline />
                 <canvas ref={canvasRef} className="hidden" />
+
+                {cameraError && (
+                  <div className="absolute inset-0 bg-slate-900/98 flex flex-col items-center justify-center text-center p-5 z-25 overflow-y-auto space-y-3.5">
+                    <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 rounded-2xl text-rose-500">
+                      <CameraOff className="w-7 h-7" />
+                    </div>
+                    <div className="space-y-1 max-w-md">
+                      <h4 className="text-xs sm:text-sm font-black text-rose-400 uppercase tracking-wide">Không tải được camera thiết bị</h4>
+                      <p className="text-[11px] text-slate-300 font-semibold leading-relaxed px-4">
+                        {cameraError}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCameraError(null);
+                          setScanning(false);
+                          setTimeout(() => setScanning(true), 150);
+                        }}
+                        className="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700/60 text-slate-200 font-extrabold rounded-lg text-[10px] cursor-pointer select-none active:scale-95 transition-all uppercase"
+                      >
+                        Thử khởi động lại
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="bg-slate-50 dark:bg-slate-950/40 border border-dashed border-slate-200 dark:border-slate-800/80 rounded-2xl py-8 px-4 flex flex-col items-center justify-center text-center space-y-3 transition-all">
@@ -508,6 +533,59 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
           {/* Classroom matrix lists */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-150 dark:border-slate-800 pb-3 font-sans">
+              <div className="flex items-center gap-2">
+                <ListChecks className="w-5 h-5 text-indigo-500" />
+                <h3 className="font-extrabold text-slate-850 dark:text-slate-150 text-sm">
+                  Danh sách học sinh
+                </h3>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
+                <select
+                  value={selectedClass}
+                  onChange={(e) => setSelectedClass(e.target.value)}
+                  className="bg-slate-100 dark:bg-slate-950 border border-slate-205 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-black cursor-pointer outline-none min-w-0 truncate"
+                >
+                  <option value="">-- Tất cả các Lớp --</option>
+                  {classesList.map((cls) => (
+                    <option key={cls} value={cls}>Lớp: {cls}</option>
+                  ))}
+                </select>
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Tìm học sinh nhanh..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-8 pr-3 py-1.5 w-full sm:w-44 bg-slate-100 dark:bg-slate-950 border border-slate-205 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-350 outline-none hover:border-slate-350 dark:hover:border-slate-700"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Quick stats counters */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-100/50 dark:border-indigo-900/40 rounded-2xl text-center">
+                <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest block font-sans">Sĩ Số</span>
+                <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 block">
+                  {stats.total}
+                </span>
+              </div>
+              <div className="p-3 bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100/50 dark:border-emerald-900/40 rounded-2xl text-center">
+                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block font-sans">Có mặt</span>
+                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 block">
+                  {stats.present}
+                </span>
+              </div>
+              <div className="p-3 bg-rose-50/40 dark:bg-rose-950/20 border border-rose-100/50 dark:border-rose-900/40 rounded-2xl text-center">
+                <span className="text-[10px] font-black text-rose-500 uppercase tracking-widest block font-sans">Vắng</span>
+                <span className="text-xl font-black text-rose-500 dark:text-rose-400 mt-1 block">
+                  {stats.absent}
+                </span>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[290px] overflow-y-auto">
               {studentsToRender.map((student) => {
                 const draft = drafts[student.id];
@@ -537,11 +615,21 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                       updateDraft(student.id, { ...draft, attendedDays: updatedRecords });
                     }}
                     className={`p-3.5 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between group active:scale-[0.98] ${
-                      isPresentToday ? "bg-emerald-500/8 border-emerald-500 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300" : isAbsentToday ? "bg-rose-500/8 border-rose-500 dark:bg-rose-950/20 text-rose-800 dark:text-rose-300" : "bg-slate-50 border-slate-200 dark:bg-slate-950 dark:border-slate-800/80 text-slate-700 dark:text-slate-300"
+                      isPresentToday ? "bg-emerald-500/8 border-emerald-500 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300" : isAbsentToday ? "bg-rose-500/8 border-rose-500 dark:bg-rose-950/20 text-rose-800 dark:text-rose-300 animate-pulse" : "bg-slate-50 border-slate-200 dark:bg-slate-950 dark:border-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-slate-350 dark:hover:border-slate-700"
                     }`}
                   >
                     <div className="flex flex-col min-w-0 pr-1">
                       <span className="text-xs font-black uppercase truncate tracking-wide">{student.name}</span>
+                      <span className="text-[9px] font-bold text-slate-400 group-hover:text-indigo-400 transition-colors">Lớp: {student.className}</span>
+                    </div>
+                    <div className="shrink-0">
+                      {isPresentToday ? (
+                        <span className="w-5 h-5 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">Có</span>
+                      ) : isAbsentToday ? (
+                        <span className="w-5 h-5 rounded-lg bg-rose-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">Vắng</span>
+                      ) : (
+                        <span className="w-5 h-5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-[10px] shadow-xs">-</span>
+                      )}
                     </div>
                   </div>
                 );
@@ -553,12 +641,63 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
         {/* Right Session History Logs */}
         <div className="lg:col-span-4 flex flex-col gap-6">
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm flex flex-col h-[650px]">
-            <div className="flex-1 overflow-y-auto space-y-3.5 pr-1">
-              {scanLog.map((log, idx) => (
-                <div key={idx} className="py-3 flex items-center justify-between text-xs font-medium gap-2">
-                  <span className="font-black text-slate-800 dark:text-slate-100 uppercase block">{log.studentName}</span>
+            <div className="flex items-center justify-between border-b border-slate-150 dark:border-slate-800 pb-3 mb-4 font-sans">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4.5 h-4.5 text-amber-500" />
+                <h3 className="font-extrabold text-slate-850 dark:text-slate-150 text-sm">
+                  Dòng Sự Kiện Vừa Quét QR
+                </h3>
+              </div>
+              <span className="text-[10px] font-mono font-black text-slate-400 animate-pulse">Ngày {selectedDay}</span>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-3.5 pr-1 font-sans">
+              {scanLog.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 space-y-3">
+                  <div className="w-12 h-12 rounded-full border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-350">
+                    <QrCode className="w-6 h-6 animate-pulse" />
+                  </div>
+                  <div>
+                    <h5 className="text-[11px] font-extrabold text-slate-500 uppercase tracking-widest">Chưa có ai chấm QR</h5>
+                    <p className="text-[10px] text-slate-400 font-medium max-w-[190px] mx-auto mt-1">Sử dụng Camera hoặc mục vẫy nhanh phía bên để thử nghiệm!</p>
+                  </div>
                 </div>
-              ))}
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/40">
+                  {scanLog.map((log, idx) => (
+                    <div key={idx} className="py-3 flex items-center justify-between text-xs font-medium gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono text-indigo-500 font-black w-14 shrink-0 bg-indigo-50 dark:bg-indigo-950/40 p-1 rounded-md text-center">
+                          {log.time}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="font-black text-slate-800 dark:text-slate-100 uppercase block truncate max-w-[120px]">
+                            {log.studentName}
+                          </span>
+                          <span className="text-[9px] text-slate-400 dark:text-slate-500 font-bold block">
+                            Lớp: {log.className}
+                          </span>
+                        </div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                        log.status.includes("Mặt") || log.status.includes("mặt") ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400" : "bg-indigo-100 text-indigo-750 dark:bg-indigo-950/30 dark:text-indigo-400"
+                      }`}>
+                        {log.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-400 font-sans">
+              <button
+                onClick={() => setScanLog([])}
+                className="hover:text-rose-500 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                Xóa nhật ký
+              </button>
+              <span>{scanLog.length} lượt đã chấm</span>
             </div>
           </div>
         </div>
@@ -577,66 +716,42 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl mt-6 p-5 sm:p-6 bg-slate-900/60 rounded-3xl border border-slate-800/80 items-center">
-            
-            {/* Cột trái: Thông tin hiển thị */}
-            <div className="space-y-4 flex flex-col justify-center">
-              <h3 className="font-extrabold text-[13px] tracking-wider text-slate-300 uppercase border-b border-slate-800 pb-2">Thông tin thanh toán</h3>
-
-              <div className="space-y-2.5">
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Số tài khoản</span>
-                    <span className="text-xs font-bold text-amber-300 font-mono">{premiumAccountNo}</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Phí bản quyền VIP</span>
-                    <span className="text-xs font-black text-emerald-400">
-                      {premiumPrice.toLocaleString('vi-VN')}đ / Tháng
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-slate-950/45 border border-slate-800 rounded-2xl flex items-center justify-between">
-                  <div className="flex flex-col text-left">
-                    <span className="text-[9px] text-slate-500 uppercase font-black">Nội dung chuyển khoản</span>
-                    <span className="text-xs font-bold text-amber-300 font-mono">PHT PREMIUM {currentUser?.id || "GiaoVien"}</span>
-                  </div>
-                </div>
-
-                {/* 🚀 NÚT BẤM KÍCH HOẠT CHUYỂN HƯỚNG SANG PAYOS THẦN THÁNH NẰM Ở ĐÂY NÈ PHÁT */}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy tab thanh toán tự động
-                  }}
-                  className="w-full mt-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-50 hover:to-pink-500 text-white font-black py-3.5 rounded-2xl shadow-md text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <QrCode className="w-4 h-4" /> Bấm vào đây để mở cổng tự động PayOS 🚀
-                </button>
-
-              </div>
+          <div className="w-full max-w-xl mt-6 p-6 sm:p-8 bg-slate-900/60 rounded-3xl border border-slate-800/80 text-center space-y-6">
+            <div className="space-y-2">
+              <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN</span>
+              <h3 className="text-3xl font-black text-emerald-400">
+                {(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
+              </h3>
             </div>
 
-            {/* Cột phải: Mã QR VietQR dự phòng */}
-            <div className="flex flex-col items-center justify-center space-y-4">
-              <div className="flex flex-col items-center justify-center bg-white rounded-3xl p-4 text-stone-900 border border-amber-500/20 shadow-xl max-w-[285px] w-full">
-                <div className="relative w-full aspect-square bg-slate-100 rounded-xl p-1.5 flex items-center justify-center border border-slate-200">
-                  <img
-                    src={`https://img.vietqr.io/image/${premiumBankName.toLowerCase().includes('mb') ? '970422' : '970415'}-${premiumAccountNo}-compact2.jpg?accountName=${encodeURIComponent(premiumAccountName)}&amount=${premiumPrice}&addInfo=${encodeURIComponent(`PHT PREMIUM ${currentUser?.id || "GiaoVien"}`)}`}
-                    alt="VietQR Premium Pay"
-                    className="w-full h-full object-contain rounded-lg"
-                  />
-                </div>
-                <span className="text-[8px] font-black text-stone-400 mt-2 uppercase tracking-wider text-center">
-                  Quét mã VietQR chuyển khoản nhanh
-                </span>
-              </div>
+            <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
+              Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của thầy cô sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành thanh toán thông qua cổng.
+            </p>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy tab thanh toán tự động
+                }}
+                className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-4 px-6 rounded-2xl shadow-xl shadow-indigo-900/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
+              >
+                <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀
+              </button>
             </div>
 
+            <div className="bg-slate-950/40 p-4 rounded-2xl border border-slate-800 text-[11px] text-slate-400 text-left space-y-2">
+              <p className="font-bold text-slate-300 flex items-center gap-1">🛡️ Bảo mật & Giao dịch tự động:</p>
+              <p>• Nhận diện giao dịch cực kỳ chính xác và nhanh chóng.</p>
+              <p>• Mở khóa hoàn toàn tính năng điểm danh QR & quản lý lớp học online.</p>
+              <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức.</p>
+            </div>
+          </div>
+
+          <div className="w-full max-w-xl mt-4 text-center">
+            <p className="text-[10px] text-slate-500 italic">
+              Nếu gặp bất cứ trường hợp lỗi phát sinh nào, hãy chụp lại màn hình hóa đơn sản phẩm và liên hệ quản trị viên ngay lập tức để nhận hỗ trợ nhanh chóng nhất.
+            </p>
           </div>
         </div>
       )}
