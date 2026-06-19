@@ -53,22 +53,24 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     localStorage.removeItem("premium_qr_unlocked");
   }, []);
 
-  // 🌟 ĐÃ FIX: Nhận đuôi URL từ PayOS đối soát tự động không dính màn hình đơ cứng
+  // 🌟 ĐOẠN CODE ĐÃ FIX SỬA LỖI ĐƠ: Khớp chuẩn tham số status=PAID và code=00 từ thanh URL bồ vừa chụp
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const status = urlParams.get('status');
-    const orderCode = urlParams.get('order');
+    const code = urlParams.get('code');
+    const orderCode = urlParams.get('orderCode') || urlParams.get('order');
 
-    if (status === 'success' && orderCode) {
+    if ((status === 'PAID' || code === '00') && orderCode) {
       const verify = async () => {
         try {
           const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
           if (isPaid) {
+            // Dọn sạch đuôi URL PayOS trên trình duyệt và tự F5 mở khóa Premium VIP
             window.history.replaceState({}, document.title, window.location.pathname);
             window.location.reload();
           }
         } catch (err) {
-          console.error(err);
+          console.error("Lỗi tự động đối soát URL thành công:", err);
         }
       };
       verify();
