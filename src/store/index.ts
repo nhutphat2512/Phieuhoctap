@@ -186,16 +186,23 @@ interface AppState {
   updateSchedule: (schedule: Schedule) => void; // 📅 NEW
   deleteSchedule: (id: string) => void; // 📅 NEW
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
+  _executeSyncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   createPremiumPaymentLink: () => Promise<void>;
   checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
   activatePremiumUserManually: (userId: string) => Promise<boolean>;
+  getLastLocalMutationTime: () => number;
   loginWithGoogle: () => Promise<User | null>;
 }
 
-let lastLocalMutationTime = 0;
+let lastLocalMutationTime = Date.now();
 const registerLocalMutation = () => {
   lastLocalMutationTime = Date.now();
 };
+
+let syncTimeout: any = null;
+let activeSyncPromise: Promise<void> | null = null;
+let nextPushStateNeeded = false;
+let pendingForceCleanData: any = null;
 
 const mockTeachers: User[] = [
   { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', password: 'phat251204@', role: 'admin' }
@@ -273,6 +280,8 @@ export const useStore = create<AppState>()(
       },
       
       logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers }),
+      
+      getLastLocalMutationTime: () => lastLocalMutationTime,
       
       loginWithGoogle: async () => {
         try {
@@ -611,6 +620,48 @@ export const useStore = create<AppState>()(
 
       // 🌟 ĐÃ KHÔI PHỤC TOÀN BỘ 100% CƠ CHẾ MERGE HAI CHIỀU GỐC + KHÓA CHẶT QUYỀN SUPER ADMIN
       syncWithServer: async (pushState = true, forceCleanData = null) => {
+        if (forceCleanData && (forceCleanData as any).isCriticalRestore) {
+          return get()._executeSyncWithServer(pushState, forceCleanData);
+        }
+
+        if (forceCleanData) {
+          pendingForceCleanData = forceCleanData;
+        }
+
+        if (pushState) {
+          nextPushStateNeeded = true;
+        }
+
+        return new Promise<void>((resolve, reject) => {
+          if (syncTimeout) {
+            clearTimeout(syncTimeout);
+          }
+
+          const delay = pushState ? 1200 : 600;
+
+          syncTimeout = setTimeout(async () => {
+            const finalPush = nextPushStateNeeded;
+            const finalForceCleanData = pendingForceCleanData;
+            nextPushStateNeeded = false;
+            pendingForceCleanData = null;
+            
+            try {
+              if (activeSyncPromise) {
+                await activeSyncPromise;
+              }
+              activeSyncPromise = get()._executeSyncWithServer(finalPush, finalForceCleanData);
+              await activeSyncPromise;
+              activeSyncPromise = null;
+              resolve();
+            } catch (err) {
+              activeSyncPromise = null;
+              reject(err);
+            }
+          }, delay);
+        });
+      },
+
+      _executeSyncWithServer: async (pushState = true, forceCleanData = null) => {
         try {
           const state = get();
           const docRef = doc(db, "app_data", "global_store");
@@ -747,6 +798,10 @@ export const useStore = create<AppState>()(
             await setDoc(docRef, cleanData, { merge: true });
             data = { users: mergedUsers, students: mergedStudents, certificates: mergedCertificates, premiumRequests: latestState.premiumRequests || [], drafts: mergedDrafts, schedules: mergedSchedules, deletedIds: mergedDeletedIds };
           } else {
+            // Ngăn chặn kéo đè dữ liệu từ server nếu giáo viên đang có thao tác chỉnh sửa trong vòng 8 giây qua
+            if (Date.now() - lastLocalMutationTime < 8000) {
+              return;
+            }
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
               data = docSnap.data();
@@ -910,8 +965,8 @@ export const useStore = create<AppState>()(
 
 if (typeof window !== 'undefined') {
   setInterval(() => {
-    if (Date.now() - lastLocalMutationTime > 6500) {
+    if (Date.now() - lastLocalMutationTime > 15000) {
       useStore.getState().syncWithServer(false).catch(() => {});
     }
-  }, 4500);
+  }, 15000);
 }

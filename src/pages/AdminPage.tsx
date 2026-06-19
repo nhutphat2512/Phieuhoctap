@@ -292,7 +292,8 @@ export default function AdminPage() {
               users: Array.isArray(parsedData.users) ? parsedData.users : users,
               students: Array.isArray(parsedData.students) ? parsedData.students : students,
               certificates: Array.isArray(parsedData.certificates) ? parsedData.certificates : certificates,
-              deletedIds: Array.isArray(parsedData.deletedIds) ? parsedData.deletedIds : []
+              deletedIds: Array.isArray(parsedData.deletedIds) ? parsedData.deletedIds : [],
+              isCriticalRestore: true
             };
 
             await resetData(); // dọn sạch
