@@ -14,16 +14,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { orderPayload, orderCode, payosClientId, payosApiKey, payosChecksumKey } = req.body;
+  const { orderPayload, orderCode, payosClientId, payosApiKey, payosChecksumKey, emailPayload } = req.body;
 
   const clientId = payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa';
   const apiKey = payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87';
   const checksumKey = payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016';
 
   try {
-    // 🚀 Luồng 1: TẠO ĐƠN THANH TOÁN (Tự động tính toán chữ ký bảo mật)
+    // 🚀 Luồng 1: TẠO ĐƠN THANH TOÁN
     if (orderPayload) {
-      // Khử sạch dấu tiếng Việt và ký tự đặc biệt trong nội dung để không dính lỗi 20
       if (orderPayload.description) {
         orderPayload.description = orderPayload.description
           .normalize('NFD')
@@ -33,19 +32,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .slice(0, 25);
       }
 
-      // Sắp xếp các key theo bảng chữ cái để tạo chuỗi chữ ký chuẩn PayOS
       const sortedKeys = Object.keys(orderPayload).sort();
-      const signString = sortedKeys
-        .map(key => `${key}=${orderPayload[key]}`)
-        .join('&');
+      const signString = sortedKeys.map(key => `${key}=${orderPayload[key]}`).join('&');
+      const signature = crypto.createHmac('sha256', checksumKey).update(signString).digest('hex');
 
-      // Tạo mã HMAC-SHA256 ký số bằng Checksum Key
-      const signature = crypto
-        .createHmac('sha256', checksumKey)
-        .update(signString)
-        .digest('hex');
-
-      // Gắn signature vào dữ liệu gửi đi
       const finalPayload = { ...orderPayload, signature };
 
       const response = await fetch('https://api-merchant.payos.vn/v2/payment-requests', {
@@ -61,7 +51,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(response.status).json(data);
     }
 
-    // 🚀 Luồng 2: KIỂM TRA TRẠNG THÁI TRẢ VỀ ĐỂ UP VIP
+    // 🚀 Luồng 2: KIỂM TRA TRẠNG THÁI TRẢ VỀ ĐỂ UP VIP + BẮN MAIL BẢO MẬT TỪ SERVER
     if (orderCode) {
       const response = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
         method: 'GET',
@@ -71,6 +61,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       });
       const data = await response.json();
+
+      // NẾU TRẠNG THÁI LÀ PAID -> KÍCH HOẠT BẮN MAIL QUA REST API TỪ SERVER
+      if (data && data.data && data.data.status === 'PAID' && emailPayload) {
+        try {
+          await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              service_id: 'service_5mu2gfm',       // Đã khớp chuẩn Service ID ảnh 1
+              template_id: 'template_ed7lam3',     // Giữ nguyên mã template theo code cũ của bồ
+              user_id: 'O8Ky1P7kGCTgJqN1X',         // Mã Public Key ảnh 4
+              accessToken: 'AwrxqFTHC7gv5ntpZ4L56', // Mã Private Key bí mật ảnh 4 để bypass lớp khóa chặn
+              template_params: {
+                user_name: emailPayload.customerName,
+                to_name: emailPayload.customerName,
+                username: emailPayload.customerName,
+                recipient_name: emailPayload.customerName,
+                to_email: emailPayload.customerEmail,
+                email: emailPayload.customerEmail,
+                user_email: emailPayload.customerEmail,
+                message: `Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!`,
+                expiry_date: new Date(emailPayload.expiresAtStr).toLocaleDateString('vi-VN')
+              }
+            })
+          });
+          console.log("Backend triggered EmailJS securely.");
+        } catch (mailErr) {
+          console.error("Lỗi gửi mail từ server nền:", mailErr);
+        }
+      }
+
       return res.status(response.status).json(data);
     }
 
