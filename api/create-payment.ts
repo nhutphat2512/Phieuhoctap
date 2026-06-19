@@ -1,38 +1,50 @@
-// api/create-payment.ts
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Bật CORS cho phép Frontend gọi vào api này
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') {
-    res.status(200).end();
-    return;
+    return res.status(200).end();
   }
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  const { orderPayload, orderCode, payosClientId, payosApiKey } = req.body;
+
   try {
-    const { orderPayload, payosClientId, payosApiKey } = req.body;
+    // Luồng 1: Nếu có orderPayload -> Xử lý TẠO ĐƠN THANH TOÁN
+    if (orderPayload) {
+      const response = await fetch('https://api-merchant.payos.vn/v2/payment-requests', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-client-id': payosClientId,
+          'x-api-key': payosApiKey
+        },
+        body: JSON.stringify(orderPayload)
+      });
+      const data = await response.json();
+      return res.status(response.status).json(data);
+    }
 
-    // Server đứng ra gọi API PayOS để không bị lộ Key và không bị chặn CORS
-    const response = await fetch('https://api-merchant.payos.vn/v2/payment-requests', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-client-id': payosClientId,
-        'x-api-key': payosApiKey
-      },
-      body: JSON.stringify(orderPayload)
-    });
+    // Luồng 2: Nếu có orderCode -> Xử lý ĐỐI SOÁT KIỂM TRA TRẠNG THÁI ĐƠN HÀNG
+    if (orderCode) {
+      const response = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
+        method: 'GET',
+        headers: {
+          'x-client-id': payosClientId,
+          'x-api-key': payosApiKey
+        }
+      });
+      const data = await response.json();
+      return res.status(response.status).json(data);
+    }
 
-    const result = await response.json();
-    return res.status(200).json(result);
+    return res.status(400).json({ error: 'Tham số yêu cầu không hợp lệ' });
   } catch (err: any) {
     return res.status(500).json({ error: err.message });
   }
