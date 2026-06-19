@@ -40,7 +40,8 @@ import {
   Coffee,
   Gift,
   Smile,
-  Copy
+  Copy,
+  Check
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -130,6 +131,7 @@ export default function TeacherPage() {
 
   // Mascot Donate States
   const [isDonateModalOpen, setIsDonateModalOpen] = useState(false);
+  const [mascotModalTab, setMascotModalTab] = useState<'donate' | 'premium'>('donate');
   const [isMascotMinimized, setIsMascotMinimized] = useState(true);
   const [copiedText, setCopiedText] = useState<'stk' | 'ten' | 'noidung' | null>(null);
 
@@ -1061,67 +1063,214 @@ export default function TeacherPage() {
               <X className="w-4 h-4" />
             </button>
 
-            <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 tracking-tight select-none pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 mb-1">
-              <span className="text-base animate-pulse">🌟</span>
-              <span>Nâng Cấp Gói Premium Bản Quyền Tự Động</span>
+            <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 tracking-tight select-none pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 mb-1">
+              <span className="text-base animate-pulse">💝</span>
+              <span>Đồng Hành &amp; Ủng Hộ Phiếu Học Tập</span>
             </h3>
 
+            {/* Tap Switcher bar */}
+            <div className="flex border-b border-slate-105 dark:border-slate-800 mt-2 select-none shrink-0 bg-slate-50/50 dark:bg-slate-950/20 rounded-xl p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setMascotModalTab('donate')}
+                className={`flex-1 py-2.5 text-xs font-extrabold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                  mascotModalTab === 'donate'
+                    ? 'bg-white dark:bg-slate-850 text-indigo-650 dark:text-indigo-400 shadow-sm border border-slate-150 dark:border-slate-800'
+                    : 'text-slate-450 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 bg-transparent border border-transparent'
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${mascotModalTab === 'donate' ? 'text-rose-500 fill-rose-500/15' : 'text-slate-400'}`} />
+                <span>Ủng Hộ Tùy Tâm (Donate) 💖</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMascotModalTab('premium')}
+                className={`flex-1 py-2.5 text-xs font-extrabold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                  mascotModalTab === 'premium'
+                    ? 'bg-white dark:bg-slate-850 text-indigo-650 dark:text-indigo-400 shadow-sm border border-slate-150 dark:border-slate-800'
+                    : 'text-slate-450 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 bg-transparent border border-transparent'
+                }`}
+              >
+                <Sparkles className={`w-3.5 h-3.5 ${mascotModalTab === 'premium' ? 'text-amber-500 fill-amber-500/15' : 'text-slate-400'}`} />
+                <span>Nâng Cấp VIP Premium (Tự Động) 🌟</span>
+              </button>
+            </div>
+
             <div className="flex-1 overflow-y-auto custom-scrollbar pt-3 pr-1 space-y-4 text-left">
-              
-              <div className="bg-gradient-to-tr from-indigo-50/40 via-violet-50/15 to-pink-50/15 dark:from-indigo-950/20 dark:via-purple-955/10 dark:to-slate-900 rounded-2xl border border-indigo-100/30 dark:border-slate-800/40 p-4 space-y-2 text-xs text-slate-650 dark:text-slate-300 leading-relaxed shadow-xs">
-                <p className="font-bold flex items-center gap-2 text-indigo-700 dark:text-indigo-300 text-sm">
-                  <Sparkles className="w-4 h-4 text-amber-500 fill-amber-500/10" />
-                  <span>Quyền lợi tài khoản VIP Premium:</span>
-                </p>
-                <p>
-                  • Mở khóa 100% tính năng <strong>Bàn Điểm Danh Bằng Mã QR</strong> bảo mật cao.<br />
-                  • Lưu trữ không giới hạn số lượng học sinh và phiếu học phí trên máy chủ Cloud.<br />
-                  • Đồng bộ hóa sao lưu real-time tốc độ cao, không lo mất mát dữ liệu.<br />
-                  • Ưu tiên trải nghiệm trước các tính năng AI tra soát thông minh từ Google AI Studio.
-                </p>
-              </div>
+              {mascotModalTab === 'donate' ? (
+                <div className="space-y-4">
+                  <div className="bg-gradient-to-tr from-rose-50/40 via-violet-50/15 to-indigo-50/15 dark:from-rose-950/10 dark:via-purple-955/10 dark:to-slate-900 rounded-2xl border border-rose-100/30 dark:border-slate-800/40 p-4 space-y-2 text-xs text-slate-650 dark:text-slate-300 leading-relaxed shadow-xs">
+                    <p className="font-bold flex items-center gap-2 text-rose-600 dark:text-rose-400 text-sm">
+                      <Heart className="w-4 h-4 text-rose-500 fill-rose-500/15 animate-pulse" />
+                      <span>Đồng Hành &amp; Nuôi Chú Mascot Béo!</span>
+                    </p>
+                    <p>
+                      Mascot béo và Phiếu Học Tập được xây dựng nhằm hỗ trợ các thầy cô giáo tối ưu hóa thời gian soạn bài và quản lý lớp học. Mọi sự ủng hộ tùy tâm từ bồ đều được trân trọng hết mực và dùng hoàn toàn để duy trì hạ tầng máy chủ, dịch vụ sao lưu dữ liệu.
+                    </p>
+                  </div>
 
-              <div className="space-y-6 max-w-xl mx-auto pt-2">
-                <div className="text-center space-y-2">
-                  <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-500 dark:text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN MỞ RỘNG</span>
-                  <h3 className="text-3xl font-black text-emerald-500 dark:text-emerald-400">
-                    {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
-                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch pt-2">
+                    {/* QR Code Column */}
+                    <div className="col-span-1 md:col-span-5 flex flex-col items-center justify-center p-4 bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 rounded-3xl text-center relative select-none">
+                      <div className="relative group shrink-0">
+                        <img
+                          src={getDonateQrUrl()}
+                          alt="QR Donate"
+                          className="w-44 h-44 md:w-48 md:h-48 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-2 shadow-md md:hover:scale-105 transition-all duration-300"
+                        />
+                        <div className="absolute inset-0 border border-indigo-500/10 rounded-2xl pointer-events-none" />
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-extrabold tracking-widest uppercase mt-3">Quét mã QR để ủng hộ</span>
+                    </div>
+
+                    {/* Copy Info Column */}
+                    <div className="col-span-1 md:col-span-7 flex flex-col justify-between space-y-3 p-5 bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 rounded-3xl">
+                      <div className="space-y-3 text-xs">
+                        <div className="flex flex-col gap-1 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900/60 transition-all">
+                          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Ngân Hàng Trực Thuộc</span>
+                          <span className="font-extrabold text-slate-750 dark:text-slate-200 text-sm">{premiumBankName}</span>
+                        </div>
+
+                        {/* STK detail */}
+                        <div className="flex flex-col gap-1 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900/60 transition-all relative group">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Số Tài Khoản Nhận</span>
+                            <button
+                              onClick={() => handleCopy(premiumAccountNo, 'stk')}
+                              className="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer transition-all flex items-center gap-1 active:scale-95 shrink-0"
+                            >
+                              {copiedText === 'stk' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-500 animate-in zoom-in" />
+                                  <span className="text-emerald-500">Đã chép!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Sao chép</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <span className="font-mono text-base font-extrabold text-indigo-650 dark:text-indigo-400 tracking-wider">
+                            {premiumAccountNo}
+                          </span>
+                        </div>
+
+                        {/* Chủ tài khoản */}
+                        <div className="flex flex-col gap-1 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900/60 transition-all">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Tên Chủ Tài Khoản</span>
+                            <button
+                              onClick={() => handleCopy(premiumAccountName, 'ten')}
+                              className="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer transition-all flex items-center gap-1 active:scale-95 shrink-0"
+                            >
+                              {copiedText === 'ten' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-500 animate-in zoom-in" />
+                                  <span className="text-emerald-500">Đã chép!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Sao chép</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <span className="font-extrabold text-slate-750 dark:text-slate-200">{premiumAccountName}</span>
+                        </div>
+
+                        {/* Nội dung chuyển khoản */}
+                        <div className="flex flex-col gap-1 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900/60 transition-all">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Nội Dung Chuyển Khoản</span>
+                            <button
+                              onClick={() => handleCopy(`Ung ho Phieu Hoc Tap ${currentUser?.username || 'GiaoVien'}`, 'noidung')}
+                              className="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer transition-all flex items-center gap-1 active:scale-95 shrink-0"
+                            >
+                              {copiedText === 'noidung' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-500 animate-in zoom-in" />
+                                  <span className="text-emerald-500">Đã chép!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Sao chép</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <span className="font-mono text-[11px] font-extrabold text-amber-650 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 px-2 py-1.5 rounded-lg border border-amber-100/40 truncate">
+                            {`Ung ho Phieu Hoc Tap ${currentUser?.username || 'GiaoVien'}`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-2xl text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-300">
+                    💡 <strong>Lưu ý:</strong> Chuyển khoản ủng hộ (Donate) là sự gửi tặng tự nguyện không có thời hạn áp dụng cứng hay kích hoạt tự động. Nếu thầy cô muốn được <strong>Kích hoạt nâng cấp tự động có kích hoạt tài khoản VIP trên hệ thống tức thì</strong>, bồ vui lòng chọn tab <strong>"Nâng Cấp VIP Premium"</strong> phía trên nhé!
+                  </div>
                 </div>
+              ) : (
+                <>
+                  <div className="bg-gradient-to-tr from-indigo-50/40 via-violet-50/15 to-pink-50/15 dark:from-indigo-950/20 dark:via-purple-955/10 dark:to-slate-900 rounded-2xl border border-indigo-100/30 dark:border-slate-800/40 p-4 space-y-2 text-xs text-slate-650 dark:text-slate-300 leading-relaxed shadow-xs">
+                    <p className="font-bold flex items-center gap-2 text-indigo-700 dark:text-indigo-300 text-sm">
+                      <Sparkles className="w-4 h-4 text-amber-500 fill-amber-500/10" />
+                      <span>Quyền lợi tài khoản VIP Premium:</span>
+                    </p>
+                    <p>
+                      • Mở khóa 100% tính năng <strong>Bàn Điểm Danh Bằng Mã QR</strong> bảo mật cao.<br />
+                      • Lưu trữ không giới hạn số lượng học sinh và phiếu học phí trên máy chủ Cloud.<br />
+                      • Đồng bộ hóa sao lưu real-time tốc độ cao, không lo mất mát dữ liệu.
+                    </p>
+                  </div>
 
-                <p className="text-xs text-slate-650 dark:text-slate-300 leading-relaxed text-center">
-                  Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của bồ sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành giao dịch thông qua cổng thanh toán này.
-                </p>
+                  <div className="space-y-6 max-w-xl mx-auto pt-2">
+                    <div className="text-center space-y-2">
+                      <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-500 dark:text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN MỞ RỘNG</span>
+                      <h3 className="text-3xl font-black text-emerald-500 dark:text-emerald-400 animate-pulse">
+                        {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
+                      </h3>
+                    </div>
 
-                <div className="pt-2 text-center">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setIsDonateModalOpen(false);
-                      await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy sang cổng PayOS
-                    }}
-                    className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-4 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
-                  >
-                    <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀
-                  </button>
-                </div>
+                    <p className="text-xs text-slate-650 dark:text-slate-300 leading-relaxed text-center">
+                      Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của bồ sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành giao dịch thông qua cổng thanh toán này.
+                    </p>
 
-                <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-150 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-2">
-                  <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">🛡️ Bảo mật & Giao dịch tự động:</p>
-                  <p>• Nhận diện giao dịch cực kỳ chuẩn xác và xử lý tức thì.</p>
-                  <p>• Mở khóa hoàn toàn tính năng điểm danh QR & quản lý học sinh cloud.</p>
-                  <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức sau 1-2 phút.</p>
-                </div>
-              </div>
+                    <div className="pt-2 text-center">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setIsDonateModalOpen(false);
+                          await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy sang cổng PayOS
+                        }}
+                        className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-4 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
+                      >
+                        <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀
+                      </button>
+                    </div>
 
+                    <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-150 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-2">
+                      <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">🛡️ Bảo mật &amp; Giao dịch tự động:</p>
+                      <p>• Nhận diện giao dịch cực kỳ chuẩn xác và xử lý tức thì.</p>
+                      <p>• Mở khóa hoàn toàn tính năng điểm danh QR &amp; quản lý học sinh cloud.</p>
+                      <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức sau 1-2 phút.</p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2 justify-between items-center shrink-0 font-sans">
               <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1">
                 <Smile className="w-3.5 h-3.5 text-indigo-500 animate-bounce" />
-                <span>Trải nghiệm ngay quy trình tự động hóa thông minh!</span>
+                <span>Cảm ơn sự đóng góp quý báu của bồ dành cho Phiếu Học Tập!</span>
               </span>
               <button
+                type="button"
                 onClick={() => setIsDonateModalOpen(false)}
                 className="w-full sm:w-auto px-5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs shadow-xs active:scale-98 transition-all cursor-pointer"
               >
