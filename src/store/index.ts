@@ -125,11 +125,25 @@ export interface SystemConfig {
   payosChecksumKey?: string;
 }
 
+export interface Schedule {
+  id: string;
+  teacherId: string;
+  className: string;
+  dayOfWeek: number; // 2 -> Thứ Hai, 3 -> Thứ Ba, 4 -> Thứ Tư, 5 -> Thứ Năm, 6 -> Thứ Sáu, 7 -> Thứ Bảy, 8 -> Chủ Nhật
+  startTime: string; // "08:00"
+  endTime: string;   // "09:30"
+  location?: string;
+  notes?: string;
+  isReminderActive: boolean;
+  reminderAheadMinutes: number; // 5, 10, 15, 30
+}
+
 interface AppState {
   currentUser: User | null;
   users: User[];
   students: Student[];
   certificates: Certificate[];
+  schedules: Schedule[]; // 📅 NEW
   drafts: Record<string, Partial<Certificate>>;
   config: SystemConfig;
   deletedIds: string[];
@@ -155,6 +169,9 @@ interface AppState {
   approvePremiumRequest: (id: string) => void;
   rejectPremiumRequest: (id: string) => void;
   cancelPremiumRequest: (id: string) => void;
+  addSchedule: (schedule: Schedule) => void; // 📅 NEW
+  updateSchedule: (schedule: Schedule) => void; // 📅 NEW
+  deleteSchedule: (id: string) => void; // 📅 NEW
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   createPremiumPaymentLink: () => Promise<void>;
   checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
@@ -179,6 +196,7 @@ export const useStore = create<AppState>()(
       users: mockTeachers,
       students: mockStudents,
       certificates: [],
+      schedules: [], // 📅 NEW
       premiumRequests: [],
       drafts: {},
       deletedIds: [],
@@ -333,6 +351,40 @@ export const useStore = create<AppState>()(
           const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
           setTimeout(() => get().syncWithServer(true, { users: state.users, students: nextStudents, certificates: nextCertificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
           return { students: nextStudents, certificates: nextCertificates, deletedIds: nextDeletedIds };
+        });
+      },
+
+      addSchedule: (schedule) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextSchedules = [...(state.schedules || []), schedule];
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { schedules: nextSchedules };
+        });
+      },
+
+      updateSchedule: (updated) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextSchedules = (state.schedules || []).map(s => s.id === updated.id ? updated : s);
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          return { schedules: nextSchedules };
+        });
+      },
+
+      deleteSchedule: (id) => {
+        registerLocalMutation();
+        return set((state) => {
+          const nextSchedules = (state.schedules || []).filter(s => s.id !== id);
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          setTimeout(() => get().syncWithServer(true, { 
+            users: state.users, 
+            students: state.students, 
+            certificates: state.certificates, 
+            schedules: nextSchedules, 
+            deletedIds: nextDeletedIds 
+          }).catch(() => {}));
+          return { schedules: nextSchedules, deletedIds: nextDeletedIds };
         });
       },
 
@@ -508,12 +560,14 @@ export const useStore = create<AppState>()(
             const finalUsersClean = filteredUsers.filter((u: any) => !mergedDeletedIds.includes(u.id));
             const finalStudentsClean = forceCleanData.students.filter((s: any) => !mergedDeletedIds.includes(s.id));
             const finalCertificatesClean = forceCleanData.certificates.filter((c: any) => !mergedDeletedIds.includes(c.id));
+            const finalSchedulesClean = (forceCleanData.schedules || []).filter((s: any) => !mergedDeletedIds.includes(s.id));
 
             const cleanPayload = JSON.parse(
               JSON.stringify({
                 users: finalUsersClean,
                 students: finalStudentsClean,
                 certificates: finalCertificatesClean,
+                schedules: finalSchedulesClean,
                 premiumRequests: forceCleanData.premiumRequests || [],
                 drafts: forceCleanData.drafts || {},
                 deletedIds: mergedDeletedIds,
@@ -547,6 +601,7 @@ export const useStore = create<AppState>()(
             let mergedUsers = [...latestState.users];
             let mergedStudents = [...latestState.students];
             let mergedCertificates = [...latestState.certificates];
+            let mergedSchedules = [...(latestState.schedules || [])];
             let mergedDrafts = { ...latestState.drafts };
 
             if (docSnap.exists()) {
@@ -573,6 +628,13 @@ export const useStore = create<AppState>()(
                   }
                 });
 
+                const cloudSchedules: Schedule[] = cloudData.schedules || [];
+                cloudSchedules.forEach(cs => {
+                  if (!mergedSchedules.some(ms => ms.id === cs.id)) {
+                    mergedSchedules.push(cs);
+                  }
+                });
+
                 const cloudDrafts: Record<string, any> = cloudData.drafts || {};
                 Object.keys(cloudDrafts).forEach(studentId => {
                   if (!mergedDrafts[studentId] || Object.keys(mergedDrafts[studentId]).length === 0) {
@@ -587,6 +649,7 @@ export const useStore = create<AppState>()(
             mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
             mergedStudents = mergedStudents.filter(s => !mergedDeletedIds.includes(s.id));
             mergedCertificates = mergedCertificates.filter(c => !mergedDeletedIds.includes(c.id));
+            mergedSchedules = mergedSchedules.filter(s => !mergedDeletedIds.includes(s.id));
 
             Object.keys(mergedDrafts).forEach(studentId => {
               if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s.id === studentId)) {
@@ -605,13 +668,14 @@ export const useStore = create<AppState>()(
                 certificates: mergedCertificates,
                 premiumRequests: latestState.premiumRequests || [],
                 drafts: mergedDrafts,
+                schedules: mergedSchedules,
                 deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
             );
 
             await setDoc(docRef, cleanData, { merge: true });
-            data = { users: mergedUsers, students: mergedStudents, certificates: mergedCertificates, premiumRequests: latestState.premiumRequests || [], drafts: mergedDrafts, deletedIds: mergedDeletedIds };
+            data = { users: mergedUsers, students: mergedStudents, certificates: mergedCertificates, premiumRequests: latestState.premiumRequests || [], drafts: mergedDrafts, schedules: mergedSchedules, deletedIds: mergedDeletedIds };
           } else {
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
@@ -652,6 +716,7 @@ export const useStore = create<AppState>()(
 
               const serverStudents = Array.isArray(data.students) ? data.students : prev.students;
               const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
+              const serverSchedules = Array.isArray(data.schedules) ? data.schedules : prev.schedules || [];
               const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests : prev.premiumRequests || [];
 
               const finalStudents = serverStudents.filter(s => !mergedDeletedIds.includes(s.id));
@@ -665,6 +730,13 @@ export const useStore = create<AppState>()(
               prev.certificates.forEach((localC) => {
                 if (!mergedDeletedIds.includes(localC.id) && !finalCertificates.some((c) => c.id === localC.id)) {
                   finalCertificates.push(localC);
+                }
+              });
+
+              const finalSchedules = serverSchedules.filter(s => !mergedDeletedIds.includes(s.id));
+              (prev.schedules || []).forEach((localS) => {
+                if (!mergedDeletedIds.includes(localS.id) && !finalSchedules.some((s) => s.id === localS.id)) {
+                  finalSchedules.push(localS);
                 }
               });
 
@@ -693,6 +765,7 @@ export const useStore = create<AppState>()(
                 users: finalUsers,
                 students: finalStudents,
                 certificates: finalCertificates,
+                schedules: finalSchedules,
                 premiumRequests: finalPremiumRequests,
                 drafts: finalDrafts,
                 currentUser: nextCurrentUser,

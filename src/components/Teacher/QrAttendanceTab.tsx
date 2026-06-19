@@ -53,35 +53,8 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     localStorage.removeItem("premium_qr_unlocked");
   }, []);
 
-  // 🌟 ĐÃ THÊM: Hiện thông báo ăn mừng thanh toán thành công rực rỡ trước khi mở khóa UI
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const status = urlParams.get('status');
-    const code = urlParams.get('code');
-    const orderCode = urlParams.get('orderCode') || urlParams.get('order');
-
-    if ((status === 'PAID' || code === '00') && orderCode) {
-      const verify = async () => {
-        try {
-          const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
-          if (isPaid) {
-            // Kích nổ pháo hoa hiệu ứng confetti rực rỡ góc nhìn
-            confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
-            
-            // Hiện hộp thoại pop-up thông báo rõ ràng cho người dùng biết
-            alert("🎉 Kích hoạt tài khoản Premium VIP thành công!\n\nCảm ơn thầy cô đã tin tưởng đăng ký dịch vụ. Hệ thống đã mở khóa hoàn toàn tính năng điểm danh QR và gửi hóa đơn biên lai về hòm thư điện tử liền!");
-            
-            // Xóa sạch dấu vết param URL và reload giao diện
-            window.history.replaceState({}, document.title, window.location.pathname);
-            window.location.reload();
-          }
-        } catch (err) {
-          console.error("Lỗi tự động đối soát URL thành công:", err);
-        }
-      };
-      verify();
-    }
-  }, [checkPremiumPaymentStatus]);
+  // 🌟 Lưu ý: Tiến trình rà soát URL và kích hoạt Premium tự động đã được hợp nhất lên cấp cha (TeacherPage.tsx)
+  // để hiển thị Modal kết quả đối soát trực quan, tránh trùng lặp cuộc gọi API.
 
   useEffect(() => {
     if (isPremiumActive) return;
@@ -243,20 +216,21 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
   return (
     <div className="w-full flex flex-col gap-6 relative" id="qr-attendance-core-tab">
-      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 dark:from-emerald-950 dark:via-teal-950 dark:to-indigo-950 text-white rounded-3xl p-6 border shadow-xl relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 rounded-full text-xs font-black uppercase"><span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" /> Live Check-in Hub</span>
-            <h1 className="text-xl font-black uppercase">Bàn Quản Lý Điểm Danh QR Tự Động</h1>
-            <p className="text-xs max-w-2xl">Đặt màn hình cố định ở bàn trước cửa. Học viên vẫy Thẻ QR trước camera, hệ thống tự động nhận dạng điểm danh.</p>
-          </div>
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border flex flex-col gap-2 w-full md:w-auto">
-            <span className="text-[10px] font-black uppercase text-slate-250">Ngày cấu hình:</span>
-            <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-2 items-center w-full">
-              <select value={selectedDay} onChange={(e) => setSelectedDay(Number(e.target.value))} className="bg-slate-900 border text-white rounded-lg px-2 py-1 text-xs font-black">{daysInMonthList.map(d => <option key={d} value={d}>Ngày {d}</option>)}</select>
-              <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="bg-slate-900 border text-white rounded-lg px-2 py-1 text-xs font-black">{Array.from({ length: 12 }, (_, i) => i + 1).map(m => <option key={m} value={m}>Tháng {m}</option>)}</select>
-              <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="bg-slate-900 border text-white rounded-lg px-2 py-1 text-xs font-black">{[2025, 2026, 2027].map(y => <option key={y} value={y}>Năm {y}</option>)}</select>
-            </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs">
+        <div className="space-y-1">
+          <h1 className="text-base sm:text-lg font-black uppercase text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <QrCode className="w-5 h-5 text-emerald-500" /> Bàn Điểm Danh QR Tự Động
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Đặt màn hình cố định ở bàn trước cửa để học viên quét thẻ QR điểm danh.
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider shrink-0">Ngày cấu hình:</span>
+          <div className="flex gap-2 items-center">
+            <select value={selectedDay} onChange={(e) => setSelectedDay(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{daysInMonthList.map(d => <option key={d} value={d}>Ngày {d}</option>)}</select>
+            <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{Array.from({ length: 12 }, (_, i) => i + 1).map(m => <option key={m} value={m}>Tháng {m}</option>)}</select>
+            <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{[2025, 2026, 2027].map(y => <option key={y} value={y}>Năm {y}</option>)}</select>
           </div>
         </div>
       </div>

@@ -9,6 +9,8 @@ import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
 import CertificatePreview from "../components/Teacher/CertificatePreview";
 
 import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
+import { PaymentStatusModal } from "../components/Teacher/PaymentStatusModal";
+import { ScheduleTab, playSyntheticChime } from "../components/Teacher/ScheduleTab"; // 📅 NEW
 import { StudentModal } from "../components/StudentModal";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import html2canvas from "html2canvas";
@@ -32,6 +34,8 @@ import {
   QrCode,
   Calendar,
   ArrowLeft,
+  Clock,
+  Bell,
   Menu,
   MessageSquare,
   Facebook,
@@ -55,6 +59,7 @@ export default function TeacherPage() {
     toggleTheme,
     logout,
     syncWithServer,
+    schedules, // 📅 NEW
     // 🌟 ĐÃ THÊM: Kéo 2 hàm kết nối tự động PayOS từ Store ra xài
     createPremiumPaymentLink,
     checkPremiumPaymentStatus
@@ -76,23 +81,60 @@ export default function TeacherPage() {
   const viewportContainerRef = useRef<HTMLDivElement>(null);
   const [viewportWidth, setViewportWidth] = useState<number>(510);
 
-  // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web
+  // States for Payment Status Modal
+  const [paymentModalStatus, setPaymentModalStatus] = useState<'idle' | 'verifying' | 'success' | 'failed'>('idle');
+  const [paymentOrderCode, setPaymentOrderCode] = useState<string | null>(null);
+
+  // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web (State-based Modal & Toast)
   useEffect(() => {
     const status = searchParams.get('status');
-    const orderCode = searchParams.get('order');
+    const code = searchParams.get('code');
+    const orderCode = searchParams.get('order') || searchParams.get('orderCode');
 
-    if (status === 'success' && orderCode) {
-      alert("Hệ thống đang đối soát dữ liệu số dư từ tài khoản ngân hàng MB của bạn...");
-      checkPremiumPaymentStatus(Number(orderCode)).then((isPaid) => {
-        if (isPaid) {
-          alert("Kích hoạt tự động thành công! Tài khoản của bồ đã được nâng cấp lên bản Premium VIP! 🎉");
-          window.location.href = '/'; // Reload trang chủ để giải phóng giao diện VIP sạch sẽ
-        } else {
-          alert("Hệ thống chưa nhận được số dư tinh tinh mới. Nếu bồ đã chuyển khoản rồi, hãy chờ 10s rồi bấm F5 nhen!");
+    if ((status === 'success' || status === 'PAID' || code === '00') && orderCode) {
+      setPaymentOrderCode(orderCode);
+      setPaymentModalStatus('verifying');
+      
+      const verify = async () => {
+        try {
+          const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
+          if (isPaid) {
+            setPaymentModalStatus('success');
+          } else {
+            setPaymentModalStatus('failed');
+          }
+        } catch (err) {
+          console.error("Lỗi tự động đối soát URL thành công:", err);
+          setPaymentModalStatus('failed');
         }
-      });
+      };
+      
+      verify();
     }
-  }, [searchParams]);
+  }, [searchParams, checkPremiumPaymentStatus]);
+
+  const handleRetryPaymentCheck = async () => {
+    if (!paymentOrderCode) return;
+    setPaymentModalStatus('verifying');
+    try {
+      const isPaid = await checkPremiumPaymentStatus(Number(paymentOrderCode));
+      if (isPaid) {
+        setPaymentModalStatus('success');
+      } else {
+        setPaymentModalStatus('failed');
+      }
+    } catch (err) {
+      console.error(err);
+      setPaymentModalStatus('failed');
+    }
+  };
+
+  const handleClosePaymentModal = () => {
+    setPaymentModalStatus('idle');
+    setPaymentOrderCode(null);
+    // Xóa sạch dấu vết param URL không reload
+    window.history.replaceState({}, document.title, window.location.pathname);
+  };
 
   useEffect(() => {
     if (!viewportContainerRef.current) return;
@@ -121,11 +163,77 @@ export default function TeacherPage() {
     setZoomOffset(0);
   }, [selectedStudentId]);
 
+  // ⏰ DỊCH VỤ CHẠY NGẦM RÀ SOÁT LỊCH DẠY CHUỘT REO TRÊN MỌI THIẾT BỊ
+  useEffect(() => {
+    if (!currentUser) return;
+    
+    // Lưu các mốc đã thông báo để tránh thông báo lặp lại liên tục trong cùng 1 phút
+    const triggeredKeys = new Set<string>();
+
+    const checkReminders = () => {
+      const state = useStore.getState();
+      const userSchedules = (state.schedules || []).filter(
+        (s) => s.teacherId === state.currentUser?.id && s.isReminderActive
+      );
+      
+      if (userSchedules.length === 0) return;
+
+      const now = new Date();
+      const jsDay = now.getDay();
+      const currentDayOfWeek = jsDay === 0 ? 8 : jsDay + 1;
+      
+      const currentHour = now.getHours();
+      const currentMin = now.getMinutes();
+      const todayString = now.toDateString();
+
+      userSchedules.forEach((slot) => {
+        if (slot.dayOfWeek !== currentDayOfWeek) return;
+
+        // Phân tách thời gian bắt đầu "HH:MM"
+        const [schHour, schMin] = slot.startTime.split(":").map(Number);
+        if (isNaN(schHour) || isNaN(schMin)) return;
+
+        // Tính tổng số phút từ đầu ngày
+        const currentTotalMinutes = currentHour * 60 + currentMin;
+        const startTotalMinutes = schHour * 60 + schMin;
+        
+        const diffMinutes = startTotalMinutes - currentTotalMinutes;
+
+        // Nếu khớp đúng với thời điểm báo trước
+        if (diffMinutes === slot.reminderAheadMinutes) {
+          const reminderKey = `${slot.id}-${todayString}-${currentHour}-${currentMin}`;
+          if (triggeredKeys.has(reminderKey)) return;
+          
+          triggeredKeys.add(reminderKey);
+
+          // Phát nhạc chuông báo
+          playSyntheticChime();
+
+          // Đẩy Notification trình duyệt nếu được phép
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(`⏰ Sắp Đến Giờ Dạy Lớp: ${slot.className}!`, {
+              body: `Ca dạy của thầy cô sẽ bắt đầu trong ${slot.reminderAheadMinutes} phút nữa (${slot.startTime} - ${slot.endTime}). Chuẩn bị đón học sinh và tài liệu nhé! 🚀`,
+              icon: "/favicon.ico"
+            });
+          } else {
+            // Hiển thị alert in-app khẩn cấp nếu chưa bật được Notification trình duyệt
+            alert(`⏰ [NHẮC LỊCH DẠY] Ca dạy lớp "${slot.className}" sẽ bắt đầu trong ${slot.reminderAheadMinutes} phút nữa (${slot.startTime} - ${slot.endTime})!`);
+          }
+        }
+      });
+    };
+
+    checkReminders();
+    const intervalId = setInterval(checkReminders, 30000); // 30 giây rà soát một lần
+
+    return () => clearInterval(intervalId);
+  }, [currentUser, schedules]);
+
   const zoomLevel = useMemo(() => {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'qr'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule'>('workspace');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -248,7 +356,7 @@ export default function TeacherPage() {
 
   const getDonateQrUrl = () => {
     const bankId = premiumBankName.toLowerCase().includes('mb') ? '970422' : '970415';
-    const info = encodeURIComponent(`Ung ho Phieu Hoc Tap ${currentUser?.username || 'GiaoVien'}`);
+    const info = encodeURIComponent('Dong gop Phieu Hoc Tap');
     return `https://img.vietqr.io/image/${bankId}-${premiumAccountNo}-compact2.jpg?accountName=${encodeURIComponent(premiumAccountName)}&addInfo=${info}`;
   };
 
@@ -565,6 +673,41 @@ export default function TeacherPage() {
             )}
           </button>
 
+          <button
+            id="schedule-tab-trigger"
+            type="button"
+            onClick={() => {
+              setActiveTab('schedule');
+              setIsMobileSidebarOpen(false);
+            }}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
+              activeTab === 'schedule'
+                ? "bg-amber-600 text-white shadow-lg shadow-amber-600/10 active:scale-95"
+                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
+            } ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Lên lịch dạy & chuông nhắc nhở"
+          >
+            <Clock className="w-5 h-5 shrink-0" />
+            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Thời Khóa Biểu
+            </span>
+            <span className={`absolute ${
+              isSidebarCollapsed && !isMobileSidebarOpen 
+                ? "top-1.5 right-1.5" 
+                : "top-1/2 -translate-y-1/2 right-4.5"
+            } flex h-2 w-2`}>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse"></span>
+            </span>
+          </button>
+
           <a
             href="https://www.facebook.com/phieuhoctaponline"
             target="_blank"
@@ -717,6 +860,17 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <QrAttendanceTab students={teacherStudents} />
+          </motion.main>
+        ) : activeTab === 'schedule' ? (
+          <motion.main
+            key="schedule-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <ScheduleTab />
           </motion.main>
         ) : (
           <motion.main
@@ -1080,7 +1234,7 @@ export default function TeacherPage() {
                 }`}
               >
                 <Heart className={`w-3.5 h-3.5 ${mascotModalTab === 'donate' ? 'text-rose-500 fill-rose-500/15' : 'text-slate-400'}`} />
-                <span>Ủng Hộ Tùy Tâm (Donate) 💖</span>
+                <span>Đóng Góp Ủng Hộ (Donate) 💖</span>
               </button>
               <button
                 type="button"
@@ -1102,10 +1256,10 @@ export default function TeacherPage() {
                   <div className="bg-gradient-to-tr from-rose-50/40 via-violet-50/15 to-indigo-50/15 dark:from-rose-950/10 dark:via-purple-955/10 dark:to-slate-900 rounded-2xl border border-rose-100/30 dark:border-slate-800/40 p-4 space-y-2 text-xs text-slate-650 dark:text-slate-300 leading-relaxed shadow-xs">
                     <p className="font-bold flex items-center gap-2 text-rose-600 dark:text-rose-400 text-sm">
                       <Heart className="w-4 h-4 text-rose-500 fill-rose-500/15 animate-pulse" />
-                      <span>Đồng Hành &amp; Nuôi Chú Mascot Béo!</span>
+                      <span>Đồng Hành Góp Sức Cùng Dự Án!</span>
                     </p>
                     <p>
-                      Mascot béo và Phiếu Học Tập được xây dựng nhằm hỗ trợ các thầy cô giáo tối ưu hóa thời gian soạn bài và quản lý lớp học. Mọi sự ủng hộ tùy tâm từ bồ đều được trân trọng hết mực và dùng hoàn toàn để duy trì hạ tầng máy chủ, dịch vụ sao lưu dữ liệu.
+                      Phiếu Học Tập được xây dựng nhằm hỗ trợ các thầy cô giáo tối ưu hóa thời gian soạn bài và quản lý lớp học. Mọi sự đóng góp từ quý thầy cô đều được trân trọng hết mực và sử dụng hoàn toàn để duy trì hạ tầng máy chủ, dịch vụ sao lưu dữ liệu lâu dài.
                     </p>
                   </div>
 
@@ -1116,7 +1270,7 @@ export default function TeacherPage() {
                         <img
                           src={getDonateQrUrl()}
                           alt="QR Donate"
-                          className="w-44 h-44 md:w-48 md:h-48 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-2 shadow-md md:hover:scale-105 transition-all duration-300"
+                          className="w-44 h-44 md:w-48 md:h-48 block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white p-2 shadow-md md:hover:scale-105 transition-all duration-300"
                         />
                         <div className="absolute inset-0 border border-indigo-500/10 rounded-2xl pointer-events-none" />
                       </div>
@@ -1186,7 +1340,7 @@ export default function TeacherPage() {
                           <div className="flex justify-between items-center">
                             <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Nội Dung Chuyển Khoản</span>
                             <button
-                              onClick={() => handleCopy(`Ung ho Phieu Hoc Tap ${currentUser?.username || 'GiaoVien'}`, 'noidung')}
+                              onClick={() => handleCopy('Dong gop Phieu Hoc Tap', 'noidung')}
                               className="text-indigo-500 hover:text-indigo-600 dark:text-indigo-400 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer transition-all flex items-center gap-1 active:scale-95 shrink-0"
                             >
                               {copiedText === 'noidung' ? (
@@ -1203,7 +1357,7 @@ export default function TeacherPage() {
                             </button>
                           </div>
                           <span className="font-mono text-[11px] font-extrabold text-amber-650 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 px-2 py-1.5 rounded-lg border border-amber-100/40 truncate">
-                            {`Ung ho Phieu Hoc Tap ${currentUser?.username || 'GiaoVien'}`}
+                            Dong gop Phieu Hoc Tap
                           </span>
                         </div>
                       </div>
@@ -1211,7 +1365,7 @@ export default function TeacherPage() {
                   </div>
 
                   <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-2xl text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-300">
-                    💡 <strong>Lưu ý:</strong> Chuyển khoản ủng hộ (Donate) là sự gửi tặng tự nguyện không có thời hạn áp dụng cứng hay kích hoạt tự động. Nếu thầy cô muốn được <strong>Kích hoạt nâng cấp tự động có kích hoạt tài khoản VIP trên hệ thống tức thì</strong>, bồ vui lòng chọn tab <strong>"Nâng Cấp VIP Premium"</strong> phía trên nhé!
+                    💡 <strong>Lưu ý:</strong> Chuyển khoản ủng hộ (Donate) là sự gửi tặng tự nguyện không có thời hạn áp dụng cứng hay kích hoạt tự động. Nếu thầy cô muốn được <strong>Kích hoạt nâng cấp tự động có kích hoạt tài khoản VIP trên hệ thống tức thì</strong>, vui lòng chọn tab <strong>"Nâng Cấp VIP Premium"</strong> phía trên nhé!
                   </div>
                 </div>
               ) : (
@@ -1237,7 +1391,7 @@ export default function TeacherPage() {
                     </div>
 
                     <p className="text-xs text-slate-650 dark:text-slate-300 leading-relaxed text-center">
-                      Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của bồ sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành giao dịch thông qua cổng thanh toán này.
+                      Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của thầy cô sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành giao dịch thông qua cổng thanh toán này.
                     </p>
 
                     <div className="pt-2 text-center">
@@ -1267,7 +1421,7 @@ export default function TeacherPage() {
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2 justify-between items-center shrink-0 font-sans">
               <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1">
                 <Smile className="w-3.5 h-3.5 text-indigo-500 animate-bounce" />
-                <span>Cảm ơn sự đóng góp quý báu của bồ dành cho Phiếu Học Tập!</span>
+                <span>Cảm ơn sự đóng góp quý báu của thầy cô dành cho Phiếu Học Tập!</span>
               </span>
               <button
                 type="button"
@@ -1280,6 +1434,16 @@ export default function TeacherPage() {
 
           </div>
         </div>
+      )}
+
+      {/* 🔮 MODAL ĐỐI SOÁT TRẠNG THÁI THANH TOÁN TỰ ĐỘNG */}
+      {paymentModalStatus !== 'idle' && (
+        <PaymentStatusModal
+          status={paymentModalStatus}
+          orderCode={paymentOrderCode}
+          onClose={handleClosePaymentModal}
+          onRetry={handleRetryPaymentCheck}
+        />
       )}
 
       <header className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
