@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
+import emailjs from '@emailjs/browser';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -134,7 +135,7 @@ interface AppState {
   deletedIds: string[];
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
   clearDraft: (studentId: string) => void;
-  login: (username: string, password?: string) => boolean;
+  login: (username: string, password?: string) => Promise<boolean>; // 🌟 ĐÃ FIX THÀNH ASYNC PROMISE
   logout: () => void;
   addCertificate: (cert: Certificate) => void;
   updateCertificateStatus: (id: string, status: 'paid' | 'unpaid') => void;
@@ -212,7 +213,22 @@ export const useStore = create<AppState>()(
         });
       },
 
-      login: (username, password) => {
+      // 🌟 ĐÃ FIX: Hàm Login chuyển hoàn toàn sang Async để bốc data Firebase mới nhất về trước khi đối soát quyền nick
+      login: async (username, password) => {
+        try {
+          const docRef = doc(db, "app_data", "global_store");
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const cloudData = docSnap.data();
+            if (cloudData && Array.isArray(cloudData.users)) {
+              set({ users: cloudData.users });
+            }
+          }
+        } catch (e) {
+          console.error("Lỗi kéo data phân quyền mới nhất khi đăng nhập:", e);
+        }
+
+        const state = get();
         if (username === 'admin@phieuhoctap.com' && password === 'phat251204@') {
           const adminUser: User = { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', role: 'admin' };
           set((state) => {
@@ -228,20 +244,17 @@ export const useStore = create<AppState>()(
         }
 
         let success = false;
-        set((state) => {
-          if (username === 'admin' || username === 'Admin') return state;
-          const user = state.users.find(u => u.username === username && u.password === password);
-          if (user) { success = true; return { currentUser: user }; }
-          return state;
-        });
-        if (success) { 
-          // Ngay sau khi bấm đăng nhập thành công, ép buộc gọi sync kéo data Cloud để cập nhật đè phân quyền mới nhất chống lỗi role
-          setTimeout(() => get().syncWithServer(false).catch(() => {}), 100); 
+        const user = get().users.find(u => u.username === username && u.password === password);
+        if (user) {
+          success = true;
+          set({ currentUser: user });
+          await get().syncWithServer(false);
         }
         return success;
       },
       
-      logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [] }),
+      // 🌟 ĐÃ FIX: Khi đăng xuất, quét sạch mảng users cũ khỏi localStorage máy khách để bảo mật tuyệt đối
+      logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers }),
       
       addCertificate: (cert) => {
         registerLocalMutation();
@@ -469,29 +482,20 @@ export const useStore = create<AppState>()(
           if (result?.data?.status === 'PAID') {
             registerLocalMutation();
             const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
-            
-            set({
-              users: state.users.map(u => u.id === state.currentUser?.id ? updatedCurrentUser : u),
-              currentUser: updatedCurrentUser
-            });
-
+            set({ users: state.users.map(u => u.id === state.currentUser?.id ? updatedCurrentUser : u), currentUser: updatedCurrentUser });
             await get().syncWithServer(true);
             return true;
           }
           return false;
-        } catch (err) {
-          return false;
-        }
+        } catch (err) { return false; }
       },
 
       activatePremiumUserManually: async (userId: string) => {
         const state = get();
         registerLocalMutation();
         const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
-
         const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : u);
         const updatedCurrentUser = state.currentUser?.id === userId ? { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : state.currentUser;
-
         set({ users: updatedUsers, currentUser: updatedCurrentUser });
         setTimeout(() => {
           const latest = get();
@@ -500,7 +504,7 @@ export const useStore = create<AppState>()(
         return true;
       },
 
-      // 🌟 ĐÃ FIX LONG MẠCH ĐỒNG BỘ: Ép cập nhật vai trò role mới của currentUser khi kéo từ cloud về máy khách
+      // 🌟 ĐÃ FIX TOÀN DIỆN: Đối soát tươi tống thẳng dữ liệu Cloud ép đè lên máy khách thời gian thực
       syncWithServer: async (pushState = true, forceCleanData = null) => {
         try {
           const state = get();
@@ -515,22 +519,16 @@ export const useStore = create<AppState>()(
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
-              
               set((prev) => {
                 let nextCurrentUser = prev.currentUser;
-                
-                // Nếu máy khách đang có người đăng nhập -> Tiến hành dò tìm đối soát phân quyền từ cloud đè xuống
                 if (prev.currentUser && Array.isArray(cloudData?.users)) {
                   const refreshed = cloudData.users.find((u: any) => u.id === prev.currentUser?.id);
                   if (refreshed) {
-                    // Cập nhật tươi ngay lập tức vai trò (role: teacher/admin) hoặc trạng thái Premium mới
-                    nextCurrentUser = refreshed;
+                    nextCurrentUser = refreshed; // Ép đè ngay lập tức phân quyền mới nhất từ Cloud
                   } else if (prev.currentUser.role !== 'admin') {
-                    // Nếu tài khoản bị admin xóa hẳn bốc hơi khỏi Cloud, đá văng out session đăng nhập liền
                     nextCurrentUser = null;
                   }
                 }
-
                 return {
                   users: cloudData?.users || prev.users,
                   students: cloudData?.students || prev.students,
