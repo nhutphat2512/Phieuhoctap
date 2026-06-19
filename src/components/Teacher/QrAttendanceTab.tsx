@@ -22,10 +22,8 @@ interface QrAttendanceTabProps {
 }
 
 export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
-  // 🌟 ĐÃ FIX: Lấy thêm hàm checkPremiumPaymentStatus từ store ra để sử dụng
   const { drafts, updateDraft, currentUser, config, syncWithServer, createPremiumPaymentLink, checkPremiumPaymentStatus } = useStore();
 
-  // Tự động sửa lỗi hiển thị 49đ nếu database lỡ trả về số 49
   const premiumPrice = useMemo(() => {
     const rawPrice = config?.premiumPrice ?? 49000;
     return rawPrice <= 1000 ? rawPrice * 1000 : rawPrice;
@@ -40,26 +38,22 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
   const [selectedDay, setSelectedDay] = useState(currentDate.getDate());
   
-  // Class selection state
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [scanning, setScanning] = useState(false);
   const [scanLog, setScanLog] = useState<Array<{ time: string; studentName: string; className: string; status: string; id: string }>>([]);
   const [recentScannedStudent, setRecentScannedStudent] = useState<{ id: string; name: string; className: string; status: string; time: string } | null>(null);
   
-  // Simulator state
   const [simulatedStudentId, setSimulatedStudentId] = useState<string>("");
   const [cameraError, setCameraError] = useState<string | null>(null);
 
-  // Premium Activation state derived from database
   const isPremiumActive = !!(currentUser && isUserPremium(currentUser));
 
-  // Clear older browser cache bypasses to ensure clean test state
   useEffect(() => {
     localStorage.removeItem("premium_qr_unlocked");
   }, []);
 
-  // 🌟 ĐÃ THÊM: Tự động bắt đuôi URL khi từ PayOS quay về để đối soát, bốc VIP cứng lên Firebase và nổ mail lập tức
+  // 🌟 ĐÃ FIX: Nhận đuôi URL từ PayOS đối soát tự động không dính màn hình đơ cứng
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const status = urlParams.get('status');
@@ -70,22 +64,19 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
         try {
           const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
           if (isPaid) {
-            // Xóa cái đuôi Url thành công đi cho sạch thanh địa chỉ và ép reload bốc data mới mở khóa UI
             window.history.replaceState({}, document.title, window.location.pathname);
             window.location.reload();
           }
         } catch (err) {
-          console.error("Lỗi tự động đối soát URL:", err);
+          console.error(err);
         }
       };
       verify();
     }
   }, [checkPremiumPaymentStatus]);
 
-  // Kiểm tra liên tục xem bồ đã chuyển khoản xong chưa để up VIP
   useEffect(() => {
     if (isPremiumActive) return;
-
     const checkInterval = setInterval(async () => {
       try {
         await syncWithServer(false);
@@ -94,15 +85,13 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           playSuccessSound();
         }
       } catch (e) {
-        console.error("Lỗi đồng bộ tự động kiểm tra Premium:", e);
+        console.error(e);
       }
     }, 4000);
-
     return () => clearInterval(checkInterval);
   }, [isPremiumActive, syncWithServer]);
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
-
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastScannedRef = useRef<{ id: string; time: number }>({ id: "", time: 0 });
@@ -119,79 +108,47 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       osc2.connect(gainNode);
       gainNode.connect(audioCtx.destination);
 
-      osc1.type = "sine";
-      osc2.type = "sine";
-
-      osc1.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
-      osc1.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08); // E5
-      
-      osc2.frequency.setValueAtTime(783.99, audioCtx.currentTime); // G5
-      osc2.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.08); // C6
+      osc1.type = "sine"; osc2.type = "sine";
+      osc1.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+      osc1.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08);
+      osc2.frequency.setValueAtTime(783.99, audioCtx.currentTime);
+      osc2.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.08);
 
       gainNode.gain.setValueAtTime(0.06, audioCtx.currentTime);
       gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
 
-      osc1.start();
-      osc2.start();
-      osc1.stop(audioCtx.currentTime + 0.4);
-      osc2.stop(audioCtx.currentTime + 0.4);
+      osc1.start(); osc2.start();
+      osc1.stop(audioCtx.currentTime + 0.4); osc2.stop(audioCtx.currentTime + 0.4);
 
-      // Thêm confetti khi điểm danh
-      confetti({
-        particleCount: 50,
-        spread: 60,
-        origin: { y: 0.8 }
-      });
-    } catch (e) {
-      console.log("Audio constraints block.", e);
-    }
+      confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
+    } catch (e) {}
   };
 
   const classesList = useMemo(() => {
     const classSet = new Set<string>();
-    students.forEach((s) => {
-      if (s.className && s.className.trim() !== "") {
-        classSet.add(s.className.trim());
-      }
-    });
+    students.forEach((s) => { if (s.className && s.className.trim() !== "") classSet.add(s.className.trim()); });
     return Array.from(classSet).sort();
   }, [students]);
 
-  const getDraftForUpdate = useCallback(
-    (student: Student) => {
-      const draft = drafts[student.id];
-      if (draft) return draft;
-      return {
-        id: `${student.id}-${selectedMonth}-${selectedYear}`,
-        studentId: student.id,
-        studentName: student.name,
-        className: student.className,
-        paymentMethod: student.paymentMethod,
-        pricePerSession: student.pricePerSession,
-        month: selectedMonth,
-        year: selectedYear,
-        attendedDays: [],
-        additionalFees: 0,
-        feeReason: "Tài liệu",
-        deductions: 0,
-        deductionReason: "",
-        comments: "",
-      };
-    },
-    [drafts, selectedMonth, selectedYear],
-  );
+  const getDraftForUpdate = useCallback((student: Student) => {
+    const draft = drafts[student.id];
+    if (draft) return draft;
+    return {
+      id: `${student.id}-${selectedMonth}-${selectedYear}`,
+      studentId: student.id, studentName: student.name, className: student.className,
+      paymentMethod: student.paymentMethod, pricePerSession: student.pricePerSession,
+      month: selectedMonth, year: selectedYear, attendedDays: []
+    };
+  }, [drafts, selectedMonth, selectedYear]);
 
   const handleScannedData = useCallback((data: string, isSimulation = false) => {
     if (!data.startsWith("PHIEUHOCTAP-STU-")) return;
     const studentId = data.replace("PHIEUHOCTAP-STU-", "");
-    
     const student = students.find((s) => s.id === studentId);
     if (!student) return;
 
     const now = Date.now();
-    if (lastScannedRef.current.id === studentId && now - lastScannedRef.current.time < 5000) {
-      return;
-    }
+    if (lastScannedRef.current.id === studentId && now - lastScannedRef.current.time < 5000) return;
     lastScannedRef.current = { id: studentId, time: now };
 
     const draft = getDraftForUpdate(student);
@@ -204,9 +161,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       if (existing.isAbsent) {
         records[existingIndex] = { ...existing, isAbsent: false, homework: existing.homework || "none" };
         statusText = "Điểm danh lại (Có mặt)";
-      } else {
-        statusText = "Đã điểm danh";
-      }
+      } else { statusText = "Đã điểm danh"; }
     } else {
       records.push({ day: selectedDay, homework: "none", isAbsent: false });
       statusText = "Điểm danh (Có mặt)";
@@ -215,58 +170,23 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     updateDraft(student.id, { ...draft, attendedDays: records });
     playSuccessSound();
 
-    setRecentScannedStudent({
-      id: student.id,
-      name: student.name,
-      className: student.className,
-      status: statusText,
-      time: new Date().toLocaleTimeString()
-    });
-
-    setScanLog((prev) => [
-      {
-        id: student.id,
-        time: new Date().toLocaleTimeString(),
-        studentName: student.name,
-        className: student.className,
-        status: statusText,
-      },
-      ...prev
-    ]);
+    setRecentScannedStudent({ id: student.id, name: student.name, className: student.className, status: statusText, time: new Date().toLocaleTimeString() });
+    setScanLog((prev) => [{ id: student.id, time: new Date().toLocaleTimeString(), studentName: student.name, className: student.className, status: statusText }, ...prev]);
 
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-    toastTimeoutRef.current = setTimeout(() => {
-      setRecentScannedStudent(null);
-    }, 4500);
+    toastTimeoutRef.current = setTimeout(() => setRecentScannedStudent(null), 4500);
   }, [students, selectedDay, getDraftForUpdate, updateDraft]);
 
   useEffect(() => {
-    let animationId: number;
-    let streamObj: MediaStream | null = null;
-    let active = true;
-
+    let animationId: number; let streamObj: MediaStream | null = null; let active = true;
     const startCam = async () => {
-      if (!scanning || !videoRef.current || !isPremiumActive) {
-        setScanning(false);
-        return;
-      }
+      if (!scanning || !videoRef.current || !isPremiumActive) { setScanning(false); return; }
       setCameraError(null);
       try {
         let stream: MediaStream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" } }
-          });
-        } catch (e) {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true
-          });
-        }
-
-        if (!active) {
-          stream.getTracks().forEach(t => t.stop());
-          return;
-        }
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } }); }
+        catch (e) { stream = await navigator.mediaDevices.getUserMedia({ video: true }); }
+        if (!active) { stream.getTracks().forEach(t => t.stop()); return; }
         streamObj = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -275,386 +195,134 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           requestAnimationFrame(tick);
         }
       } catch (err: any) {
-        let userFriendlyMsg = "Không tìm thấy thiết bị camera hợp lệ hoặc quyền truy cập bị chặn.";
-        if (err?.name === "NotAllowedError" || err?.message?.includes("Permission")) {
-          userFriendlyMsg = "Bạn đã từ chối quyền truy cập Camera. Vui lòng cho phép quyền trên trình duyệt để sử dụng quét QR.";
-        } else if (err?.name === "NotFoundError" || err?.message?.includes("Requested device not found")) {
-          userFriendlyMsg = "Không tìm thấy bất kỳ thiết bị camera (webcam) vật lý nào trên thiết bị này. Bạn có thể sử dụng bảng vẫy nhanh thẻ học sinh ở bên dưới!";
-        } else {
-          userFriendlyMsg = `Mã lỗi: ${err?.message || String(err)}`;
-        }
-        setCameraError(userFriendlyMsg);
+        setCameraError("Không truy cập được Camera thiết bị.");
       }
     };
 
     const tick = () => {
       if (!active || !videoRef.current || !canvasRef.current || !scanning) return;
       if (videoRef.current.readyState === videoRef.current.HAVE_CURRENT_DATA) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const canvas = canvasRef.current; const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (ctx) {
-          canvas.width = videoRef.current.videoWidth;
-          canvas.height = videoRef.current.videoHeight;
+          canvas.width = videoRef.current.videoWidth; canvas.height = videoRef.current.videoHeight;
           ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
           const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const qrCode = jsQR(imgData.data, imgData.width, imgData.height);
-          if (qrCode && qrCode.data) {
-            handleScannedData(qrCode.data, false);
-          }
+          if (qrCode?.data) handleScannedData(qrCode.data, false);
         }
       }
       animationId = requestAnimationFrame(tick);
     };
 
-    if (scanning) {
-      startCam();
-    }
-
-    return () => {
-      active = false;
-      if (animationId) cancelAnimationFrame(animationId);
-      if (streamObj) {
-        streamObj.getTracks().forEach(t => t.stop());
-      }
-      if (videoRef.current) {
-        videoRef.current.srcObject = null;
-      }
-    };
+    if (scanning) startCam();
+    return () => { active = false; if (animationId) cancelAnimationFrame(animationId); if (streamObj) streamObj.getTracks().forEach(t => t.stop()); };
   }, [scanning, handleScannedData, isPremiumActive]);
 
-  const testTriggerScan = (stId: string) => {
-    if (!stId) return;
-    handleScannedData(`PHIEUHOCTAP-STU-${stId}`, true);
-  };
+  const testTriggerScan = (stId: string) => { if (stId) handleScannedData(`PHIEUHOCTAP-STU-${stId}`, true); };
 
   const studentsToRender = useMemo(() => {
-    return students
-      .filter((s) => {
-        const matchClass = !selectedClass || s.className === selectedClass;
-        const matchSearch =
-          !searchTerm ||
-          s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          s.id.toLowerCase().includes(searchTerm.toLowerCase());
-        return matchClass && matchSearch;
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return students.filter((s) => (!selectedClass || s.className === selectedClass) && (!searchTerm || s.name.toLowerCase().includes(searchTerm.toLowerCase()) || s.id.toLowerCase().includes(searchTerm.toLowerCase()))).sort((a, b) => a.name.localeCompare(b.name));
   }, [students, selectedClass, searchTerm]);
 
   const stats = useMemo(() => {
     const classStudents = students.filter(s => !selectedClass || s.className === selectedClass);
-    const total = classStudents.length;
     let presentCount = 0;
     classStudents.forEach(s => {
-      const draft = drafts[s.id];
-      const records = draft?.attendedDays || [];
-      const record = records.find(r => r.day === selectedDay);
-      if (record && !record.isAbsent) {
-        presentCount++;
-      }
+      const record = drafts[s.id]?.attendedDays?.find(r => r.day === selectedDay);
+      if (record && !record.isAbsent) presentCount++;
     });
-    return { total, present: presentCount, absent: total - presentCount };
+    return { total: classStudents.length, present: presentCount, absent: classStudents.length - presentCount };
   }, [students, selectedClass, drafts, selectedDay]);
 
-  const daysInMonthList = useMemo(() => {
-    const days = new Date(selectedYear, selectedMonth, 0).getDate();
-    return Array.from({ length: days }, (_, i) => i + 1);
-  }, [selectedMonth, selectedYear]);
+  const daysInMonthList = useMemo(() => Array.from({ length: new Date(selectedYear, selectedMonth, 0).getDate() }, (_, i) => i + 1), [selectedMonth, selectedYear]);
 
   return (
     <div className="w-full flex flex-col gap-6 relative" id="qr-attendance-core-tab">
-      
-      {/* Banner introduction */}
-      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 dark:from-emerald-950 dark:via-teal-950 dark:to-indigo-950 text-white rounded-3xl p-6 sm:p-8 border border-emerald-500/10 shadow-xl relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(16,185,129,0.15),transparent)] pointer-events-none" />
+      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 dark:from-emerald-950 dark:via-teal-950 dark:to-indigo-950 text-white rounded-3xl p-6 border shadow-xl relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 rounded-full text-xs font-black uppercase tracking-widest text-emerald-100 dark:text-emerald-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" /> Live Check-in Hub
-            </span>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight leading-none uppercase">
-              Bàn Quản Lý Điểm Danh QR Tự Động
-            </h1>
-            <p className="text-xs text-emerald-150/90 dark:text-emerald-200/80 font-medium max-w-2xl leading-relaxed">
-              Đặt màn hình này cố định ở bàn/mở luồng camera trước cửa. Học viên chỉ cần cầm Thẻ Học Viên có QR vẫy trước camera, hệ hệ thống sẽ tự động phát âm thanh xác nhận, đăng ký đi học và đồng bộ ngay lên ứng dụng.
-            </p>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 rounded-full text-xs font-black uppercase"><span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" /> Live Check-in Hub</span>
+            <h1 className="text-xl font-black uppercase">Bàn Quản Lý Điểm Danh QR Tự Động</h1>
+            <p className="text-xs max-w-2xl">Đặt màn hình cố định ở bàn trước cửa. Học viên vẫy Thẻ QR trước camera, hệ thống tự động nhận dạng điểm danh.</p>
           </div>
-
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 sm:p-4 border border-white/15 shadow-inner shrink-0 flex flex-col gap-2 w-full md:w-auto">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-250">
-              Cấu hình ngày điểm danh hoạt động:
-            </span>
-            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:gap-2 items-center w-full">
-              <select
-                value={selectedDay}
-                onChange={(e) => setSelectedDay(Number(e.target.value))}
-                className="bg-slate-900 border border-white/20 hover:border-white/40 text-white rounded-lg px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-black cursor-pointer shadow-sm outline-none transition-all text-center"
-              >
-                {daysInMonthList.map((d) => (
-                  <option key={d} value={d}>Ngày {d}</option>
-                ))}
-              </select>
-
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="bg-slate-900 border border-white/20 hover:border-white/40 text-white rounded-lg px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-black cursor-pointer shadow-sm outline-none transition-all text-center"
-              >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>Tháng {m}</option>
-                ))}
-              </select>
-
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-slate-900 border border-white/20 hover:border-white/40 text-white rounded-lg px-1.5 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-black cursor-pointer shadow-sm outline-none transition-all text-center"
-              >
-                {[2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>Năm {y}</option>
-                ))}
-              </select>
-            </div>
-            <div className="text-[10px] text-emerald-250 font-bold italic flex items-center gap-1 leading-normal">
-              <Clock className="w-3.5 h-3.5 shrink-0" /> <span>* Chấm diện sẽ lưu trực tiếp vào ngày này!</span>
+          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border flex flex-col gap-2 w-full md:w-auto">
+            <span className="text-[10px] font-black uppercase text-slate-250">Ngày cấu hình:</span>
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-2 items-center w-full">
+              <select value={selectedDay} onChange={(e) => setSelectedDay(Number(e.target.value))} className="bg-slate-900 border text-white rounded-lg px-2 py-1 text-xs font-black">{daysInMonthList.map(d => <option key={d} value={d}>Ngày {d}</option>)}</select>
+              <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="bg-slate-900 border text-white rounded-lg px-2 py-1 text-xs font-black">{Array.from({ length: 12 }, (_, i) => i + 1).map(m => <option key={m} value={m}>Tháng {m}</option>)}</select>
+              <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="bg-slate-900 border text-white rounded-lg px-2 py-1 text-xs font-black">{[2025, 2026, 2027].map(y => <option key={y} value={y}>Năm {y}</option>)}</select>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Multi-Grid Dashboard layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        {/* Left Interactive Section */}
         <div className="lg:col-span-8 flex flex-col gap-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-150 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Camera className="w-5 h-5 text-emerald-500 animate-pulse" />
-                <h3 className="font-extrabold text-slate-800 dark:text-slate-150 text-sm sm:text-base">
-                  Khung Hình Ống Kính Điểm Danh
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                {scanning ? (
-                  <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                    Đang ghi nhận dữ liệu...
-                  </div>
-                ) : (
-                  <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-500">
-                    <span className="w-2.5 h-2.5 rounded-full bg-slate-350 dark:bg-slate-700" />
-                    Camera đang tắt
-                  </div>
-                )}
-                <button
-                  onClick={() => setScanning(!scanning)}
-                  className={`py-1.5 px-3 rounded-xl font-bold text-xs cursor-pointer transition-all active:scale-95 border shadow-sm ${
-                    scanning
-                      ? "bg-rose-50 text-rose-600 border-rose-100 hover:bg-rose-100 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-900/30"
-                      : "bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/30"
-                  }`}
-                >
-                  {scanning ? "Tắt Camera" : "Bật Camera"}
-                </button>
-              </div>
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-2"><Camera className="w-5 h-5 text-emerald-500 animate-pulse" /><h3 className="font-extrabold text-sm sm:text-base">Khung Hình Ống Kính Điểm Danh</h3></div>
+              <button onClick={() => setScanning(!scanning)} className={`py-1.5 px-3 rounded-xl font-bold text-xs cursor-pointer shadow-sm ${scanning ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>{scanning ? "Tắt Camera" : "Bật Camera"}</button>
             </div>
 
             {scanning ? (
-              <div className="relative aspect-video rounded-2xl bg-black border border-slate-205 dark:border-slate-850 overflow-hidden flex items-center justify-center shadow-md">
-                <div className="absolute inset-x-0 inset-y-0 pointer-events-none z-20 flex items-center justify-center">
-                  <div className="w-[190px] h-[190px] border-2 border-dashed border-emerald-500/40 rounded-xl relative">
-                    <div className="absolute -top-1 -left-1 w-5 h-5 border-t-4 border-l-4 border-emerald-500 rounded-tl"></div>
-                    <div className="absolute -top-1 -right-1 w-5 h-5 border-t-4 border-r-4 border-emerald-500 rounded-tr"></div>
-                    <div className="absolute -bottom-1 -left-1 w-5 h-5 border-b-4 border-l-4 border-emerald-500 rounded-bl"></div>
-                    <div className="absolute -bottom-1 -right-1 w-5 h-5 border-b-4 border-r-4 border-emerald-500 rounded-br"></div>
-                  </div>
-                </div>
-
-                <div className="absolute left-0 right-0 h-1 bg-emerald-500/80 blur-[1px] shadow-[0_0_12px_rgba(16,185,129,0.85)] z-15 pointer-events-none top-0 animate-[bounce_3.5s_infinite]" />
-
+              <div className="relative aspect-video rounded-2xl bg-black overflow-hidden flex items-center justify-center">
+                <div className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"><div className="w-[190px] h-[190px] border-2 border-dashed border-emerald-500/40 rounded-xl"></div></div>
+                <div className="absolute left-0 right-0 h-1 bg-emerald-500/80 blur-[1px] top-0 animate-[bounce_3.5s_infinite]" />
                 {recentScannedStudent && (
-                  <div className="absolute inset-0 bg-emerald-950/95 flex flex-col items-center justify-center text-center p-6 z-30 animate-in fade-in zoom-in-105 duration-200">
-                    <div className="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xl border-4 border-emerald-250 animate-bounce mb-4">
-                      <Check className="w-11 h-11 font-black" />
-                    </div>
-                    <span className="text-emerald-300 text-xs font-black uppercase tracking-widest bg-emerald-900/60 border border-emerald-500/25 px-3 py-1 rounded-full mb-2 flex items-center gap-1">
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> Điểm Danh Thành Công!
-                    </span>
-                    <h1 className="text-white text-2xl sm:text-3xl font-black max-w-xl uppercase px-4 truncate tracking-wide">
-                      {recentScannedStudent.name}
-                    </h1>
-                    <p className="text-emerald-100 text-xs font-black tracking-widest uppercase mt-1 bg-white/10 dark:bg-emerald-900/40 px-3.5 py-1 rounded-xl">
-                      LỚP: {recentScannedStudent.className}
-                    </p>
+                  <div className="absolute inset-0 bg-emerald-950/95 flex flex-col items-center justify-center text-center p-6 z-30 animate-in fade-in duration-200">
+                    <div className="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xl font-black mb-4"><Check className="w-11 h-11" /></div>
+                    <h1 className="text-white text-2xl font-black uppercase truncate">{recentScannedStudent.name}</h1>
+                    <p className="text-emerald-100 text-xs font-black uppercase mt-1">LỚP: {recentScannedStudent.className}</p>
                   </div>
                 )}
-
                 <video ref={videoRef} className="w-full h-full object-cover" playsInline />
                 <canvas ref={canvasRef} className="hidden" />
-
-                {cameraError && (
-                  <div className="absolute inset-0 bg-slate-900/98 flex flex-col items-center justify-center text-center p-5 z-25 overflow-y-auto space-y-3.5">
-                    <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 rounded-2xl text-rose-500">
-                      <CameraOff className="w-7 h-7" />
-                    </div>
-                    <div className="space-y-1 max-w-md">
-                      <h4 className="text-xs sm:text-sm font-black text-rose-400 uppercase tracking-wide">Không tải được camera thiết bị</h4>
-                      <p className="text-[11px] text-slate-300 font-semibold leading-relaxed px-4">
-                        {cameraError}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCameraError(null);
-                          setScanning(false);
-                          setTimeout(() => setScanning(true), 150);
-                        }}
-                        className="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700/60 text-slate-200 font-extrabold rounded-lg text-[10px] cursor-pointer select-none active:scale-95 transition-all uppercase"
-                      >
-                        Thử khởi động lại
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             ) : (
-              <div className="bg-slate-50 dark:bg-slate-950/40 border border-dashed border-slate-200 dark:border-slate-800/80 rounded-2xl py-8 px-4 flex flex-col items-center justify-center text-center space-y-3 transition-all">
-                <div className="p-3 bg-slate-100 dark:bg-slate-900 rounded-2xl text-slate-400">
-                  <Camera className="w-6 h-6 animate-pulse" />
-                </div>
-                <button type="button" onClick={() => setScanning(true)} className="py-2 px-4.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs cursor-pointer shadow-xs active:scale-95 transition-all">
-                  Kích Hoạt Lại Camera
-                </button>
-              </div>
+              <div className="bg-slate-50 dark:bg-slate-950/40 border border-dashed rounded-2xl py-8 text-center"><button type="button" onClick={() => setScanning(true)} className="py-2 px-4 bg-emerald-600 text-white font-black rounded-xl text-xs">Kích Hoạt Lại Camera</button></div>
             )}
 
-            <div className="bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 p-4 rounded-2xl flex flex-col gap-3">
-              <div className="flex flex-col">
-                <h5 className="text-xs font-extrabold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1.5 font-sans">
-                  <Sparkles className="w-4 h-4 text-amber-500 animate-spin" strokeWidth={3} /> VẪY NHANH THẺ HỌC VIÊN CHUẨN XÁC
-                </h5>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2 w-full min-w-0">
-                <select
-                  value={simulatedStudentId}
-                  onChange={(e) => setSimulatedStudentId(e.target.value)}
-                  className="w-full sm:flex-1 bg-white dark:bg-slate-950 border border-slate-205 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-1 focus:ring-amber-500 min-w-0 truncate"
-                >
-                  <option value="">-- Chọn học viên để vẫy nhanh --</option>
-                  {students.map((st) => (
-                    <option key={st.id} value={st.id}>{st.name} ({st.className})</option>
-                  ))}
-                </select>
-                <button type="button" disabled={!simulatedStudentId} onClick={() => testTriggerScan(simulatedStudentId)} className="w-full sm:w-auto py-2.5 px-4.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white font-black rounded-xl text-xs cursor-pointer transition-all active:scale-95 shadow shrink-0">
-                  Báo Có Mặt Thẻ
-                </button>
+            <div className="bg-amber-500/5 p-4 rounded-2xl flex flex-col gap-3">
+              <h5 className="text-xs font-extrabold text-amber-600 uppercase flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-500 animate-spin" /> VẪY NHANH THẺ HỌC VIÊN CHUẨN XÁC</h5>
+              <div className="flex flex-col sm:flex-row gap-2 w-full">
+                <select value={simulatedStudentId} onChange={(e) => setSimulatedStudentId(e.target.value)} className="w-full sm:flex-1 bg-white dark:bg-slate-950 border rounded-xl px-3 py-2 text-xs font-bold"><option value="">-- Chọn học viên để vẫy nhanh --</option>{students.map(st => <option key={st.id} value={st.id}>{st.name} ({st.className})</option>)}</select>
+                <button type="button" disabled={!simulatedStudentId} onClick={() => testTriggerScan(simulatedStudentId)} className="py-2 px-4 bg-amber-500 disabled:opacity-40 text-white font-black rounded-xl text-xs">Báo Có Mặt Thẻ</button>
               </div>
             </div>
           </div>
 
-          {/* Classroom matrix lists */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-150 dark:border-slate-800 pb-3 font-sans">
-              <div className="flex items-center gap-2">
-                <ListChecks className="w-5 h-5 text-indigo-500" />
-                <h3 className="font-extrabold text-slate-850 dark:text-slate-150 text-sm">
-                  Danh sách học sinh
-                </h3>
-              </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
-                <select
-                  value={selectedClass}
-                  onChange={(e) => setSelectedClass(e.target.value)}
-                  className="bg-slate-100 dark:bg-slate-950 border border-slate-205 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-black cursor-pointer outline-none min-w-0 truncate"
-                >
-                  <option value="">-- Tất cả các Lớp --</option>
-                  {classesList.map((cls) => (
-                    <option key={cls} value={cls}>Lớp: {cls}</option>
-                  ))}
-                </select>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Tìm học sinh nhanh..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-8 pr-3 py-1.5 w-full sm:w-44 bg-slate-100 dark:bg-slate-950 border border-slate-205 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-350 outline-none hover:border-slate-350 dark:hover:border-slate-700"
-                  />
-                </div>
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b pb-3">
+              <div className="flex items-center gap-2"><ListChecks className="w-5 h-5 text-indigo-500" /><h3 className="font-extrabold text-sm">Danh sách học sinh</h3></div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="bg-slate-100 dark:bg-slate-950 border text-xs font-black rounded-xl px-2 py-1.5"><option value="">-- Tất cả các Lớp --</option>{classesList.map(cls => <option key={cls} value={cls}>Lớp: {cls}</option>)}</select>
+                <div className="relative"><Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" /><input type="text" placeholder="Tìm học sinh..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-7 pr-3 py-1.5 bg-slate-100 dark:bg-slate-950 border rounded-xl text-xs font-bold" /></div>
               </div>
             </div>
 
-            {/* Quick stats counters */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-100/50 dark:border-indigo-900/40 rounded-2xl text-center">
-                <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest block font-sans">Sĩ Số</span>
-                <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 block">
-                  {stats.total}
-                </span>
-              </div>
-              <div className="p-3 bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100/50 dark:border-emerald-900/40 rounded-2xl text-center">
-                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block font-sans">Có mặt</span>
-                <span className="text-xl font-black text-emerald-600 dark:text-indigo-400 mt-1 block">
-                  {stats.present}
-                </span>
-              </div>
-              <div className="p-3 bg-rose-50/40 dark:bg-rose-950/20 border border-rose-100/50 dark:border-rose-900/40 rounded-2xl text-center">
-                <span className="text-[10px] font-black text-rose-500 uppercase tracking-widest block font-sans">Vắng</span>
-                <span className="text-xl font-black text-rose-500 dark:text-rose-400 mt-1 block">
-                  {stats.absent}
-                </span>
-              </div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-3 bg-indigo-50/40 dark:bg-indigo-950/20 rounded-2xl"><span className="text-[10px] font-black text-indigo-500 uppercase block">Sĩ Số</span><span className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 block">{stats.total}</span></div>
+              <div className="p-3 bg-emerald-50/40 dark:bg-emerald-950/20 rounded-2xl"><span className="text-[10px] font-black text-emerald-500 uppercase block">Có mặt</span><span className="text-xl font-black text-emerald-600 mt-1 block">{stats.present}</span></div>
+              <div className="p-3 bg-rose-50/40 dark:bg-rose-950/20 rounded-2xl"><span className="text-[10px] font-black text-rose-500 uppercase block">Vắng</span><span className="text-xl font-black text-rose-500 mt-1 block">{stats.absent}</span></div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[290px] overflow-y-auto">
               {studentsToRender.map((student) => {
-                const draft = drafts[student.id];
-                const records = draft?.attendedDays || [];
-                const checkInToday = records.find(r => r.day === selectedDay);
-                const isAbsentToday = checkInToday?.isAbsent;
-                const isPresentToday = checkInToday && !checkInToday.isAbsent;
-                
+                const checkInToday = drafts[student.id]?.attendedDays?.find(r => r.day === selectedDay);
                 return (
                   <div
                     key={student.id}
                     onClick={() => {
-                      const draft = getDraftForUpdate(student);
-                      let updatedRecords = [...(draft.attendedDays || [])];
-                      const dayIdx = updatedRecords.findIndex((r) => r.day === selectedDay);
-                      if (dayIdx >= 0) {
-                        const existing = updatedRecords[dayIdx];
-                        if (!existing.isAbsent) {
-                          updatedRecords[dayIdx] = { ...existing, isAbsent: true };
-                        } else {
-                          updatedRecords.splice(dayIdx, 1);
-                        }
-                      } else {
-                        updatedRecords.push({ day: selectedDay, homework: "none", isAbsent: false });
-                        playSuccessSound();
-                      }
+                      const draft = getDraftForUpdate(student); let updatedRecords = [...(draft.attendedDays || [])];
+                      const idx = updatedRecords.findIndex(r => r.day === selectedDay);
+                      if (idx >= 0) { if (!updatedRecords[idx].isAbsent) updatedRecords[idx] = { ...updatedRecords[idx], isAbsent: true }; else updatedRecords.splice(idx, 1); }
+                      else { updatedRecords.push({ day: selectedDay, homework: "none", isAbsent: false }); playSuccessSound(); }
                       updateDraft(student.id, { ...draft, attendedDays: updatedRecords });
                     }}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between group active:scale-[0.98] ${
-                      isPresentToday ? "bg-emerald-500/8 border-emerald-500 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300" : isAbsentToday ? "bg-rose-500/8 border-rose-500 dark:bg-rose-950/20 text-rose-800 dark:text-rose-300 animate-pulse" : "bg-slate-50 border-slate-200 dark:bg-slate-950 dark:border-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-slate-350 dark:hover:border-slate-700"
-                    }`}
+                    className={`p-3.5 rounded-2xl border flex items-center justify-between transition-all ${checkInToday && !checkInToday.isAbsent ? "bg-emerald-500/8 border-emerald-500 text-emerald-800" : checkInToday?.isAbsent ? "bg-rose-500/8 border-rose-500 text-rose-800" : "bg-slate-50 border-slate-200"}`}
                   >
-                    <div className="flex flex-col min-w-0 pr-1">
-                      <span className="text-xs font-black uppercase truncate tracking-wide">{student.name}</span>
-                      <span className="text-[9px] font-bold text-slate-400 group-hover:text-indigo-400 transition-colors">Lớp: {student.className}</span>
-                    </div>
-                    <div className="shrink-0">
-                      {isPresentToday ? (
-                        <span className="w-5 h-5 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">Có</span>
-                      ) : isAbsentToday ? (
-                        <span className="w-5 h-5 rounded-lg bg-rose-500 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">Vắng</span>
-                      ) : (
-                        <span className="w-5 h-5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-[10px] shadow-xs">-</span>
-                      )}
-                    </div>
+                    <div className="flex flex-col min-w-0"><span className="text-xs font-black uppercase truncate">{student.name}</span><span className="text-[9px] text-slate-400">Lớp: {student.className}</span></div>
+                    <div>{checkInToday && !checkInToday.isAbsent ? <span className="w-5 h-5 rounded bg-emerald-500 text-white flex items-center justify-center font-bold text-[10px]">Có</span> : checkInToday?.isAbsent ? <span className="w-5 h-5 rounded bg-rose-500 text-white flex items-center justify-center font-bold text-[10px]">Vắng</span> : <span className="w-5 h-5 text-slate-400 text-center">-</span>}</div>
                   </div>
                 );
               })}
@@ -662,120 +330,40 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           </div>
         </div>
 
-        {/* Right Session History Logs */}
         <div className="lg:col-span-4 flex flex-col gap-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm flex flex-col h-[650px]">
-            <div className="flex items-center justify-between border-b border-slate-150 dark:border-slate-800 pb-3 mb-4 font-sans">
-              <div className="flex items-center gap-2">
-                <Bell className="w-4.5 h-4.5 text-amber-500" />
-                <h3 className="font-extrabold text-slate-850 dark:text-slate-150 text-sm">
-                  Dòng Sự Kiện Vừa Quét QR
-                </h3>
-              </div>
-              <span className="text-[10px] font-mono font-black text-slate-400 animate-pulse">Ngày {selectedDay}</span>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-3.5 pr-1 font-sans">
+          <div className="bg-white dark:bg-slate-900 border p-5 rounded-3xl flex flex-col h-[650px]">
+            <div className="flex items-center justify-between border-b pb-3 mb-4"><div className="flex items-center gap-2"><Bell className="w-4.5 h-4.5 text-amber-500" /><h3 className="font-extrabold text-sm">Dòng Sự Kiện Vừa Quét QR</h3></div></div>
+            <div className="flex-1 overflow-y-auto space-y-3.5">
               {scanLog.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 space-y-3">
-                  <div className="w-12 h-12 rounded-full border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-350">
-                    <QrCode className="w-6 h-6 animate-pulse" />
-                  </div>
-                  <div>
-                    <h5 className="text-[11px] font-extrabold text-slate-500 uppercase tracking-widest">Chưa có ai chấm QR</h5>
-                    <p className="text-[10px] text-slate-400 font-medium max-w-[190px] mx-auto mt-1">Sử dụng Camera hoặc mục vẫy nhanh phía bên để thử nghiệm!</p>
-                  </div>
-                </div>
+                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400"><QrCode className="w-6 h-6 animate-pulse mb-2" /><h5 className="text-xs font-extrabold uppercase">Chưa có ai chấm QR</h5></div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/40">
-                  {scanLog.map((log, idx) => (
-                    <div key={idx} className="py-3 flex items-center justify-between text-xs font-medium gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-indigo-500 font-black w-14 shrink-0 bg-indigo-50 dark:bg-indigo-950/40 p-1 rounded-md text-center">
-                          {log.time}
-                        </span>
-                        <div className="min-w-0">
-                          <span className="font-black text-slate-800 dark:text-slate-100 uppercase block truncate max-w-[120px]">
-                            {log.studentName}
-                          </span>
-                          <span className="text-[9px] text-slate-400 dark:text-slate-500 font-bold block">
-                            Lớp: {log.className}
-                          </span>
-                        </div>
-                      </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                        log.status.includes("Mặt") || log.status.includes("mặt") ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400" : "bg-indigo-100 text-indigo-750 dark:bg-indigo-950/30 dark:text-indigo-400"
-                      }`}>
-                        {log.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <div className="divide-y">{scanLog.map((log, idx) => (
+                  <div key={idx} className="py-3 flex items-center justify-between text-xs font-medium gap-2">
+                    <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-indigo-500 bg-indigo-50 px-1 py-0.5 rounded text-center">{log.time}</span><span className="font-black uppercase truncate max-w-[120px]">{log.studentName}</span></div>
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${log.status.includes("Mặt") ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-750"}`}>{log.status}</span>
+                  </div>
+                ))}</div>
               )}
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-400 font-sans">
-              <button
-                onClick={() => setScanLog([])}
-                className="hover:text-rose-500 transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                Xóa nhật ký
-              </button>
-              <span>{scanLog.length} lượt đã chấm</span>
             </div>
           </div>
         </div>
-
       </div>
 
       {/* 🔒 MÀN HÌNH KHÓA PAYWALL PREMIUM OVERLAY */}
       {!isPremiumActive && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-start py-8 px-4 sm:px-6 rounded-3xl overflow-y-auto min-h-[650px] text-white">
+        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-start py-8 px-4 rounded-3xl text-white">
           <div className="text-center space-y-2 max-w-xl mt-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase tracking-widest text-amber-300">
-              <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300">
-              Kích Hoạt Bàn Điểm Danh Tự Động
-            </h2>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase text-amber-300"><Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM</span>
+            <h2 className="text-xl sm:text-2xl font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300">Kích Hoạt Bàn Điểm Danh Tự Động</h2>
           </div>
 
-          <div className="w-full max-w-xl mt-6 p-6 sm:p-8 bg-slate-900/60 rounded-3xl border border-slate-800/80 text-center space-y-6">
+          <div className="w-full max-w-xl mt-6 p-6 sm:p-8 bg-slate-900/60 rounded-3xl border border-slate-800 text-center space-y-6">
             <div className="space-y-2">
-              <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN</span>
-              <h3 className="text-3xl font-black text-emerald-400">
-                {(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
-              </h3>
+              <span className="text-[10px] uppercase font-extrabold text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN</span>
+              <h3 className="text-3xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span></h3>
             </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
-              Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của thầy cô sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành thanh toán thông qua cổng.
-            </p>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy tab thanh toán tự động
-                }}
-                className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-4 px-6 rounded-2xl shadow-xl shadow-indigo-900/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
-              >
-                <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀
-              </button>
-            </div>
-
-            <div className="bg-slate-950/40 p-4 rounded-2xl border border-slate-800 text-[11px] text-slate-400 text-left space-y-2">
-              <p className="font-bold text-slate-300 flex items-center gap-1">🛡️ Bảo mật & Giao dịch tự động:</p>
-              <p>• Nhận diện giao dịch cực kỳ chính xác và nhanh chóng.</p>
-              <p>• Mở khóa hoàn toàn tính năng điểm danh QR & quản lý lớp học online.</p>
-              <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức.</p>
-            </div>
-          </div>
-
-          <div className="w-full max-w-xl mt-4 text-center">
-            <p className="text-[10px] text-slate-500 italic">
-              Nếu gặp bất cứ trường hợp lỗi phát sinh nào, hãy chụp lại màn hình hóa đơn sản phẩm và liên hệ quản trị viên ngay lập tức để nhận hỗ trợ nhanh chóng nhất.
-            </p>
+            <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">Hệ thống tích hợp cổng thanh toán trực tuyến <strong>PayOS</strong> VietQR bảo mật. Tài khoản tự động nâng lên bản quyền VIP ngay lập tức sau khi giao dịch thành công.</p>
+            <div className="pt-2"><button type="button" onClick={async () => { await createPremiumPaymentLink(); }} className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-black py-4 px-6 rounded-2xl shadow-xl text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"><QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀</button></div>
           </div>
         </div>
       )}
