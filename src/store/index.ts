@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
-import emailjs from '@emailjs/browser';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -302,7 +301,7 @@ export const useStore = create<AppState>()(
         return set((state) => {
           const nextUsers = state.users.filter(u => u.id !== id);
           const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
-          setTimeout(() => get().syncWithServer(true, { users: nextUsers, students: state.students, certificates: state.certificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
+          setTimeout(() => get().syncWithServer(true, { users: textUsers, students: state.students, certificates: state.certificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
           return { users: nextUsers, deletedIds: nextDeletedIds };
         });
       },
@@ -397,7 +396,6 @@ export const useStore = create<AppState>()(
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
-      // 🌟 ĐÃ FIX: Bù lại cancelUrl và returnUrl vào thẳng trong orderPayload để PayOS chấp nhận tạo đơn
       createPremiumPaymentLink: async () => {
         const state = get();
         if (!state.currentUser) return;
@@ -435,9 +433,18 @@ export const useStore = create<AppState>()(
         }
       },
 
+      // 🌟 ĐÃ FIX GIAO THỨC: Truyền emailPayload bọc gói sang cho Vercel backend tự bắn mail bảo mật
       checkPremiumPaymentStatus: async (orderCode: number) => {
         const state = get();
         if (!state.currentUser) return false;
+
+        const emailValue = state.currentUser.email || "";
+        const usernameValue = state.currentUser.username || "";
+        const targetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
+          ? emailValue
+          : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usernameValue) ? usernameValue : null);
+
+        const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
 
         try {
           const response = await fetch('/api/create-payment', {
@@ -447,14 +454,19 @@ export const useStore = create<AppState>()(
               orderCode: orderCode,
               payosClientId: state.config.payosClientId,
               payosApiKey: state.config.payosApiKey,
-              payosChecksumKey: state.config.payosChecksumKey
+              payosChecksumKey: state.config.payosChecksumKey,
+              // Gói dữ liệu đóng gói đẩy qua cho backend xử lý
+              emailPayload: targetEmail ? {
+                customerName: state.currentUser.name || 'Giáo viên',
+                customerEmail: targetEmail,
+                expiresAtStr: expiresAtStr
+              } : null
             })
           });
 
           const result = await response.json();
-          if (result && result.data && result.data.status === 'PAID') {
+          if (result?.data?.status === 'PAID') {
             registerLocalMutation();
-            const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
             const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
             
             set({
@@ -463,16 +475,6 @@ export const useStore = create<AppState>()(
             });
 
             await get().syncWithServer(true);
-
-            const targetEmail = updatedCurrentUser.email || updatedCurrentUser.username;
-            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
-              emailjs.send('service_7orlchd', 'template_ed7lam3', {
-                user_name: updatedCurrentUser.name,
-                to_email: targetEmail,
-                message: `Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!`,
-                expiry_date: new Date(expiresAtStr).toLocaleDateString('vi-VN')
-              }, 'O8Ky1P7kGCTgJqN1X').catch((e) => console.error(e));
-            }
             return true;
           }
           return false;
@@ -490,19 +492,6 @@ export const useStore = create<AppState>()(
         const updatedCurrentUser = state.currentUser?.id === userId ? { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : state.currentUser;
 
         set({ users: updatedUsers, currentUser: updatedCurrentUser });
-
-        const userToNotify = state.users.find(u => u.id === userId) || state.currentUser;
-        if (userToNotify) {
-          const targetEmail = userToNotify.email || userToNotify.username;
-          if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
-            emailjs.send('service_7orlchd', 'template_ed7lam3', {
-              user_name: userToNotify.name,
-              to_email: targetEmail,
-              message: `Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!`,
-              expiry_date: new Date(expiresAtStr).toLocaleDateString('vi-VN')
-            }, 'O8Ky1P7kGCTgJqN1X').catch((e) => console.error(e));
-          }
-        }
         setTimeout(() => {
           const latest = get();
           get().syncWithServer(true, { users: latest.users, students: latest.students, certificates: latest.certificates, deletedIds: latest.deletedIds || [] }).catch(() => {});
