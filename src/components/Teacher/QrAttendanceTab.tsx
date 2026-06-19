@@ -22,7 +22,8 @@ interface QrAttendanceTabProps {
 }
 
 export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
-  const { drafts, updateDraft, currentUser, config, syncWithServer, createPremiumPaymentLink } = useStore();
+  // 🌟 ĐÃ FIX: Lấy thêm hàm checkPremiumPaymentStatus từ store ra để sử dụng
+  const { drafts, updateDraft, currentUser, config, syncWithServer, createPremiumPaymentLink, checkPremiumPaymentStatus } = useStore();
 
   // Tự động sửa lỗi hiển thị 49đ nếu database lỡ trả về số 49
   const premiumPrice = useMemo(() => {
@@ -57,6 +58,29 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   useEffect(() => {
     localStorage.removeItem("premium_qr_unlocked");
   }, []);
+
+  // 🌟 ĐÃ THÊM: Tự động bắt đuôi URL khi từ PayOS quay về để đối soát, bốc VIP cứng lên Firebase và nổ mail lập tức
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const status = urlParams.get('status');
+    const orderCode = urlParams.get('order');
+
+    if (status === 'success' && orderCode) {
+      const verify = async () => {
+        try {
+          const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
+          if (isPaid) {
+            // Xóa cái đuôi Url thành công đi cho sạch thanh địa chỉ và ép reload bốc data mới mở khóa UI
+            window.history.replaceState({}, document.title, window.location.pathname);
+            window.location.reload();
+          }
+        } catch (err) {
+          console.error("Lỗi tự động đối soát URL:", err);
+        }
+      };
+      verify();
+    }
+  }, [checkPremiumPaymentStatus]);
 
   // Kiểm tra liên tục xem bồ đã chuyển khoản xong chưa để up VIP
   useEffect(() => {
@@ -351,7 +375,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
               Bàn Quản Lý Điểm Danh QR Tự Động
             </h1>
             <p className="text-xs text-emerald-150/90 dark:text-emerald-200/80 font-medium max-w-2xl leading-relaxed">
-              Đặt màn hình này cố định ở bàn/mở luồng camera trước cửa. Học viên chỉ cần cầm Thẻ Học Viên có QR vẫy trước camera, hệ thống sẽ tự động phát âm thanh xác nhận, đăng ký đi học và đồng bộ ngay lên ứng dụng.
+              Đặt màn hình này cố định ở bàn/mở luồng camera trước cửa. Học viên chỉ cần cầm Thẻ Học Viên có QR vẫy trước camera, hệ hệ thống sẽ tự động phát âm thanh xác nhận, đăng ký đi học và đồng bộ ngay lên ứng dụng.
             </p>
           </div>
 
@@ -574,7 +598,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
               </div>
               <div className="p-3 bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100/50 dark:border-emerald-900/40 rounded-2xl text-center">
                 <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block font-sans">Có mặt</span>
-                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 block">
+                <span className="text-xl font-black text-emerald-600 dark:text-indigo-400 mt-1 block">
                   {stats.present}
                 </span>
               </div>
