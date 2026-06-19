@@ -215,7 +215,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   const daysInMonthList = useMemo(() => Array.from({ length: new Date(selectedYear, selectedMonth, 0).getDate() }, (_, i) => i + 1), [selectedMonth, selectedYear]);
 
   return (
-    <div className="w-full flex flex-col gap-6 relative" id="qr-attendance-core-tab">
+    <div className={`w-full flex flex-col gap-6 relative ${!isPremiumActive ? "h-[500px] overflow-hidden" : ""}`} id="qr-attendance-core-tab">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs">
         <div className="space-y-1">
           <h1 className="text-base sm:text-lg font-black uppercase text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -330,16 +330,16 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
       {/* 🔒 MÀN HÌNH KHÓA PAYWALL PREMIUM OVERLAY */}
       {!isPremiumActive && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-start py-8 px-4 rounded-3xl text-white">
-          <div className="text-center space-y-2 max-w-xl mt-4">
+        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-center py-6 px-4 rounded-3xl text-white">
+          <div className="text-center space-y-2 max-w-xl mt-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase text-amber-300"><Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM</span>
             <h2 className="text-xl sm:text-2xl font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300">Kích Hoạt Bàn Điểm Danh Tự Động</h2>
           </div>
 
-          <div className="w-full max-w-xl mt-6 p-6 sm:p-8 bg-slate-900/60 rounded-3xl border border-slate-800 text-center space-y-6">
-            <div className="space-y-2">
+          <div className="w-full max-w-xl mt-4 p-5 sm:p-8 bg-slate-900/60 rounded-3xl border border-slate-800 text-center space-y-4 sm:space-y-6">
+            <div className="space-y-1">
               <span className="text-[10px] uppercase font-extrabold text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN</span>
-              <h3 className="text-3xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span></h3>
+              <h3 className="text-2xl sm:text-3xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span></h3>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">Hệ thống tích hợp cổng thanh toán trực tuyến <strong>PayOS</strong> VietQR bảo mật. Tài khoản tự động nâng lên bản quyền VIP ngay lập tức sau khi giao dịch thành công.</p>
             <div className="pt-2"><button type="button" onClick={async () => { await createPremiumPaymentLink(); }} className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-black py-4 px-6 rounded-2xl shadow-xl text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"><QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀</button></div>

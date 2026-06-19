@@ -4,6 +4,7 @@ import { useStore, Student, Certificate, isUserPremium } from "../store";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
 import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
+import { DashboardTab } from "../components/Teacher/DashboardTab";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
 import CertificatePreview from "../components/Teacher/CertificatePreview";
@@ -45,7 +46,8 @@ import {
   Gift,
   Smile,
   Copy,
-  Check
+  Check,
+  TrendingUp
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -233,7 +235,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard'>('workspace');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -708,6 +710,34 @@ export default function TeacherPage() {
             </span>
           </button>
 
+          <button
+            id="dashboard-tab-trigger"
+            type="button"
+            onClick={() => {
+              setActiveTab('dashboard');
+              setIsMobileSidebarOpen(false);
+            }}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
+              activeTab === 'dashboard'
+                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/10 active:scale-95"
+                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
+            } ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Thống kê học phí & doanh thu"
+          >
+            <TrendingUp className="w-5 h-5 shrink-0" />
+            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Thống Kê Học Phí
+            </span>
+          </button>
+
           <a
             href="https://www.facebook.com/phieuhoctaponline"
             target="_blank"
@@ -871,6 +901,17 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <ScheduleTab />
+          </motion.main>
+        ) : activeTab === 'dashboard' ? (
+          <motion.main
+            key="dashboard-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <DashboardTab />
           </motion.main>
         ) : (
           <motion.main

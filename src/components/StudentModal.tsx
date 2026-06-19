@@ -6,7 +6,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
   const { students, addStudent, updateStudent, users } = useStore();
   
   const teachers = React.useMemo(() => {
-    return (users || []).filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com');
+    return (users || []).filter(u => u && u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com');
   }, [users]);
 
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
@@ -32,6 +32,8 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
   const [packageTotal, setPackageTotal] = useState(10);
   const [packageRemaining, setPackageRemaining] = useState(10);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [importMode, setImportMode] = useState<'single' | 'bulk'>('single');
+  const [bulkNamesText, setBulkNamesText] = useState('');
 
   useEffect(() => {
     if (!isOpen) {
@@ -40,6 +42,8 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
     }
 
     if (isOpen && !hasInitialized) {
+      setImportMode('single');
+      setBulkNamesText('');
       if (studentId) {
         const s = students.find(s => s.id === studentId);
         if (s) {
@@ -87,38 +91,67 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
 
-    if (studentId) {
-      const existing = students.find(st => st.id === studentId);
-      if (existing) {
-        updateStudent({
-          ...existing,
-          name,
+    if (importMode === 'bulk' && !studentId) {
+      const names = bulkNamesText
+        .split(/[\n,;]+/)
+        .map(n => n.trim())
+        .filter(n => n.length > 0);
+
+      if (names.length === 0) {
+        alert("Vui lòng nhập ít nhất một tên học sinh!");
+        return;
+      }
+
+      names.forEach((studentName) => {
+        const newStudent: Student = {
+          id: Math.random().toString(36).substring(2, 9),
+          teacherId: forceTeacherId || selectedTeacherId || undefined,
+          name: studentName,
+          phone: '',
+          className: className || 'Lớp chưa đặt tên',
+          paymentMethod,
+          pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
+          packageTotalSessions: paymentMethod === 'package' ? packageTotal : undefined,
+          packageRemainingSessions: paymentMethod === 'package' ? packageTotal : undefined,
+        };
+        addStudent(newStudent);
+      });
+      if (onSaved) onSaved("");
+    } else {
+      if (!name.trim()) return;
+
+      if (studentId) {
+        const existing = students.find(st => st.id === studentId);
+        if (existing) {
+          updateStudent({
+            ...existing,
+            name,
+            phone,
+            className: className || 'Lớp chưa đặt tên',
+            paymentMethod,
+            pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
+            packageTotalSessions: paymentMethod === 'package' ? packageTotal : undefined,
+            packageRemainingSessions: paymentMethod === 'package' ? packageRemaining : undefined,
+            teacherId: forceTeacherId || selectedTeacherId || undefined,
+          });
+        }
+        if (onSaved) onSaved(studentId);
+      } else {
+        const newStudent: Student = {
+          id: Math.random().toString(36).substring(2, 9),
+          teacherId: forceTeacherId || selectedTeacherId || undefined,
+          name: name.trim(),
           phone,
           className: className || 'Lớp chưa đặt tên',
           paymentMethod,
           pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
           packageTotalSessions: paymentMethod === 'package' ? packageTotal : undefined,
-          packageRemainingSessions: paymentMethod === 'package' ? packageRemaining : undefined,
-          teacherId: forceTeacherId || selectedTeacherId || undefined,
-        });
+          packageRemainingSessions: paymentMethod === 'package' ? packageTotal : undefined,
+        };
+        addStudent(newStudent);
+        if (onSaved) onSaved(newStudent.id);
       }
-      if (onSaved) onSaved(studentId);
-    } else {
-      const newStudent: Student = {
-        id: Math.random().toString(36).substring(2, 9),
-        teacherId: forceTeacherId || selectedTeacherId || undefined,
-        name,
-        phone,
-        className: className || 'Lớp chưa đặt tên',
-        paymentMethod,
-        pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
-        packageTotalSessions: paymentMethod === 'package' ? packageTotal : undefined,
-        packageRemainingSessions: paymentMethod === 'package' ? packageTotal : undefined,
-      };
-      addStudent(newStudent);
-      if (onSaved) onSaved(newStudent.id);
     }
 
     onClose();
@@ -164,31 +197,70 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
               </select>
             </div>
           )}
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Tên Học Sinh</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-              placeholder="VD: Nguyễn Văn A"
-              required
-            />
-          </div>
+          {!studentId && (
+            <div className="flex bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-2">
+              <button
+                type="button"
+                onClick={() => setImportMode('single')}
+                className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-all cursor-pointer ${importMode === 'single' ? 'bg-white dark:bg-slate-700 text-indigo-650 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+              >
+                Nhập lẻ học sinh
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportMode('bulk')}
+                className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-all cursor-pointer ${importMode === 'bulk' ? 'bg-white dark:bg-slate-700 text-indigo-650 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+              >
+                Nhập danh sách nhanh
+              </button>
+            </div>
+          )}
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1 flex items-center gap-1.5">
-              <span>Số điện thoại Zalo</span>
-              <span className="text-[10px] text-slate-400 dark:text-slate-500 lowercase normal-case italic font-normal">(để mở chat gửi phiếu nhanh)</span>
-            </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-              placeholder="VD: 0912345678"
-            />
-          </div>
+          {importMode === 'single' ? (
+            <>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Tên Học Sinh</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                  placeholder="VD: Nguyễn Văn A"
+                  required={importMode === 'single'}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1 flex items-center gap-1.5">
+                  <span>Số điện thoại Zalo</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 lowercase normal-case italic font-normal">(để mở chat gửi phiếu nhanh)</span>
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                  placeholder="VD: 0912345678"
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+                Danh sách học sinh mới
+              </label>
+              <textarea
+                value={bulkNamesText}
+                onChange={(e) => setBulkNamesText(e.target.value)}
+                className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm min-h-[140px] leading-relaxed resize-none font-medium"
+                placeholder="Ví dụ:&#10;Nguyễn Văn An&#10;Trần Thị Bình&#10;Phan Hoàng Châu"
+                required={importMode === 'bulk'}
+              />
+              <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1.5 italic leading-normal ml-1">
+                Nhập danh sách học sinh (mỗi học sinh một dòng hoặc tách nhau bằng dấu phẩy). Hệ thống sẽ tự động khởi tạo từng học sinh trong danh sách.
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Lớp</label>

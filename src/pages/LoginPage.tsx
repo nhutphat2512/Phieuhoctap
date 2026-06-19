@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon } from 'lucide-react';
+import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail } from 'lucide-react';
 
 import { sha256Sync } from '../utils/hash';
 
@@ -163,6 +163,37 @@ export default function LoginPage() {
         navigate('/teacher');
       }, 1000);
     }, 800);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    setError('');
+    
+    try {
+      const { loginWithGoogle } = useStore.getState();
+      const user = await loginWithGoogle();
+      if (user) {
+        setSuccessMsg(user.role === 'admin' ? 'Đăng nhập admin thành công...' : 'Đăng nhập Gmail thành công...');
+        setTimeout(() => navigate(user.role === 'admin' ? '/admin' : '/teacher'), 800);
+      }
+    } catch (err: any) {
+      console.error("Lỗi đăng nhập Gmail:", err);
+      const isUnauthDomain = err.code === 'auth/unauthorized-domain' || 
+                             (err.message && err.message.includes('unauthorized-domain'));
+                             
+      if (isUnauthDomain) {
+        setError(`Để sử dụng Google Login, hãy thêm tên miền "${window.location.hostname}" vào danh sách "Authorized Domains" tại Firebase Console > Auth > Settings.`);
+      } else if (err.code === 'auth/popup-blocked') {
+        setError('Trình duyệt đã chặn popup. Vui lòng cho phép hiện cửa sổ bật lên để đăng nhập bằng Gmail.');
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        setError('Bạn đã đóng cửa sổ đăng nhập Gmail.');
+      } else if (err.message && err.message.includes('auth/')) {
+        setError('Đăng nhập Gmail thất bại. Vui lòng kiểm tra lại cấu hình tài khoản.');
+      } else {
+        setError(err.message || 'Đăng nhập Gmail thất bại. Vui lòng thử lại.');
+      }
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -499,6 +530,29 @@ export default function LoginPage() {
                     </>
                   )}
                 </motion.button>
+
+                {/* Hoặc Đăng nhập bằng Gmail */}
+                {!isRegister && (
+                  <>
+                    <div className="flex items-center my-4">
+                      <div className="flex-1 border-t border-slate-200 dark:border-slate-800/65"></div>
+                      <span className="px-3 text-[10px] text-slate-400 dark:text-slate-500 font-extrabold uppercase tracking-widest">Hoặc</span>
+                      <div className="flex-1 border-t border-slate-200 dark:border-slate-800/65"></div>
+                    </div>
+
+                    <motion.button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      disabled={isLoading}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      className="w-full bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200 font-extrabold rounded-xl py-3 border border-slate-200 dark:border-slate-800 shadow-sm transition-all flex items-center justify-center gap-2.5 disabled:opacity-75 cursor-pointer text-sm"
+                    >
+                      <Mail className="w-4.5 h-4.5 text-rose-500 dark:text-rose-450" />
+                      Đăng nhập nhanh bằng Gmail
+                    </motion.button>
+                  </>
+                )}
 
               </motion.form>
             )}

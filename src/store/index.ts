@@ -17,6 +17,19 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
+export function safeJsonStringify(obj: any): string {
+  const seen = new Set();
+  return JSON.stringify(obj, (key, value) => {
+    if (typeof value === 'object' && value !== null) {
+      if (seen.has(value)) {
+        return undefined; // skip circular references
+      }
+      seen.add(value);
+    }
+    return value;
+  });
+}
+
 export type UserRole = 'teacher' | 'admin';
 
 export interface User {
@@ -176,6 +189,7 @@ interface AppState {
   createPremiumPaymentLink: () => Promise<void>;
   checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
   activatePremiumUserManually: (userId: string) => Promise<boolean>;
+  loginWithGoogle: () => Promise<User | null>;
 }
 
 let lastLocalMutationTime = 0;
@@ -259,6 +273,62 @@ export const useStore = create<AppState>()(
       },
       
       logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers }),
+      
+      loginWithGoogle: async () => {
+        try {
+          const { getAuth, signInWithPopup, GoogleAuthProvider } = await import("firebase/auth");
+          const auth = getAuth(app);
+          const provider = new GoogleAuthProvider();
+          
+          const result = await signInWithPopup(auth, provider);
+          const firebaseUser = result.user;
+          
+          if (!firebaseUser || !firebaseUser.email) {
+            throw new Error("Không thể lấy thông tin email từ Google.");
+          }
+          
+          const email = firebaseUser.email;
+          const state = get();
+          
+          // Tìm tài khoản hiện có khớp với email làm username hoặc email field
+          let existingUser = state.users.find(u => 
+            (u.username && u.username.toLowerCase() === email.toLowerCase()) || 
+            (u.email && u.email.toLowerCase() === email.toLowerCase())
+          );
+          
+          if (existingUser) {
+            const updatedUser = {
+              ...existingUser,
+              avatarUrl: existingUser.avatarUrl || firebaseUser.photoURL || undefined
+            };
+            
+            set({ currentUser: updatedUser });
+            await get().syncWithServer(true);
+            return updatedUser;
+          } else {
+            // Tạo tài khoản mới cho giáo viên đăng nhập bằng Gmail
+            const newUser: User = {
+              id: firebaseUser.uid,
+              name: firebaseUser.displayName || email.split('@')[0],
+              username: email,
+              email: email,
+              role: 'teacher',
+              avatarUrl: firebaseUser.photoURL || undefined
+            };
+            
+            set((state) => ({
+              users: [...state.users, newUser],
+              currentUser: newUser
+            }));
+            
+            await get().syncWithServer(true);
+            return newUser;
+          }
+        } catch (error) {
+          console.error("Lỗi đăng nhập Google:", error);
+          throw error;
+        }
+      },
       
       addCertificate: (cert) => {
         registerLocalMutation();
@@ -547,8 +617,8 @@ export const useStore = create<AppState>()(
           
           if (forceCleanData) {
             registerLocalMutation();
-            const filteredUsers = forceCleanData.users.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin');
-            if (!filteredUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
+            const filteredUsers = (forceCleanData.users || []).filter((u: any) => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin');
+            if (!filteredUsers.some((u: any) => u && u.username === 'admin@phieuhoctap.com')) {
               filteredUsers.push(mockTeachers[0]);
             }
             
@@ -557,13 +627,13 @@ export const useStore = create<AppState>()(
               ...(forceCleanData.deletedIds || [])
             ]));
 
-            const finalUsersClean = filteredUsers.filter((u: any) => !mergedDeletedIds.includes(u.id));
-            const finalStudentsClean = forceCleanData.students.filter((s: any) => !mergedDeletedIds.includes(s.id));
-            const finalCertificatesClean = forceCleanData.certificates.filter((c: any) => !mergedDeletedIds.includes(c.id));
-            const finalSchedulesClean = (forceCleanData.schedules || []).filter((s: any) => !mergedDeletedIds.includes(s.id));
+            const finalUsersClean = filteredUsers.filter((u: any) => u && u.id && !mergedDeletedIds.includes(u.id));
+            const finalStudentsClean = (forceCleanData.students || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
+            const finalCertificatesClean = (forceCleanData.certificates || []).filter((c: any) => c && c.id && !mergedDeletedIds.includes(c.id));
+            const finalSchedulesClean = (forceCleanData.schedules || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
 
             const cleanPayload = JSON.parse(
-              JSON.stringify({
+              safeJsonStringify({
                 users: finalUsersClean,
                 students: finalStudentsClean,
                 certificates: finalCertificatesClean,
@@ -598,41 +668,41 @@ export const useStore = create<AppState>()(
               ...cloudDeletedIds
             ]));
 
-            let mergedUsers = [...latestState.users];
-            let mergedStudents = [...latestState.students];
-            let mergedCertificates = [...latestState.certificates];
-            let mergedSchedules = [...(latestState.schedules || [])];
+            let mergedUsers = [...(latestState.users || [])].filter((u: any) => u && u.id);
+            let mergedStudents = [...(latestState.students || [])].filter((s: any) => s && s.id);
+            let mergedCertificates = [...(latestState.certificates || [])].filter((c: any) => c && c.id);
+            let mergedSchedules = [...(latestState.schedules || [])].filter((s: any) => s && s.id);
             let mergedDrafts = { ...latestState.drafts };
 
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
               if (cloudData) {
-                const cloudUsers: User[] = cloudData.users || [];
+                const cloudUsers: User[] = (cloudData.users || []).filter((u: any) => u && u.id);
                 cloudUsers.forEach(cu => {
-                   if (cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu.id === cu.id)) {
+                   if (cu && cu.username && cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu && mu.id === cu.id)) {
                     mergedUsers.push(cu);
                   }
                 });
                 
-                const cloudStudents: Student[] = cloudData.students || [];
+                const cloudStudents: Student[] = (cloudData.students || []).filter((s: any) => s && s.id);
                 cloudStudents.forEach(cs => {
-                  if (!mergedStudents.some(ms => ms.id === cs.id)) {
+                  if (cs && cs.id && !mergedStudents.some(ms => ms && ms.id === cs.id)) {
                     mergedStudents.push(cs);
                   }
                 });
 
-                const cloudCerts: Certificate[] = cloudData.certificates || [];
+                const cloudCerts: Certificate[] = (cloudData.certificates || []).filter((c: any) => c && c.id);
                 cloudCerts.forEach(cc => {
-                  if (!mergedCertificates.some(mc => mc.id === cc.id)) {
+                  if (cc && cc.id && !mergedCertificates.some(mc => mc && mc.id === cc.id)) {
                     mergedCertificates.push(cc);
                   }
                 });
 
-                const cloudSchedules: Schedule[] = cloudData.schedules || [];
+                const cloudSchedules: Schedule[] = (cloudData.schedules || []).filter((s: any) => s && s.id);
                 cloudSchedules.forEach(cs => {
-                  if (!mergedSchedules.some(ms => ms.id === cs.id)) {
+                  if (cs && cs.id && !mergedSchedules.some(ms => ms && ms.id === cs.id)) {
                     mergedSchedules.push(cs);
-                  }
+                   }
                 });
 
                 const cloudDrafts: Record<string, any> = cloudData.drafts || {};
@@ -646,23 +716,23 @@ export const useStore = create<AppState>()(
               }
             }
 
-            mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
-            mergedStudents = mergedStudents.filter(s => !mergedDeletedIds.includes(s.id));
-            mergedCertificates = mergedCertificates.filter(c => !mergedDeletedIds.includes(c.id));
-            mergedSchedules = mergedSchedules.filter(s => !mergedDeletedIds.includes(s.id));
+            mergedUsers = mergedUsers.filter(u => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
+            mergedStudents = mergedStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
+            mergedCertificates = mergedCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
+            mergedSchedules = mergedSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
 
             Object.keys(mergedDrafts).forEach(studentId => {
-              if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s.id === studentId)) {
+              if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s && s.id === studentId)) {
                 delete mergedDrafts[studentId];
               }
             });
 
-            if (!mergedUsers.some(u => u.username === 'admin@phieuhoctap.com')) {
+            if (!mergedUsers.some(u => u && u.username === 'admin@phieuhoctap.com')) {
               mergedUsers.push(mockTeachers[0]);
             }
 
             const cleanData = JSON.parse(
-              JSON.stringify({
+              safeJsonStringify({
                 users: mergedUsers,
                 students: mergedStudents,
                 certificates: mergedCertificates,
@@ -688,7 +758,7 @@ export const useStore = create<AppState>()(
               let nextCurrentUser = prev.currentUser;
               
               if (prev.currentUser && Array.isArray(data.users)) {
-                const refreshed = data.users.find((u: any) => u.id === prev.currentUser?.id);
+                const refreshed = data.users.find((u: any) => u && u.id === prev.currentUser?.id);
                 if (refreshed) {
                   nextCurrentUser = refreshed;
                 }
@@ -702,47 +772,47 @@ export const useStore = create<AppState>()(
               const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
               const mergedDeletedIds = Array.from(new Set([ ...(prev.deletedIds || []), ...cloudDeletedIds ]));
 
-              let finalUsers = Array.isArray(data.users) ? [...data.users] : [...prev.users];
+              let finalUsers = Array.isArray(data.users) ? [...data.users].filter((u: any) => u && u.id) : [...prev.users].filter((u: any) => u && u.id);
               prev.users.forEach((localU) => {
-                if (!mergedDeletedIds.includes(localU.id) && !finalUsers.some((u: any) => u.id === localU.id)) {
+                if (localU && localU.id && !mergedDeletedIds.includes(localU.id) && !finalUsers.some((u: any) => u && u.id === localU.id)) {
                   finalUsers.push(localU);
                 }
               });
-              finalUsers = finalUsers.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
+              finalUsers = finalUsers.filter((u: any) => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
               
-              if (!finalUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
+              if (!finalUsers.some((u: any) => u && u.username === 'admin@phieuhoctap.com')) {
                 finalUsers = [...finalUsers, mockTeachers[0]];
               }
 
-              const serverStudents = Array.isArray(data.students) ? data.students : prev.students;
-              const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
-              const serverSchedules = Array.isArray(data.schedules) ? data.schedules : prev.schedules || [];
-              const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests : prev.premiumRequests || [];
+              const serverStudents = Array.isArray(data.students) ? data.students.filter((s: any) => s && s.id) : prev.students;
+              const serverCertificates = Array.isArray(data.certificates) ? data.certificates.filter((c: any) => c && c.id) : prev.certificates;
+              const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter((s: any) => s && s.id) : prev.schedules || [];
+              const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests.filter((pr: any) => pr && pr.id) : prev.premiumRequests || [];
 
-              const finalStudents = serverStudents.filter(s => !mergedDeletedIds.includes(s.id));
+              const finalStudents = serverStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
               prev.students.forEach((localS) => {
-                if (!mergedDeletedIds.includes(localS.id) && !finalStudents.some((s) => s.id === localS.id)) {
+                if (localS && localS.id && !mergedDeletedIds.includes(localS.id) && !finalStudents.some((s) => s && s.id === localS.id)) {
                   finalStudents.push(localS);
                 }
               });
 
-              const finalCertificates = serverCertificates.filter(c => !mergedDeletedIds.includes(c.id));
+              const finalCertificates = serverCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
               prev.certificates.forEach((localC) => {
-                if (!mergedDeletedIds.includes(localC.id) && !finalCertificates.some((c) => c.id === localC.id)) {
+                if (localC && localC.id && !mergedDeletedIds.includes(localC.id) && !finalCertificates.some((c) => c && c.id === localC.id)) {
                   finalCertificates.push(localC);
                 }
               });
 
-              const finalSchedules = serverSchedules.filter(s => !mergedDeletedIds.includes(s.id));
+              const finalSchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
               (prev.schedules || []).forEach((localS) => {
-                if (!mergedDeletedIds.includes(localS.id) && !finalSchedules.some((s) => s.id === localS.id)) {
+                if (localS && localS.id && !mergedDeletedIds.includes(localS.id) && !finalSchedules.some((s) => s && s.id === localS.id)) {
                   finalSchedules.push(localS);
                 }
               });
 
-              const finalPremiumRequests = serverPremiumRequests.filter((pr: any) => !mergedDeletedIds.includes(pr.id));
+              const finalPremiumRequests = serverPremiumRequests.filter((pr: any) => pr && pr.id && !mergedDeletedIds.includes(pr.id));
               (prev.premiumRequests || []).forEach((localPR) => {
-                if (!mergedDeletedIds.includes(localPR.id) && !finalPremiumRequests.some((pr: any) => pr.id === localPR.id)) {
+                if (localPR && localPR.id && !mergedDeletedIds.includes(localPR.id) && !finalPremiumRequests.some((pr: any) => pr && pr.id === localPR.id)) {
                   finalPremiumRequests.push(localPR);
                 }
               });
@@ -776,7 +846,65 @@ export const useStore = create<AppState>()(
         } catch (e) { console.error(e); }
       }
     }),
-    { name: 'phieuhoctap-storage-v2' }
+    {
+      name: 'phieuhoctap-storage-v2',
+      partialize: (state) => ({
+        currentUser: state.currentUser,
+        users: state.users,
+        students: state.students,
+        certificates: state.certificates,
+        schedules: state.schedules,
+        premiumRequests: state.premiumRequests,
+        drafts: state.drafts,
+        config: state.config,
+        deletedIds: state.deletedIds,
+        theme: state.theme
+      }),
+      storage: {
+        getItem: (name) => {
+          const str = localStorage.getItem(name);
+          if (!str) return null;
+          try {
+            const parsed = JSON.parse(str);
+            if (parsed && typeof parsed === 'object' && parsed.state) {
+              const s = parsed.state;
+              if (Array.isArray(s.users)) {
+                s.users = s.users.filter((u: any) => u !== null && u !== undefined && typeof u === 'object' && u.id);
+              }
+              if (Array.isArray(s.students)) {
+                s.students = s.students.filter((st: any) => st !== null && st !== undefined && typeof st === 'object' && st.id);
+              }
+              if (Array.isArray(s.certificates)) {
+                s.certificates = s.certificates.filter((c: any) => c !== null && c !== undefined && typeof c === 'object' && c.id);
+              }
+              if (Array.isArray(s.schedules)) {
+                s.schedules = s.schedules.filter((sch: any) => sch !== null && sch !== undefined && typeof sch === 'object' && sch.id);
+              }
+              if (Array.isArray(s.premiumRequests)) {
+                s.premiumRequests = s.premiumRequests.filter((pr: any) => pr !== null && pr !== undefined && typeof pr === 'object' && pr.id);
+              }
+              if (s.currentUser !== undefined && (s.currentUser === null || (typeof s.currentUser === 'object' && (!s.currentUser.id || !s.currentUser.role)))) {
+                s.currentUser = null;
+              }
+            }
+            return parsed;
+          } catch {
+            return null;
+          }
+        },
+        setItem: (name, value) => {
+          try {
+            const str = safeJsonStringify(value);
+            localStorage.setItem(name, str);
+          } catch (e) {
+            console.error("Zustand setItem error:", e);
+          }
+        },
+        removeItem: (name) => {
+          localStorage.removeItem(name);
+        }
+      }
+    }
   )
 );
 
