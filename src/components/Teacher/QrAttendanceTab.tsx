@@ -53,7 +53,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     localStorage.removeItem("premium_qr_unlocked");
   }, []);
 
-  // 🌟 ĐOẠN CODE ĐÃ FIX SỬA LỖI ĐƠ: Khớp chuẩn tham số status=PAID và code=00 từ thanh URL bồ vừa chụp
+  // 🌟 ĐÃ THÊM: Hiện thông báo ăn mừng thanh toán thành công rực rỡ trước khi mở khóa UI
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const status = urlParams.get('status');
@@ -65,7 +65,13 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
         try {
           const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
           if (isPaid) {
-            // Dọn sạch đuôi URL PayOS trên trình duyệt và tự F5 mở khóa Premium VIP
+            // Kích nổ pháo hoa hiệu ứng confetti rực rỡ góc nhìn
+            confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
+            
+            // Hiện hộp thoại pop-up thông báo rõ ràng cho người dùng biết
+            alert("🎉 Kích hoạt tài khoản Premium VIP thành công!\n\nCảm ơn thầy cô đã tin tưởng đăng ký dịch vụ. Hệ thống đã mở khóa hoàn toàn tính năng điểm danh QR và gửi hóa đơn biên lai về hòm thư điện tử liền!");
+            
+            // Xóa sạch dấu vết param URL và reload giao diện
             window.history.replaceState({}, document.title, window.location.pathname);
             window.location.reload();
           }
@@ -106,10 +112,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       const osc2 = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
 
-      osc1.connect(gainNode);
-      osc2.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-
+      osc1.connect(gainNode); osc2.connect(gainNode); gainNode.connect(audioCtx.destination);
       osc1.type = "sine"; osc2.type = "sine";
       osc1.frequency.setValueAtTime(523.25, audioCtx.currentTime);
       osc1.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08);
