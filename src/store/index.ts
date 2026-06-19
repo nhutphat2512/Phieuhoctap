@@ -397,7 +397,7 @@ export const useStore = create<AppState>()(
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
-      // 🌟 ĐÃ FIX: Truyền thêm đầy đủ payosChecksumKey xuống để chạy hàm ký số Backend
+      // 🌟 ĐÃ FIX: Bù lại cancelUrl và returnUrl vào thẳng trong orderPayload để PayOS chấp nhận tạo đơn
       createPremiumPaymentLink: async () => {
         const state = get();
         if (!state.currentUser) return;
@@ -413,7 +413,9 @@ export const useStore = create<AppState>()(
               orderPayload: {
                 orderCode: orderCode,
                 amount: finalAmount,
-                description: `PHT PREMIUM ${state.currentUser.id}`
+                description: `PHT PREMIUM ${state.currentUser.id}`,
+                cancelUrl: window.location.origin + '/teacher',
+                returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`
               },
               payosClientId: state.config.payosClientId,
               payosApiKey: state.config.payosApiKey,
@@ -433,7 +435,6 @@ export const useStore = create<AppState>()(
         }
       },
 
-      // 🌟 ĐÃ FIX: Đọc chuẩn POST kiểm tra đối soát, khóa Cloud Firebase chống ghi đè dữ liệu
       checkPremiumPaymentStatus: async (orderCode: number) => {
         const state = get();
         if (!state.currentUser) return false;
@@ -451,7 +452,7 @@ export const useStore = create<AppState>()(
           });
 
           const result = await response.json();
-          if (result?.data?.status === 'PAID') {
+          if (result && result.data && result.data.status === 'PAID') {
             registerLocalMutation();
             const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
             const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
