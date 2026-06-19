@@ -234,7 +234,10 @@ export const useStore = create<AppState>()(
           if (user) { success = true; return { currentUser: user }; }
           return state;
         });
-        if (success) { setTimeout(() => get().syncWithServer(false).catch(() => {}), 100); }
+        if (success) { 
+          // Ngay sau khi bấm đăng nhập thành công, ép buộc gọi sync kéo data Cloud để cập nhật đè phân quyền mới nhất chống lỗi role
+          setTimeout(() => get().syncWithServer(false).catch(() => {}), 100); 
+        }
         return success;
       },
       
@@ -301,7 +304,7 @@ export const useStore = create<AppState>()(
         return set((state) => {
           const nextUsers = state.users.filter(u => u.id !== id);
           const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
-          setTimeout(() => get().syncWithServer(true, { users: textUsers, students: state.students, certificates: state.certificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
+          setTimeout(() => get().syncWithServer(true, { users: nextUsers, students: state.students, certificates: state.certificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
           return { users: nextUsers, deletedIds: nextDeletedIds };
         });
       },
@@ -433,7 +436,6 @@ export const useStore = create<AppState>()(
         }
       },
 
-      // 🌟 ĐÃ FIX GIAO THỨC: Truyền emailPayload bọc gói sang cho Vercel backend tự bắn mail bảo mật
       checkPremiumPaymentStatus: async (orderCode: number) => {
         const state = get();
         if (!state.currentUser) return false;
@@ -455,7 +457,6 @@ export const useStore = create<AppState>()(
               payosClientId: state.config.payosClientId,
               payosApiKey: state.config.payosApiKey,
               payosChecksumKey: state.config.payosChecksumKey,
-              // Gói dữ liệu đóng gói đẩy qua cho backend xử lý
               emailPayload: targetEmail ? {
                 customerName: state.currentUser.name || 'Giáo viên',
                 customerEmail: targetEmail,
@@ -499,6 +500,7 @@ export const useStore = create<AppState>()(
         return true;
       },
 
+      // 🌟 ĐÃ FIX LONG MẠCH ĐỒNG BỘ: Ép cập nhật vai trò role mới của currentUser khi kéo từ cloud về máy khách
       syncWithServer: async (pushState = true, forceCleanData = null) => {
         try {
           const state = get();
@@ -511,7 +513,34 @@ export const useStore = create<AppState>()(
             await setDoc(docRef, { users: state.users, students: state.students, certificates: state.certificates, drafts: state.drafts, deletedIds: state.deletedIds, updatedAt: new Date().toISOString() }, { merge: true });
           } else {
             const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) set(docSnap.data() as any);
+            if (docSnap.exists()) {
+              const cloudData = docSnap.data();
+              
+              set((prev) => {
+                let nextCurrentUser = prev.currentUser;
+                
+                // Nếu máy khách đang có người đăng nhập -> Tiến hành dò tìm đối soát phân quyền từ cloud đè xuống
+                if (prev.currentUser && Array.isArray(cloudData?.users)) {
+                  const refreshed = cloudData.users.find((u: any) => u.id === prev.currentUser?.id);
+                  if (refreshed) {
+                    // Cập nhật tươi ngay lập tức vai trò (role: teacher/admin) hoặc trạng thái Premium mới
+                    nextCurrentUser = refreshed;
+                  } else if (prev.currentUser.role !== 'admin') {
+                    // Nếu tài khoản bị admin xóa hẳn bốc hơi khỏi Cloud, đá văng out session đăng nhập liền
+                    nextCurrentUser = null;
+                  }
+                }
+
+                return {
+                  users: cloudData?.users || prev.users,
+                  students: cloudData?.students || prev.students,
+                  certificates: cloudData?.certificates || prev.certificates,
+                  drafts: cloudData?.drafts || prev.drafts,
+                  deletedIds: cloudData?.deletedIds || prev.deletedIds,
+                  currentUser: nextCurrentUser
+                };
+              });
+            }
           }
         } catch (e) { console.error(e); }
       }
