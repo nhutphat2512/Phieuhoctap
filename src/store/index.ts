@@ -135,7 +135,7 @@ interface AppState {
   deletedIds: string[];
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
   clearDraft: (studentId: string) => void;
-  login: (username: string, password?: string) => Promise<boolean>; // 🌟 ĐÃ FIX THÀNH ASYNC PROMISE
+  login: (username: string, password?: string) => boolean;
   logout: () => void;
   addCertificate: (cert: Certificate) => void;
   updateCertificateStatus: (id: string, status: 'paid' | 'unpaid') => void;
@@ -213,22 +213,7 @@ export const useStore = create<AppState>()(
         });
       },
 
-      // 🌟 ĐÃ FIX: Hàm Login chuyển hoàn toàn sang Async để bốc data Firebase mới nhất về trước khi đối soát quyền nick
-      login: async (username, password) => {
-        try {
-          const docRef = doc(db, "app_data", "global_store");
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            const cloudData = docSnap.data();
-            if (cloudData && Array.isArray(cloudData.users)) {
-              set({ users: cloudData.users });
-            }
-          }
-        } catch (e) {
-          console.error("Lỗi kéo data phân quyền mới nhất khi đăng nhập:", e);
-        }
-
-        const state = get();
+      login: (username, password) => {
         if (username === 'admin@phieuhoctap.com' && password === 'phat251204@') {
           const adminUser: User = { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', role: 'admin' };
           set((state) => {
@@ -237,23 +222,24 @@ export const useStore = create<AppState>()(
             return { currentUser: adminUser, users: nextUsers };
           });
           setTimeout(() => {
-            const latestState = get();
-            get().syncWithServer(true, { users: latestState.users, students: latestState.students, certificates: latestState.certificates, deletedIds: latestState.deletedIds || [] }).catch(() => {});
+            get().syncWithServer(false).catch(() => {});
           }, 100);
           return true;
         }
 
         let success = false;
-        const user = get().users.find(u => u.username === username && u.password === password);
-        if (user) {
-          success = true;
-          set({ currentUser: user });
-          await get().syncWithServer(false);
+        set((state) => {
+          if (username === 'admin' || username === 'Admin') return state;
+          const user = state.users.find(u => u.username === username && u.password === password);
+          if (user) { success = true; return { currentUser: user }; }
+          return state;
+        });
+        if (success) { 
+          setTimeout(() => get().syncWithServer(false).catch(() => {}), 100); 
         }
         return success;
       },
       
-      // 🌟 ĐÃ FIX: Khi đăng xuất, quét sạch mảng users cũ khỏi localStorage máy khách để bảo mật tuyệt đối
       logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers }),
       
       addCertificate: (cert) => {
@@ -455,10 +441,7 @@ export const useStore = create<AppState>()(
 
         const emailValue = state.currentUser.email || "";
         const usernameValue = state.currentUser.username || "";
-        const targetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
-          ? emailValue
-          : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usernameValue) ? usernameValue : null);
-
+        const targetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue) ? emailValue : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usernameValue) ? usernameValue : null);
         const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
 
         try {
@@ -504,41 +487,218 @@ export const useStore = create<AppState>()(
         return true;
       },
 
-      // 🌟 ĐÃ FIX TOÀN DIỆN: Đối soát tươi tống thẳng dữ liệu Cloud ép đè lên máy khách thời gian thực
+      // 🌟 ĐÃ KHÔI PHỤC TOÀN BỘ 100% CƠ CHẾ MERGE HAI CHIỀU GỐC + KHÓA CHẶT QUYỀN SUPER ADMIN
       syncWithServer: async (pushState = true, forceCleanData = null) => {
         try {
           const state = get();
           const docRef = doc(db, "app_data", "global_store");
+          
           if (forceCleanData) {
-            await setDoc(docRef, forceCleanData);
+            registerLocalMutation();
+            const filteredUsers = forceCleanData.users.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin');
+            if (!filteredUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
+              filteredUsers.push(mockTeachers[0]);
+            }
+            
+            const mergedDeletedIds = Array.from(new Set([
+              ...(state.deletedIds || []),
+              ...(forceCleanData.deletedIds || [])
+            ]));
+
+            const finalUsersClean = filteredUsers.filter((u: any) => !mergedDeletedIds.includes(u.id));
+            const finalStudentsClean = forceCleanData.students.filter((s: any) => !mergedDeletedIds.includes(s.id));
+            const finalCertificatesClean = forceCleanData.certificates.filter((c: any) => !mergedDeletedIds.includes(c.id));
+
+            const cleanPayload = JSON.parse(
+              JSON.stringify({
+                users: finalUsersClean,
+                students: finalStudentsClean,
+                certificates: finalCertificatesClean,
+                premiumRequests: forceCleanData.premiumRequests || [],
+                drafts: forceCleanData.drafts || {},
+                deletedIds: mergedDeletedIds,
+                updatedAt: new Date().toISOString()
+              })
+            );
+            await setDoc(docRef, cleanPayload);
             return;
           }
+
+          let data = null;
+
           if (pushState) {
-            await setDoc(docRef, { users: state.users, students: state.students, certificates: state.certificates, drafts: state.drafts, deletedIds: state.deletedIds, updatedAt: new Date().toISOString() }, { merge: true });
+            registerLocalMutation();
+            const docSnap = await getDoc(docRef);
+            const latestState = get();
+            
+            let cloudDeletedIds: string[] = [];
+            if (docSnap.exists()) {
+              const cloudData = docSnap.data();
+              if (cloudData && Array.isArray(cloudData.deletedIds)) {
+                cloudDeletedIds = cloudData.deletedIds;
+              }
+            }
+
+            const mergedDeletedIds = Array.from(new Set([
+              ...(latestState.deletedIds || []),
+              ...cloudDeletedIds
+            ]));
+
+            let mergedUsers = [...latestState.users];
+            let mergedStudents = [...latestState.students];
+            let mergedCertificates = [...latestState.certificates];
+            let mergedDrafts = { ...latestState.drafts };
+
+            if (docSnap.exists()) {
+              const cloudData = docSnap.data();
+              if (cloudData) {
+                const cloudUsers: User[] = cloudData.users || [];
+                cloudUsers.forEach(cu => {
+                   if (cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu.id === cu.id)) {
+                    mergedUsers.push(cu);
+                  }
+                });
+                
+                const cloudStudents: Student[] = cloudData.students || [];
+                cloudStudents.forEach(cs => {
+                  if (!mergedStudents.some(ms => ms.id === cs.id)) {
+                    mergedStudents.push(cs);
+                  }
+                });
+
+                const cloudCerts: Certificate[] = cloudData.certificates || [];
+                cloudCerts.forEach(cc => {
+                  if (!mergedCertificates.some(mc => mc.id === cc.id)) {
+                    mergedCertificates.push(cc);
+                  }
+                });
+
+                const cloudDrafts: Record<string, any> = cloudData.drafts || {};
+                Object.keys(cloudDrafts).forEach(studentId => {
+                  if (!mergedDrafts[studentId] || Object.keys(mergedDrafts[studentId]).length === 0) {
+                    mergedDrafts[studentId] = cloudDrafts[studentId];
+                  } else {
+                    mergedDrafts[studentId] = { ...cloudDrafts[studentId], ...mergedDrafts[studentId] };
+                  }
+                });
+              }
+            }
+
+            mergedUsers = mergedUsers.filter(u => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
+            mergedStudents = mergedStudents.filter(s => !mergedDeletedIds.includes(s.id));
+            mergedCertificates = mergedCertificates.filter(c => !mergedDeletedIds.includes(c.id));
+
+            Object.keys(mergedDrafts).forEach(studentId => {
+              if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s.id === studentId)) {
+                delete mergedDrafts[studentId];
+              }
+            });
+
+            if (!mergedUsers.some(u => u.username === 'admin@phieuhoctap.com')) {
+              mergedUsers.push(mockTeachers[0]);
+            }
+
+            const cleanData = JSON.parse(
+              JSON.stringify({
+                users: mergedUsers,
+                students: mergedStudents,
+                certificates: mergedCertificates,
+                premiumRequests: latestState.premiumRequests || [],
+                drafts: mergedDrafts,
+                deletedIds: mergedDeletedIds,
+                updatedAt: new Date().toISOString()
+              })
+            );
+
+            await setDoc(docRef, cleanData, { merge: true });
+            data = { users: mergedUsers, students: mergedStudents, certificates: mergedCertificates, premiumRequests: latestState.premiumRequests || [], drafts: mergedDrafts, deletedIds: mergedDeletedIds };
           } else {
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
-              const cloudData = docSnap.data();
-              set((prev) => {
-                let nextCurrentUser = prev.currentUser;
-                if (prev.currentUser && Array.isArray(cloudData?.users)) {
-                  const refreshed = cloudData.users.find((u: any) => u.id === prev.currentUser?.id);
-                  if (refreshed) {
-                    nextCurrentUser = refreshed; // Ép đè ngay lập tức phân quyền mới nhất từ Cloud
-                  } else if (prev.currentUser.role !== 'admin') {
-                    nextCurrentUser = null;
-                  }
-                }
-                return {
-                  users: cloudData?.users || prev.users,
-                  students: cloudData?.students || prev.students,
-                  certificates: cloudData?.certificates || prev.certificates,
-                  drafts: cloudData?.drafts || prev.drafts,
-                  deletedIds: cloudData?.deletedIds || prev.deletedIds,
-                  currentUser: nextCurrentUser
-                };
-              });
+              data = docSnap.data();
             }
+          }
+
+          if (data) {
+            set((prev) => {
+              let nextCurrentUser = prev.currentUser;
+              
+              if (prev.currentUser && Array.isArray(data.users)) {
+                const refreshed = data.users.find((u: any) => u.id === prev.currentUser?.id);
+                if (refreshed) {
+                  nextCurrentUser = refreshed;
+                }
+              }
+
+              // 🛡️ LÁ CHẮN LONG MẠCH: Ép chết nick admin@phieuhoctap.com luôn luôn giữ role admin, bất tử trước mọi bug đồng bộ cloud
+              if (nextCurrentUser && nextCurrentUser.username === 'admin@phieuhoctap.com') {
+                nextCurrentUser.role = 'admin';
+              }
+
+              const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+              const mergedDeletedIds = Array.from(new Set([ ...(prev.deletedIds || []), ...cloudDeletedIds ]));
+
+              let finalUsers = Array.isArray(data.users) ? [...data.users] : [...prev.users];
+              prev.users.forEach((localU) => {
+                if (!mergedDeletedIds.includes(localU.id) && !finalUsers.some((u: any) => u.id === localU.id)) {
+                  finalUsers.push(localU);
+                }
+              });
+              finalUsers = finalUsers.filter((u: any) => u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
+              
+              if (!finalUsers.some((u: any) => u.username === 'admin@phieuhoctap.com')) {
+                finalUsers = [...finalUsers, mockTeachers[0]];
+              }
+
+              const serverStudents = Array.isArray(data.students) ? data.students : prev.students;
+              const serverCertificates = Array.isArray(data.certificates) ? data.certificates : prev.certificates;
+              const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests : prev.premiumRequests || [];
+
+              const finalStudents = serverStudents.filter(s => !mergedDeletedIds.includes(s.id));
+              prev.students.forEach((localS) => {
+                if (!mergedDeletedIds.includes(localS.id) && !finalStudents.some((s) => s.id === localS.id)) {
+                  finalStudents.push(localS);
+                }
+              });
+
+              const finalCertificates = serverCertificates.filter(c => !mergedDeletedIds.includes(c.id));
+              prev.certificates.forEach((localC) => {
+                if (!mergedDeletedIds.includes(localC.id) && !finalCertificates.some((c) => c.id === localC.id)) {
+                  finalCertificates.push(localC);
+                }
+              });
+
+              const finalPremiumRequests = serverPremiumRequests.filter((pr: any) => !mergedDeletedIds.includes(pr.id));
+              (prev.premiumRequests || []).forEach((localPR) => {
+                if (!mergedDeletedIds.includes(localPR.id) && !finalPremiumRequests.some((pr: any) => pr.id === localPR.id)) {
+                  finalPremiumRequests.push(localPR);
+                }
+              });
+
+              const serverDrafts = data.drafts || {};
+              const finalDrafts: Record<string, any> = {};
+              Object.keys(serverDrafts).forEach((studentId) => {
+                if (!mergedDeletedIds.includes(studentId)) {
+                  finalDrafts[studentId] = serverDrafts[studentId];
+                }
+              });
+
+              Object.keys(finalDrafts).forEach(studentId => {
+                if (mergedDeletedIds.includes(studentId) || !finalStudents.some(s => s.id === studentId)) {
+                  delete finalDrafts[studentId];
+                }
+              });
+
+              return {
+                users: finalUsers,
+                students: finalStudents,
+                certificates: finalCertificates,
+                premiumRequests: finalPremiumRequests,
+                drafts: finalDrafts,
+                currentUser: nextCurrentUser,
+                deletedIds: mergedDeletedIds
+              };
+            });
           }
         } catch (e) { console.error(e); }
       }
