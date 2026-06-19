@@ -524,6 +524,7 @@ export const useStore = create<AppState>()(
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
+      // 🌟 LUỒNG TẠO ĐƠN SANG API ROUTE
       createPremiumPaymentLink: async () => {
         const state = get();
         if (!state.currentUser) return;
@@ -538,21 +539,22 @@ export const useStore = create<AppState>()(
         const orderPayload = {
           orderCode: orderCode,
           amount: finalAmount,
-          description: `PHT PREMIUM ${state.currentUser.id}`, 
+          description: `PHT PREMIUM ${state.currentUser.id}`.slice(0, 25), 
           cancelUrl: window.location.origin + '/teacher',
-          returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`,
-          payosClientId: state.config.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
-          payosApiKey: state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
-          payosChecksumKey: state.config.payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016'
+          returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`
         };
 
         try {
-          const response = await fetch('/api/create-payment-link', {
+          const response = await fetch('/api/create-payment', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify(orderPayload)
+            body: JSON.stringify({
+              orderPayload,
+              payosClientId: state.config.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
+              payosApiKey: state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87'
+            })
           });
 
           const result = await response.json();
@@ -568,12 +570,13 @@ export const useStore = create<AppState>()(
         }
       },
 
+      // 🌟 LUỒNG ĐỐI SOÁT ĐÃ FIX: Gọi chuẩn POST vào /api/create-payment
       checkPremiumPaymentStatus: async (orderCode: number) => {
         const state = get();
         if (!state.currentUser) return false;
 
         try {
-          const response = await fetch('/api/check-payment-status', {
+          const response = await fetch('/api/create-payment', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
@@ -581,8 +584,7 @@ export const useStore = create<AppState>()(
             body: JSON.stringify({
               orderCode: orderCode,
               payosClientId: state.config.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
-              payosApiKey: state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
-              payosChecksumKey: state.config.payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016'
+              payosApiKey: state.config.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87'
             })
           });
 
@@ -594,14 +596,18 @@ export const useStore = create<AppState>()(
             const expiresAt = new Date();
             expiresAt.setMonth(expiresAt.getMonth() + 1);
             const expiresAtStr = expiresAt.toISOString();
-            const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : u);
             const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
+            const updatedUsers = state.users.map(u => u.id === userId ? updatedCurrentUser : u);
 
             set({
               users: updatedUsers,
               currentUser: updatedCurrentUser
             });
 
+            // Ghi đè cập nhật lên Firebase Cloud tức thời để chống sync đè
+            await get().syncWithServer(true);
+
+            // Gửi mail xác nhận EmailJS
             const emailValue = updatedCurrentUser ? (updatedCurrentUser.email || "") : "";
             const usernameValue = updatedCurrentUser ? (updatedCurrentUser.username || "") : "";
             const targetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
@@ -625,28 +631,11 @@ export const useStore = create<AppState>()(
                  'service_7orlchd',     
                  'template_ed7lam3',    
                  emailTemplateParams,
-                 'O8Ky1P7kGCTgJqN1X'   // 🌟 ĐÃ CẬP NHẬT CHÍNH XÁC PUBLIC KEY BỒ VỪA GỬI
+                 'O8Ky1P7kGCTgJqN1X'
               )
-              .then(() => {
-                console.log('Đã gửi email kích hoạt Premium thành công!');
-              })
-              .catch((error) => {
-                console.error('Lỗi bắn mail EmailJS:', error);
-              });
-            } else {
-              console.warn('Không gửi được email do không tìm thấy email hợp lệ của khách hàng.');
+              .then(() => console.log('Đã gửi email kích hoạt Premium thành công!'))
+              .catch((error) => console.error('Lỗi bắn mail EmailJS:', error));
             }
-
-            setTimeout(() => {
-              const latestState = get();
-              const cleanPayload = {
-                users: latestState.users,
-                students: latestState.students,
-                certificates: latestState.certificates,
-                deletedIds: latestState.deletedIds || []
-              };
-              get().syncWithServer(true, cleanPayload).catch(() => {});
-            }, 50);
 
             return true;
           }
@@ -709,14 +698,8 @@ export const useStore = create<AppState>()(
               emailTemplateParams,
               'O8Ky1P7kGCTgJqN1X'
             )
-            .then(() => {
-              console.log('Đã gửi email kích hoạt Premium thành công!');
-            })
-            .catch((error) => {
-              console.error('Lỗi bắn mail EmailJS:', error);
-            });
-          } else {
-            console.warn('Không tìm thấy tài khoản email hợp lệ nhận thư của khách hàng.');
+            .then(() => console.log('Đã gửi email kích hoạt Premium thành công!'))
+            .catch((error) => console.error('Lỗi bắn mail EmailJS:', error));
           }
         }
 
