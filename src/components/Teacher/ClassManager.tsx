@@ -1062,7 +1062,7 @@ export function ClassManager({
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="w-full sm:w-1/3 min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+            className="w-full sm:w-1/3 min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-sans"
           >
             <option value="">Tất cả các lớp</option>
             {classes.map((c) => (
@@ -1075,60 +1075,54 @@ export function ClassManager({
 
         {/* Bàn quản lý điểm danh và bài tập hàng loạt thế hệ mới */}
         {filteredStudents.length > 0 && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 bg-indigo-50/50 dark:bg-indigo-950/25 border border-indigo-100/50 dark:border-indigo-900/30 rounded-xl animate-fade-in">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
-                <span className="text-indigo-600 dark:text-indigo-400 font-extrabold text-sm">⚡</span>
-                <span>Điểm danh hàng loạt ({filteredStudents.length} HS):</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 bg-indigo-50/50 dark:bg-indigo-950/25 border border-indigo-100/50 dark:border-indigo-900/30 rounded-xl animate-fade-in text-xs font-bold text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1 mr-1 shrink-0">
+                <span>Điểm danh:</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleBulkAttendance('present')}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm"
-                >
-                  <Check className="w-3.5 h-3.5" /> Có mặt tất cả
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleBulkAttendance('absent')}
-                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm"
-                >
-                  Vắng tất cả
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleBulkAttendance('clear')}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700"
-                >
-                  Xoá điểm danh
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => handleBulkAttendance('present')}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-sm"
+              >
+                Có mặt tất cả
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkAttendance('absent')}
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-sm"
+              >
+                Vắng tất cả
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkAttendance('clear')}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700"
+              >
+                Xoá điểm danh
+              </button>
             </div>
 
-            <div className="hidden lg:block h-6 w-px bg-indigo-100 dark:bg-indigo-900/40" />
+            <div className="hidden md:block w-px h-5 bg-indigo-150 dark:bg-indigo-900/40" />
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
-                <span className="text-sky-600 dark:text-sky-450 font-extrabold text-sm">📝</span>
-                <span>BTVN hàng loạt:</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1 mr-1 shrink-0">
+                <span>BTVN:</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleBulkHomework('done')}
-                  className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-sm"
-                >
-                  <CheckSquare className="w-3.5 h-3.5" /> Hoàn thành đủ BTVN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleBulkHomework('clear')}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700"
-                >
-                  Chưa làm tất cả
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => handleBulkHomework('done')}
+                className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-sm"
+              >
+                Hoàn thành đủ BTVN
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkHomework('clear')}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700"
+              >
+                Chưa làm tất cả
+              </button>
             </div>
           </div>
         )}

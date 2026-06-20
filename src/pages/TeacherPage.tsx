@@ -969,8 +969,7 @@ export default function TeacherPage() {
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       Học sinh:
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm">
-                      <Award className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+                    <span className="inline-flex items-center px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm">
                       <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
                     </span>
                   </div>
@@ -1034,75 +1033,42 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-1">
+              <div className="grid grid-cols-4 gap-1.5 pt-1">
                 
                 <button
                   type="button"
                   onClick={() => setIsReportModalOpen(true)}
-                  className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center group h-full"
+                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-750 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
                   title="Sửa chi tiết nhận xét & phụ thu"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
-                  <span className="text-[10px] font-black leading-tight text-center">Sửa nhận xét</span>
+                  <span>Sửa nhận xét</span>
                 </button>
 
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowExportMenu(!showExportMenu);
-                    }}
-                    className="w-full flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center group h-full"
-                    title="Tải phiếu dưới dạng ảnh sắc nét hoặc tệp PDF chuẩn"
-                  >
-                    <Download className="w-4 h-4 text-indigo-500 group-hover:scale-110 transition-transform" />
-                    <span className="text-[10px] font-black leading-tight text-center flex items-center justify-center gap-0.5">
-                      Tải Phiếu <ChevronDown className="w-2.5 h-2.5 shrink-0" />
-                    </span>
-                  </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadImage}
+                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                  title="Tải ảnh PNG sắc nét"
+                >
+                  <span>Tải ảnh PNG</span>
+                </button>
 
-                  {showExportMenu && (
-                    <div 
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5 shadow-xl z-50 flex flex-col gap-1.5 animate-in slide-in-from-bottom-2 fade-in duration-100"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowExportMenu(false);
-                          handleDownloadImage();
-                        }}
-                        className="flex items-center gap-2 w-full p-2 text-left rounded-xl hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 text-slate-700 dark:text-slate-300 transition-colors text-[10px] font-extrabold cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                        <span>Tải ảnh (PNG)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowExportMenu(false);
-                          handlePrintPDF();
-                        }}
-                        className="flex items-center gap-2 w-full p-2 text-left rounded-xl hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 text-slate-700 dark:text-slate-300 transition-colors text-[10px] font-extrabold cursor-pointer border-t border-slate-100 dark:border-slate-800/80 pt-1.5"
-                      >
-                        <Printer className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                        <span>Tải file PDF</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={handlePrintPDF}
+                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                  title="Tải tệp PDF chuẩn"
+                >
+                  <span>Tải file PDF</span>
+                </button>
 
                 <button
                   type="button"
                   onClick={handleOpenZalo}
-                  className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-slate-600 dark:text-slate-400 hover:text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center group h-full"
+                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
                   title={selectedStudent?.phone ? `Mở Zalo nhắn gửi (${selectedStudent.phone})` : "Thêm SĐT & mở chat nhanh"}
                 >
-                  <div className="w-4 h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[9px] group-hover:scale-110 transition-transform select-none shrink-0">
-                    Z
-                  </div>
-                  <span className="text-[10px] font-black leading-tight text-[#0068ff]">Nhắn Zalo</span>
+                  <span>Nhắn Zalo</span>
                 </button>
 
               </div>

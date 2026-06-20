@@ -19,15 +19,76 @@ const db = getFirestore(app);
 
 export function safeJsonStringify(obj: any): string {
   const seen = new Set();
-  return JSON.stringify(obj, (key, value) => {
-    if (typeof value === 'object' && value !== null) {
-      if (seen.has(value)) {
-        return undefined; // skip circular references
-      }
-      seen.add(value);
+
+  function safeClone(value: any): any {
+    if (value === null || value === undefined) {
+      return value;
     }
-    return value;
-  });
+    
+    const type = typeof value;
+    if (type !== 'object') {
+      if (type === 'function') return undefined;
+      if (type === 'symbol') return undefined;
+      return value;
+    }
+
+    // Handle DOM elements safely
+    if (typeof Node !== 'undefined' && value instanceof Node) {
+      return undefined;
+    }
+    if (typeof value.nodeType === 'number') {
+      return undefined;
+    }
+
+    // Handle Date object
+    if (value instanceof Date) {
+      return value.toISOString();
+    }
+
+    // Cycle detection
+    if (seen.has(value)) {
+      return undefined;
+    }
+    seen.add(value);
+
+    // Arrays
+    if (Array.isArray(value)) {
+      const clonedArr = [];
+      for (const item of value) {
+        clonedArr.push(safeClone(item));
+      }
+      seen.delete(value);
+      return clonedArr;
+    }
+
+    // If it's a complex window/global/internal object, skip it
+    if (typeof window !== 'undefined' && (value === window || value === document)) {
+      seen.delete(value);
+      return undefined;
+    }
+
+    // Create a plain object clone
+    const clonedObj: Record<string, any> = {};
+    const keys = Object.keys(value);
+    for (const key of keys) {
+      try {
+        const propVal = value[key];
+        clonedObj[key] = safeClone(propVal);
+      } catch (e) {
+        // Ignored throwing getters
+      }
+    }
+    seen.delete(value);
+    return clonedObj;
+  }
+
+  try {
+    const cleaned = safeClone(obj);
+    return JSON.stringify(cleaned);
+  } catch (error) {
+    console.error("Zustand representation serialization failed:", error);
+    return "{}";
+  }
 }
 
 export type UserRole = 'teacher' | 'admin';
