@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
 import emailjs from '@emailjs/browser';
+import { sha256Sync } from '../utils/hash';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -234,6 +235,7 @@ interface AppState {
   addStudent: (student: Student) => void;
   updateStudent: (student: Student) => void;
   deleteStudent: (id: string) => void;
+  deleteStudents: (ids: string[]) => void;
   updateConfig: (config: SystemConfig) => void;
   resetData: () => Promise<void>; 
   theme: 'light' | 'dark';
@@ -260,13 +262,17 @@ const registerLocalMutation = () => {
   lastLocalMutationTime = Date.now();
 };
 
+const getAdminSessionSignature = () => {
+  return sha256Sync('admin_verified_secret_salt_phat251204@' + new Date().toDateString());
+};
+
 let syncTimeout: any = null;
 let activeSyncPromise: Promise<void> | null = null;
 let nextPushStateNeeded = false;
 let pendingForceCleanData: any = null;
 
 const mockTeachers: User[] = [
-  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', password: 'phat251204@', role: 'admin' }
+  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin' }
 ];
 
 const mockStudents: Student[] = [];
@@ -314,8 +320,16 @@ export const useStore = create<AppState>()(
       },
 
       login: (username, password) => {
-        if (username === 'admin@phieuhoctap.com' && password === 'phat251204@') {
+        const adminPw = 'phat251204@';
+        const hashedAdminPw = sha256Sync(adminPw);
+        if (username === 'admin@phieuhoctap.com' && (password === adminPw || password === hashedAdminPw)) {
           const adminUser: User = { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', role: 'admin' };
+          
+          // 🛡️ LÁ CHẮN BẢO MẬT: Đặt chữ ký phiên đăng nhập chính hãng của super admin
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('admin_verified_session', getAdminSessionSignature());
+          }
+
           set((state) => {
             const cleanUsers = state.users.filter(u => u.username !== 'admin' && u.username !== 'Admin');
             const nextUsers = cleanUsers.some(u => u.username === 'admin@phieuhoctap.com') ? cleanUsers : [...cleanUsers, adminUser];
@@ -441,7 +455,17 @@ export const useStore = create<AppState>()(
       addUser: (user) => {
         registerLocalMutation();
         return set((state) => {
-          const nextUsers = [...state.users, user];
+          let securedUser = { ...user };
+          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com) được phép tạo người dùng role 'admin'
+          if (securedUser.role === 'admin') {
+            if (!state.currentUser || state.currentUser.username !== 'admin@phieuhoctap.com') {
+              console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua addUser! Tự động cưỡng bức về giáo viên.");
+              securedUser.role = 'teacher';
+              securedUser.adminPermissions = [];
+            }
+          }
+
+          const nextUsers = [...state.users, securedUser];
           setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
           return { users: nextUsers };
         });
@@ -449,8 +473,36 @@ export const useStore = create<AppState>()(
       updateUser: (updated) => {
         registerLocalMutation();
         return set((state) => {
-          const nextUsers = state.users.map(u => u.id === updated.id ? updated : u);
-          const nextCurrentUser = state.currentUser?.id === updated.id ? updated : state.currentUser;
+          let securedUpdated = { ...updated };
+          const original = state.users.find(u => u.id === updated.id);
+
+          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ super-admin (admin@phieuhoctap.com) được đổi role của tài khoản khác thành 'admin'
+          if (securedUpdated.role === 'admin') {
+            if (!state.currentUser || state.currentUser.username !== 'admin@phieuhoctap.com') {
+              console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua updateUser! Tự động cưỡng bức về cũ.");
+              securedUpdated.role = original ? original.role : 'teacher';
+              if (securedUpdated.role !== 'admin') {
+                securedUpdated.adminPermissions = [];
+              } else if (original) {
+                securedUpdated.adminPermissions = original.adminPermissions;
+              }
+            }
+          }
+
+          // Chặn đứng hành vi thay đổi thông tin của super-admin từ các tài khoản mạo danh khác
+          if (securedUpdated.username === 'admin@phieuhoctap.com') {
+            if (!state.currentUser || state.currentUser.username !== 'admin@phieuhoctap.com') {
+              console.error("☠️ Phát hiện hành vi can thiệp tài khoản Super Admin trái phép!");
+              if (original) {
+                securedUpdated = { ...original };
+              } else {
+                securedUpdated = { ...mockTeachers[0] };
+              }
+            }
+          }
+
+          const nextUsers = state.users.map(u => u.id === securedUpdated.id ? securedUpdated : u);
+          const nextCurrentUser = state.currentUser?.id === securedUpdated.id ? securedUpdated : state.currentUser;
           setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
           return { users: nextUsers, currentUser: nextCurrentUser };
         });
@@ -489,6 +541,18 @@ export const useStore = create<AppState>()(
           const nextStudents = state.students.filter(s => s.id !== id);
           const nextCertificates = state.certificates.filter(c => c.studentId !== id);
           const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          setTimeout(() => get().syncWithServer(true, { users: state.users, students: nextStudents, certificates: nextCertificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
+          return { students: nextStudents, certificates: nextCertificates, deletedIds: nextDeletedIds };
+        });
+      },
+
+      deleteStudents: (ids) => {
+        if (!ids || ids.length === 0) return;
+        registerLocalMutation();
+        return set((state) => {
+          const nextStudents = state.students.filter(s => !ids.includes(s.id));
+          const nextCertificates = state.certificates.filter(c => !ids.includes(c.studentId));
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), ...ids]));
           setTimeout(() => get().syncWithServer(true, { users: state.users, students: nextStudents, certificates: nextCertificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
           return { students: nextStudents, certificates: nextCertificates, deletedIds: nextDeletedIds };
         });
@@ -724,12 +788,18 @@ export const useStore = create<AppState>()(
 
       _executeSyncWithServer: async (pushState = true, forceCleanData = null) => {
         try {
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            console.warn("Network is offline. Firestore sync skipped.");
+            return;
+          }
           const state = get();
           const docRef = doc(db, "app_data", "global_store");
           
           if (forceCleanData) {
             registerLocalMutation();
-            const filteredUsers = (forceCleanData.users || []).filter((u: any) => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin');
+            
+            const rawUsers = forceCleanData.users !== undefined ? forceCleanData.users : state.users;
+            const filteredUsers = (rawUsers || []).filter((u: any) => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin');
             if (!filteredUsers.some((u: any) => u && u.username === 'admin@phieuhoctap.com')) {
               filteredUsers.push(mockTeachers[0]);
             }
@@ -739,10 +809,16 @@ export const useStore = create<AppState>()(
               ...(forceCleanData.deletedIds || [])
             ]));
 
+            const rawStudents = forceCleanData.students !== undefined ? forceCleanData.students : state.students;
+            const rawCertificates = forceCleanData.certificates !== undefined ? forceCleanData.certificates : state.certificates;
+            const rawSchedules = forceCleanData.schedules !== undefined ? forceCleanData.schedules : state.schedules;
+            const rawPremiumRequests = forceCleanData.premiumRequests !== undefined ? forceCleanData.premiumRequests : state.premiumRequests;
+            const rawDrafts = forceCleanData.drafts !== undefined ? forceCleanData.drafts : state.drafts;
+
             const finalUsersClean = filteredUsers.filter((u: any) => u && u.id && !mergedDeletedIds.includes(u.id));
-            const finalStudentsClean = (forceCleanData.students || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
-            const finalCertificatesClean = (forceCleanData.certificates || []).filter((c: any) => c && c.id && !mergedDeletedIds.includes(c.id));
-            const finalSchedulesClean = (forceCleanData.schedules || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
+            const finalStudentsClean = (rawStudents || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
+            const finalCertificatesClean = (rawCertificates || []).filter((c: any) => c && c.id && !mergedDeletedIds.includes(c.id));
+            const finalSchedulesClean = (rawSchedules || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
 
             const cleanPayload = JSON.parse(
               safeJsonStringify({
@@ -750,8 +826,8 @@ export const useStore = create<AppState>()(
                 students: finalStudentsClean,
                 certificates: finalCertificatesClean,
                 schedules: finalSchedulesClean,
-                premiumRequests: forceCleanData.premiumRequests || [],
-                drafts: forceCleanData.drafts || {},
+                premiumRequests: rawPremiumRequests || [],
+                drafts: rawDrafts || {},
                 deletedIds: mergedDeletedIds,
                 updatedAt: new Date().toISOString()
               })
@@ -768,10 +844,14 @@ export const useStore = create<AppState>()(
             const latestState = get();
             
             let cloudDeletedIds: string[] = [];
+            let cloudUsers: User[] = [];
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
               if (cloudData && Array.isArray(cloudData.deletedIds)) {
                 cloudDeletedIds = cloudData.deletedIds;
+              }
+              if (cloudData && Array.isArray(cloudData.users)) {
+                cloudUsers = cloudData.users.filter((u: any) => u && u.id);
               }
             }
 
@@ -789,7 +869,6 @@ export const useStore = create<AppState>()(
             if (docSnap.exists()) {
               const cloudData = docSnap.data();
               if (cloudData) {
-                const cloudUsers: User[] = (cloudData.users || []).filter((u: any) => u && u.id);
                 cloudUsers.forEach(cu => {
                    if (cu && cu.username && cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu && mu.id === cu.id)) {
                     mergedUsers.push(cu);
@@ -829,6 +908,32 @@ export const useStore = create<AppState>()(
             }
 
             mergedUsers = mergedUsers.filter(u => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
+
+            // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI KHÔNG KHƠI PHỤC ADMIN TRÁI PHÉP:
+            // Tự động kiểm tra chéo từng tài khoản được yêu cầu đẩy lên với trạng thái thực tế cũ trên cơ sở dữ liệu (cloudUsers).
+            // Nếu tài khoản mới đề xuất có role: 'admin' mà người tạo ra việc đồng bộ này không phải Super Admin (admin@phieuhoctap.com)
+            // VÀ tài khoản này trên cơ sở dữ liệu gốc chưa từng được cấp quyền admin, chúng ta SẼ GIÁNG CHỨC VỀ 'teacher' ngay lập tức!
+            const isSuperAdminPushing = latestState.currentUser?.username === 'admin@phieuhoctap.com';
+            mergedUsers = mergedUsers.map((u: any) => {
+              if (u.username === 'admin@phieuhoctap.com') {
+                return { ...u, role: 'admin' };
+              }
+              if (u.role === 'admin') {
+                if (!isSuperAdminPushing) {
+                  const existingCloudUser = cloudUsers.find((cu: any) => cu.id === u.id || cu.username === u.username);
+                  if (!existingCloudUser || existingCloudUser.role !== 'admin') {
+                    console.error(`🛡️ LÁ CHẮN BẢO MẬT: Từ chối đồng bộ quyền Admin cho người dùng '${u.username}'!`);
+                    return {
+                      ...u,
+                      role: 'teacher',
+                      adminPermissions: []
+                    };
+                  }
+                }
+              }
+              return u;
+            });
+
             mergedStudents = mergedStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
             mergedCertificates = mergedCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
             mergedSchedules = mergedSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
@@ -959,7 +1064,13 @@ export const useStore = create<AppState>()(
               };
             });
           }
-        } catch (e) { console.error(e); }
+        } catch (e: any) {
+          if (e && (e.message?.includes('offline') || e.code === 'unavailable' || e.message?.includes('get document') || e.message?.includes('Failed to get'))) {
+            console.warn("Firestore is currently offline or unavailable. Sync deferred:", e.message);
+          } else {
+            console.error("Firestore sync error:", e);
+          }
+        }
       }
     }),
     {
@@ -1001,6 +1112,15 @@ export const useStore = create<AppState>()(
               }
               if (s.currentUser !== undefined && (s.currentUser === null || (typeof s.currentUser === 'object' && (!s.currentUser.id || !s.currentUser.role)))) {
                 s.currentUser = null;
+              }
+              
+              // 🛡️ BẢO MẬT PHIÊN LÀM VIỆC: Chặn đứng hack chèn currentUser trực tiếp vào localStorage ở ngoài trình duyệt
+              if (s.currentUser && s.currentUser.username === 'admin@phieuhoctap.com') {
+                const expectedSignature = getAdminSessionSignature();
+                if (typeof window !== 'undefined' && sessionStorage.getItem('admin_verified_session') !== expectedSignature) {
+                  console.warn("🛡️ LÁ CHẮN BẢO MẬT: Phát hiện đăng nhập Super Admin lậu từ localStorage mà chưa xác thực mật khẩu. Đăng xuất cưỡng bức!");
+                  s.currentUser = null;
+                }
               }
             }
             return parsed;

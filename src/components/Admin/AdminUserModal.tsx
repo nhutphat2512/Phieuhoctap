@@ -10,7 +10,7 @@ interface AdminUserModalProps {
 }
 
 export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps) {
-  const { users, addUser, updateUser } = useStore();
+  const { users, addUser, updateUser, currentUser } = useStore();
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -87,12 +87,25 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       expiresAtVal = undefined;
     }
 
+    const isSuperAdmin = currentUser?.username === 'admin@phieuhoctap.com';
+    if (existingUser?.role === 'admin' && !isSuperAdmin) {
+      setError("Bạn không có quyền chỉnh sửa tài khoản Admin này!");
+      return;
+    }
+
+    if (role === 'admin' && !isSuperAdmin) {
+      setError("Chỉ Super Admin mới có quyền gán vai trò Admin!");
+      return;
+    }
+
+    const finalRole = isSuperAdmin ? role : (existingUser?.role || "teacher");
+
     const userData: User = {
       id: userId || Math.random().toString(36).substr(2, 9),
       name: name.trim(),
       username: username.trim(),
       password: finalPassword,
-      role: role,
+      role: finalRole,
       isPremiumActive: isPremiumActive,
       premiumExpiresAt: expiresAtVal,
       centerName: centerName.trim() || undefined,
@@ -186,10 +199,13 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as "teacher" | "admin")}
-                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-semibold"
+                disabled={currentUser?.username !== 'admin@phieuhoctap.com'}
+                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-semibold disabled:opacity-75 disabled:cursor-not-allowed"
               >
                 <option value="teacher">Giáo viên (Teacher)</option>
-                <option value="admin">Quản trị viên (Admin)</option>
+                {currentUser?.username === 'admin@phieuhoctap.com' && (
+                  <option value="admin">Quản trị viên (Admin)</option>
+                )}
               </select>
             </div>
 

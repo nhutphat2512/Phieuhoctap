@@ -46,6 +46,16 @@ export default function AdminPage() {
   
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'students' | 'receipts' | 'comments' | 'admins' | 'premium'>('stats');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLoading(true);
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [activeTab]);
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   
@@ -77,8 +87,10 @@ export default function AdminPage() {
     'view_stats', 'manage_teachers', 'manage_students'
   ]);
   const [editingAdminId, setEditingAdminId] = useState<string | null>(null);
+  const [deletingAdminId, setDeletingAdminId] = useState<string | null>(null);
   const [editAdminName, setEditAdminName] = useState('');
   const [editAdminPassword, setEditAdminPassword] = useState('');
+  const [editAdminOldPassword, setEditAdminOldPassword] = useState('');
   
   // State quản lý ID xóa biệt lập
   const [deletingTeacherId, setDeletingTeacherId] = useState<string | undefined>(undefined);
@@ -202,6 +214,7 @@ export default function AdminPage() {
     setEditingAdminId(admin.id);
     setEditAdminName(admin.name);
     setEditAdminPassword('');
+    setEditAdminOldPassword('');
   };
 
   const saveEditedAdmin = async (admin: User) => {
@@ -210,8 +223,21 @@ export default function AdminPage() {
       return;
     }
 
+    const isSuper = admin.username === 'admin@phieuhoctap.com';
     let updatedPassword = admin.password;
     if (editAdminPassword.trim()) {
+      if (isSuper) {
+        if (!editAdminOldPassword.trim()) {
+          alert("Bắt buộc nhập Mật khẩu cũ để thay đổi mật khẩu Super Admin!");
+          return;
+        }
+        const oldHashed = sha256Sync(editAdminOldPassword.trim());
+        const isCorrectOld = (oldHashed === admin.password) || (editAdminOldPassword.trim() === 'phat251204@') || (oldHashed === sha256Sync('phat251204@'));
+        if (!isCorrectOld) {
+          alert("Mật khẩu cũ không chính xác! Không thể thay đổi mật khẩu Super Admin.");
+          return;
+        }
+      }
       updatedPassword = sha256Sync(editAdminPassword.trim());
     }
 
@@ -225,6 +251,7 @@ export default function AdminPage() {
     setEditingAdminId(null);
     setEditAdminName('');
     setEditAdminPassword('');
+    setEditAdminOldPassword('');
     alert("Cập nhật thông tin Admin thành công!");
   };
 
@@ -357,7 +384,7 @@ export default function AdminPage() {
     if (item.id === 'students') return hasPermission('manage_students');
     if (item.id === 'receipts') return hasPermission('manage_receipts');
     if (item.id === 'comments') return hasPermission('manage_comments');
-    if (item.id === 'admins') return currentUser?.username === 'admin@phieuhoctap.com';
+    if (item.id === 'admins') return currentUser?.role === 'admin';
     if (item.id === 'premium') return currentUser?.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
     return true;
   });
@@ -370,7 +397,7 @@ export default function AdminPage() {
         if (item.id === 'students') return hasPermission('manage_students');
         if (item.id === 'receipts') return hasPermission('manage_receipts');
         if (item.id === 'comments') return hasPermission('manage_comments');
-        if (item.id === 'admins') return currentUser.username === 'admin@phieuhoctap.com';
+        if (item.id === 'admins') return currentUser.role === 'admin';
         if (item.id === 'premium') return currentUser.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
         return true;
       });
@@ -556,8 +583,79 @@ export default function AdminPage() {
           </div>
         </div>
         <AnimatePresence mode="wait">
-          
-          {activeTab === 'stats' && (
+          {isLoading ? (
+            <motion.div
+              key="admin-skeleton"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              className="max-w-6xl mx-auto space-y-8 animate-pulse"
+            >
+              {/* Title block skeleton */}
+              <div className="flex justify-between items-center pb-6 border-b border-slate-200 dark:border-slate-800">
+                <div className="space-y-3">
+                  <div className="h-9 w-48 bg-slate-200 dark:bg-slate-850 rounded-lg" />
+                  <div className="h-4 w-72 bg-slate-150 dark:bg-slate-900 rounded-lg" />
+                </div>
+                <div className="h-10 w-28 bg-slate-200 dark:bg-slate-850 rounded-xl" />
+              </div>
+
+              {/* Metric Cards Grid skeleton */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="p-6 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl space-y-4 shadow-sm">
+                    <div className="flex justify-between items-center">
+                      <div className="h-4 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-850" />
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-8 w-24 bg-slate-250 dark:bg-slate-750 rounded-lg" />
+                      <div className="h-3 w-32 bg-slate-150 dark:bg-slate-850 rounded" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Big Section Grid skeleton */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* List/Table Skeleton */}
+                <div className="lg:col-span-2 p-6 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-850 rounded-2xl space-y-6 shadow-sm">
+                  <div className="flex justify-between items-center">
+                    <div className="h-5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
+                    <div className="h-4 w-16 bg-slate-150 dark:bg-slate-850 rounded" />
+                  </div>
+                  <div className="space-y-4">
+                    {[1, 2, 3, 4, 5].map((idx) => (
+                      <div key={idx} className="flex items-center justify-between pb-4 border-b border-slate-50 dark:border-slate-850/60 last:border-0 last:pb-0">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-805" />
+                          <div className="space-y-2">
+                            <div className="h-4 w-28 bg-slate-200 dark:bg-slate-800 rounded" />
+                            <div className="h-3 w-16 bg-slate-150 dark:bg-slate-850 rounded" />
+                          </div>
+                        </div>
+                        <div className="h-6 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right Column (Donut/Info skeleton) */}
+                <div className="p-6 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-850 rounded-2xl flex flex-col justify-between h-[360px] shadow-sm">
+                  <div className="h-5 w-40 bg-slate-200 dark:bg-slate-800 rounded mb-4" />
+                  <div className="w-36 h-36 rounded-full border-8 border-slate-100 dark:border-slate-800 flex items-center justify-center mx-auto">
+                    <div className="w-20 h-20 rounded-full bg-slate-50 dark:bg-slate-850" />
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    <div className="h-3 w-3/4 bg-slate-150 dark:bg-slate-850 rounded mx-auto" />
+                    <div className="h-3 w-1/2 bg-slate-150 dark:bg-slate-850 rounded mx-auto" />
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <>
+              {activeTab === 'stats' && (
             <motion.div
               key="stats"
               initial={{ opacity: 0, y: 20 }}
@@ -1569,29 +1667,52 @@ export default function AdminPage() {
                             
                             <div>
                               {isEditing ? (
-                                <div className="space-y-1">
+                                <div className="space-y-1.5 text-left">
                                   <input
                                     type="text"
                                     value={editAdminName}
                                     onChange={(e) => setEditAdminName(e.target.value)}
                                     placeholder="Tên Admin"
-                                    className="px-3 py-1.5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 rounded-lg text-xs font-bold focus:outline-none text-slate-900 dark:text-white"
+                                    className="px-3 py-1.5 border border-slate-200 dark:border-slate-850 bg-slate-50 dark:bg-slate-950 rounded-lg text-xs font-bold focus:outline-none text-slate-900 dark:text-white"
                                   />
-                                  <input
-                                    type="text"
-                                    value={editAdminPassword}
-                                    onChange={(e) => setEditAdminPassword(e.target.value)}
-                                    placeholder="Mật khẩu mới (để trống nếu giữ nguyên)"
-                                    className="block px-3 py-1.5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 rounded-lg text-xs focus:outline-none w-full text-slate-900 dark:text-white"
-                                  />
+                                  {isSuper ? (
+                                    <>
+                                      <input
+                                        type="password"
+                                        value={editAdminOldPassword}
+                                        onChange={(e) => setEditAdminOldPassword(e.target.value)}
+                                        placeholder="Bắt buộc nhập Mật khẩu cũ..."
+                                        className="block px-3 py-1.5 border border-slate-200 dark:border-slate-850 bg-slate-50 dark:bg-slate-950 rounded-lg text-xs focus:outline-none w-full text-slate-900 dark:text-white font-mono"
+                                      />
+                                      <input
+                                        type="password"
+                                        value={editAdminPassword}
+                                        onChange={(e) => setEditAdminPassword(e.target.value)}
+                                        placeholder="Mật khẩu mới nếu muốn đổi"
+                                        className="block px-3 py-1.5 border border-slate-200 dark:border-slate-850 bg-slate-50 dark:bg-slate-950 rounded-lg text-xs focus:outline-none w-full text-slate-900 dark:text-white font-mono"
+                                      />
+                                    </>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={editAdminPassword}
+                                      onChange={(e) => setEditAdminPassword(e.target.value)}
+                                      placeholder="Mật khẩu mới (để trống nếu giữ nguyên)"
+                                      className="block px-3 py-1.5 border border-slate-200 dark:border-slate-850 bg-slate-50 dark:bg-slate-950 rounded-lg text-xs focus:outline-none w-full text-slate-900 dark:text-white"
+                                    />
+                                  )}
                                 </div>
                               ) : (
                                 <>
                                   <h4 className="font-bold text-slate-850 dark:text-white flex items-center gap-2 flex-wrap">
                                     {admin.name}
-                                    {isSuper && (
+                                    {isSuper ? (
                                       <span className="text-[10px] bg-gradient-to-r from-amber-500 to-yellow-600 text-white font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider block shadow-sm shadow-amber-500/10 shrink-0">
                                         Super Admin
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] bg-gradient-to-r from-slate-500 to-slate-600 dark:from-slate-700 dark:to-slate-800 text-white font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider block shadow-sm shrink-0">
+                                        Admin Phụ (Sub-Admin)
                                       </span>
                                     )}
                                   </h4>
@@ -1623,27 +1744,45 @@ export default function AdminPage() {
                                 </>
                               ) : (
                                 <>
-                                  <button
-                                    onClick={() => startEditAdmin(admin)}
-                                    className="p-2 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-955 rounded-lg transition-all cursor-pointer"
-                                    title="Sửa tên / password"
-                                  >
-                                    <Edit className="w-4 h-4" />
-                                  </button>
-                                  
-                                  {!isSuper && (
-                                    <button
-                                      onClick={() => {
-                                        if (window.confirm(`Bạn có chắc chắn muốn xóa tài khoản Admin "${admin.name}" khỏi hệ thống không?`)) {
+                                  {deletingAdminId === admin.id ? (
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-[10px] text-rose-500 font-bold dark:text-rose-450 animate-pulse">Xóa?</span>
+                                      <button
+                                        onClick={() => {
                                           deleteUser(admin.id);
-                                          alert("Đã xóa tài khoản Admin thành công!");
-                                        }
-                                      }}
-                                      className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-955/20 rounded-lg transition-all cursor-pointer"
-                                      title="Xóa tài khoản Admin này"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
+                                          setDeletingAdminId(null);
+                                        }}
+                                        className="px-2 py-1 text-[11px] bg-rose-600 hover:bg-rose-700 text-white font-bold rounded cursor-pointer"
+                                      >
+                                        Có
+                                      </button>
+                                      <button
+                                        onClick={() => setDeletingAdminId(null)}
+                                        className="px-2 py-1 text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 rounded cursor-pointer"
+                                      >
+                                        Hủy
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      <button
+                                        onClick={() => startEditAdmin(admin)}
+                                        className="p-2 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-955 rounded-lg transition-all cursor-pointer"
+                                        title="Sửa tên / password"
+                                      >
+                                        <Edit className="w-4 h-4" />
+                                      </button>
+                                      
+                                      {!isSuper && (
+                                        <button
+                                          onClick={() => setDeletingAdminId(admin.id)}
+                                          className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-955/20 rounded-lg transition-all cursor-pointer"
+                                          title="Xóa tài khoản Admin này"
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      )}
+                                    </>
                                   )}
                                 </>
                               )}
@@ -1876,7 +2015,7 @@ export default function AdminPage() {
                 </div>
               </div>
             </motion.div>
-          )}
+          )}</>)}
 
         </AnimatePresence>
 

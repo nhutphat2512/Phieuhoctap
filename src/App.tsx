@@ -4,6 +4,7 @@ import { useStore } from "./store";
 import LoginPage from "./pages/LoginPage";
 import TeacherPage from "./pages/TeacherPage";
 import AdminPage from "./pages/AdminPage";
+import HomePage from "./pages/HomePage";
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -68,7 +69,7 @@ export default function App() {
           }
         />
 
-        <Route path="/" element={<RootRoute />} />
+        <Route path="/" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

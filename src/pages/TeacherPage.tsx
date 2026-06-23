@@ -236,6 +236,16 @@ export default function TeacherPage() {
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard'>('workspace');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLoading(true);
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [activeTab]);
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -880,7 +890,92 @@ export default function TeacherPage() {
       }`}>
 
       <AnimatePresence mode="wait">
-        {activeTab === 'qr' ? (
+        {isLoading ? (
+          <motion.main
+            key="teacher-skeleton"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 space-y-6 animate-pulse"
+          >
+            {/* Action panel header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+              <div className="space-y-2">
+                <div className="h-7 w-56 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+                <div className="h-4 w-80 bg-slate-150 dark:bg-slate-850 rounded-lg" />
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-24 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+                <div className="h-10 w-32 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+              </div>
+            </div>
+
+            {/* Content grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Main List Panel */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="h-5 w-40 bg-slate-200 dark:bg-slate-800 rounded" />
+                    <div className="h-8 w-24 bg-slate-150 dark:bg-slate-850 rounded-lg" />
+                  </div>
+                  <div className="space-y-3">
+                    {[1, 2, 3, 4].map((idx) => (
+                      <div key={idx} className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-950/40 rounded-xl flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                          <div className="space-y-2">
+                            <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
+                            <div className="h-3 w-48 bg-slate-150 dark:bg-slate-850 rounded" />
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <div className="w-7 h-7 rounded bg-slate-200 dark:bg-slate-800" />
+                          <div className="w-7 h-7 rounded bg-slate-200 dark:bg-slate-800" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Detail Panel */}
+              <div className="lg:col-span-5 p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl space-y-6">
+                <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800/70 pb-4">
+                  <div className="w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-800" />
+                  <div className="space-y-2">
+                    <div className="h-5 w-36 bg-slate-200 dark:bg-slate-800 rounded" />
+                    <div className="h-3.5 w-24 bg-slate-150 dark:bg-slate-850 rounded" />
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="h-4 w-28 bg-slate-200 dark:bg-slate-800 rounded" />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl space-y-2">
+                      <div className="h-3 w-16 bg-slate-150 dark:bg-slate-850 rounded" />
+                      <div className="h-5 w-12 bg-slate-200 dark:bg-slate-800 rounded" />
+                    </div>
+                    <div className="p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl space-y-2">
+                      <div className="h-3 w-16 bg-slate-150 dark:bg-slate-850 rounded" />
+                      <div className="h-5 w-12 bg-slate-200 dark:bg-slate-800 rounded" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2">
+                  <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
+                  <div className="h-20 w-full bg-slate-50 dark:bg-slate-950/40 rounded-xl" />
+                </div>
+
+                <div className="pt-2">
+                  <div className="h-10 w-full bg-indigo-100 dark:bg-indigo-950/40 rounded-xl" />
+                </div>
+              </div>
+            </div>
+          </motion.main>
+        ) : activeTab === 'qr' ? (
           <motion.main
             key="qr-tab-content"
             initial={{ opacity: 0, y: 15 }}
@@ -975,22 +1070,22 @@ export default function TeacherPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-[11px] font-black shadow-xs">
+                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-[11px] font-black shadow-xs shrink-0 select-none">
                   <button 
                     type="button"
                     onClick={() => setZoomOffset(prev => Math.max(-0.4, parseFloat((prev - 0.05).toFixed(3))))} 
-                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
                     title="Thu nhỏ xem dưới dạng thu gọn"
                   >
                     -
                   </button>
-                  <span className="min-w-[34px] text-center text-slate-700 dark:text-slate-300 font-mono">
+                  <span className="min-w-[42px] text-center text-slate-700 dark:text-slate-300 font-mono text-xs font-black">
                     {Math.round(zoomLevel * 100)}%
                   </span>
                   <button 
                     type="button"
                     onClick={() => setZoomOffset(prev => Math.min(0.4, parseFloat((prev + 0.05).toFixed(3))))}
-                    className="w-5 h-5 flex items-center justify-center rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer active:scale-90 select-none transition-all font-mono"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
                     title="Phóng to để nhìn chữ siêu lớn"
                   >
                     +

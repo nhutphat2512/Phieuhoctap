@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail } from 'lucide-react';
@@ -14,6 +14,17 @@ const hashPassword = async (password: string): Promise<string> => {
 
 export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
+  const location = useLocation();
+  
+  // 🔗 Đọc query parameter "mode" để tự động chuyển sang tab Đăng ký khi người dùng nhấn từ Home
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('mode') === 'register') {
+      setIsRegister(true);
+    } else {
+      setIsRegister(false);
+    }
+  }, [location.search]);
   
   // Login form state
   const [username, setUsername] = useState('');

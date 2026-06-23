@@ -170,7 +170,7 @@ const StudentRow = React.memo(
         </div>
 
         {/* Actions Column - Đã đập bỏ menu 3 chấm, đưa toàn bộ tính năng dàn hàng ngang trực diện bên ngoài bảng */}
-        <div className="w-[82px] sm:flex-[2.5] sm:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
+        <div className="w-[115px] sm:flex-[2.5] sm:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -312,7 +312,7 @@ export function ClassManager({
   setIsGeneratingBatch,
   onSwitchToQrTab,
 }: Props) {
-  const { drafts, updateDraft, config, deleteStudent } = useStore();
+  const { drafts, updateDraft, config, deleteStudent, deleteStudents } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
@@ -893,7 +893,7 @@ export function ClassManager({
 
   const confirmDeleteClass = () => {
     if (classToDelete) {
-      classToDelete.students.forEach((id) => deleteStudent(id));
+      deleteStudents(classToDelete.students);
       setClassToDelete(null);
     }
   };
@@ -1137,7 +1137,7 @@ export function ClassManager({
             <div className="w-11 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
             <div className="w-[52px] sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
             <div className="w-11 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
-            <div className="w-[82px] sm:flex-[2.5] sm:min-w-0 shrink-0 text-right">Thao tác</div>
+            <div className="w-[115px] sm:flex-[2.5] sm:min-w-0 shrink-0 text-right">Thao tác</div>
           </div>
 
           {/* Table Body */}
