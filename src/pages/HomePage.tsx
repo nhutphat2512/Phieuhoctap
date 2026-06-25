@@ -220,11 +220,11 @@ export default function HomePage() {
               id="pwa-install-nav-btn"
               onClick={() => setIsInstallModalOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50/50 hover:bg-indigo-100/50 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 border border-indigo-100 dark:border-indigo-900/60 rounded-xl text-indigo-600 dark:text-indigo-400 font-extrabold text-[11px] cursor-pointer transition-all hover:scale-105 active:scale-95 duration-200"
-              title="Cài đặt ứng dụng Phiếu Học Tập"
+              title="Tải App và Cài đặt ứng dụng Phiếu Học Tập"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Cài đặt ứng dụng</span>
-              <span className="inline xs:hidden">Cài đặt</span>
+              <span className="hidden xs:inline">Tải App về máy</span>
+              <span className="inline xs:hidden">Tải App</span>
             </button>
 
             {/* Theme toggle */}
@@ -292,7 +292,7 @@ export default function HomePage() {
               onClick={() => setIsInstallModalOpen(true)}
               className="px-4 py-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/60 font-extrabold text-xs sm:text-sm rounded-xl transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center gap-1.5"
             >
-              <Download className="w-4 h-4" /> Cài đặt ứng dụng
+              <Download className="w-4 h-4" /> Tải App / Cài đặt
             </button>
           </div>
 

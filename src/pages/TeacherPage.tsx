@@ -832,7 +832,7 @@ export default function TeacherPage() {
                 ? "justify-center p-3 gap-0"
                 : "px-3.5 py-3 gap-3"
             }`}
-            title="Cài đặt ứng dụng Phiếu Học Tập"
+            title="Tải App cài đặt máy tính hoặc thiết lập PWA"
           >
             <Download className="w-5 h-5 shrink-0 text-indigo-650 dark:text-indigo-400" />
             <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
@@ -840,7 +840,7 @@ export default function TeacherPage() {
                 ? "opacity-0 max-w-0"
                 : "opacity-100 max-w-[200px]"
             }`}>
-              Cài đặt ứng dụng
+              Tải App về máy
             </span>
           </button>
 

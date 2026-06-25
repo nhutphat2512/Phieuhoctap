@@ -1,5 +1,5 @@
-// Simple robust cache-first / network-fallback Service Worker for PWA compliance
-const CACHE_NAME = "phieu-hoc-tap-v1";
+// Simple network-first Service Worker for seamless updates and PWA compliance
+const CACHE_NAME = "phieu-hoc-tap-v2";
 const ASSETS = [
   "/",
   "/index.html",
@@ -31,31 +31,34 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  // Only handle GET requests and avoid extension or non-http protocols
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) {
     return;
   }
   
+  // Network-First strategy to ensure users always see updates when online
   e.respondWith(
-    caches.match(e.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(e.request).then((networkResponse) => {
+    fetch(e.request)
+      .then((networkResponse) => {
         if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== "basic") {
           return networkResponse;
         }
+        // Save copy to cache
         const responseToCache = networkResponse.clone();
         caches.open(CACHE_NAME).then((cache) => {
           cache.put(e.request, responseToCache);
         });
         return networkResponse;
-      }).catch(() => {
-        // Fallback for offline mode if trying to load root index.html
-        if (e.request.mode === "navigate") {
-          return caches.match("/index.html");
-        }
-      });
-    })
+      })
+      .catch(() => {
+        // Fallback to cache if network fails
+        return caches.match(e.request).then((cachedResponse) => {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          if (e.request.mode === "navigate") {
+            return caches.match("/index.html");
+          }
+        });
+      })
   );
 });
