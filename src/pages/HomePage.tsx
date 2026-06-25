@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { useStore } from "../store";
 import DonateButton from "../components/DonateButton";
+import { AppInstallModal } from "../components/AppInstallModal";
 import {
   Sparkles,
   BookOpen,
@@ -25,12 +26,42 @@ import {
   Briefcase,
   ChevronRight,
   Download,
-  Loader2
+  Loader2,
+  Smartphone
 } from "lucide-react";
 
 export default function HomePage() {
   const { theme, toggleTheme, currentUser } = useStore();
   const navigate = useNavigate();
+
+  // PWA Install prompt state
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isInstallable, setIsInstallable] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setIsInstallable(true);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const triggerPwaInstall = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === "accepted") {
+      setDeferredPrompt(null);
+      setIsInstallable(false);
+    }
+  };
 
   // State for interactive savings calculator
   const [classCount, setClassCount] = useState(3);
@@ -184,6 +215,18 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-4">
+            {/* Download App / PWA */}
+            <button
+              id="pwa-install-nav-btn"
+              onClick={() => setIsInstallModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50/50 hover:bg-indigo-100/50 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 border border-indigo-100 dark:border-indigo-900/60 rounded-xl text-indigo-600 dark:text-indigo-400 font-extrabold text-[11px] cursor-pointer transition-all hover:scale-105 active:scale-95 duration-200"
+              title="Cài đặt ứng dụng Phiếu Học Tập"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline">Cài đặt ứng dụng</span>
+              <span className="inline xs:hidden">Cài đặt</span>
+            </button>
+
             {/* Theme toggle */}
             <button
               onClick={toggleTheme}
@@ -246,13 +289,10 @@ export default function HomePage() {
               Trải nghiệm lớp học ngay <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
             <button
-              onClick={() => {
-                const el = document.getElementById("features-dashboard");
-                el?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className="px-4 py-3 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-indigo-50/50 dark:hover:bg-slate-800/80 border border-slate-200/60 dark:border-slate-800/80 font-bold text-xs sm:text-sm rounded-xl transition-all cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-800/80 hover:text-indigo-600 dark:hover:text-indigo-400 hover:scale-105 active:scale-95 hover:shadow-sm"
+              onClick={() => setIsInstallModalOpen(true)}
+              className="px-4 py-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/60 font-extrabold text-xs sm:text-sm rounded-xl transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center gap-1.5"
             >
-              Xem giải pháp tiết kiệm thời gian
+              <Download className="w-4 h-4" /> Cài đặt ứng dụng
             </button>
           </div>
 
@@ -875,6 +915,15 @@ export default function HomePage() {
       
       {/* Floating Mascot Donate Button */}
       <DonateButton />
+
+      {/* App Download / Installation Modal (PWA & Native Guides) */}
+      <AppInstallModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+        deferredPrompt={deferredPrompt}
+        isInstallable={isInstallable}
+        triggerPwaInstall={triggerPwaInstall}
+      />
     </div>
   );
 }

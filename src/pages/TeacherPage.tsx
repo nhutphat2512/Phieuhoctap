@@ -13,6 +13,7 @@ import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { PaymentStatusModal } from "../components/Teacher/PaymentStatusModal";
 import { ScheduleTab, playSyntheticChime } from "../components/Teacher/ScheduleTab"; // 📅 NEW
 import { StudentModal } from "../components/StudentModal";
+import { AppInstallModal } from "../components/AppInstallModal";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
@@ -47,7 +48,12 @@ import {
   Smile,
   Copy,
   Check,
-  TrendingUp
+  TrendingUp,
+  Plus,
+  Coins,
+  DollarSign,
+  Wallet,
+  Smartphone
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -254,6 +260,41 @@ export default function TeacherPage() {
   const [mascotModalTab, setMascotModalTab] = useState<'donate' | 'premium'>('donate');
   const [isMascotMinimized, setIsMascotMinimized] = useState(true);
   const [copiedText, setCopiedText] = useState<'stk' | 'ten' | 'noidung' | null>(null);
+
+  // PWA Install states
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isInstallable, setIsInstallable] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setIsInstallable(true);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const triggerPwaInstall = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === "accepted") {
+      setDeferredPrompt(null);
+      setIsInstallable(false);
+    }
+  };
+
+  // 🚀 Floating Action Button (FAB) & Quick Action Modals States
+  const [isFabOpen, setIsFabOpen] = useState(false);
+  const [isQuickWorksheetModalOpen, setIsQuickWorksheetModalOpen] = useState(false);
+  const [isQuickPaymentModalOpen, setIsQuickPaymentModalOpen] = useState(false);
+  const [quickSearchTerm, setQuickSearchTerm] = useState("");
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -497,6 +538,40 @@ export default function TeacherPage() {
         }
       }
     }
+  };
+
+  // 🚀 Helper functions for FAB Quick Action Modals
+  const getStudentDraftTotalFee = (student: Student) => {
+    const storeDraft = drafts[student.id] || {};
+    const presentDays = storeDraft.attendedDays?.filter((d: any) => !d.isAbsent) || [];
+    const tuitionFee = (presentDays.length || 0) * (storeDraft.pricePerSession !== undefined ? storeDraft.pricePerSession : student.pricePerSession);
+    const calculatedTotal = tuitionFee + (storeDraft.additionalFees || 0) - (storeDraft.deductions || 0);
+    return calculatedTotal;
+  };
+
+  const getStudentDraftPaymentStatus = (student: Student) => {
+    const storeDraft = drafts[student.id] || {};
+    return storeDraft.paymentStatus || "unpaid";
+  };
+
+  const toggleStudentDraftPaymentStatus = (student: Student) => {
+    if (!currentUser) return;
+    const storeDraft = drafts[student.id] || {};
+    const currentStatus = storeDraft.paymentStatus || "unpaid";
+    const nextStatus = currentStatus === "paid" ? "unpaid" : "paid";
+    
+    updateDraft(student.id, {
+      ...storeDraft,
+      id: storeDraft.id || `${student.id}-draft`,
+      studentId: student.id,
+      studentName: student.name,
+      className: student.className,
+      paymentStatus: nextStatus,
+      teacherId: currentUser.id,
+      teacherName: currentUser.name,
+      month: storeDraft.month || new Date().getMonth() + 1,
+      year: storeDraft.year || new Date().getFullYear(),
+    });
   };
 
   if (!currentUser) return null;
@@ -745,6 +820,27 @@ export default function TeacherPage() {
                 : "opacity-100 max-w-[200px]"
             }`}>
               Thống Kê Học Phí
+            </span>
+          </button>
+
+          {/* Tải App di động / máy tính */}
+          <button
+            type="button"
+            onClick={() => setIsInstallModalOpen(true)}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 hover:bg-indigo-100/50 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 border border-indigo-100/50 dark:border-indigo-900/30 ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Cài đặt ứng dụng Phiếu Học Tập"
+          >
+            <Download className="w-5 h-5 shrink-0 text-indigo-650 dark:text-indigo-400" />
+            <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Cài đặt ứng dụng
             </span>
           </button>
 
@@ -1548,6 +1644,339 @@ export default function TeacherPage() {
         />
       )}
 
+      {/* ========================================== */}
+      {/* 🚀 FAB: FLOATING ACTION MENU FOR TEACHERS */}
+      {/* ========================================== */}
+      <div className="fixed bottom-6 right-24 sm:right-28 z-45 flex flex-col items-end">
+        <AnimatePresence>
+          {isFabOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: 15, scale: 0.85 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 15, scale: 0.85 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="flex flex-col items-end gap-3.5 mb-4 pr-1"
+            >
+              {/* Quick Action 1: Create New Worksheet */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFabOpen(false);
+                  setQuickSearchTerm("");
+                  setIsQuickWorksheetModalOpen(true);
+                }}
+                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+              >
+                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                  Tạo Phiếu Nhận Xét
+                </span>
+                <div className="w-11 h-11 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                  <FileText className="w-5 h-5" />
+                </div>
+              </button>
+
+              {/* Quick Action 2: Take Attendance */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFabOpen(false);
+                  setActiveTab("qr");
+                  setTimeout(() => {
+                    document.getElementById("qr-attendance-tab")?.scrollIntoView({ behavior: "smooth" });
+                  }, 100);
+                }}
+                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+              >
+                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                  Điểm Danh QR
+                </span>
+                <div className="w-11 h-11 bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                  <QrCode className="w-5 h-5" />
+                </div>
+              </button>
+
+              {/* Quick Action 3: Log Payment */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFabOpen(false);
+                  setQuickSearchTerm("");
+                  setIsQuickPaymentModalOpen(true);
+                }}
+                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+              >
+                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                  Ghi Nhận Học Phí
+                </span>
+                <div className="w-11 h-11 bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                  <Coins className="w-5 h-5" />
+                </div>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* The Main Menu Trigger Button */}
+        <button
+          type="button"
+          onClick={() => setIsFabOpen(!isFabOpen)}
+          className={`w-14 h-14 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-xl cursor-pointer hover:scale-108 active:scale-95 transition-all duration-300 relative border border-indigo-500/20 ${
+            isFabOpen ? "rotate-135 bg-gradient-to-tr from-rose-500 to-red-600" : ""
+          }`}
+          title="Menu Tác Vụ Nhanh ⚡"
+        >
+          <Plus className="w-6 h-6 transition-transform duration-300" />
+          
+          <span className="absolute top-0 right-0 flex h-3.5 w-3.5 translate-x-0.5 -translate-y-0.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-indigo-500 border-2 border-white dark:border-slate-900" />
+          </span>
+        </button>
+      </div>
+
+      {/* ========================================== */}
+      {/* 🔮 MODAL 1: CREATE NEW WORKSHEET (QUICK) */}
+      {/* ========================================== */}
+      {isQuickWorksheetModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-55 p-4 transition-all animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-lg w-full flex flex-col max-h-[85vh] scale-in">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4 shrink-0">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black uppercase tracking-widest text-indigo-500 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" /> Thầy Cô Tác Vụ Nhanh
+                </span>
+                <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
+                  Tạo Phiếu Nhận Xét Mới
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsQuickWorksheetModalOpen(false)}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 text-slate-400 dark:text-slate-500 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative mb-4 shrink-0">
+              <input
+                type="text"
+                value={quickSearchTerm}
+                onChange={(e) => setQuickSearchTerm(e.target.value)}
+                placeholder="Nhập tên học sinh hoặc tên lớp để tìm kiếm..."
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl pl-10 pr-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder-slate-400 font-bold"
+              />
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                🔍
+              </span>
+              {quickSearchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setQuickSearchTerm("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 font-bold text-xs"
+                >
+                  Xóa
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-2">
+              {teacherStudents.filter(s => 
+                !quickSearchTerm.trim() || 
+                s.name.toLowerCase().includes(quickSearchTerm.toLowerCase().trim()) || 
+                s.className.toLowerCase().includes(quickSearchTerm.toLowerCase().trim())
+              ).length === 0 ? (
+                <div className="text-center py-10 text-slate-400 font-bold text-xs">
+                  Không tìm thấy học sinh nào phù hợp 🔍
+                </div>
+              ) : (
+                teacherStudents
+                  .filter(s => 
+                    !quickSearchTerm.trim() || 
+                    s.name.toLowerCase().includes(quickSearchTerm.toLowerCase().trim()) || 
+                    s.className.toLowerCase().includes(quickSearchTerm.toLowerCase().trim())
+                  )
+                  .map((student) => (
+                    <button
+                      key={student.id}
+                      onClick={() => {
+                        setIsQuickWorksheetModalOpen(false);
+                        setSelectedStudentId(student.id);
+                        setActiveTab("workspace");
+                        setIsReportModalOpen(true);
+                      }}
+                      className="w-full p-3 bg-slate-50 hover:bg-indigo-50/50 dark:bg-slate-950/40 dark:hover:bg-slate-850/80 rounded-2xl flex items-center justify-between border border-slate-150 dark:border-slate-800/60 hover:border-indigo-200 dark:hover:border-indigo-900 text-left transition-all duration-200 group/item cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950/45 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-extrabold text-sm shrink-0">
+                          {student.name[0].toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-extrabold text-slate-800 dark:text-slate-200 text-xs group-hover/item:text-indigo-600 dark:group-hover/item:text-indigo-400 transition-colors">
+                            {student.name}
+                          </p>
+                          <p className="text-[10px] text-slate-400 dark:text-slate-550 font-bold">
+                            Lớp: {student.className} &middot; SĐT: {student.phone || "Chưa cập nhật"}
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover/item:translate-x-1 transition-transform" />
+                    </button>
+                  ))
+              )}
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end shrink-0">
+              <button
+                onClick={() => setIsQuickWorksheetModalOpen(false)}
+                className="px-4.5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs active:scale-98 transition-all cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================== */}
+      {/* 🔮 MODAL 2: LOG PAYMENT (QUICK) */}
+      {/* ========================================== */}
+      {isQuickPaymentModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-55 p-4 transition-all animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-w-xl w-full flex flex-col max-h-[85vh] scale-in">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4 shrink-0">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black uppercase tracking-widest text-amber-500 flex items-center gap-1.5">
+                  <Coins className="w-3.5 h-3.5" /> Thầy Cô Tác Vụ Nhanh
+                </span>
+                <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
+                  Ghi Nhận Học Phí & Đóng Học Phí Nhanh
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsQuickPaymentModalOpen(false)}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 text-slate-400 dark:text-slate-500 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative mb-4 shrink-0">
+              <input
+                type="text"
+                value={quickSearchTerm}
+                onChange={(e) => setQuickSearchTerm(e.target.value)}
+                placeholder="Nhập tên học sinh hoặc tên lớp để tìm kiếm..."
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl pl-10 pr-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white dark:focus:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder-slate-400 font-bold"
+              />
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                🔍
+              </span>
+              {quickSearchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setQuickSearchTerm("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 font-bold text-xs"
+                >
+                  Xóa
+                </button>
+              )}
+            </div>
+
+            <div className="bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 p-3 rounded-2xl text-[10.5px] font-bold mb-3 flex items-start gap-2 shrink-0">
+              <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>Thầy cô có thể click trực tiếp vào nút trạng thái học phí của mỗi bé bên dưới để chuyển đổi qua lại nhanh giữa <strong className="text-emerald-600 dark:text-emerald-400">Đã đóng</strong> và <strong className="text-rose-500">Chưa đóng</strong> mà không cần tải lại trang!</p>
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-2">
+              {teacherStudents.filter(s => 
+                !quickSearchTerm.trim() || 
+                s.name.toLowerCase().includes(quickSearchTerm.toLowerCase().trim()) || 
+                s.className.toLowerCase().includes(quickSearchTerm.toLowerCase().trim())
+              ).length === 0 ? (
+                <div className="text-center py-10 text-slate-400 font-bold text-xs">
+                  Không tìm thấy học sinh nào phù hợp 🔍
+                </div>
+              ) : (
+                teacherStudents
+                  .filter(s => 
+                    !quickSearchTerm.trim() || 
+                    s.name.toLowerCase().includes(quickSearchTerm.toLowerCase().trim()) || 
+                    s.className.toLowerCase().includes(quickSearchTerm.toLowerCase().trim())
+                  )
+                  .map((student) => {
+                    const totalFee = getStudentDraftTotalFee(student);
+                    const isPaid = getStudentDraftPaymentStatus(student) === "paid";
+                    
+                    return (
+                      <div
+                        key={student.id}
+                        className="w-full p-3 bg-slate-50 dark:bg-slate-950/40 rounded-2xl flex items-center justify-between border border-slate-150 dark:border-slate-800/60 transition-all duration-200"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/45 text-amber-600 dark:text-amber-400 flex items-center justify-center font-extrabold text-sm shrink-0">
+                            {student.name[0].toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="font-extrabold text-slate-800 dark:text-slate-200 text-xs">
+                              {student.name}
+                            </p>
+                            <p className="text-[10px] text-slate-450 dark:text-slate-500 font-bold">
+                              Lớp: {student.className} &middot; Học phí cơ bản: {student.pricePerSession.toLocaleString("vi-VN")}đ
+                            </p>
+                            <p className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                              Tổng học phí tính tới hiện tại: {totalFee.toLocaleString("vi-VN")} đ
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleStudentDraftPaymentStatus(student)}
+                          className={`px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 active:scale-95 cursor-pointer shadow-xs border flex items-center gap-1 ${
+                            isPaid
+                              ? "bg-emerald-500 text-white border-emerald-400 hover:bg-emerald-600"
+                              : "bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-900/40 dark:hover:bg-rose-950/65"
+                          }`}
+                        >
+                          {isPaid ? (
+                            <>
+                              <Check className="w-3 h-3 stroke-[3]" />
+                              <span>Đã Đóng</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400 animate-pulse"></span>
+                              <span>Chưa Đóng</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  setIsQuickPaymentModalOpen(false);
+                  setActiveTab("dashboard");
+                }}
+                className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-xl font-bold text-xs transition-all cursor-pointer"
+              >
+                Xem chi tiết ở Bảng Thống Kê
+              </button>
+              <button
+                onClick={() => setIsQuickPaymentModalOpen(false)}
+                className="px-4.5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs active:scale-98 transition-all cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <header className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
@@ -1555,6 +1984,15 @@ export default function TeacherPage() {
       </header>
 
       </div>
+
+      {/* App Download / Installation Modal (PWA & Native Guides) */}
+      <AppInstallModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+        deferredPrompt={deferredPrompt}
+        isInstallable={isInstallable}
+        triggerPwaInstall={triggerPwaInstall}
+      />
     </div>
   );
 }
