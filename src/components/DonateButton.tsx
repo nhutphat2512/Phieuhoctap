@@ -57,7 +57,7 @@ export default function DonateButton() {
       <motion.button
         id="donate-floating-button"
         onClick={() => setIsOpen(true)}
-        className="fixed right-5 bottom-5 md:right-6 md:bottom-6 z-50 w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center cursor-pointer bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-[0_8px_30px_rgb(99,102,241,0.25)] hover:shadow-[0_12px_40px_rgba(99,102,241,0.45)] outline-none group"
+        className="fixed right-5 bottom-5 md:right-6 md:bottom-6 z-50 w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center cursor-pointer bg-transparent outline-none group"
         animate={{
           y: [0, -8, 0],
         }}
@@ -66,17 +66,19 @@ export default function DonateButton() {
           repeat: Infinity,
           ease: "easeInOut",
         }}
-        whileHover={{ scale: 1.1 }}
+        whileHover={{ scale: 1.15 }}
         whileTap={{ scale: 0.95 }}
       >
-        <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-indigo-500/10 to-purple-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+        {/* Glow behind the mascot */}
+        <div className="absolute inset-2 rounded-full bg-amber-500/25 dark:bg-amber-500/15 blur-md opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-300 animate-pulse pointer-events-none" />
+        <div className="absolute inset-3 rounded-full bg-rose-500/20 dark:bg-rose-500/10 blur-lg opacity-60 group-hover:opacity-100 transition-all duration-300 pointer-events-none" />
         
         {/* Animated Custom Mascot */}
-        <div className="relative flex items-center justify-center w-10 h-10 md:w-12 md:h-12 overflow-hidden rounded-full">
+        <div className="relative flex items-center justify-center w-12 h-12 md:w-14 md:h-14 overflow-visible rounded-full">
           <img 
             src="/mascot.png" 
             alt="Mascot" 
-            className="w-full h-full object-contain group-hover:scale-110 group-hover:rotate-6 transition-all duration-300 bg-transparent"
+            className="w-full h-full object-contain filter drop-shadow-[0_0_10px_rgba(245,158,11,0.85)] dark:drop-shadow-[0_0_12px_rgba(245,158,11,0.7)] group-hover:scale-110 group-hover:rotate-6 transition-all duration-300 bg-transparent"
           />
         </div>
 

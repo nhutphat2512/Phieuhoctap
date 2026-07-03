@@ -23,6 +23,7 @@ import {
   Camera,
   Check,
   X,
+  Video,
   Volume2,
   Sparkles,
   Printer,
@@ -81,21 +82,21 @@ const StudentRow = React.memo(
     return (
       <div
         className={cn(
-          "flex items-center p-3 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-1.5 sm:gap-3 lg:gap-4 w-full group relative",
+          "flex items-center p-2.5 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-1 sm:gap-3 lg:gap-4 w-full group relative",
           showDropdown ? "z-25" : "z-10",
           isSelected && "bg-indigo-50/50 dark:bg-indigo-900/20"
         )}
         onClick={() => onSelect(student.id)}
       >
         {/* Name Column - Đã dọn sạch tag lớp và nút Zalo dư thừa */}
-        <div className="flex-[1.3] sm:flex-[2] min-w-0 pr-1 sm:pr-2">
+        <div className="flex-[1.5] sm:flex-[2] min-w-0 pr-1 sm:pr-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm md:text-base block truncate">
             {student.name || "Chưa nhập tên"}
           </span>
         </div>
 
         {/* Attendance (Compact) */}
-        <div className="w-11 sm:w-16 md:w-20 shrink-0 flex flex-col justify-center items-center">
+        <div className="w-10 sm:w-16 md:w-20 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -123,7 +124,7 @@ const StudentRow = React.memo(
         </div>
          
         {/* Homework (Compact) */}
-        <div className="w-[52px] sm:w-20 md:w-24 shrink-0 flex flex-col justify-center items-center">
+        <div className="w-14 sm:w-20 md:w-24 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -163,14 +164,14 @@ const StudentRow = React.memo(
         </div>
 
         {/* Session count */}
-        <div className="w-11 sm:w-16 md:w-20 shrink-0 flex items-center justify-center">
+        <div className="w-9 sm:w-16 md:w-20 shrink-0 flex items-center justify-center">
           <span className="font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-sm md:text-base text-center">
             {presentDays}
           </span>
         </div>
 
         {/* Actions Column - Đã đập bỏ menu 3 chấm, đưa toàn bộ tính năng dàn hàng ngang trực diện bên ngoài bảng */}
-        <div className="w-[115px] sm:flex-[2.5] sm:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
+        <div className="w-[100px] sm:flex-[2.5] sm:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -312,7 +313,7 @@ export function ClassManager({
   setIsGeneratingBatch,
   onSwitchToQrTab,
 }: Props) {
-  const { drafts, updateDraft, config, deleteStudent, deleteStudents } = useStore();
+  const { drafts, updateDraft, config, deleteStudent, deleteStudents, currentUser, updateUser } = useStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
@@ -323,8 +324,43 @@ export function ClassManager({
   const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
   const [selectedDay, setSelectedDay] = useState(currentDate.getDate());
 
+  // --- ONLINE CLASS INTEGRATION STATE & HANDLERS ---
+  const [editingClassUrl, setEditingClassUrl] = useState<string | null>(null);
+
+  const handleSaveClassUrl = (className: string, url: string) => {
+    if (!currentUser) return;
+    
+    let finalUrl = url.trim();
+    if (finalUrl && !/^https?:\/\//i.test(finalUrl)) {
+      finalUrl = "https://" + finalUrl;
+    }
+
+    const updatedUrls = {
+      ...(currentUser.onlineClassUrls || {}),
+      [className]: finalUrl
+    };
+
+    updateUser({
+      ...currentUser,
+      onlineClassUrls: updatedUrls
+    });
+    setEditingClassUrl(null);
+    setSuccessToast(finalUrl ? `Đã lưu liên kết học online cho lớp ${className}` : `Đã xoá liên kết học online của lớp ${className}`);
+    setTimeout(() => setSuccessToast(null), 3500);
+  };
+
+  const getUrlIcon = (url: string) => {
+    if (url.includes("meet.google.com")) {
+      return "📹 Meet";
+    } else if (url.includes("zoom.us")) {
+      return "🔵 Zoom";
+    } else if (url.includes("teams.microsoft.com")) {
+      return "🟣 Teams";
+    }
+    return "🎥 Vào lớp";
+  };
+
   // --- QR SCANNERS & CARDS FUNCTIONAL DESIGN SECTIONS ---
-  const { currentUser } = useStore();
   const [selectedStudentForCard, setSelectedStudentForCard] = useState<Student | null>(null);
   const [studentCardQr, setStudentCardQr] = useState<string>("");
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
@@ -1132,12 +1168,12 @@ export function ClassManager({
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-3 sm:px-4 lg:px-5 gap-1.5 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
-            <div className="flex-[1.3] sm:flex-[2] min-w-0">Học sinh</div>
-            <div className="w-11 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
-            <div className="w-[52px] sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
-            <div className="w-11 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
-            <div className="w-[115px] sm:flex-[2.5] sm:min-w-0 shrink-0 text-right">Thao tác</div>
+          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-2.5 sm:px-4 lg:px-5 gap-1 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
+            <div className="flex-[1.5] sm:flex-[2] min-w-0">Học sinh</div>
+            <div className="w-10 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
+            <div className="w-14 sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
+            <div className="w-9 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
+            <div className="w-[100px] sm:flex-[2.5] sm:min-w-0 shrink-0 text-right">Thao tác</div>
           </div>
 
           {/* Table Body */}
@@ -1151,10 +1187,13 @@ export function ClassManager({
                 ([className, classStudents]) => (
                   <React.Fragment key={className}>
                     {/* Header Nhóm Lớp phân ranh giới */}
-                    <div className="bg-slate-50/50 dark:bg-slate-800/30 px-3 sm:px-4 lg:px-5 py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 w-full">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm flex-1 pr-2">
-                        Lớp: {className} <span className="opacity-70 font-medium text-xs ml-1">({classStudents.length} học sinh)</span>
-                      </span>
+                    <div className="bg-slate-50/50 dark:bg-slate-800/30 px-3 sm:px-4 lg:px-5 py-2.5 flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800/80 gap-3 w-full">
+                      <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+                        <span className="font-bold text-slate-850 dark:text-slate-100 text-sm block truncate">
+                          Lớp: {className} <span className="opacity-70 font-medium text-xs ml-1">({classStudents.length} học sinh)</span>
+                        </span>
+                      </div>
+
                       <button
                         onClick={() =>
                           setClassToDelete({

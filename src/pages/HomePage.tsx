@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useStore } from "../store";
 import DonateButton from "../components/DonateButton";
 import { AppInstallModal } from "../components/AppInstallModal";
+import { sha256Sync } from "../utils/hash";
 import {
   Sparkles,
   BookOpen,
@@ -33,6 +34,153 @@ import {
 export default function HomePage() {
   const { theme, toggleTheme, currentUser } = useStore();
   const navigate = useNavigate();
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
+
+  const handleDemoLogin = async () => {
+    setIsDemoLoading(true);
+
+    setTimeout(async () => {
+      try {
+        const { users, students, addUser, login } = useStore.getState();
+        const hashedDemoPassword = sha256Sync('demo123');
+        const demoUsername = 'giao_vien_demo';
+
+        // 1. Kiểm tra / tạo tài khoản demo nếu chưa tồn tại
+        let demoUser = users.find(u => u.username === demoUsername);
+        if (!demoUser) {
+          demoUser = {
+            id: 'u-demo-teacher',
+            name: 'Thầy Minh Trí (Demo)',
+            username: demoUsername,
+            password: hashedDemoPassword,
+            role: 'teacher',
+            isPremiumActive: true,
+            premiumExpiresAt: '2030-12-31',
+            centerName: 'Trung Tâm Toán & Anh Văn Trí Đức',
+            centerSlogan: 'Khởi nguồn tư duy, vững bước tương lai 🌟',
+            address: '123 Đường Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh',
+            phone: '0909123456'
+          };
+          addUser(demoUser);
+        }
+
+        // 2. Thêm học sinh mẫu nếu chưa có học sinh nào của giáo viên demo
+        const hasDemoStudents = students.some(s => s.teacherId === 'u-demo-teacher');
+        if (!hasDemoStudents) {
+          const demoStudents = [
+            {
+              id: 's-demo-1',
+              teacherId: 'u-demo-teacher',
+              name: 'Nguyễn Minh Khang',
+              phone: '0901234567',
+              className: 'Toán Tư Duy - Lớp 5A',
+              paymentMethod: 'package' as const,
+              pricePerSession: 150000,
+              packageTotalSessions: 12,
+              packageRemainingSessions: 8
+            },
+            {
+              id: 's-demo-2',
+              teacherId: 'u-demo-teacher',
+              name: 'Trần Thị Thanh Vy',
+              phone: '0912345678',
+              className: 'Tiếng Anh Giao Tiếp - Lớp 3B',
+              paymentMethod: 'monthly' as const,
+              pricePerSession: 120000
+            },
+            {
+              id: 's-demo-3',
+              teacherId: 'u-demo-teacher',
+              name: 'Phạm Đức Anh',
+              phone: '0987654321',
+              className: 'Toán Tư Duy - Lớp 5A',
+              paymentMethod: 'package' as const,
+              pricePerSession: 150000,
+              packageTotalSessions: 10,
+              packageRemainingSessions: 4
+            },
+            {
+              id: 's-demo-4',
+              teacherId: 'u-demo-teacher',
+              name: 'Lê Hoàng Nam',
+              phone: '0934567890',
+              className: 'Tiếng Anh Giao Tiếp - Lớp 3B',
+              paymentMethod: 'monthly' as const,
+              pricePerSession: 120000
+            }
+          ];
+
+          const demoDrafts = {
+            's-demo-1': {
+              id: 'c-demo-1',
+              studentId: 's-demo-1',
+              studentName: 'Nguyễn Minh Khang',
+              className: 'Toán Tư Duy - Lớp 5A',
+              month: 7,
+              year: 2026,
+              paymentMethod: 'package' as const,
+              attendedDays: [
+                { day: 1, homework: 'done' as const, note: 'Tập trung học, phát biểu tích cực' },
+                { day: 3, homework: 'done' as const, note: 'Tiếp thu bài nhanh' },
+                { day: 5, homework: 'not_done' as const, note: 'Quên mang vở bài tập hình học' },
+                { day: 8, homework: 'done' as const, note: 'Kiểm tra 15p đạt điểm 10/10' },
+                { day: 10, homework: 'late' as const, note: 'Nộp bài trễ nhưng làm đủ' }
+              ],
+              pricePerSession: 150000,
+              additionalFees: 30000,
+              feeReason: 'Sách giáo trình toán nâng cao',
+              deductions: 0,
+              deductionReason: '',
+              totalFee: 780000,
+              comments: 'Khang học rất thông minh, khả năng tính nhẩm nhanh và cực kỳ nhạy bén với các dạng bài hình học không gian. Em cần rèn luyện tính cẩn thận khi viết lời giải chi tiết để tránh mất điểm trình bày đáng tiếc. Tiếp tục phát huy nhé!',
+              paymentStatus: 'unpaid' as const
+            },
+            's-demo-2': {
+              id: 'c-demo-2',
+              studentId: 's-demo-2',
+              studentName: 'Trần Thị Thanh Vy',
+              className: 'Tiếng Anh Giao Tiếp - Lớp 3B',
+              month: 7,
+              year: 2026,
+              paymentMethod: 'monthly' as const,
+              attendedDays: [
+                { day: 2, homework: 'done' as const, note: 'Phát âm chuẩn từ vựng mới' },
+                { day: 4, homework: 'done' as const, note: 'Tự tin thuyết trình nhóm' },
+                { day: 9, homework: 'done' as const, note: 'Rất tích cực tương tác' },
+                { day: 11, homework: 'done' as const, note: 'Viết bài sạch đẹp, đúng ngữ pháp' }
+              ],
+              pricePerSession: 120000,
+              additionalFees: 0,
+              feeReason: '',
+              deductions: 0,
+              deductionReason: '',
+              totalFee: 480000,
+              comments: 'Vy học tập rất xuất sắc trong tháng này! Khả năng nghe nói tiếng Anh tự nhiên, phát âm chuẩn ngữ điệu. Em rất hăng hái hỗ trợ các bạn cùng nhóm trong các hoạt động thực hành nói. Rất đáng khen ngợi!',
+              paymentStatus: 'paid' as const
+            }
+          };
+
+          useStore.setState({
+            students: [...useStore.getState().students, ...demoStudents],
+            drafts: { ...useStore.getState().drafts, ...demoDrafts }
+          });
+        }
+
+        // 3. Tiến hành đăng nhập
+        const success = login(demoUsername, hashedDemoPassword);
+        if (success) {
+          navigate('/teacher');
+        } else {
+          alert('Đăng nhập demo thất bại. Vui lòng thử lại.');
+        }
+      } catch (err: any) {
+        console.error("Lỗi đăng nhập Demo:", err);
+        alert(err.message || 'Lỗi hệ thống khi đăng nhập demo.');
+      } finally {
+        setIsDemoLoading(false);
+      }
+    }, 600);
+  };
 
   // PWA Install prompt state
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -246,6 +394,18 @@ export default function HomePage() {
             ) : (
               <>
                 <button
+                  onClick={handleDemoLogin}
+                  disabled={isDemoLoading}
+                  className="hidden xs:flex items-center gap-1 px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] sm:text-xs rounded-xl border border-amber-500/20 dark:border-amber-400/30 cursor-pointer transition-all duration-200"
+                >
+                  {isDemoLoading ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3 text-amber-500 animate-pulse" />
+                  )}
+                  <span>Dùng thử Demo</span>
+                </button>
+                <button
                   onClick={() => navigate("/login")}
                   className="px-2 sm:px-3.5 py-1.5 sm:py-2 text-slate-600 hover:text-indigo-600 dark:text-slate-350 dark:hover:text-indigo-400 font-bold text-[11px] sm:text-xs transition-all hover:scale-105 active:scale-95 duration-200 cursor-pointer"
                 >
@@ -288,6 +448,20 @@ export default function HomePage() {
             >
               Trải nghiệm lớp học ngay <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
+            {!currentUser && (
+              <button
+                onClick={handleDemoLogin}
+                disabled={isDemoLoading}
+                className="px-4 py-3 bg-gradient-to-tr from-amber-500/15 to-orange-500/15 dark:from-amber-400/15 dark:to-orange-400/15 border border-amber-500/40 dark:border-amber-400/45 text-amber-700 dark:text-amber-400 font-extrabold text-xs sm:text-sm rounded-xl transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer hover:scale-105 hover:bg-amber-500/25"
+              >
+                {isDemoLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
+                )}
+                <span>Dùng thử nhanh bản Demo 🌟</span>
+              </button>
+            )}
             <button
               onClick={() => setIsInstallModalOpen(true)}
               className="px-4 py-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/60 font-extrabold text-xs sm:text-sm rounded-xl transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center gap-1.5"
@@ -306,8 +480,8 @@ export default function HomePage() {
               <p className="text-[10px] sm:text-[11px] text-slate-450 dark:text-slate-505 font-bold tracking-tight">XUẤT PHIẾU ĐÁNH GIÁ</p>
             </div>
             <div className="space-y-1">
-              <div className="text-xl sm:text-2xl font-black text-teal-600 dark:text-teal-400">0đ</div>
-              <p className="text-[10px] sm:text-[11px] text-slate-450 dark:text-slate-505 font-bold tracking-tight">KHOẢN PHÍ ẨN GIẤU</p>
+              <div className="text-xl sm:text-2xl font-black text-teal-600 dark:text-teal-400">97%</div>
+              <p className="text-[10px] sm:text-[11px] text-slate-450 dark:text-slate-505 font-bold tracking-tight">HỌC SINH TIẾN BỘ</p>
             </div>
           </div>
         </div>

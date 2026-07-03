@@ -5,6 +5,7 @@ import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
 import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
 import { DashboardTab } from "../components/Teacher/DashboardTab";
+import { OnlineClassTab } from "../components/Teacher/OnlineClassTab";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
 import CertificatePreview from "../components/Teacher/CertificatePreview";
@@ -53,7 +54,8 @@ import {
   Coins,
   DollarSign,
   Wallet,
-  Smartphone
+  Smartphone,
+  Video
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -241,7 +243,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard' | 'online'>('workspace');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -796,6 +798,41 @@ export default function TeacherPage() {
           </button>
 
           <button
+            id="online-tab-trigger"
+            type="button"
+            onClick={() => {
+              setActiveTab('online');
+              setIsMobileSidebarOpen(false);
+            }}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
+              activeTab === 'online'
+                ? "bg-sky-600 text-white shadow-lg shadow-sky-600/10 active:scale-95"
+                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
+            } ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Quản lý Lớp học trực tuyến (Google Meet / Zoom)"
+          >
+            <Video className="w-5 h-5 shrink-0" />
+            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Lớp Học Online
+            </span>
+            <span className={`absolute ${
+              isSidebarCollapsed && !isMobileSidebarOpen 
+                ? "top-1.5 right-1.5" 
+                : "top-1/2 -translate-y-1/2 right-4.5"
+            } flex h-2 w-2`}>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500 animate-pulse"></span>
+            </span>
+          </button>
+
+          <button
             id="dashboard-tab-trigger"
             type="button"
             onClick={() => {
@@ -1093,6 +1130,17 @@ export default function TeacherPage() {
           >
             <ScheduleTab />
           </motion.main>
+        ) : activeTab === 'online' ? (
+          <motion.main
+            key="online-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <OnlineClassTab />
+          </motion.main>
         ) : activeTab === 'dashboard' ? (
           <motion.main
             key="dashboard-tab-content"
@@ -1372,36 +1420,6 @@ export default function TeacherPage() {
         forceTeacherId={currentUser?.id}
       />
 
-      {/* 🌟 NÚT BẤM CHÚ MASCOT: Đã cải tiến thành Trình kích hoạt Cổng Thanh Toán Tự Động VietQR PayOS */}
-      <div id="floating-mascot-donate" className="fixed bottom-6 right-6 z-40 flex flex-col items-end">
-        <motion.button
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1, y: [0, -6, 0] }}
-          transition={{
-            y: {
-              repeat: Infinity,
-              duration: 2.5,
-              ease: "easeInOut"
-            },
-            scale: { duration: 0.18 },
-            opacity: { duration: 0.18 }
-          }}
-          type="button"
-          onClick={() => setIsDonateModalOpen(true)}
-          className="group relative flex items-center justify-center w-16 h-16 bg-transparent cursor-pointer focus:outline-none select-none"
-          title="Nâng Cấp VIP Premium Tự Động 🌟"
-        >
-          <img
-            src="/mascot.png"
-            alt="Mascot"
-            className="w-14 h-14 object-contain filter drop-shadow-[0_0_8px_rgba(245,158,11,0.85)] dark:drop-shadow-[0_0_10px_rgba(129,140,248,0.85)] group-hover:scale-115 group-hover:rotate-6 transition-all duration-300"
-            onError={(e) => {
-              e.currentTarget.src = "/logo.png";
-            }}
-          />
-        </motion.button>
-      </div>
-
       {/* 💖 MODAL THANH TOÁN PREMIUM AUTOMATION */}
       {isDonateModalOpen && (
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-55 p-4 transition-all animate-in fade-in duration-200">
@@ -1645,9 +1663,9 @@ export default function TeacherPage() {
       )}
 
       {/* ========================================== */}
-      {/* 🚀 FAB: FLOATING ACTION MENU FOR TEACHERS */}
+      {/* 🚀 FAB: FLOATING ACTION MENU FOR TEACHERS (INTEGRATED WITH MASCOT) */}
       {/* ========================================== */}
-      <div className="fixed bottom-6 right-24 sm:right-28 z-45 flex flex-col items-end">
+      <div className="fixed bottom-6 right-6 z-45 flex flex-col items-end">
         <AnimatePresence>
           {isFabOpen && (
             <motion.div
@@ -1712,26 +1730,70 @@ export default function TeacherPage() {
                   <Coins className="w-5 h-5" />
                 </div>
               </button>
+
+              {/* Quick Action 4: Donate/VIP Upgrade */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFabOpen(false);
+                  setIsDonateModalOpen(true);
+                }}
+                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+              >
+                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                  Nâng Cấp VIP Premium 🌟
+                </span>
+                <div className="w-11 h-11 bg-rose-600 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                  <Heart className="w-5 h-5 animate-pulse text-white" />
+                </div>
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* The Main Menu Trigger Button */}
-        <button
+        {/* Mascot Combined Trigger Button */}
+        <motion.button
+          animate={isFabOpen ? { scale: 1 } : { y: [0, -4, 0] }}
+          transition={isFabOpen ? {} : {
+            y: {
+              repeat: Infinity,
+              duration: 2.5,
+              ease: "easeInOut"
+            }
+          }}
           type="button"
           onClick={() => setIsFabOpen(!isFabOpen)}
-          className={`w-14 h-14 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-xl cursor-pointer hover:scale-108 active:scale-95 transition-all duration-300 relative border border-indigo-500/20 ${
-            isFabOpen ? "rotate-135 bg-gradient-to-tr from-rose-500 to-red-600" : ""
+          className={`group relative flex items-center justify-center w-16 h-16 bg-transparent cursor-pointer focus:outline-none select-none transition-all duration-300 ${
+            isFabOpen ? "scale-105" : ""
           }`}
-          title="Menu Tác Vụ Nhanh ⚡"
+          title="Menu Tác Vụ Nhanh & VIP ⚡"
         >
-          <Plus className="w-6 h-6 transition-transform duration-300" />
+          {/* Circular glow background or pulse */}
+          <div className={`absolute inset-0 rounded-full transition-all duration-300 blur-md ${
+            isFabOpen 
+              ? "bg-rose-500/25 dark:bg-rose-500/15 scale-110" 
+              : "bg-indigo-500/20 dark:bg-indigo-500/10 group-hover:scale-105"
+          }`} />
+
+          {/* Mascot Image */}
+          <img
+            src="/mascot.png"
+            alt="Mascot"
+            className={`w-14 h-14 object-contain filter drop-shadow-[0_0_8px_rgba(245,158,11,0.85)] dark:drop-shadow-[0_0_10px_rgba(129,140,248,0.85)] group-hover:scale-110 transition-all duration-300 ${
+              isFabOpen ? "rotate-12 scale-105" : ""
+            }`}
+            onError={(e) => {
+              e.currentTarget.src = "/logo.png";
+            }}
+          />
           
-          <span className="absolute top-0 right-0 flex h-3.5 w-3.5 translate-x-0.5 -translate-y-0.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-indigo-500 border-2 border-white dark:border-slate-900" />
-          </span>
-        </button>
+          {/* Tiny close 'X' badge if menu is open */}
+          {isFabOpen && (
+            <div className="absolute -bottom-1 -right-1 bg-rose-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shadow-md border-2 border-white dark:border-slate-900 animate-in zoom-in-50">
+              ✕
+            </div>
+          )}
+        </motion.button>
       </div>
 
       {/* ========================================== */}

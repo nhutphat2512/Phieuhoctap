@@ -153,7 +153,14 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     toastTimeoutRef.current = setTimeout(() => setRecentScannedStudent(null), 4500);
-  }, [students, selectedDay, getDraftForUpdate, updateDraft]);
+
+    // Limit demo user premium status on this device
+    if (currentUser?.username === 'giao_vien_demo') {
+      localStorage.setItem('demo_premium_used', 'true');
+      useStore.setState({ currentUser: { ...currentUser } });
+      alert("🎉 Bạn đã trải nghiệm tính năng điểm danh QR Premium thành công!\n\nVì đây là tài khoản Demo công cộng, mỗi thiết bị chỉ được thử nghiệm tính năng Premium 1 lần duy nhất để tránh bị lạm dụng. Để tiếp tục sử dụng trọn vẹn tất cả tính năng cao cấp không giới hạn, xin vui lòng đăng ký tài khoản của riêng bạn!");
+    }
+  }, [students, selectedDay, getDraftForUpdate, updateDraft, currentUser]);
 
   useEffect(() => {
     let animationId: number; let streamObj: MediaStream | null = null; let active = true;

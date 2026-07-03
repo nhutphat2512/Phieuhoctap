@@ -112,10 +112,16 @@ export interface User {
   adminPermissions?: string[];
   isPremiumActive?: boolean;
   premiumExpiresAt?: string;
+  onlineClassUrls?: Record<string, string>;
 }
 
 export function isUserPremium(user: User | null | undefined): boolean {
   if (!user) return false;
+  if (user.username === 'giao_vien_demo') {
+    if (typeof window !== 'undefined' && localStorage.getItem('demo_premium_used') === 'true') {
+      return false;
+    }
+  }
   if (!user.isPremiumActive) return false;
   if (user.premiumExpiresAt) {
     return new Date(user.premiumExpiresAt) > new Date();

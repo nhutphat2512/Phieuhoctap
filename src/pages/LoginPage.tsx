@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail } from 'lucide-react';
+import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail, ArrowLeft } from 'lucide-react';
 
 import { sha256Sync } from '../utils/hash';
 
@@ -207,6 +207,156 @@ export default function LoginPage() {
     }
   };
 
+  const handleDemoLogin = async () => {
+    setIsLoading(true);
+    setError('');
+
+    setTimeout(async () => {
+      try {
+        const { users, students, addUser, login } = useStore.getState();
+        const hashedDemoPassword = sha256Sync('demo123');
+        const demoUsername = 'giao_vien_demo';
+
+        // 1. Kiểm tra / tạo tài khoản demo nếu chưa tồn tại
+        let demoUser = users.find(u => u.username === demoUsername);
+        if (!demoUser) {
+          demoUser = {
+            id: 'u-demo-teacher',
+            name: 'Thầy Minh Trí (Demo)',
+            username: demoUsername,
+            password: hashedDemoPassword,
+            role: 'teacher',
+            isPremiumActive: true,
+            premiumExpiresAt: '2030-12-31',
+            centerName: 'Trung Tâm Toán & Anh Văn Trí Đức',
+            centerSlogan: 'Khởi nguồn tư duy, vững bước tương lai 🌟',
+            address: '123 Đường Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh',
+            phone: '0909123456'
+          };
+          addUser(demoUser);
+        }
+
+        // 2. Thêm học sinh mẫu nếu chưa có học sinh nào của giáo viên demo
+        const hasDemoStudents = students.some(s => s.teacherId === 'u-demo-teacher');
+        if (!hasDemoStudents) {
+          const demoStudents = [
+            {
+              id: 's-demo-1',
+              teacherId: 'u-demo-teacher',
+              name: 'Nguyễn Minh Khang',
+              phone: '0901234567',
+              className: 'Toán Tư Duy - Lớp 5A',
+              paymentMethod: 'package' as const,
+              pricePerSession: 150000,
+              packageTotalSessions: 12,
+              packageRemainingSessions: 8
+            },
+            {
+              id: 's-demo-2',
+              teacherId: 'u-demo-teacher',
+              name: 'Trần Thị Thanh Vy',
+              phone: '0912345678',
+              className: 'Tiếng Anh Giao Tiếp - Lớp 3B',
+              paymentMethod: 'monthly' as const,
+              pricePerSession: 120000
+            },
+            {
+              id: 's-demo-3',
+              teacherId: 'u-demo-teacher',
+              name: 'Phạm Đức Anh',
+              phone: '0987654321',
+              className: 'Toán Tư Duy - Lớp 5A',
+              paymentMethod: 'package' as const,
+              pricePerSession: 150000,
+              packageTotalSessions: 10,
+              packageRemainingSessions: 4
+            },
+            {
+              id: 's-demo-4',
+              teacherId: 'u-demo-teacher',
+              name: 'Lê Hoàng Nam',
+              phone: '0934567890',
+              className: 'Tiếng Anh Giao Tiếp - Lớp 3B',
+              paymentMethod: 'monthly' as const,
+              pricePerSession: 120000
+            }
+          ];
+
+          const demoDrafts = {
+            's-demo-1': {
+              id: 'c-demo-1',
+              studentId: 's-demo-1',
+              studentName: 'Nguyễn Minh Khang',
+              className: 'Toán Tư Duy - Lớp 5A',
+              month: 7,
+              year: 2026,
+              paymentMethod: 'package' as const,
+              attendedDays: [
+                { day: 1, homework: 'done' as const, note: 'Tập trung học, phát biểu tích cực' },
+                { day: 3, homework: 'done' as const, note: 'Tiếp thu bài nhanh' },
+                { day: 5, homework: 'not_done' as const, note: 'Quên mang vở bài tập hình học' },
+                { day: 8, homework: 'done' as const, note: 'Kiểm tra 15p đạt điểm 10/10' },
+                { day: 10, homework: 'late' as const, note: 'Nộp bài trễ nhưng làm đủ' }
+              ],
+              pricePerSession: 150000,
+              additionalFees: 30000,
+              feeReason: 'Sách giáo trình toán nâng cao',
+              deductions: 0,
+              deductionReason: '',
+              totalFee: 780000,
+              comments: 'Khang học rất thông minh, khả năng tính nhẩm nhanh và cực kỳ nhạy bén với các dạng bài hình học không gian. Em cần rèn luyện tính cẩn thận khi viết lời giải chi tiết để tránh mất điểm trình bày đáng tiếc. Tiếp tục phát huy nhé!',
+              paymentStatus: 'unpaid' as const
+            },
+            's-demo-2': {
+              id: 'c-demo-2',
+              studentId: 's-demo-2',
+              studentName: 'Trần Thị Thanh Vy',
+              className: 'Tiếng Anh Giao Tiếp - Lớp 3B',
+              month: 7,
+              year: 2026,
+              paymentMethod: 'monthly' as const,
+              attendedDays: [
+                { day: 2, homework: 'done' as const, note: 'Phát âm chuẩn từ vựng mới' },
+                { day: 4, homework: 'done' as const, note: 'Tự tin thuyết trình nhóm' },
+                { day: 9, homework: 'done' as const, note: 'Rất tích cực tương tác' },
+                { day: 11, homework: 'done' as const, note: 'Viết bài sạch đẹp, đúng ngữ pháp' }
+              ],
+              pricePerSession: 120000,
+              additionalFees: 0,
+              feeReason: '',
+              deductions: 0,
+              deductionReason: '',
+              totalFee: 480000,
+              comments: 'Vy học tập rất xuất sắc trong tháng này! Khả năng nghe nói tiếng Anh tự nhiên, phát âm chuẩn ngữ điệu. Em rất hăng hái hỗ trợ các bạn cùng nhóm trong các hoạt động thực hành nói. Rất đáng khen ngợi!',
+              paymentStatus: 'paid' as const
+            }
+          };
+
+          useStore.setState({
+            students: [...useStore.getState().students, ...demoStudents],
+            drafts: { ...useStore.getState().drafts, ...demoDrafts }
+          });
+        }
+
+        // 3. Tiến hành đăng nhập
+        const success = login(demoUsername, hashedDemoPassword);
+        if (success) {
+          setSuccessMsg('Đăng nhập tài khoản DEMO thành công! Trải nghiệm ngay...');
+          setTimeout(() => {
+            navigate('/teacher');
+          }, 850);
+        } else {
+          setError('Đăng nhập demo thất bại. Vui lòng thử lại.');
+          setIsLoading(false);
+        }
+      } catch (err: any) {
+        console.error("Lỗi đăng nhập Demo:", err);
+        setError(err.message || 'Lỗi hệ thống khi đăng nhập demo.');
+        setIsLoading(false);
+      }
+    }, 600);
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden font-sans text-slate-900 dark:text-slate-100">
       
@@ -277,6 +427,21 @@ export default function LoginPage() {
         ))}
       </div>
       
+      {/* Floating Back to Homepage Button */}
+      <div className="absolute top-6 left-6 z-50">
+        <motion.button
+          type="button"
+          onClick={() => navigate("/")}
+          whileHover={{ scale: 1.05, x: -2 }}
+          whileTap={{ scale: 0.95 }}
+          className="py-2 px-3.5 rounded-full bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/20 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 shadow-sm transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs"
+          title="Quay về trang chủ"
+        >
+          <ArrowLeft className="w-4 h-4 text-emerald-500" />
+          <span>Quay lại</span>
+        </motion.button>
+      </div>
+
       {/* Floating Theme Toggle */}
       <div className="absolute top-6 right-6 z-50">
         <motion.button
@@ -541,6 +706,21 @@ export default function LoginPage() {
                     </>
                   )}
                 </motion.button>
+
+                {/* 🌟 NÚT ĐĂNG NHẬP NHANH BẢN DEMO ĐẦY ĐỦ TÍNH NĂNG & DỮ LIỆU MẪU */}
+                {!isRegister && (
+                  <motion.button
+                    type="button"
+                    onClick={handleDemoLogin}
+                    disabled={isLoading}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="w-full mt-3 bg-gradient-to-tr from-amber-500/10 to-orange-500/10 dark:from-amber-400/10 dark:to-orange-400/10 border border-amber-500/20 dark:border-amber-400/25 text-amber-600 dark:text-amber-400 font-black rounded-xl py-3.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400 animate-pulse" />
+                    <span>Dùng thử nhanh bản Demo 🌟</span>
+                  </motion.button>
+                )}
 
                 {/* Hoặc Đăng nhập bằng Gmail */}
                 {!isRegister && (
