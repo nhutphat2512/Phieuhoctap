@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail, ArrowLeft } from 'lucide-react';
+import { Turnstile } from '../components/Turnstile';
 
 import { sha256Sync } from '../utils/hash';
 
@@ -48,9 +49,17 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   
   const { login, addUser, users, theme, toggleTheme, syncWithServer } = useStore();
   const navigate = useNavigate();
+
+  // Reset verification token on form transition
+  useEffect(() => {
+    setTurnstileToken(null);
+    setError('');
+    setForgotError('');
+  }, [isRegister, isForgotPassword]);
 
   // 🚀 Phục hồi / tải tất cả tài khoản từ đám mây ngay khi người dùng mở trang Đăng Nhập
   useEffect(() => {
@@ -63,6 +72,11 @@ export default function LoginPage() {
     e.preventDefault();
     setForgotError('');
     setForgotSuccess('');
+
+    if (!turnstileToken) {
+      setForgotError('Vui lòng hoàn thành xác minh bảo mật (Cloudflare Turnstile)');
+      return;
+    }
 
     if (forgotStep === 1) {
       if (!forgotUsername.trim() || !forgotName.trim()) {
@@ -124,6 +138,11 @@ export default function LoginPage() {
       return;
     }
 
+    if (!turnstileToken) {
+      setError('Vui lòng hoàn thành xác minh bảo mật (Cloudflare Turnstile)');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
 
@@ -150,6 +169,11 @@ export default function LoginPage() {
     
     if (users.find(u => u.username === username)) {
       setError('Tài khoản đã tồn tại, vui lòng chọn tên khác');
+      return;
+    }
+
+    if (!turnstileToken) {
+      setError('Vui lòng hoàn thành xác minh bảo mật (Cloudflare Turnstile)');
       return;
     }
 
@@ -571,6 +595,10 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                {showForgotNewPassword || true ? (
+                  <Turnstile onVerify={setTurnstileToken} theme={theme === 'dark' ? 'dark' : 'light'} />
+                ) : null}
+
                 {forgotError && (
                   <p className="text-rose-600 text-xs font-bold text-center bg-rose-50 py-2.5 px-3 rounded-xl border border-rose-250">
                     {forgotError}
@@ -684,6 +712,8 @@ export default function LoginPage() {
                   </div>
                 </div>
                 
+                <Turnstile onVerify={setTurnstileToken} theme={theme === 'dark' ? 'dark' : 'light'} />
+
                 {error && (
                   <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-rose-600 dark:text-rose-400 text-sm font-medium text-center bg-rose-50 dark:bg-rose-950/20 border border-rose-250 py-2.5 px-3 rounded-xl">
                     {error}
