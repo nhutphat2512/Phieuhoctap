@@ -9,6 +9,7 @@
   --color-secondary: #0ea5e9; /* Sleek Sky Blue */
   --color-accent: #0d9488; /* Sophisticated Teal */
   --color-text-main: #1e293b; /* Premium Slate */
+  --breakpoint-xs: 400px;
 }
 
 @keyframes float-blob-1 {

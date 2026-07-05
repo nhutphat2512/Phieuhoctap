@@ -150,7 +150,18 @@ export default function TeacherPage() {
     if (!viewportContainerRef.current) return;
     const handleResize = () => {
       if (viewportContainerRef.current) {
-        setViewportWidth(viewportContainerRef.current.clientWidth);
+        const currentWidth = viewportContainerRef.current.clientWidth;
+        setViewportWidth((prev) => {
+          // If previous value is default or zero, allow updating instantly
+          if (prev === 510 || prev === 0) {
+            return currentWidth;
+          }
+          // Ignore small width changes (<= 24px) likely caused by scrollbar toggles to prevent flickering loops
+          if (Math.abs(currentWidth - prev) <= 24) {
+            return prev;
+          }
+          return currentWidth;
+        });
       }
     };
     handleResize();
@@ -256,6 +267,19 @@ export default function TeacherPage() {
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    const handleWindowResize = () => {
+      if (window.innerWidth < 1200) {
+        setIsSidebarCollapsed(true);
+      } else {
+        setIsSidebarCollapsed(false);
+      }
+    };
+    handleWindowResize();
+    window.addEventListener("resize", handleWindowResize);
+    return () => window.removeEventListener("resize", handleWindowResize);
+  }, []);
 
   // Mascot Donate States
   const [isDonateModalOpen, setIsDonateModalOpen] = useState(false);
@@ -391,11 +415,31 @@ export default function TeacherPage() {
   // Render teacher initial names if no avatar available
   const initials = useMemo(() => {
     if (!currentUser?.name) return "GV";
-    const parts = currentUser.name.trim().split(" ");
+    
+    // Clean up parenthetical details often added by teachers (e.g. "Thầy Minh (Dạy Toán)")
+    let cleanName = currentUser.name.replace(/\([^)]*\)/g, "").replace(/\[[^\]]*\]/g, "").trim();
+    if (!cleanName) {
+      cleanName = currentUser.name.trim();
+    }
+
+    // Keep only letters and spaces
+    const regex = /[^a-zA-ZĂÂĐÊÔƠƯăâđêôơưÀÁẢẠÃẦẤẨẬẪẰẤẨẬẪÈÉẺẸẼỀẾỂỆỄÌÍỈỊĨÒÓỎỌÕỒỐỔỘỖỜỚỞỢỠÙÚỦỤŨỪỨỬỰỮỲÝỶYỸỳýỷỹ\s]/g;
+    const sanitized = cleanName.replace(regex, "");
+    const parts = sanitized.split(/\s+/).filter(Boolean);
+    
+    if (parts.length === 0) return "GV";
+    
+    // If the name is long or has more than 2 parts, return just 1 clean letter
+    if (cleanName.length > 10 || parts.length > 2) {
+      const mainPart = parts[parts.length - 1] || parts[0];
+      return mainPart[0].toUpperCase();
+    }
+    
     if (parts.length >= 2) {
       return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
     }
-    return currentUser.name.slice(0, 2).toUpperCase();
+    
+    return parts[0].slice(0, 1).toUpperCase();
   }, [currentUser]);
 
   // Mascot Donate Helper config & methods
@@ -582,7 +626,7 @@ export default function TeacherPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col lg:flex-row font-sans transition-colors duration-300">
       
       {/* 📱 Mobile Top Header */}
-      <header className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-40 transition-all shadow-xs h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 w-full shrink-0">
+      <header className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-[48] transition-all shadow-xs h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 w-full shrink-0">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1013,7 +1057,7 @@ export default function TeacherPage() {
 
       {isMobileSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-45 lg:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-[49] lg:hidden animate-in fade-in duration-200"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
@@ -1162,7 +1206,7 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
           >
             
-          <div className={`lg:col-span-7 flex flex-col gap-4 ${selectedStudentId ? "hidden lg:flex" : "flex"}`}>
+          <div className={`lg:col-span-7 min-w-0 flex flex-col gap-4 ${selectedStudentId ? "hidden lg:flex" : "flex"}`}>
             <ClassManager
               students={teacherStudents}
               onAddNewStudent={(defaultClass) => {
@@ -1188,7 +1232,7 @@ export default function TeacherPage() {
             />
           </div>
 
-        <div className={`lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
+        <div className={`lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
           
           {selectedStudentId && localDraft ? (
             <div className="space-y-4">
@@ -1249,7 +1293,7 @@ export default function TeacherPage() {
                     height: '840px',
                     marginBottom: `${840 * (zoomLevel - 1)}px`
                   }}
-                  className="flex-shrink-0 transition-transform duration-200 ease-out"
+                  className="flex-shrink-0"
                 >
                   <CertificatePreview
                     draft={localDraft}
@@ -1272,41 +1316,45 @@ export default function TeacherPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5 pt-1">
+              <div className="grid grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-2 pt-1">
                 
                 <button
                   type="button"
                   onClick={() => setIsReportModalOpen(true)}
-                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-750 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-750 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
                   title="Sửa chi tiết nhận xét & phụ thu"
                 >
+                  <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                   <span>Sửa nhận xét</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDownloadImage}
-                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
                   title="Tải ảnh PNG sắc nét"
                 >
+                  <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   <span>Tải ảnh PNG</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handlePrintPDF}
-                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
                   title="Tải tệp PDF chuẩn"
                 >
+                  <Printer className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                   <span>Tải file PDF</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleOpenZalo}
-                  className="flex items-center justify-center py-2 px-1.5 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
                   title={selectedStudent?.phone ? `Mở Zalo nhắn gửi (${selectedStudent.phone})` : "Thêm SĐT & mở chat nhanh"}
                 >
+                  <MessageSquare className="w-3.5 h-3.5 text-[#0068ff] shrink-0" />
                   <span>Nhắn Zalo</span>
                 </button>
 

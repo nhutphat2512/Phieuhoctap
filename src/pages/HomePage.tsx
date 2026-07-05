@@ -350,29 +350,28 @@ export default function HomePage() {
       {/* Navigation Header */}
       <nav className="sticky top-0 z-50 bg-white/70 dark:bg-slate-950/70 backdrop-blur-md border-b border-slate-100 dark:border-slate-850 px-3 py-2.5 sm:px-4 sm:py-3.5 transition-colors">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]" onClick={() => navigate("/")}>
-            <div className="w-8.5 h-8.5 sm:w-10 sm:h-10 rounded-xl overflow-hidden flex items-center justify-center shadow-lg shadow-indigo-600/20 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 transition-all duration-300 group-hover:rotate-6 group-hover:scale-110">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]" onClick={() => navigate("/")}>
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl overflow-hidden flex items-center justify-center shadow-lg shadow-indigo-600/20 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 transition-all duration-300 group-hover:rotate-6 group-hover:scale-110">
               <img src="/logo.png" alt="Logo" className="w-full h-full object-contain p-1" referrerPolicy="no-referrer" />
             </div>
             <div>
-              <span className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight flex items-center gap-2 sm:gap-2.5 leading-none transition-colors duration-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                Phiếu Học Tập <span className="text-[9px] sm:text-[10px] bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 font-black px-1.5 py-0.5 rounded-md ml-1">v2.1</span>
+              <span className="font-extrabold text-xs xs:text-sm sm:text-lg text-slate-900 dark:text-white tracking-tight flex items-center gap-1 sm:gap-2 leading-none transition-colors duration-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                Phiếu Học Tập <span className="hidden xs:inline-block text-[9px] sm:text-[10px] bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 font-black px-1.5 py-0.5 rounded-md ml-1">v2.1</span>
               </span>
               <p className="text-[10px] text-slate-450 dark:text-slate-505 font-semibold mt-0.5 transition-colors duration-200 group-hover:text-slate-600 dark:group-hover:text-slate-350 hidden sm:block">Quản lý lớp học thêm & phiếu nhận xét</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-1.5 xs:gap-2.5 sm:gap-4">
             {/* Download App / PWA */}
             <button
               id="pwa-install-nav-btn"
               onClick={() => setIsInstallModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50/50 hover:bg-indigo-100/50 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 border border-indigo-100 dark:border-indigo-900/60 rounded-xl text-indigo-600 dark:text-indigo-400 font-extrabold text-[11px] cursor-pointer transition-all hover:scale-105 active:scale-95 duration-200"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50/50 hover:bg-indigo-100/50 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 border border-indigo-100 dark:border-indigo-900/60 rounded-xl text-indigo-600 dark:text-indigo-400 font-extrabold text-[11px] cursor-pointer transition-all hover:scale-105 active:scale-95 duration-200"
               title="Tải App và Cài đặt ứng dụng Phiếu Học Tập"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Tải App về máy</span>
-              <span className="inline xs:hidden">Tải App</span>
+              <span>Tải App về máy</span>
             </button>
 
             {/* Theme toggle */}

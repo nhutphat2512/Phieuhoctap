@@ -82,21 +82,21 @@ const StudentRow = React.memo(
     return (
       <div
         className={cn(
-          "flex items-center p-2.5 sm:px-4 lg:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-1 sm:gap-3 lg:gap-4 w-full group relative",
+          "flex items-center p-2.5 sm:px-4 lg:px-3 xl:px-5 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-1.5 sm:gap-2.5 lg:gap-1.5 xl:gap-4 w-full group relative",
           showDropdown ? "z-25" : "z-10",
           isSelected && "bg-indigo-50/50 dark:bg-indigo-900/20"
         )}
         onClick={() => onSelect(student.id)}
       >
         {/* Name Column - Đã dọn sạch tag lớp và nút Zalo dư thừa */}
-        <div className="flex-[1.5] sm:flex-[2] min-w-0 pr-1 sm:pr-2">
+        <div className="flex-[2] min-w-[100px] sm:min-w-[140px] lg:min-w-[110px] xl:min-w-[140px] pr-1 sm:pr-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm md:text-base block truncate">
             {student.name || "Chưa nhập tên"}
           </span>
         </div>
 
         {/* Attendance (Compact) */}
-        <div className="w-10 sm:w-16 md:w-20 shrink-0 flex flex-col justify-center items-center">
+        <div className="w-12 sm:w-14 lg:w-11 xl:w-14 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -124,7 +124,7 @@ const StudentRow = React.memo(
         </div>
          
         {/* Homework (Compact) */}
-        <div className="w-14 sm:w-20 md:w-24 shrink-0 flex flex-col justify-center items-center">
+        <div className="w-16 sm:w-20 lg:w-13 xl:w-20 shrink-0 flex flex-col justify-center items-center">
           <button
             type="button"
             onClick={(e) => {
@@ -132,7 +132,7 @@ const StudentRow = React.memo(
               onCycleHomework(student);
             }}
             className={cn(
-              "w-full max-w-[110px] h-7 sm:h-8 px-1 md:px-2 rounded-[8px] sm:rounded-[10px] text-[8px] sm:text-[10px] md:text-[11px] font-extrabold tracking-tight md:tracking-wider transition-all border cursor-pointer active:scale-95 shadow-sm md:shadow-none flex items-center justify-center text-center leading-tight whitespace-nowrap shrink-0",
+              "w-full max-w-[110px] h-7 sm:h-8 px-1 md:px-2 lg:px-0.5 xl:px-2 rounded-[8px] sm:rounded-[10px] text-[8px] sm:text-[10px] md:text-[11px] font-extrabold tracking-tight md:tracking-wider transition-all border cursor-pointer active:scale-95 shadow-sm md:shadow-none flex items-center justify-center text-center leading-tight whitespace-nowrap shrink-0",
               !record || record.homework === "none"
                 ? "bg-white md:bg-slate-100 border-slate-200 text-slate-400 md:text-slate-500 dark:bg-slate-800 dark:border-slate-700 md:hover:bg-slate-200"
                 : record.homework === "done"
@@ -146,32 +146,32 @@ const StudentRow = React.memo(
                <span>---</span>
             ) : record.homework === "done" ? (
                <>
-                 <span className="sm:hidden">XONG</span>
-                 <span className="hidden sm:inline">HOÀN THÀNH</span>
+                 <span className="xl:hidden">XONG</span>
+                 <span className="hidden xl:inline">HOÀN THÀNH</span>
                </>
             ) : record.homework === "late" ? (
                <>
-                 <span className="sm:hidden">TRỄ</span>
-                 <span className="hidden sm:inline">NỘP MUỘN</span>
+                 <span className="xl:hidden">TRỄ</span>
+                 <span className="hidden xl:inline">NỘP MUỘN</span>
                </>
             ) : (
                <>
-                 <span className="sm:hidden">THIẾU</span>
-                 <span className="hidden sm:inline">CHƯA NỘP</span>
+                 <span className="xl:hidden">THIẾU</span>
+                 <span className="hidden xl:inline">CHƯA NỘP</span>
                </>
             )}
           </button>
         </div>
 
         {/* Session count */}
-        <div className="w-9 sm:w-16 md:w-20 shrink-0 flex items-center justify-center">
+        <div className="w-10 sm:w-12 lg:w-10 xl:w-12 shrink-0 flex items-center justify-center">
           <span className="font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-sm md:text-base text-center">
             {presentDays}
           </span>
         </div>
 
         {/* Actions Column - Đã đập bỏ menu 3 chấm, đưa toàn bộ tính năng dàn hàng ngang trực diện bên ngoài bảng */}
-        <div className="w-[100px] sm:flex-[2.5] sm:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5">
+        <div className="w-[105px] sm:w-[115px] lg:w-[76px] xl:flex-[2.5] xl:min-w-0 shrink-0 flex items-center justify-end gap-1 sm:gap-1.5 lg:gap-1 xl:gap-1.5">
           <button
             type="button"
             onClick={(e) => {
@@ -194,7 +194,7 @@ const StudentRow = React.memo(
               }
             }}
             className={cn(
-              "h-7 sm:h-8 px-1.5 sm:px-2.5 rounded-lg flex items-center justify-center gap-1 text-[10px] sm:text-xs font-bold transition-all active:scale-90 shadow-sm cursor-pointer shrink-0 border",
+              "h-7 sm:h-8 px-1.5 sm:px-2.5 lg:px-1 xl:px-2.5 rounded-lg flex items-center justify-center gap-1 text-[10px] sm:text-xs font-bold transition-all active:scale-90 shadow-sm cursor-pointer shrink-0 border",
               student.phone && student.phone.trim()
                 ? "bg-[#0068ff] text-white hover:bg-[#005abe] border-[#0068ff]/30"
                 : "bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/20 text-blue-500 dark:text-blue-400 border-blue-100 dark:border-transparent"
@@ -210,7 +210,7 @@ const StudentRow = React.memo(
             ) : (
               <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[9px] sm:text-[10px] select-none shrink-0 shadow-sm">Z</span>
             )}
-            <span className="hidden sm:inline">Zalo</span>
+            <span className="hidden xl:inline">Zalo</span>
           </button>
 
           <div className="relative">
@@ -221,7 +221,7 @@ const StudentRow = React.memo(
                 setShowDropdown(!showDropdown);
               }}
               className={cn(
-                "h-7 sm:h-8 px-1.5 sm:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0",
+                "h-7 sm:h-8 px-1.5 sm:px-2.5 lg:px-1 xl:px-2.5 rounded-lg text-[10px] sm:text-xs font-bold border transition-all active:scale-95 shadow-sm flex items-center justify-center gap-1 cursor-pointer shrink-0",
                 showDropdown
                   ? "bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   : "bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-950/20 dark:text-sky-400 dark:hover:bg-sky-900/30 border-sky-100/50 dark:border-transparent"
@@ -229,7 +229,7 @@ const StudentRow = React.memo(
               title="Sửa hồ sơ, lập phiếu, in thẻ học sinh"
             >
               <Edit2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Sửa</span>
+              <span className="hidden xl:inline">Sửa</span>
             </button>
 
             {showDropdown && (
@@ -294,7 +294,7 @@ const StudentRow = React.memo(
             title="Xoá học sinh"
           >
             <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Xoá</span>
+            <span className="hidden xl:inline">Xoá</span>
           </button>
         </div>
       </div>
@@ -1005,28 +1005,28 @@ export function ClassManager({
       )}
 
       {/* Controls */}
-      <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row gap-4 items-stretch sm:items-end border border-slate-200 dark:border-slate-800 w-full">
-        <div className="flex-1 flex flex-col sm:flex-row gap-3 w-full">
-          <div className="flex-1 min-w-0">
+      <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-4 items-stretch sm:items-end lg:items-stretch xl:items-end border border-slate-200 dark:border-slate-800 w-full">
+        <div className="flex-1 grid grid-cols-1 xs:grid-cols-2 gap-3.5 w-full">
+          <div className="min-w-0">
             <label className="block text-[11px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide">
               Tháng / Năm
             </label>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-base md:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
+                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
               >
                 {Array.from({ length: 12 }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
-                    {i + 1}
+                    Tháng {i + 1}
                   </option>
                 ))}
               </select>
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-base md:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
+                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
               >
                 {[
                   currentDate.getFullYear() - 1,
@@ -1034,20 +1034,20 @@ export function ClassManager({
                   currentDate.getFullYear() + 1,
                 ].map((y) => (
                   <option key={y} value={y}>
-                    {y}
+                    Năm {y}
                   </option>
                 ))}
               </select>
             </div>
           </div>
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0">
             <label className="block text-[11px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide">
               Ngày Điểm Danh
             </label>
             <select
               value={selectedDay}
               onChange={(e) => setSelectedDay(Number(e.target.value))}
-              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-2.5 pr-8 py-2.5 text-base md:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
             >
               {Array.from({ length: daysInMonth }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
@@ -1057,10 +1057,10 @@ export function ClassManager({
             </select>
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 mt-2 sm:mt-0 shrink-0 w-full sm:w-auto">
+        <div className="flex flex-row gap-2 shrink-0 w-full sm:w-auto lg:w-full xl:w-auto">
           <button
             onClick={() => onAddNewStudent(selectedClass || undefined)}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-lg text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+            className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Thêm HS
           </button>
@@ -1073,7 +1073,7 @@ export function ClassManager({
                 setScanning(true);
               }
             }}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-lg text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+            className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
             title="Điểm danh bằng quét mã QR của thẻ học viên tại cửa"
           >
             <QrCode className="w-4 h-4" /> Điểm danh QR
@@ -1082,7 +1082,7 @@ export function ClassManager({
       </div>
 
       <div className="flex flex-col gap-3 relative w-full">
-        <div className="flex flex-col sm:flex-row gap-3 w-full">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 w-full">
           <div className="relative flex-1">
             <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
               <Search className="w-4 h-4 text-slate-400" />
@@ -1098,7 +1098,7 @@ export function ClassManager({
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="w-full sm:w-1/3 min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-sans"
+            className="w-full sm:w-1/3 lg:w-full xl:w-1/3 min-w-[120px] sm:min-w-[150px] lg:min-w-0 xl:min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-sans"
           >
             <option value="">Tất cả các lớp</option>
             {classes.map((c) => (
@@ -1168,12 +1168,12 @@ export function ClassManager({
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-2.5 sm:px-4 lg:px-5 gap-1 sm:gap-3 lg:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
-            <div className="flex-[1.5] sm:flex-[2] min-w-0">Học sinh</div>
-            <div className="w-10 sm:w-16 md:w-20 text-center shrink-0">Điểm danh</div>
-            <div className="w-14 sm:w-20 md:w-24 text-center shrink-0">BTVN</div>
-            <div className="w-9 sm:w-16 md:w-20 text-center shrink-0">Số buổi</div>
-            <div className="w-[100px] sm:flex-[2.5] sm:min-w-0 shrink-0 text-right">Thao tác</div>
+          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-2.5 sm:px-4 lg:px-3 xl:px-5 gap-1.5 sm:gap-2.5 lg:gap-1.5 xl:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
+            <div className="flex-[2] min-w-[100px] sm:min-w-[140px] lg:min-w-[110px] xl:min-w-[140px] truncate">Học sinh</div>
+            <div className="w-12 sm:w-14 lg:w-11 xl:w-14 text-center shrink-0">Điểm danh</div>
+            <div className="w-16 sm:w-20 lg:w-13 xl:w-20 text-center shrink-0">BTVN</div>
+            <div className="w-10 sm:w-12 lg:w-10 xl:w-12 text-center shrink-0">Số buổi</div>
+            <div className="w-[105px] sm:w-[115px] lg:w-[76px] xl:flex-[2.5] xl:min-w-0 shrink-0 text-right">Thao tác</div>
           </div>
 
           {/* Table Body */}
