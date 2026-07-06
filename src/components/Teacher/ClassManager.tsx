@@ -29,7 +29,16 @@ import {
   Printer,
   User,
   Clock,
-  ArrowRight
+  ArrowRight,
+  Cloud,
+  History,
+  Filter,
+  Eye,
+  RefreshCw,
+  FileText,
+  Activity,
+  CheckCircle2,
+  XCircle
 } from "lucide-react";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
@@ -314,15 +323,174 @@ export function ClassManager({
   onSwitchToQrTab,
 }: Props) {
   const { drafts, updateDraft, config, deleteStudent, deleteStudents, currentUser, updateUser } = useStore();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [successToast, setSuccessToast] = useState<string | null>(null);
-
+  
   const currentDate = new Date();
   const [selectedMonth, setSelectedMonth] = useState(
     currentDate.getMonth() + 1,
   );
   const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
   const [selectedDay, setSelectedDay] = useState(currentDate.getDate());
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const saveTimeoutRef = useRef<any>(null);
+
+  const triggerSaveStatus = useCallback(() => {
+    setSaveStatus('saving');
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = setTimeout(() => {
+      setSaveStatus('saved');
+      saveTimeoutRef.current = setTimeout(() => {
+        setSaveStatus('idle');
+      }, 3000);
+    }, 800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, []);
+
+  // Detailed Attendance History States
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyStudentFilter, setHistoryStudentFilter] = useState("");
+  const [historyStartDate, setHistoryStartDate] = useState(() => {
+    const d = new Date();
+    // Default to start of current month
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}-01T00:00`;
+  });
+  const [historyEndDate, setHistoryEndDate] = useState(() => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}T23:59`;
+  });
+
+  // Extract all attendance records across all drafts
+  const allLogs = useMemo(() => {
+    const logs: Array<{
+      id: string;
+      studentId: string;
+      studentName: string;
+      className: string;
+      day: number;
+      month: number;
+      year: number;
+      isAbsent: boolean;
+      homework: HomeworkStatus;
+      note?: string;
+      timestamp: string;
+      dateObj: Date;
+    }> = [];
+
+    Object.values(drafts).forEach((draft) => {
+      if (!draft || !draft.studentId || !draft.attendedDays) return;
+
+      const sId = draft.studentId;
+      const sName = draft.studentName || "Học sinh";
+      const cName = draft.className || "Chưa xếp lớp";
+      const m = draft.month || selectedMonth;
+      const y = draft.year || selectedYear;
+
+      draft.attendedDays.forEach((record) => {
+        let dateObj: Date;
+        let tsStr = record.timestamp;
+        if (tsStr) {
+          dateObj = new Date(tsStr);
+        } else {
+          // Construct fallback date
+          const padDay = String(record.day).padStart(2, '0');
+          const padMonth = String(m).padStart(2, '0');
+          tsStr = `${y}-${padMonth}-${padDay}T08:00:00`;
+          dateObj = new Date(tsStr);
+        }
+
+        logs.push({
+          id: `${sId}-${y}-${m}-${record.day}-${record.isAbsent ? 'absent' : 'present'}`,
+          studentId: sId,
+          studentName: sName,
+          className: cName,
+          day: record.day,
+          month: m,
+          year: y,
+          isAbsent: !!record.isAbsent,
+          homework: record.homework,
+          note: record.note,
+          timestamp: tsStr,
+          dateObj
+        });
+      });
+    });
+
+    // Sort descending by dateObj
+    return logs.sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
+  }, [drafts, selectedMonth, selectedYear]);
+
+  // Filter logs based on filters
+  const filteredLogs = useMemo(() => {
+    return allLogs.filter((log) => {
+      if (historyStudentFilter && log.studentId !== historyStudentFilter) {
+        return false;
+      }
+      if (historyStartDate) {
+        const start = new Date(historyStartDate);
+        if (log.dateObj < start) return false;
+      }
+      if (historyEndDate) {
+        const end = new Date(historyEndDate);
+        if (log.dateObj > end) return false;
+      }
+      return true;
+    });
+  }, [allLogs, historyStudentFilter, historyStartDate, historyEndDate]);
+
+  // Quick preset handlers for date-time filters
+  const handleQuickPreset = (preset: 'today' | 'week' | 'month' | 'all') => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+
+    if (preset === 'today') {
+      setHistoryStartDate(`${year}-${month}-${day}T00:00`);
+      setHistoryEndDate(`${year}-${month}-${day}T23:59`);
+    } else if (preset === 'week') {
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - now.getDay() + (now.getDay() === 0 ? -6 : 1)); // Monday
+      const sy = startOfWeek.getFullYear();
+      const sm = String(startOfWeek.getMonth() + 1).padStart(2, '0');
+      const sd = String(startOfWeek.getDate()).padStart(2, '0');
+      setHistoryStartDate(`${sy}-${sm}-${sd}T00:00`);
+      setHistoryEndDate(`${year}-${month}-${day}T23:59`);
+    } else if (preset === 'month') {
+      setHistoryStartDate(`${year}-${month}-01T00:00`);
+      setHistoryEndDate(`${year}-${month}-${day}T23:59`);
+    } else if (preset === 'all') {
+      setHistoryStartDate(`${year - 1}-01-01T00:00`);
+      setHistoryEndDate(`${year + 1}-12-31T23:59`);
+    }
+  };
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   // --- ONLINE CLASS INTEGRATION STATE & HANDLERS ---
   const [editingClassUrl, setEditingClassUrl] = useState<string | null>(null);
@@ -460,18 +628,19 @@ export function ClassManager({
     if (existingIndex >= 0) {
       const existing = records[existingIndex];
       if (existing.isAbsent) {
-        records[existingIndex] = { ...existing, isAbsent: false, homework: existing.homework || "none" };
+        records[existingIndex] = { ...existing, isAbsent: false, homework: existing.homework || "none", timestamp: new Date().toISOString() };
         statusText = "Điểm danh (Có mặt)";
       } else {
         statusText = "Đã có mặt";
       }
     } else {
-      records.push({ day: selectedDay, homework: "none", isAbsent: false });
+      records.push({ day: selectedDay, homework: "none", isAbsent: false, timestamp: new Date().toISOString() });
       statusText = "Có mặt";
     }
 
     updateDraft(student.id, { ...draft, attendedDays: records });
     playSuccessSound();
+    triggerSaveStatus();
 
     setRecentScannedStudent({
       name: student.name,
@@ -494,7 +663,7 @@ export function ClassManager({
     toastTimeoutRef.current = setTimeout(() => {
       setRecentScannedStudent(null);
     }, 3000);
-  }, [students, selectedDay, getDraftForUpdate, updateDraft]);
+  }, [students, selectedDay, getDraftForUpdate, updateDraft, triggerSaveStatus]);
 
   // Webcam effect
   useEffect(() => {
@@ -678,15 +847,15 @@ export function ClassManager({
 
       if (status === 'present') {
         if (existingIndex >= 0) {
-          records[existingIndex] = { ...records[existingIndex], isAbsent: false };
+          records[existingIndex] = { ...records[existingIndex], isAbsent: false, timestamp: records[existingIndex].timestamp || new Date().toISOString() };
         } else {
-          records.push({ day: selectedDay, homework: "none", isAbsent: false });
+          records.push({ day: selectedDay, homework: "none", isAbsent: false, timestamp: new Date().toISOString() });
         }
       } else if (status === 'absent') {
         if (existingIndex >= 0) {
-          records[existingIndex] = { ...records[existingIndex], isAbsent: true };
+          records[existingIndex] = { ...records[existingIndex], isAbsent: true, timestamp: records[existingIndex].timestamp || new Date().toISOString() };
         } else {
-          records.push({ day: selectedDay, homework: "none", isAbsent: true });
+          records.push({ day: selectedDay, homework: "none", isAbsent: true, timestamp: new Date().toISOString() });
         }
       } else if (status === 'clear') {
         if (existingIndex >= 0) {
@@ -701,6 +870,8 @@ export function ClassManager({
       playSuccessSound();
     } catch (e) {}
 
+    triggerSaveStatus();
+
     const statusText = status === 'present' ? 'Có mặt' : status === 'absent' ? 'Vắng mặt' : 'Xoá điểm danh';
     setSuccessToast(`Đã lưu ${statusText.toLowerCase()} hàng loạt cho ${filteredStudents.length} học sinh.`);
     
@@ -708,7 +879,7 @@ export function ClassManager({
     toastTimeoutRef.current = setTimeout(() => {
       setSuccessToast(null);
     }, 4500);
-  }, [filteredStudents, selectedDay, getDraftForUpdate, updateDraft]);
+  }, [filteredStudents, selectedDay, getDraftForUpdate, updateDraft, triggerSaveStatus]);
 
   const handleBulkHomework = React.useCallback((status: 'done' | 'clear') => {
     if (filteredStudents.length === 0) return;
@@ -737,6 +908,8 @@ export function ClassManager({
       playSuccessSound();
     } catch (e) {}
 
+    triggerSaveStatus();
+
     const statusText = status === 'done' ? 'Hoàn thành đủ BTVN' : 'Xoá trạng thái BTVN';
     setSuccessToast(`Đã lưu ${statusText.toLowerCase()} hàng loạt cho ${filteredStudents.length} học sinh.`);
     
@@ -744,7 +917,7 @@ export function ClassManager({
     toastTimeoutRef.current = setTimeout(() => {
       setSuccessToast(null);
     }, 4500);
-  }, [filteredStudents, selectedDay, getDraftForUpdate, updateDraft]);
+  }, [filteredStudents, selectedDay, getDraftForUpdate, updateDraft, triggerSaveStatus]);
   const toggleAttendance = React.useCallback(
     (student: Student) => {
       const draft = getDraftForUpdate(student);
@@ -755,17 +928,18 @@ export function ClassManager({
       if (existingIndex >= 0) {
         const existing = records[existingIndex];
         if (!existing.isAbsent) {
-          records[existingIndex] = { ...existing, isAbsent: true };
+          records[existingIndex] = { ...existing, isAbsent: true, timestamp: existing.timestamp || new Date().toISOString() };
         } else {
           records.splice(existingIndex, 1);
         }
       } else {
-        records.push({ day: selectedDay, homework: "none", isAbsent: false });
+        records.push({ day: selectedDay, homework: "none", isAbsent: false, timestamp: new Date().toISOString() });
       }
 
       updateDraft(student.id, { ...draft, attendedDays: records });
+      triggerSaveStatus();
     },
-    [selectedDay, getDraftForUpdate, updateDraft],
+    [selectedDay, getDraftForUpdate, updateDraft, triggerSaveStatus],
   );
 
   const cycleHomework = React.useCallback(
@@ -799,8 +973,9 @@ export function ClassManager({
       }
 
       updateDraft(student.id, { ...draft, attendedDays: records });
+      triggerSaveStatus();
     },
-    [selectedDay, getDraftForUpdate, updateDraft],
+    [selectedDay, getDraftForUpdate, updateDraft, triggerSaveStatus],
   );
 
   const getRecord = React.useCallback(
@@ -1015,18 +1190,18 @@ export function ClassManager({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
+                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
                 {Array.from({ length: 12 }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
-                    Tháng {i + 1}
+                    {i + 1}
                   </option>
                 ))}
               </select>
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-center"
+                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
                 {[
                   currentDate.getFullYear() - 1,
@@ -1034,7 +1209,7 @@ export function ClassManager({
                   currentDate.getFullYear() + 1,
                 ].map((y) => (
                   <option key={y} value={y}>
-                    Năm {y}
+                    {y}
                   </option>
                 ))}
               </select>
@@ -1047,17 +1222,17 @@ export function ClassManager({
             <select
               value={selectedDay}
               onChange={(e) => setSelectedDay(Number(e.target.value))}
-              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
             >
               {Array.from({ length: daysInMonth }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
-                  Ngày {i + 1}
+                  {i + 1}
                 </option>
               ))}
             </select>
           </div>
         </div>
-        <div className="flex flex-row gap-2 shrink-0 w-full sm:w-auto lg:w-full xl:w-auto">
+        <div className="flex flex-row gap-2 shrink-0 w-full sm:w-auto lg:w-full xl:w-auto flex-wrap">
           <button
             onClick={() => onAddNewStudent(selectedClass || undefined)}
             className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
@@ -1078,8 +1253,285 @@ export function ClassManager({
           >
             <QrCode className="w-4 h-4" /> Điểm danh QR
           </button>
+          <button
+            type="button"
+            onClick={() => setIsHistoryOpen(!isHistoryOpen)}
+            className={cn(
+              "flex-1 sm:flex-initial text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 shadow-sm shrink-0 whitespace-nowrap cursor-pointer",
+              isHistoryOpen
+                ? "bg-amber-600 hover:bg-amber-500 ring-1 ring-amber-500/20"
+                : "bg-slate-700 hover:bg-slate-600 ring-1 ring-slate-600/20"
+            )}
+            title="Xem chi tiết lịch sử điểm danh và lọc chuyên cần theo học sinh & thời gian"
+          >
+            <History className="w-4 h-4" />
+            <span>Lịch sử chi tiết</span>
+          </button>
         </div>
       </div>
+
+      {/* Detailed Attendance History Filter Panel */}
+      {isHistoryOpen && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-md space-y-4 animate-fade-in w-full">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-amber-50 dark:bg-amber-950/40 rounded-xl text-amber-600 dark:text-amber-400">
+                <History className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                  Lịch sử Điểm danh & Chuyên cần Chi tiết
+                </h3>
+                <p className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 font-medium">
+                  Xem thời gian ghi nhận chính xác đến từng giờ, phút, giây & lọc theo học sinh
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setIsHistoryOpen(false)}
+              className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 dark:text-slate-500 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Filters Form */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {/* Filter Student */}
+            <div>
+              <label className="block text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase mb-1.5 tracking-wide flex items-center gap-1">
+                <User className="w-3.5 h-3.5 text-slate-400" />
+                Học sinh cụ thể
+              </label>
+              <select
+                value={historyStudentFilter}
+                onChange={(e) => setHistoryStudentFilter(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              >
+                <option value="">-- Tất cả học sinh --</option>
+                {students.map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.name} ({student.className})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Start Date & Time */}
+            <div>
+              <label className="block text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase mb-1.5 tracking-wide flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                Từ ngày & giờ (Rõ ràng)
+              </label>
+              <input
+                type="datetime-local"
+                value={historyStartDate}
+                onChange={(e) => setHistoryStartDate(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+
+            {/* End Date & Time */}
+            <div>
+              <label className="block text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase mb-1.5 tracking-wide flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                Đến ngày & giờ (Rõ ràng)
+              </label>
+              <input
+                type="datetime-local"
+                value={historyEndDate}
+                onChange={(e) => setHistoryEndDate(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
+          {/* Quick presets & Clear */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/50 dark:bg-slate-950/20 p-2 rounded-xl border border-slate-100 dark:border-slate-850">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 font-bold mr-1">
+                Chọn nhanh khoảng:
+              </span>
+              <button
+                type="button"
+                onClick={() => handleQuickPreset('today')}
+                className="px-2 py-1 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-lg text-[10px] sm:text-xs font-semibold cursor-pointer"
+              >
+                Hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickPreset('week')}
+                className="px-2 py-1 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-lg text-[10px] sm:text-xs font-semibold cursor-pointer"
+              >
+                Tuần này
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickPreset('month')}
+                className="px-2 py-1 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-lg text-[10px] sm:text-xs font-semibold cursor-pointer"
+              >
+                Tháng này
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickPreset('all')}
+                className="px-2 py-1 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-lg text-[10px] sm:text-xs font-semibold cursor-pointer"
+              >
+                Tất cả
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryStudentFilter("");
+                handleQuickPreset('month');
+              }}
+              className="text-[10px] sm:text-xs text-rose-600 hover:text-rose-500 font-bold cursor-pointer"
+            >
+              Đặt lại bộ lọc
+            </button>
+          </div>
+
+          {/* Diligence Statistics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {/* Total Records */}
+            <div className="p-3 bg-slate-50/70 dark:bg-slate-950/30 border border-slate-200/55 dark:border-slate-850 rounded-xl space-y-1">
+              <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                Tổng lượt điểm danh
+              </div>
+              <div className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <Activity className="w-4 h-4 text-slate-400" />
+                {filteredLogs.length}
+              </div>
+            </div>
+
+            {/* Present Count */}
+            <div className="p-3 bg-emerald-50/20 dark:bg-emerald-950/10 border border-emerald-100/55 dark:border-emerald-900/20 rounded-xl space-y-1">
+              <div className="text-[10px] font-bold text-emerald-600/80 dark:text-emerald-400/80 uppercase tracking-wider">
+                Số lượt có mặt
+              </div>
+              <div className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                {filteredLogs.filter((l) => !l.isAbsent).length}
+              </div>
+            </div>
+
+            {/* Absent Count */}
+            <div className="p-3 bg-rose-50/20 dark:bg-rose-950/10 border border-rose-100/55 dark:border-rose-900/20 rounded-xl space-y-1">
+              <div className="text-[10px] font-bold text-rose-600/80 dark:text-rose-400/80 uppercase tracking-wider">
+                Số lượt vắng mặt
+              </div>
+              <div className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                <XCircle className="w-4 h-4 text-rose-500" />
+                {filteredLogs.filter((l) => l.isAbsent).length}
+              </div>
+            </div>
+
+            {/* Diligence Rate */}
+            <div className="p-3 bg-indigo-50/20 dark:bg-indigo-950/10 border border-indigo-100/55 dark:border-indigo-900/20 rounded-xl space-y-1">
+              <div className="text-[10px] font-bold text-indigo-600/80 dark:text-indigo-400/80 uppercase tracking-wider">
+                Tỷ lệ chuyên cần
+              </div>
+              <div className="text-base sm:text-lg font-black text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-indigo-500" />
+                {filteredLogs.length > 0
+                  ? `${Math.round((filteredLogs.filter((l) => !l.isAbsent).length / filteredLogs.length) * 100)}%`
+                  : "0%"}
+              </div>
+            </div>
+          </div>
+
+          {/* Logs Table / List */}
+          <div className="border border-slate-150 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/30 dark:bg-slate-950/10">
+            <div className="max-h-[300px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 scrollbar-thin">
+              {filteredLogs.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs sm:text-sm">
+                  Không tìm thấy lịch sử điểm danh phù hợp với điều kiện lọc.
+                </div>
+              ) : (
+                filteredLogs.map((log) => {
+                  const dateStr = log.dateObj.toLocaleDateString("vi-VN", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric"
+                  });
+                  const timeStr = log.dateObj.toLocaleTimeString("vi-VN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit"
+                  });
+
+                  return (
+                    <div
+                      key={log.id}
+                      className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-3 gap-2 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors text-xs"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={cn(
+                          "w-2 h-10 rounded-full shrink-0",
+                          log.isAbsent ? "bg-rose-500" : "bg-emerald-500"
+                        )} />
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-extrabold text-slate-900 dark:text-white text-xs sm:text-sm truncate">
+                              {log.studentName}
+                            </span>
+                            <span className="px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-950/50 text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold rounded-md uppercase tracking-wider shrink-0">
+                              {log.className}
+                            </span>
+                          </div>
+                          
+                          <div className="flex items-center gap-2 mt-1 flex-wrap text-[10px] text-slate-400 dark:text-slate-500 font-bold font-mono">
+                            <span className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-850 px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-400">
+                              📅 {dateStr}
+                            </span>
+                            <span className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-850 px-1.5 py-0.5 rounded text-indigo-500 dark:text-indigo-400">
+                              ⏱️ {timeStr}
+                            </span>
+                            {log.note && (
+                              <span className="text-slate-500 dark:text-slate-400 italic">
+                                "{log.note}"
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 justify-end self-end sm:self-center">
+                        <span className={cn(
+                          "px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-xs",
+                          log.isAbsent
+                            ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-100 dark:border-rose-900/30"
+                            : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30"
+                        )}>
+                          {log.isAbsent ? "Vắng mặt" : "Có mặt"}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onSelectStudent) {
+                              onSelectStudent(log.studentId);
+                            }
+                          }}
+                          className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-colors border border-slate-200 dark:border-slate-700 flex items-center justify-center cursor-pointer"
+                          title="Xem phiếu học viên"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 relative w-full">
         <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 w-full">
@@ -1088,6 +1540,7 @@ export function ClassManager({
               <Search className="w-4 h-4 text-slate-400" />
             </span>
             <input
+              ref={searchInputRef}
               type="text"
               placeholder="Tìm học sinh theo tên..."
               value={searchTerm}
@@ -1169,7 +1622,27 @@ export function ClassManager({
         <div className="w-full flex flex-col">
           {/* Table Header */}
           <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-2.5 sm:px-4 lg:px-3 xl:px-5 gap-1.5 sm:gap-2.5 lg:gap-1.5 xl:gap-4 uppercase tracking-widest shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
-            <div className="flex-[2] min-w-[100px] sm:min-w-[140px] lg:min-w-[110px] xl:min-w-[140px] truncate">Học sinh</div>
+            <div className="flex-[2] min-w-[100px] sm:min-w-[140px] lg:min-w-[110px] xl:min-w-[140px] truncate flex items-center gap-2">
+              <span>Học sinh</span>
+              {saveStatus === 'saving' && (
+                <span className="normal-case text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md animate-pulse">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping" />
+                  Đang lưu...
+                </span>
+              )}
+              {saveStatus === 'saved' && (
+                <span className="normal-case text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md animate-fade-in">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Đã tự động lưu ✓
+                </span>
+              )}
+              {saveStatus === 'idle' && (
+                <span className="normal-case text-[9px] text-slate-400 dark:text-slate-500 font-bold flex items-center gap-1 opacity-80">
+                  <Cloud className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
+                  Tự động lưu: Bật
+                </span>
+              )}
+            </div>
             <div className="w-12 sm:w-14 lg:w-11 xl:w-14 text-center shrink-0">Điểm danh</div>
             <div className="w-16 sm:w-20 lg:w-13 xl:w-20 text-center shrink-0">BTVN</div>
             <div className="w-10 sm:w-12 lg:w-10 xl:w-12 text-center shrink-0">Số buổi</div>

@@ -575,6 +575,27 @@ export function TeacherProfileModal({
   const [isScanning, setIsScanning] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
+  const handleSaveRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    handleSaveRef.current = handleSave;
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSaveRef.current();
+      } else if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !currentUser) return null;
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -618,7 +639,7 @@ export function TeacherProfileModal({
   };
 
   // 🚀 SIÊU HÀM ĐẬP CHẾT CON BỌ ĐÓNG BĂNG TÊN: Ép Store cập nhật trực tiếp biến currentUser
-  const handleSave = () => {
+  function handleSave() {
     const updatedUserData = {
       ...currentUser,
       name: name, // Lấy chuẩn tên mới "Nhựt Phát" b vừa gõ từ input

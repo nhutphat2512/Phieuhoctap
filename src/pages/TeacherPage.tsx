@@ -256,6 +256,19 @@ export default function TeacherPage() {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard' | 'online'>('workspace');
   const [isLoading, setIsLoading] = useState(true);
+  const [isStudentLoading, setIsStudentLoading] = useState(false);
+
+  useEffect(() => {
+    if (selectedStudentId) {
+      setIsStudentLoading(true);
+      const timer = setTimeout(() => {
+        setIsStudentLoading(false);
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setIsStudentLoading(false);
+    }
+  }, [selectedStudentId]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -264,6 +277,37 @@ export default function TeacherPage() {
     }, 450);
     return () => clearTimeout(timer);
   }, [activeTab]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+N to add new student (Workspace tab only)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        if (activeTab === 'workspace') {
+          e.preventDefault();
+          setEditingStudentId(undefined);
+          setAddWithClassName(undefined);
+          setIsStudentModalOpen(true);
+        }
+      }
+      // Ctrl+S to save/close ReportModal
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (isReportModalOpen) {
+          e.preventDefault();
+          setIsReportModalOpen(false);
+        }
+      }
+      // Escape to close ReportModal
+      else if (e.key === 'Escape') {
+        if (isReportModalOpen) {
+          setIsReportModalOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activeTab, isReportModalOpen]);
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -1234,158 +1278,255 @@ export default function TeacherPage() {
 
         <div className={`lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
           
-          {selectedStudentId && localDraft ? (
-            <div className="space-y-4">
-              
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStudentId(undefined)}
-                    className="lg:hidden flex items-center justify-center gap-1.5 py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-black text-xs cursor-pointer active:scale-95 transition-all shadow-xs border border-slate-200/50 dark:border-slate-750"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Quay lại</span>
-                  </button>
+          <AnimatePresence mode="wait">
+            {selectedStudentId && localDraft ? (
+              <motion.div
+                key="student-selected"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-4"
+              >
+                
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudentId(undefined)}
+                      className="lg:hidden flex items-center justify-center gap-1.5 py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-black text-xs cursor-pointer active:scale-95 transition-all shadow-xs border border-slate-200/50 dark:border-slate-750"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Quay lại</span>
+                    </button>
 
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                      Học sinh:
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        Học sinh:
+                      </span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm">
+                        <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-[11px] font-black shadow-xs shrink-0 select-none">
+                    <button 
+                      type="button"
+                      onClick={() => setZoomOffset(prev => Math.max(-0.4, parseFloat((prev - 0.05).toFixed(3))))} 
+                      className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
+                      title="Thu nhỏ xem dưới dạng thu gọn"
+                    >
+                      -
+                    </button>
+                    <span className="min-w-[42px] text-center text-slate-700 dark:text-slate-300 font-mono text-xs font-black">
+                      {Math.round(zoomLevel * 100)}%
                     </span>
-                    <span className="inline-flex items-center px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm">
-                      <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
-                    </span>
+                    <button 
+                      type="button"
+                      onClick={() => setZoomOffset(prev => Math.min(0.4, parseFloat((prev + 0.05).toFixed(3))))}
+                      className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
+                      title="Phóng to để nhìn chữ siêu lớn"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-[11px] font-black shadow-xs shrink-0 select-none">
-                  <button 
-                    type="button"
-                    onClick={() => setZoomOffset(prev => Math.max(-0.4, parseFloat((prev - 0.05).toFixed(3))))} 
-                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
-                    title="Thu nhỏ xem dưới dạng thu gọn"
-                  >
-                    -
-                  </button>
-                  <span className="min-w-[42px] text-center text-slate-700 dark:text-slate-300 font-mono text-xs font-black">
-                    {Math.round(zoomLevel * 100)}%
-                  </span>
-                  <button 
-                    type="button"
-                    onClick={() => setZoomOffset(prev => Math.min(0.4, parseFloat((prev + 0.05).toFixed(3))))}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
-                    title="Phóng to để nhìn chữ siêu lớn"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <div 
-                ref={viewportContainerRef} 
-                className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-x-hidden overflow-y-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin"
-              >
                 <div 
-                  style={{
-                    transform: `scale(${zoomLevel})`,
-                    transformOrigin: 'top center',
-                    width: '510px',
-                    height: '840px',
-                    marginBottom: `${840 * (zoomLevel - 1)}px`
-                  }}
-                  className="flex-shrink-0"
+                  ref={viewportContainerRef} 
+                  className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-x-hidden overflow-y-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin"
                 >
-                  <CertificatePreview
-                    draft={localDraft}
-                    teacherName={currentUser.name}
-                    className={selectedStudent?.className}
-                    students={teacherStudents}
-                    config={config}
-                    teacherBank={{
-                      bankId: currentUser.bankConfig?.bankId || "",
-                      accountNo: currentUser.bankConfig?.accountNo || "",
-                      accountName: currentUser.bankConfig?.accountName || "",
-                      customQrUrl: currentUser.bankConfig?.customQrUrl || ""
-                    }}
-                    centerName={currentUser.centerName}
-                    centerSlogan={currentUser.centerSlogan}
-                    address={currentUser.address}
-                    phone={currentUser.phone}
-                    elementRef={previewRef}
-                  />
+                  <AnimatePresence mode="wait">
+                    {isStudentLoading || !localDraft ? (
+                      <motion.div
+                        key="student-skeleton-preview"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15, ease: "easeInOut" }}
+                        style={{
+                          transform: `scale(${zoomLevel})`,
+                          transformOrigin: 'top center',
+                          width: '510px',
+                          height: '840px',
+                          marginBottom: `${840 * (zoomLevel - 1)}px`
+                        }}
+                        className="flex-shrink-0 bg-white dark:bg-slate-900 border-8 border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between relative animate-pulse"
+                      >
+                        {/* Elegant Double Border Mock */}
+                        <div className="absolute inset-1 border border-slate-200 dark:border-slate-800/50 pointer-events-none"></div>
+                        
+                        {/* Header skeleton */}
+                        <div className="flex flex-col items-center justify-center border-b-2 border-slate-100 dark:border-slate-800 pb-4 mb-4 select-none text-center">
+                          <div className="w-full text-center mb-3 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800/50 space-y-2">
+                            <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3 mx-auto"></div>
+                            <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-2/3 mx-auto"></div>
+                          </div>
+                          
+                          <div className="w-14 h-14 bg-slate-200 dark:bg-slate-800 rounded-full mb-3"></div>
+                          <div className="h-7 bg-slate-200 dark:bg-slate-800 rounded w-1/2 mb-2"></div>
+                          <div className="h-6 bg-slate-150 dark:bg-slate-850 rounded-full w-1/3"></div>
+                        </div>
+
+                        {/* Middle body skeleton */}
+                        <div className="flex-1 space-y-6 py-4">
+                          {/* Student identity skeleton */}
+                          <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-150 dark:border-slate-850/50">
+                            <div className="w-10 h-10 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+                            <div className="space-y-2 flex-1">
+                              <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
+                              <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-1/4"></div>
+                            </div>
+                          </div>
+
+                          {/* Attendance & Homework stats grids */}
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-150 dark:border-slate-850/50 space-y-2">
+                              <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-1/2"></div>
+                              <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-150 dark:border-slate-850/50 space-y-2">
+                              <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-1/2"></div>
+                              <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
+                            </div>
+                          </div>
+
+                          {/* Comments skeleton */}
+                          <div className="p-4 bg-slate-50/50 dark:bg-slate-950/20 rounded-xl border border-slate-150 dark:border-slate-850/50 space-y-2">
+                            <div className="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
+                            <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-full"></div>
+                            <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-5/6"></div>
+                          </div>
+                        </div>
+
+                        {/* Footer bank & signature skeleton */}
+                        <div className="border-t border-slate-100 dark:border-slate-800 pt-4 flex justify-between items-end">
+                          <div className="space-y-2 flex-1 max-w-[240px]">
+                            <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
+                            <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-full"></div>
+                            <div className="h-3 bg-slate-150 dark:bg-slate-850 rounded w-2/3"></div>
+                          </div>
+                          <div className="w-20 h-20 bg-slate-200 dark:bg-slate-800 rounded-xl"></div>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <motion.div 
+                        key={selectedStudentId}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15, ease: "easeInOut" }}
+                        style={{
+                          transform: `scale(${zoomLevel})`,
+                          transformOrigin: 'top center',
+                          width: '510px',
+                          height: '840px',
+                          marginBottom: `${840 * (zoomLevel - 1)}px`
+                        }}
+                        className="flex-shrink-0"
+                      >
+                        <CertificatePreview
+                          draft={localDraft}
+                          teacherName={currentUser.name}
+                          className={selectedStudent?.className}
+                          students={teacherStudents}
+                          config={config}
+                          teacherBank={{
+                            bankId: currentUser.bankConfig?.bankId || "",
+                            accountNo: currentUser.bankConfig?.accountNo || "",
+                            accountName: currentUser.bankConfig?.accountName || "",
+                            customQrUrl: currentUser.bankConfig?.customQrUrl || ""
+                          }}
+                          centerName={currentUser.centerName}
+                          centerSlogan={currentUser.centerSlogan}
+                          address={currentUser.address}
+                          phone={currentUser.phone}
+                          elementRef={previewRef}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-2 pt-1">
-                
-                <button
-                  type="button"
-                  onClick={() => setIsReportModalOpen(true)}
-                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-750 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
-                  title="Sửa chi tiết nhận xét & phụ thu"
-                >
-                  <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <span>Sửa nhận xét</span>
-                </button>
+                <div className="grid grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-2 pt-1">
+                  
+                  <button
+                    type="button"
+                    onClick={() => setIsReportModalOpen(true)}
+                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                    title="Sửa chi tiết nhận xét & phụ thu"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>Sửa nhận xét</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleDownloadImage}
-                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
-                  title="Tải ảnh PNG sắc nét"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>Tải ảnh PNG</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadImage}
+                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                    title="Tải ảnh PNG sắc nét"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>Tải ảnh PNG</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handlePrintPDF}
-                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
-                  title="Tải tệp PDF chuẩn"
-                >
-                  <Printer className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                  <span>Tải file PDF</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintPDF}
+                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                    title="Tải tệp PDF chuẩn"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    <span>Tải file PDF</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleOpenZalo}
-                  className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
-                  title={selectedStudent?.phone ? `Mở Zalo nhắn gửi (${selectedStudent.phone})` : "Thêm SĐT & mở chat nhanh"}
-                >
-                  <MessageSquare className="w-3.5 h-3.5 text-[#0068ff] shrink-0" />
-                  <span>Nhắn Zalo</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenZalo}
+                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-[#0068ff]/30 hover:border-[#0068ff]/60 bg-[#0068ff]/5 hover:bg-[#0068ff]/10 text-[#0068ff] transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                    title={selectedStudent?.phone ? `Mở Zalo nhắn gửi (${selectedStudent.phone})` : "Thêm SĐT & mở chat nhanh"}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-[#0068ff] shrink-0" />
+                    <span>Nhắn Zalo</span>
+                  </button>
 
-              </div>
-
-            </div>
-          ) : (
-            <div className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6">
-              <div className="relative">
-                <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
-                <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
-                  <FileText className="w-10 h-10 text-indigo-500" />
                 </div>
-              </div>
 
-              <div className="space-y-2 max-w-sm">
-                <h4 className="text-base font-black text-slate-800 dark:text-slate-100">
-                  Chưa chọn học sinh nào
-                </h4>
-                <p className="text-xs text-slate-400 dark:text-slate-500 font-medium leading-relaxed">
-                  Nhấp vào tên bất kỳ học sinh nào trong danh sách điểm danh ở bên trái để chỉnh sửa thông báo nhận xét, học phí và xem trước Phiếu Học Tập.
-                </p>
-              </div>
-
-              <div className="pt-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-850 text-[10px] text-slate-500 font-bold border border-slate-200/50 dark:border-slate-800/50 uppercase tracking-widest">
-                  <MonitorPlay className="w-3.5 h-3.5" /> Workspace Ready
+              </motion.div>
+            ) : (
+              <motion.div
+                key="student-empty"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="py-20 px-6 text-center flex flex-col items-center justify-center space-y-6"
+              >
+                <div className="relative">
+                  <div className="absolute inset-0 bg-indigo-200 dark:bg-indigo-900/20 blur-xl rounded-full scale-150 opacity-40"></div>
+                  <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-slate-850/80 flex items-center justify-center border border-indigo-100/20 dark:border-slate-800 shadow-md relative z-10">
+                    <FileText className="w-10 h-10 text-indigo-500" />
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
+
+                <div className="space-y-2 max-w-sm">
+                  <h4 className="text-base font-black text-slate-800 dark:text-slate-100">
+                    Chưa chọn học sinh nào
+                  </h4>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 font-medium leading-relaxed">
+                    Nhấp vào tên bất kỳ học sinh nào trong danh sách điểm danh ở bên trái để chỉnh sửa thông báo nhận xét, học phí và xem trước Phiếu Học Tập.
+                  </p>
+                </div>
+
+                <div className="pt-2">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-850 text-[10px] text-slate-500 font-bold border border-slate-200/50 dark:border-slate-800/50 uppercase tracking-widest">
+                    <MonitorPlay className="w-3.5 h-3.5" /> Workspace Ready
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
         </div>
       </motion.main>

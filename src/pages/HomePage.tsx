@@ -429,11 +429,8 @@ export default function HomePage() {
             <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-spin" /> Giải pháp tối ưu cho giáo viên dạy tự do
           </div>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight leading-none">
-            Quản lý thông minh. <br />
-            <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-teal-500 dark:from-indigo-400 dark:via-purple-400 dark:to-teal-400 bg-clip-text text-transparent">
-              Hiện đại hóa lớp dạy thêm
-            </span>
+          <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight leading-none">
+            Quản lý lớp dạy thêm thông minh
           </h1>
 
           <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm md:text-base max-w-2xl font-medium leading-relaxed">
@@ -675,10 +672,10 @@ export default function HomePage() {
           
           <div className="text-center max-w-3xl mx-auto space-y-2">
             <span className="text-xs text-indigo-600 dark:text-indigo-400 font-black uppercase tracking-widest bg-indigo-50 dark:bg-indigo-950/50 px-3 py-1 rounded-full">
-              Hệ Thống Số Hóa Toàn Diện & Phản Hồi Thực Tế
+              Hệ thống số hóa toàn diện & phản hồi thực tế
             </span>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
-              Tất cả giải pháp trong một Bảng điều khiển tinh gọn
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+              Bảng quản lý lớp học tinh gọn
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-xl mx-auto">
               Vừa số hóa quản lý lớp học chuyên nghiệp, vừa kiểm soát hiệu suất thời gian và lưu lại phản hồi thực tế chất lượng từ các đồng nghiệp.

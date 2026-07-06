@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { useStore, isUserPremium } from "../../store";
+import { useStore, isUserPremium, safeJsonStringify } from "../../store";
 import { 
   Video, 
   Plus, 
@@ -41,12 +41,13 @@ export function OnlineClassTab() {
   const [showAddCustomRoom, setShowAddCustomRoom] = useState(false);
   const [copiedClass, setCopiedClass] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [roomToDelete, setRoomToDelete] = useState<string | null>(null);
 
   // Save custom rooms to localStorage
   const saveCustomRooms = (updatedRooms: typeof customRooms) => {
     setCustomRooms(updatedRooms);
     if (currentUser?.id) {
-      localStorage.setItem(`custom_online_rooms_${currentUser.id}`, JSON.stringify(updatedRooms));
+      localStorage.setItem(`custom_online_rooms_${currentUser.id}`, safeJsonStringify(updatedRooms));
     }
   };
 
@@ -71,10 +72,15 @@ export function OnlineClassTab() {
   };
 
   const handleDeleteCustomRoom = (name: string) => {
-    if (confirm(`Bạn có chắc muốn xoá phòng học "${name}"?`)) {
-      const updated = customRooms.filter(r => r.name !== name);
+    setRoomToDelete(name);
+  };
+
+  const confirmDeleteCustomRoom = () => {
+    if (roomToDelete) {
+      const updated = customRooms.filter(r => r.name !== roomToDelete);
       saveCustomRooms(updated);
-      showToast(`Đã xoá phòng học: ${name}`);
+      showToast(`Đã xoá phòng học: ${roomToDelete}`);
+      setRoomToDelete(null);
     }
   };
 
@@ -143,7 +149,7 @@ export function OnlineClassTab() {
     // Update in user profile (works for all classes!)
     const updatedUrls = {
       ...(currentUser.onlineClassUrls || {}),
-      [className]: JSON.stringify(payload)
+      [className]: safeJsonStringify(payload)
     };
 
     updateUser({
@@ -586,6 +592,34 @@ export function OnlineClassTab() {
           </p>
         </div>
       </div>
+
+      {/* Confirm Delete Custom Room Modal */}
+      {roomToDelete && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-[110] flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl animate-in zoom-in-95 fade-in duration-200">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+              Xác nhận xoá phòng học
+            </h3>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+              Bạn có chắc chắn muốn xoá phòng học <span className="font-extrabold text-slate-700 dark:text-slate-300">"{roomToDelete}"</span> không? Thao tác này không thể khôi phục.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setRoomToDelete(null)}
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-750 dark:text-slate-300 rounded-xl font-bold text-sm transition-colors cursor-pointer"
+              >
+                Huỷ
+              </button>
+              <button
+                onClick={confirmDeleteCustomRoom}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer"
+              >
+                Xoá phòng học
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

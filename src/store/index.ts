@@ -151,6 +151,7 @@ export interface AttendanceRecord {
   note?: string;
   isAbsent?: boolean;
   price?: number;
+  timestamp?: string;
 }
 
 export interface Certificate {

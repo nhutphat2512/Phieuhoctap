@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useStore, Student, User } from '../store';
+import { useStore, Student, User, safeJsonStringify } from '../store';
 import { 
   Users, LogOut, Database, UserPlus, CreditCard, ShieldCheck, 
   Activity, Sun, Moon, Menu, X, Search, Filter, GraduationCap, 
@@ -286,7 +286,7 @@ export default function AdminPage() {
         exportVersion: "v2",
         exportedAt: new Date().toISOString()
       };
-      const dataStr = JSON.stringify(backupObj, null, 2);
+      const dataStr = safeJsonStringify(backupObj);
       const blob = new Blob([dataStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       

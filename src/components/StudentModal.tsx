@@ -87,6 +87,25 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
     }
   }, [isOpen, studentId, hasInitialized, defaultClassName, existingClasses, forceTeacherId, students, teachers]);
 
+  const submitBtnRef = React.useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        submitBtnRef.current?.click();
+      } else if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -327,6 +346,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
           ) : null}
 
           <button
+            ref={submitBtnRef}
             type="submit"
             className="mt-6 w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-2xl py-3.5 font-bold shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2 border border-indigo-400/20"
           >

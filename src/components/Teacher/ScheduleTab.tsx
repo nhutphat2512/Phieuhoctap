@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useStore, Schedule } from "../../store";
+import { useStore, Schedule, safeJsonStringify } from "../../store";
 import { 
   Calendar, Clock, Bell, BellOff, Trash2, Edit2, Plus, 
   MapPin, CheckCircle2, AlertTriangle, Laptop, Smartphone, Tablet, 
@@ -113,7 +113,7 @@ export function ScheduleTab() {
 
   const savePresetsToStorage = (newPresets: any[]) => {
     setPresets(newPresets);
-    localStorage.setItem("teacher_schedule_presets", JSON.stringify(newPresets));
+    localStorage.setItem("teacher_schedule_presets", safeJsonStringify(newPresets));
   };
 
   // Success trigger state
