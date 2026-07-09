@@ -6,14 +6,82 @@ import {
 } from 'recharts';
 import { 
   Coins, TrendingUp, CheckCircle, AlertCircle, FileText, 
-  Calendar, Sparkles, Filter, Percent 
+  Calendar, Sparkles, Filter, Percent, Crown, Clock, CreditCard, 
+  Zap, Check, AlertTriangle, HelpCircle, ShieldCheck
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
-export function DashboardTab() {
-  const { certificates, users, currentUser } = useStore();
+interface DashboardTabProps {
+  onSwitchToPremiumTab?: () => void;
+}
+
+export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
+  const { certificates, users, currentUser, startFreeTrial, createPremiumPaymentLink, config } = useStore();
 
   const isPremiumActive = !!(currentUser && isUserPremium(currentUser));
+
+  // Determine subscription status details
+  const subInfo = useMemo(() => {
+    if (!currentUser) return null;
+    const now = new Date();
+    
+    const isTrialActive = currentUser.trialExpiresAt && new Date(currentUser.trialExpiresAt) > now;
+    const isPremiumPaidActive = currentUser.isPremiumActive && currentUser.premiumExpiresAt && new Date(currentUser.premiumExpiresAt) > now;
+    
+    if (isTrialActive) {
+      const expires = new Date(currentUser.trialExpiresAt!);
+      const diffMs = expires.getTime() - now.getTime();
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      
+      const startedAt = currentUser.trialStartedAt ? new Date(currentUser.trialStartedAt) : new Date();
+      const totalMs = expires.getTime() - startedAt.getTime();
+      const elapsedMs = now.getTime() - startedAt.getTime();
+      const percentLeft = totalMs > 0 ? Math.max(0, Math.min(100, 100 - (elapsedMs / totalMs) * 100)) : 0;
+
+      return {
+        type: 'trial' as const,
+        label: 'Dùng Thử Premium 3 Ngày Miễn Phí (0đ)',
+        expiresAt: expires,
+        remainingText: diffDays > 0 ? `${diffDays} ngày ${diffHours} giờ` : `${diffHours} giờ ${diffMins} phút`,
+        percentLeft,
+        badgeBg: 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400',
+        cardBg: 'from-amber-500/10 via-yellow-500/5 to-slate-50 dark:from-amber-950/15 dark:via-yellow-950/5 dark:to-slate-900',
+        cardBorder: 'border-amber-500/20',
+      };
+    }
+
+    if (isPremiumPaidActive) {
+      const expires = new Date(currentUser.premiumExpiresAt!);
+      const diffMs = expires.getTime() - now.getTime();
+      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      
+      const percentLeft = Math.max(0, Math.min(100, (diffDays / 30) * 100));
+
+      return {
+        type: 'premium' as const,
+        label: 'Hội Viên Premium VIP',
+        expiresAt: expires,
+        remainingText: `${diffDays} ngày`,
+        percentLeft,
+        badgeBg: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400',
+        cardBg: 'from-emerald-500/10 via-indigo-500/5 to-slate-50 dark:from-emerald-950/15 dark:via-indigo-950/5 dark:to-slate-900',
+        cardBorder: 'border-emerald-500/20',
+      };
+    }
+
+    return {
+      type: 'standard' as const,
+      label: 'Standard (Miễn Phí)',
+      expiresAt: null,
+      remainingText: 'Chưa kích hoạt gói tính năng',
+      percentLeft: 0,
+      badgeBg: 'bg-slate-150 border-slate-200 text-slate-500 dark:bg-slate-800 dark:border-slate-750 dark:text-slate-400',
+      cardBg: 'from-slate-50 to-slate-100/50 dark:from-slate-900 dark:to-slate-900/50',
+      cardBorder: 'border-slate-200 dark:border-slate-800',
+    };
+  }, [currentUser]);
 
   // Determine current year for default view
   const currentYear = new Date().getFullYear();
@@ -127,6 +195,9 @@ export function DashboardTab() {
           </select>
         </div>
       </div>
+
+      {/* Removed subscription-status-banner. Premium details are now managed in the dedicated Premium tab */}
+
 
       {/* STATS OVERVIEW CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

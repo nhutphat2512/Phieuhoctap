@@ -12,7 +12,8 @@ import {
   Search,
   Bell,
   RefreshCw,
-  Copy
+  Copy,
+  Lock
 } from "lucide-react";
 import jsQR from "jsqr";
 import confetti from "canvas-confetti";
@@ -22,7 +23,7 @@ interface QrAttendanceTabProps {
 }
 
 export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
-  const { drafts, updateDraft, currentUser, config, syncWithServer, createPremiumPaymentLink, checkPremiumPaymentStatus } = useStore();
+  const { drafts, updateDraft, currentUser, config, syncWithServer, createPremiumPaymentLink, checkPremiumPaymentStatus, startFreeTrial } = useStore();
 
   const premiumPrice = useMemo(() => {
     const rawPrice = config?.premiumPrice ?? 49000;
@@ -337,19 +338,73 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
       {/* 🔒 MÀN HÌNH KHÓA PAYWALL PREMIUM OVERLAY */}
       {!isPremiumActive && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-xl z-40 flex flex-col items-center justify-center py-6 px-4 rounded-3xl text-white">
-          <div className="text-center space-y-2 max-w-xl mt-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase text-amber-300"><Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM</span>
-            <h2 className="text-xl sm:text-2xl font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300">Kích Hoạt Bàn Điểm Danh Tự Động</h2>
+        <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-xl z-40 flex flex-col items-center justify-center py-6 px-4 rounded-3xl text-white overflow-y-auto">
+          <div className="text-center space-y-2 max-w-xl mt-2 mb-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase text-amber-300">
+              <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300">
+              Kích Hoạt Bàn Điểm Danh Tự Động
+            </h2>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              Sử dụng camera quét mã QR của học sinh để ghi nhận điểm danh và trừ buổi học gói thông minh, tự động đồng bộ real-time.
+            </p>
           </div>
 
-          <div className="w-full max-w-xl mt-4 p-5 sm:p-8 bg-slate-900/60 rounded-3xl border border-slate-800 text-center space-y-4 sm:space-y-6">
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase font-extrabold text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN</span>
-              <h3 className="text-2xl sm:text-3xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span></h3>
+          <div className="w-full max-w-2xl grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Gói Dùng Thử 0Đ (Hiển thị nếu chưa từng dùng thử) */}
+            {!currentUser?.hasUsedTrial ? (
+              <div className="p-6 bg-slate-900/85 rounded-3xl border border-amber-500/30 flex flex-col justify-between text-center space-y-4">
+                <div className="space-y-2">
+                  <span className="inline-block text-[9px] uppercase font-extrabold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+                    DÙNG THỬ MIỄN PHÍ
+                  </span>
+                  <h3 className="text-2xl font-black text-amber-400">0 đ <span className="text-xs font-bold text-slate-400">/ 3 Ngày</span></h3>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Trải nghiệm 105% tính năng Premium VIP của hệ thống hoàn toàn miễn phí trong vòng 3 ngày để kiểm nghiệm hiệu quả.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await startFreeTrial();
+                  }}
+                  className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black py-3 px-4 rounded-xl shadow-lg shadow-amber-500/10 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 fill-slate-950 text-slate-950" /> BẮT ĐẦU DÙNG THỬ 3 NGÀY MIỄN PHÍ
+                </button>
+              </div>
+            ) : (
+              <div className="p-6 bg-slate-900/50 rounded-3xl border border-slate-800/80 flex flex-col justify-center items-center text-center space-y-2 opacity-60">
+                <Lock className="w-8 h-8 text-slate-500" />
+                <h4 className="text-sm font-bold text-slate-400">Lượt dùng thử đã sử dụng</h4>
+                <p className="text-[11px] text-slate-500 max-w-[200px]">
+                  Mỗi tài khoản chỉ được kích hoạt chương trình dùng thử 3 ngày miễn phí một lần duy nhất.
+                </p>
+              </div>
+            )}
+
+            {/* Gói Trả Phí Hàng Tháng */}
+            <div className="p-6 bg-slate-900/85 rounded-3xl border border-indigo-500/30 flex flex-col justify-between text-center space-y-4">
+              <div className="space-y-2">
+                <span className="inline-block text-[9px] uppercase font-extrabold text-indigo-400 bg-indigo-400/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                  GIA HẠN PREMIUM VIP
+                </span>
+                <h3 className="text-2xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400">/ Tháng</span></h3>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Đăng ký gia hạn hoặc kích hoạt tài khoản VIP chính thức an toàn, tự động kích hoạt tức thì qua cổng VietQR PayOS.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await createPremiumPaymentLink();
+                }}
+                className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-black py-3 px-4 rounded-xl shadow-lg text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+              >
+                <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG PAYOS
+              </button>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">Hệ thống tích hợp cổng thanh toán trực tuyến <strong>PayOS</strong> VietQR bảo mật. Tài khoản tự động nâng lên bản quyền VIP ngay lập tức sau khi giao dịch thành công.</p>
-            <div className="pt-2"><button type="button" onClick={async () => { await createPremiumPaymentLink(); }} className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-black py-4 px-6 rounded-2xl shadow-xl text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"><QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀</button></div>
           </div>
         </div>
       )}

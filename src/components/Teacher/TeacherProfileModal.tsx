@@ -738,9 +738,14 @@ export function TeacherProfileModal({
                     <div>
                       <span className="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none mb-1">Cấp độ tài khoản</span>
                       <span className="text-[13px] font-black text-slate-900 dark:text-slate-100 block leading-tight">
-                        {isUserPremium(currentUser) ? 'Premium' : 'Standard'}
+                        {isUserPremium(currentUser) ? (currentUser?.trialExpiresAt && new Date(currentUser.trialExpiresAt) > new Date() ? 'Premium (Dùng thử)' : 'Premium VIP') : 'Standard'}
                       </span>
-                      {isUserPremium(currentUser) && currentUser?.premiumExpiresAt && (
+                      {isUserPremium(currentUser) && currentUser?.trialExpiresAt && new Date(currentUser.trialExpiresAt) > new Date() && (
+                        <span className="block text-[10px] text-amber-600 dark:text-amber-400 mt-1 font-bold">
+                          Hạn dùng thử: {new Date(currentUser.trialExpiresAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      )}
+                      {isUserPremium(currentUser) && (!currentUser?.trialExpiresAt || new Date(currentUser.trialExpiresAt) <= new Date()) && currentUser?.premiumExpiresAt && (
                         <span className="block text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-semibold">
                           Hạn dùng: {new Date(currentUser.premiumExpiresAt).toLocaleDateString('vi-VN')}
                         </span>
@@ -749,9 +754,15 @@ export function TeacherProfileModal({
                   </div>
                   <div>
                     {isUserPremium(currentUser) ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-500 text-[10px] font-extrabold uppercase tracking-wide border border-amber-500/20">
-                        PRO ACTIVE 🚀
-                      </span>
+                      currentUser?.trialExpiresAt && new Date(currentUser.trialExpiresAt) > new Date() ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-500 text-[10px] font-extrabold uppercase tracking-wide border border-amber-500/20">
+                          TRIAL ACTIVE ⏱️
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-500 text-[10px] font-extrabold uppercase tracking-wide border border-emerald-500/20">
+                          PRO ACTIVE 🚀
+                        </span>
+                      )
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-extrabold uppercase tracking-wide border border-slate-200 dark:border-slate-700">
                         STANDARD

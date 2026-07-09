@@ -113,6 +113,42 @@ export interface User {
   isPremiumActive?: boolean;
   premiumExpiresAt?: string;
   onlineClassUrls?: Record<string, string>;
+  trialStartedAt?: string;
+  trialExpiresAt?: string;
+  hasUsedTrial?: boolean;
+  trialDeviceId?: string;
+  trialFingerprint?: string;
+}
+
+export function getOrCreateDeviceId(): string {
+  if (typeof window === 'undefined') return '';
+  let id = localStorage.getItem('pht_device_uid_v2');
+  if (!id) {
+    const screenInfo = `${window.screen.width}x${window.screen.height}x${window.screen.colorDepth}`;
+    const language = window.navigator.language || '';
+    const userAgent = window.navigator.userAgent || '';
+    const random = Math.random().toString(36).substring(2, 15);
+    const time = Date.now().toString(36);
+    id = `dev-${time}-${random}-${btoa(screenInfo + language + userAgent).substring(0, 16)}`;
+    localStorage.setItem('pht_device_uid_v2', id);
+  }
+  return id;
+}
+
+export function getBrowserFingerprint(): string {
+  if (typeof window === 'undefined') return '';
+  const screenInfo = `${window.screen.width}x${window.screen.height}x${window.screen.colorDepth}`;
+  const language = window.navigator.language || '';
+  const userAgent = window.navigator.userAgent || '';
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  const rawFingerprint = `${screenInfo}|${language}|${userAgent}|${timezone}`;
+  let hash = 0;
+  for (let i = 0; i < rawFingerprint.length; i++) {
+    const char = rawFingerprint.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash |= 0;
+  }
+  return `fp-${Math.abs(hash).toString(36)}`;
 }
 
 export function isUserPremium(user: User | null | undefined): boolean {
@@ -122,6 +158,14 @@ export function isUserPremium(user: User | null | undefined): boolean {
       return false;
     }
   }
+
+  // Support 3-day free trial
+  if (user.trialExpiresAt) {
+    if (new Date(user.trialExpiresAt) > new Date()) {
+      return true;
+    }
+  }
+
   if (!user.isPremiumActive) return false;
   if (user.premiumExpiresAt) {
     return new Date(user.premiumExpiresAt) > new Date();
@@ -193,6 +237,9 @@ export interface PremiumRequest {
   status: 'pending' | 'approved' | 'rejected';
   dateCreated: string;
   dateUpdated?: string;
+  amount?: number;
+  paymentMethod?: 'payos' | 'transfer';
+  description?: string;
 }
 
 export interface SystemConfig {
@@ -258,6 +305,7 @@ interface AppState {
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   _executeSyncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   createPremiumPaymentLink: () => Promise<void>;
+  startFreeTrial: () => Promise<void>;
   checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
   activatePremiumUserManually: (userId: string) => Promise<boolean>;
   getLastLocalMutationTime: () => number;
@@ -698,6 +746,59 @@ export const useStore = create<AppState>()(
         }
       },
 
+      startFreeTrial: async () => {
+        const state = get();
+        if (!state.currentUser) return;
+        if (state.currentUser.hasUsedTrial) {
+          alert("Tài khoản của bạn đã sử dụng lượt dùng thử miễn phí 3 ngày!");
+          return;
+        }
+
+        const deviceId = getOrCreateDeviceId();
+        const fingerprint = getBrowserFingerprint();
+
+        // 🛡️ Lá chắn chống lạm dụng dùng thử (Anti-Trial Abuse Shield)
+        // Kiểm tra xem thiết bị (deviceId) hoặc dấu vân tay trình duyệt (fingerprint) này đã được dùng ở bất kỳ tài khoản nào khác chưa
+        const hasDeviceClaimedTrial = (state.users || []).some(u => 
+          u.hasUsedTrial && 
+          u.id !== state.currentUser?.id && 
+          (u.trialDeviceId === deviceId || u.trialFingerprint === fingerprint)
+        );
+
+        const hasLocalClaimToken = typeof window !== 'undefined' && localStorage.getItem('pht_trial_claimed_local') === 'true';
+
+        if (hasDeviceClaimedTrial || hasLocalClaimToken) {
+          alert("🛡️ Phát hiện lạm dụng dùng thử:\n\nThiết bị hoặc trình duyệt của thầy cô đã từng kích hoạt chương trình dùng thử 3 ngày miễn phí ở một tài khoản khác trên hệ thống.\n\nĐể tiếp tục sử dụng các tính năng cao cấp, thầy cô vui lòng nâng cấp gói chính thức (49k/tháng) hoặc liên hệ Admin để được hỗ trợ kích hoạt thủ công!");
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('pht_trial_claimed_local', 'true');
+          }
+          return;
+        }
+
+        registerLocalMutation();
+        const trialExpires = new Date();
+        trialExpires.setDate(trialExpires.getDate() + 3);
+
+        const updatedUser: User = {
+          ...state.currentUser,
+          trialStartedAt: new Date().toISOString(),
+          trialExpiresAt: trialExpires.toISOString(),
+          hasUsedTrial: true,
+          trialDeviceId: deviceId,
+          trialFingerprint: fingerprint,
+        };
+
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('pht_trial_claimed_local', 'true');
+        }
+
+        set({
+          users: state.users.map(u => u.id === state.currentUser?.id ? updatedUser : u),
+          currentUser: updatedUser
+        });
+        await get().syncWithServer(true);
+      },
+
       checkPremiumPaymentStatus: async (orderCode: number) => {
         const state = get();
         if (!state.currentUser) return false;
@@ -728,7 +829,31 @@ export const useStore = create<AppState>()(
           if (result?.data?.status === 'PAID') {
             registerLocalMutation();
             const updatedCurrentUser = { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr };
-            set({ users: state.users.map(u => u.id === state.currentUser?.id ? updatedCurrentUser : u), currentUser: updatedCurrentUser });
+            
+            const nextRequests = [...(state.premiumRequests || [])];
+            const hasExisting = nextRequests.some(r => r.id === `payos-${orderCode}`);
+            if (!hasExisting) {
+              const newRequest = {
+                id: `payos-${orderCode}`,
+                userId: state.currentUser.id,
+                userName: state.currentUser.name,
+                userUsername: state.currentUser.username,
+                receiptImage: 'payos',
+                status: 'approved' as const,
+                dateCreated: new Date().toISOString(),
+                dateUpdated: new Date().toISOString(),
+                amount: state.config.premiumPrice || 49000,
+                paymentMethod: 'payos' as const,
+                description: `Thanh toán Gói VIP tự động qua PayOS (Đơn #${orderCode})`
+              };
+              nextRequests.unshift(newRequest);
+            }
+
+            set({ 
+              users: state.users.map(u => u.id === state.currentUser?.id ? updatedCurrentUser : u), 
+              currentUser: updatedCurrentUser,
+              premiumRequests: nextRequests
+            });
             await get().syncWithServer(true);
             return true;
           }
@@ -740,12 +865,30 @@ export const useStore = create<AppState>()(
         const state = get();
         registerLocalMutation();
         const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
+        const targetUser = state.users.find(u => u.id === userId);
+
+        const nextRequests = [...(state.premiumRequests || [])];
+        const newRequest = {
+          id: `manual-active-${userId}-${Date.now()}`,
+          userId: userId,
+          userName: targetUser?.name || 'Giáo viên',
+          userUsername: targetUser?.username || '',
+          receiptImage: 'manual_admin',
+          status: 'approved' as const,
+          dateCreated: new Date().toISOString(),
+          dateUpdated: new Date().toISOString(),
+          amount: state.config.premiumPrice || 49000,
+          paymentMethod: 'payos' as const,
+          description: `Kích hoạt thủ công bởi Quản trị viên`
+        };
+        nextRequests.unshift(newRequest);
+
         const updatedUsers = state.users.map(u => u.id === userId ? { ...u, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : u);
         const updatedCurrentUser = state.currentUser?.id === userId ? { ...state.currentUser, isPremiumActive: true, premiumExpiresAt: expiresAtStr } : state.currentUser;
-        set({ users: updatedUsers, currentUser: updatedCurrentUser });
+        set({ users: updatedUsers, currentUser: updatedCurrentUser, premiumRequests: nextRequests });
         setTimeout(() => {
           const latest = get();
-          get().syncWithServer(true, { users: latest.users, students: latest.students, certificates: latest.certificates, deletedIds: latest.deletedIds || [] }).catch(() => {});
+          get().syncWithServer(true, { users: latest.users, students: latest.students, certificates: latest.certificates, premiumRequests: latest.premiumRequests, deletedIds: latest.deletedIds || [] }).catch(() => {});
         }, 50);
         return true;
       },

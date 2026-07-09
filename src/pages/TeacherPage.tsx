@@ -6,6 +6,7 @@ import { CertificateForm } from "../components/Teacher/CertificateForm";
 import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
 import { DashboardTab } from "../components/Teacher/DashboardTab";
 import { OnlineClassTab } from "../components/Teacher/OnlineClassTab";
+import { PremiumTab } from "../components/Teacher/PremiumTab";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
 import CertificatePreview from "../components/Teacher/CertificatePreview";
@@ -55,7 +56,8 @@ import {
   DollarSign,
   Wallet,
   Smartphone,
-  Video
+  Video,
+  Crown
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -72,7 +74,8 @@ export default function TeacherPage() {
     schedules, // 📅 NEW
     // 🌟 ĐÃ THÊM: Kéo 2 hàm kết nối tự động PayOS từ Store ra xài
     createPremiumPaymentLink,
-    checkPremiumPaymentStatus
+    checkPremiumPaymentStatus,
+    startFreeTrial
   } = useStore();
 
   const navigate = useNavigate();
@@ -254,7 +257,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard' | 'online'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard' | 'online' | 'premium'>('workspace');
   const [isLoading, setIsLoading] = useState(true);
   const [isStudentLoading, setIsStudentLoading] = useState(false);
 
@@ -948,11 +951,49 @@ export default function TeacherPage() {
             </span>
           </button>
 
+          <button
+            id="premium-tab-trigger"
+            type="button"
+            onClick={() => {
+              setActiveTab('premium');
+              setIsMobileSidebarOpen(false);
+            }}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
+              activeTab === 'premium'
+                ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/50 active:scale-95"
+                : "hover:bg-amber-500/5 hover:text-amber-650 dark:hover:bg-amber-950/10 text-slate-600 dark:text-slate-350"
+            } ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Đăng ký & Quản lý Gói VIP"
+          >
+            <Crown className={`w-5 h-5 shrink-0 ${activeTab === 'premium' ? 'fill-slate-950 text-slate-950' : 'text-amber-500 fill-amber-500/10'}`} />
+            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Đăng Ký Gói VIP
+            </span>
+            {activeTab !== 'premium' && (
+              <span className={`absolute ${
+                isSidebarCollapsed && !isMobileSidebarOpen 
+                  ? "top-1.5 right-1.5" 
+                  : "top-1/2 -translate-y-1/2 right-4.5"
+              } flex h-2 w-2`}>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              </span>
+            )}
+          </button>
+
           {/* Tải App di động / máy tính */}
           <button
             type="button"
             onClick={() => setIsInstallModalOpen(true)}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 hover:bg-indigo-100/50 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 border border-indigo-100/50 dark:border-indigo-900/30 ${
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20 ${
               isSidebarCollapsed && !isMobileSidebarOpen
                 ? "justify-center p-3 gap-0"
                 : "px-3.5 py-3 gap-3"
@@ -973,9 +1014,9 @@ export default function TeacherPage() {
             href="https://www.facebook.com/phieuhoctaponline"
             target="_blank"
             rel="noopener noreferrer"
-            className={`w-full flex items-center rounded-2xl text-[13px] font-black transition-all duration-300 border border-slate-150/40 dark:border-slate-800/40 hover:border-sky-200/50 dark:hover:border-sky-950/40 bg-sky-50/40 hover:bg-sky-50 dark:bg-sky-950/10 dark:hover:bg-sky-950/20 text-sky-700 dark:text-sky-400 ${
+            className={`w-full flex items-center rounded-2xl text-[13px] font-black transition-all duration-300 hover:bg-sky-50/40 dark:hover:bg-sky-950/10 text-sky-700 dark:text-sky-400 ${
               isSidebarCollapsed && !isMobileSidebarOpen 
-                ? "justify-center p-3 gap-0 bg-transparent hover:bg-sky-50/20 border-transparent dark:border-transparent" 
+                ? "justify-center p-3 gap-0 bg-transparent hover:bg-sky-50/20" 
                 : "px-3.5 py-3 gap-3"
             }`}
             title="Liên hệ trang Fanpage Facebook hỗ trợ"
@@ -993,12 +1034,20 @@ export default function TeacherPage() {
 
           <div 
             onClick={() => setIsProfileModalOpen(true)}
-            className={`w-full flex items-center rounded-xl border border-indigo-100/50 dark:border-slate-800/80 bg-indigo-50/25 dark:bg-slate-950/40 hover:bg-indigo-50/50 dark:hover:bg-slate-950 text-left cursor-pointer transition-all duration-300 active:scale-98 shadow-xs overflow-hidden ${
+            className={`w-full flex items-center rounded-xl text-left cursor-pointer transition-all duration-300 active:scale-98 overflow-hidden ${
+              isUserPremium(currentUser)
+                ? "hover:bg-amber-500/5 dark:hover:bg-amber-950/10 border border-transparent"
+                : "border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-850/65"
+            } ${
               isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center p-1 gap-0" : "p-1.5 gap-2.5"
             }`}
             title="Sửa thông tin tài khoản & QR ngân hàng"
           >
-            <div className="w-8 sm:w-9 h-8 sm:h-9 rounded-lg bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs sm:text-sm shadow-md shrink-0 overflow-hidden border border-white/20">
+            <div className={`w-8 sm:w-9 h-8 sm:h-9 rounded-lg text-white flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 overflow-hidden ${
+              isUserPremium(currentUser)
+                ? "bg-gradient-to-tr from-amber-500 to-yellow-400 border border-amber-300 shadow-sm ring-2 ring-amber-400/50"
+                : "bg-gradient-to-tr from-indigo-500 to-violet-500 border border-white/20 shadow-md"
+            }`}>
               {currentUser.avatarUrl ? (
                 <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
               ) : (
@@ -1010,12 +1059,16 @@ export default function TeacherPage() {
               isSidebarCollapsed && !isMobileSidebarOpen ? "opacity-0 max-w-0" : "opacity-100 max-w-[150px] pr-1"
             }`}>
               <div className="flex items-center gap-1 min-w-0">
-                <span className="text-xs font-black text-slate-800 dark:text-slate-100 truncate flex-1">
+                <span className={`text-xs font-black truncate ${
+                  isUserPremium(currentUser)
+                    ? "text-amber-600 dark:text-amber-400 font-black drop-shadow-[0_1px_4px_rgba(245,158,11,0.2)]"
+                    : "text-slate-800 dark:text-slate-100"
+                }`}>
                   {currentUser.name}
                 </span>
                 {isUserPremium(currentUser) ? (
-                  <span className="inline-flex items-center px-1.5 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[8px] font-black rounded uppercase tracking-wider shrink-0 scale-90 origin-left">
-                    PRO 🌟
+                  <span className="inline-flex items-center px-1.5 py-0.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 text-[8px] font-extrabold rounded-full uppercase tracking-wider shrink-0 scale-90 origin-left border border-amber-300 shadow-sm shadow-amber-500/20">
+                    PRO
                   </span>
                 ) : (
                   <span className="inline-flex items-center px-1 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 text-[8px] font-black rounded uppercase tracking-wider shrink-0 scale-90 origin-left">
@@ -1023,7 +1076,11 @@ export default function TeacherPage() {
                   </span>
                 )}
               </div>
-              <span className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wide truncate block">
+              <span className={`text-[9px] font-bold uppercase tracking-wide truncate block ${
+                isUserPremium(currentUser)
+                  ? "text-amber-500/90 dark:text-amber-400/90"
+                  : "text-indigo-500 dark:text-indigo-400"
+              }`}>
                 Cấu Hình Thông Tin & QR
               </span>
             </div>
@@ -1238,7 +1295,18 @@ export default function TeacherPage() {
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
-            <DashboardTab />
+            <DashboardTab onSwitchToPremiumTab={() => setActiveTab('premium')} />
+          </motion.main>
+        ) : activeTab === 'premium' ? (
+          <motion.main
+            key="premium-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <PremiumTab />
           </motion.main>
         ) : (
           <motion.main
@@ -1787,38 +1855,120 @@ export default function TeacherPage() {
                     </p>
                   </div>
 
-                  <div className="space-y-6 max-w-xl mx-auto pt-2">
-                    <div className="text-center space-y-2">
-                      <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-500 dark:text-indigo-400">CHI PHÍ ĐĂNG KÝ HỘI VIÊN MỞ RỘNG</span>
-                      <h3 className="text-3xl font-black text-emerald-500 dark:text-emerald-400 animate-pulse">
-                        {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} đ <span className="text-sm font-bold text-slate-400">/ Tháng</span>
-                      </h3>
-                    </div>
+                  {isUserPremium(currentUser) ? (
+                    <div className="space-y-4 max-w-xl mx-auto pt-4 text-center">
+                      <div className="p-6 bg-emerald-500/10 border border-emerald-500/20 rounded-3xl space-y-3">
+                        <div className="w-12 h-12 bg-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mx-auto">
+                          <Check className="w-6 h-6 stroke-[3]" />
+                        </div>
+                        <h4 className="text-lg font-black text-emerald-600 dark:text-emerald-400">TÀI KHOẢN ĐÃ KÍCH HOẠT PREMIUM</h4>
+                        
+                        {currentUser?.trialExpiresAt && new Date(currentUser.trialExpiresAt) > new Date() ? (
+                          <div className="space-y-1">
+                            <p className="text-xs text-amber-600 dark:text-amber-400 font-bold">
+                              🌟 Bạn đang trải nghiệm DÙNG THỬ MIỄN PHÍ 3 NGÀY (0đ)
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Ngày kết thúc dùng thử: <span className="font-bold">{new Date(currentUser.trialExpiresAt).toLocaleDateString('vi-VN')} {new Date(currentUser.trialExpiresAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
+                            </p>
+                            <p className="text-[11.5px] text-slate-600 dark:text-slate-350 max-w-md mx-auto pt-2">
+                              Sau khi kết thúc 3 ngày dùng thử, thầy cô có thể đăng ký gia hạn gói chính thức với mức giá <strong>49.000 đ / Tháng</strong> để tiếp tục sử dụng tất cả quyền lợi VIP Premium.
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-650 dark:text-slate-350">
+                            Hạn bản quyền Premium của thầy cô đến ngày: <span className="font-extrabold text-slate-800 dark:text-white">{currentUser?.premiumExpiresAt ? new Date(currentUser.premiumExpiresAt).toLocaleDateString('vi-VN') : 'Không giới hạn'}</span>
+                          </p>
+                        )}
+                      </div>
 
-                    <p className="text-xs text-slate-650 dark:text-slate-300 leading-relaxed text-center">
-                      Hệ thống tích hợp cổng thanh toán an toàn trực tuyến <strong>PayOS</strong> hỗ trợ VietQR và chuyển khoản nhanh 24/7. Tài khoản của thầy cô sẽ được kích hoạt tự động lên bản quyền <strong>Premium VIP</strong> ngay sau khi hoàn thành giao dịch thông qua cổng thanh toán này.
-                    </p>
-
-                    <div className="pt-2 text-center">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setIsDonateModalOpen(false);
-                          await createPremiumPaymentLink(); // ⚡ Gọi hàm kích hoạt để nhảy sang cổng PayOS
-                        }}
-                        className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-4 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
-                      >
-                        <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG QUA CỔNG PAYOS 🚀
-                      </button>
+                      {/* Nút đăng ký sớm / gia hạn thêm tháng */}
+                      <div className="pt-2">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block mb-2">Đăng ký gia hạn thêm tháng</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setIsDonateModalOpen(false);
+                            await createPremiumPaymentLink();
+                          }}
+                          className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-3.5 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
+                        >
+                          <QrCode className="w-4 h-4 animate-bounce" /> Gia hạn Premium qua PayOS (49k/tháng) 🚀
+                        </button>
+                      </div>
                     </div>
+                  ) : (
+                    <div className="space-y-4 max-w-xl mx-auto pt-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {/* Option 1: Trial (If eligible) */}
+                        {!currentUser?.hasUsedTrial ? (
+                          <div className="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-amber-500/30 flex flex-col justify-between text-center space-y-3">
+                            <div className="space-y-1">
+                              <span className="inline-block text-[8px] uppercase font-black text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+                                LƯỢT DÙNG THỬ 0Đ
+                              </span>
+                              <h4 className="text-lg font-black text-slate-800 dark:text-white">Dùng Thử 3 Ngày</h4>
+                              <p className="text-emerald-500 font-extrabold text-sm">Miễn Phí 0 đ</p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                Thử nghiệm toàn bộ tính năng VIP trong 3 ngày trước khi quyết định nâng cấp.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await startFreeTrial();
+                              }}
+                              className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-650 hover:to-yellow-650 text-slate-950 font-black py-2.5 px-4 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 fill-slate-950 text-slate-950" /> Bắt đầu 3 ngày dùng thử
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="p-4 bg-slate-50/50 dark:bg-slate-950/20 rounded-2xl border border-slate-200/50 dark:border-slate-800/50 flex flex-col justify-center items-center text-center space-y-1.5 opacity-60">
+                            <Lock className="w-6 h-6 text-slate-400" />
+                            <span className="text-[9px] uppercase font-bold text-slate-400">DÙNG THỬ MIỄN PHÍ</span>
+                            <h4 className="text-xs font-bold text-slate-400">Đã hết lượt dùng thử</h4>
+                            <p className="text-[10px] text-slate-500 max-w-[150px]">
+                              Chương trình dùng thử 3 ngày miễn phí 0đ chỉ áp dụng một lần cho mỗi tài khoản.
+                            </p>
+                          </div>
+                        )}
 
-                    <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-150 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-2">
-                      <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">🛡️ Bảo mật &amp; Giao dịch tự động:</p>
-                      <p>• Nhận diện giao dịch cực kỳ chuẩn xác và xử lý tức thì.</p>
-                      <p>• Mở khóa hoàn toàn tính năng điểm danh QR &amp; quản lý học sinh cloud.</p>
-                      <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức sau 1-2 phút.</p>
+                        {/* Option 2: Monthly subscription */}
+                        <div className="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-indigo-500/30 flex flex-col justify-between text-center space-y-3">
+                          <div className="space-y-1">
+                            <span className="inline-block text-[8px] uppercase font-black text-indigo-500 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                              HỘI VIÊN CHÍNH THỨC
+                              </span>
+                            <h4 className="text-lg font-black text-slate-800 dark:text-white">Premium VIP</h4>
+                            <p className="text-emerald-500 font-extrabold text-sm">
+                              {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} đ <span className="text-[10px] text-slate-400">/ Tháng</span>
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Kích hoạt tự động nhanh chóng để duy trì backup cloud & điểm danh QR liên tục.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setIsDonateModalOpen(false);
+                              await createPremiumPaymentLink();
+                            }}
+                            className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-2.5 px-4 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                          >
+                            <QrCode className="w-3.5 h-3.5 animate-pulse" /> Thanh toán tự động
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-150 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-2">
+                        <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">🛡️ Bảo mật &amp; Giao dịch tự động:</p>
+                        <p>• Nhận diện giao dịch cực kỳ chuẩn xác và xử lý tức thì qua cổng thanh toán PayOS.</p>
+                        <p>• Mở khóa hoàn toàn tính năng điểm danh QR &amp; quản lý học sinh cloud.</p>
+                        <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức sau 1-2 phút.</p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </>
               )}
             </div>
