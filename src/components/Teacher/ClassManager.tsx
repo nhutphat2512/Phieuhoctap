@@ -1180,49 +1180,52 @@ export function ClassManager({
       )}
 
       {/* Controls */}
-      <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-4 items-stretch sm:items-end lg:items-stretch xl:items-end border border-slate-200 dark:border-slate-800 w-full">
-        <div className="flex-1 grid grid-cols-1 xs:grid-cols-2 gap-3.5 w-full">
+      <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-stretch md:items-end border border-slate-200 dark:border-slate-800 w-full">
+        <div className="flex-1 grid grid-cols-3 gap-2 sm:gap-3 w-full">
           <div className="min-w-0">
-            <label className="block text-[11px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide">
-              Tháng / Năm
+            <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide truncate">
+              Tháng
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
-              >
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {i + 1}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
-              >
-                {[
-                  currentDate.getFullYear() - 1,
-                  currentDate.getFullYear(),
-                  currentDate.getFullYear() + 1,
-                ].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+            >
+              {Array.from({ length: 12 }).map((_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="min-w-0">
-            <label className="block text-[11px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide">
-              Ngày Điểm Danh
+            <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide truncate">
+              Năm
+            </label>
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+            >
+              {[
+                currentDate.getFullYear() - 1,
+                currentDate.getFullYear(),
+                currentDate.getFullYear() + 1,
+              ].map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide truncate">
+              Ngày
             </label>
             <select
               value={selectedDay}
               onChange={(e) => setSelectedDay(Number(e.target.value))}
-              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-8 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
             >
               {Array.from({ length: daysInMonth }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
@@ -1232,7 +1235,7 @@ export function ClassManager({
             </select>
           </div>
         </div>
-        <div className="flex flex-row gap-2 shrink-0 w-full sm:w-auto lg:w-full xl:w-auto flex-wrap">
+        <div className="flex flex-row gap-2 shrink-0 w-full md:w-auto flex-wrap">
           <button
             onClick={() => onAddNewStudent(selectedClass || undefined)}
             className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
