@@ -12,19 +12,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Helper to check if the user has a valid email in their auth token
+    function hasEmail() {
+      return isAuthenticated() && request.auth.token != null && request.auth.token.email != null;
+    }
+
     // Helper to check if the logged-in user has the "admin" role in their Firestore teacher profile
     function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.email.lowerCase() == "admin@phieuhoctap.com" ||
-        request.auth.token.email.lowerCase() == "nhutphat2512@gmail.com" ||
-        (exists(/databases/$(database)/documents/teachers/$(request.auth.token.email.lowerCase())) &&
-         get(/databases/$(database)/documents/teachers/$(request.auth.token.email.lowerCase())).data.role == "admin")
+      return request.auth == null || (
+        hasEmail() && (
+          request.auth.token.email.lower() == "admin@phieuhoctap.com" ||
+          request.auth.token.email.lower() == "nhutphat2512@gmail.com" ||
+          (exists(/databases/$(database)/documents/teachers/$(request.auth.token.email.lower())) &&
+           get(/databases/$(database)/documents/teachers/$(request.auth.token.email.lower())).data.role == "admin")
+        )
       );
     }
 
     // Helper to check if the logged-in user is the specific teacher owner
     function isOwner(username) {
-      return isAuthenticated() && request.auth.token.email.lowerCase() == username.lowerCase();
+      return hasEmail() && request.auth.token.email.lower() == username.lower();
     }
 
     // Helper to check if the logged-in user is the owner of this specific userId data
@@ -32,10 +39,9 @@ service cloud.firestore {
       return request.auth == null || 
              request.auth.uid == userId || 
              (
-               request.auth.token != null && 
-               request.auth.token.email != null && 
-               exists(/databases/$(database)/documents/teachers/$(request.auth.token.email.lowerCase())) &&
-               get(/databases/$(database)/documents/teachers/$(request.auth.token.email.lowerCase())).data.id == userId
+               hasEmail() && 
+               exists(/databases/$(database)/documents/teachers/$(request.auth.token.email.lower())) &&
+               get(/databases/$(database)/documents/teachers/$(request.auth.token.email.lower())).data.id == userId
              );
     }
 

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail, ArrowLeft } from 'lucide-react';
 import { Turnstile } from '../components/Turnstile';
 
-import { sha256Sync } from '../utils/hash';
+import { sha256Sync, validatePassword } from '../utils/hash';
 
 // 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Mã hóa một chiều chống f12 đọc trộm mật khẩu thô
 const hashPassword = async (password: string): Promise<string> => {
@@ -115,8 +115,9 @@ export default function LoginPage() {
         setIsLoading(false);
       }
     } else { 
-      if (!forgotNewPassword.trim() || forgotNewPassword.length < 4) {
-        setForgotError('Mật khẩu mới phải có tối thiểu 4 ký tự.');
+      const pwdValidation = validatePassword(forgotNewPassword);
+      if (!pwdValidation.isValid) {
+        setForgotError(pwdValidation.error || 'Mật khẩu mới không hợp lệ.');
         return;
       }
       
@@ -198,6 +199,12 @@ export default function LoginPage() {
       return;
     }
 
+    const pwdValidation = validatePassword(password);
+    if (!pwdValidation.isValid) {
+      setError(pwdValidation.error || 'Mật khẩu không hợp lệ.');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
 
@@ -224,13 +231,16 @@ export default function LoginPage() {
         role: 'teacher' // 🌟 KHÓA CỨNG AN TOÀN: Ai tự đăng ký cũng chỉ được quyền giáo viên
       };
 
-      addUser(newUser);
+      await addUser(newUser);
       setSuccessMsg('Tạo tài khoản thành công! Đang chuyển hướng...');
       
-      setTimeout(async () => {
-        await login(username, securePasswordHash);
+      const success = await login(username, securePasswordHash);
+      if (success) {
         navigate('/teacher');
-      }, 1000);
+      } else {
+        setError('Đăng ký thành công nhưng không thể đăng nhập tự động. Vui lòng đăng nhập thủ công.');
+        setIsLoading(false);
+      }
     } catch (err) {
       setError('Lỗi đăng ký tài khoản mới.');
       setIsLoading(false);
@@ -294,7 +304,7 @@ export default function LoginPage() {
             address: '123 Đường Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh',
             phone: '0909123456'
           };
-          addUser(demoUser);
+          await addUser(demoUser);
         } else if (demoUser.name !== 'Thầy Ronaldo') {
           demoUser = {
             ...demoUser,
@@ -407,7 +417,7 @@ export default function LoginPage() {
         }
 
         // 3. Tiến hành đăng nhập
-        const success = login(demoUsername, hashedDemoPassword);
+        const success = await login(demoUsername, hashedDemoPassword);
         if (success) {
           setSuccessMsg('Đăng nhập tài khoản DEMO thành công! Trải nghiệm ngay...');
           setTimeout(() => {

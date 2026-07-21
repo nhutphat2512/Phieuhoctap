@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useStore, User } from "../../store";
 import { X, ShieldCheck, UserPlus, Save, AlertCircle } from "lucide-react";
-import { sha256Sync } from "../../utils/hash";
+import { sha256Sync, validatePassword } from "../../utils/hash";
 
 interface AdminUserModalProps {
   isOpen: boolean;
@@ -71,8 +71,19 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
 
     let finalPassword = password;
     if (!existingUser || password !== existingUser.password) {
-      if (password.trim() && !/^[a-f0-9]{64}$/i.test(password)) {
-        finalPassword = sha256Sync(password.trim());
+      if (!existingUser && !password.trim()) {
+        setError("Vui lòng nhập mật khẩu.");
+        return;
+      }
+      if (password.trim()) {
+        if (!/^[a-f0-9]{64}$/i.test(password.trim())) {
+          const pwdValidation = validatePassword(password);
+          if (!pwdValidation.isValid) {
+            setError(pwdValidation.error || "Mật khẩu không hợp lệ.");
+            return;
+          }
+          finalPassword = sha256Sync(password.trim());
+        }
       }
     }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { AlertCircle, ShieldAlert, Hammer, Settings, RefreshCw } from 'lucide-react';
+import { Hammer, Settings } from 'lucide-react';
 
 export default function MaintenancePage() {
   return (
@@ -65,18 +65,6 @@ export default function MaintenancePage() {
             Chúng tôi đang thực hiện bảo trì định kỳ để cải thiện hiệu năng và cập nhật các tính năng mới cho ứng dụng. Hệ thống sẽ quay trở lại hoạt động bình thường trong thời gian sớm nhất.
           </motion.p>
         </div>
-
-        {/* Status indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
-          className="bg-slate-800/50 border border-slate-750 p-4 rounded-2xl flex items-center justify-center gap-3 max-w-xs mx-auto backdrop-blur-sm"
-        >
-          <RefreshCw className="w-4 h-4 text-indigo-400 animate-spin" />
-          <span className="text-xs font-bold text-slate-300">Đang đồng bộ dữ liệu an toàn...</span>
-        </motion.div>
-
         {/* Helpful text for users */}
         <motion.p
           initial={{ opacity: 0 }}
@@ -87,21 +75,6 @@ export default function MaintenancePage() {
           Rất xin lỗi vì sự bất tiện này. Cảm ơn Thầy/Cô đã thông cảm và kiên nhẫn chờ đợi!
         </motion.p>
 
-        {/* Access link for Administrators */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1, delay: 0.5 }}
-          className="pt-6 border-t border-slate-800/60"
-        >
-          <a
-            href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-400 transition-colors"
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Dành cho Quản trị viên đăng nhập
-          </a>
-        </motion.div>
       </div>
     </div>
   );

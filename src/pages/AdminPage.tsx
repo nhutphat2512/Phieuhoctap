@@ -16,7 +16,7 @@ import {
 import { AdminUserModal } from '../components/Admin/AdminUserModal';
 import { StudentModal } from '../components/StudentModal';
 
-import { sha256Sync } from '../utils/hash';
+import { sha256Sync, validatePassword } from '../utils/hash';
 
 export default function AdminPage() {
   const { 
@@ -197,6 +197,12 @@ export default function AdminPage() {
       return;
     }
 
+    const pwdValidation = validatePassword(adminPassword);
+    if (!pwdValidation.isValid) {
+      alert(pwdValidation.error || "Mật khẩu không hợp lệ.");
+      return;
+    }
+
     const existingUser = users.find(u => u.username.toLowerCase() === adminUsername.toLowerCase());
     if (existingUser) {
       alert("Tài khoản này đã tồn tại trong hệ thống!");
@@ -239,6 +245,11 @@ export default function AdminPage() {
     const isSuper = admin.username === 'admin@phieuhoctap.com';
     let updatedPassword = admin.password;
     if (editAdminPassword.trim()) {
+      const pwdValidation = validatePassword(editAdminPassword);
+      if (!pwdValidation.isValid) {
+        alert(pwdValidation.error || "Mật khẩu không hợp lệ.");
+        return;
+      }
       if (isSuper) {
         if (!editAdminOldPassword.trim()) {
           alert("Bắt buộc nhập Mật khẩu cũ để thay đổi mật khẩu Super Admin!");

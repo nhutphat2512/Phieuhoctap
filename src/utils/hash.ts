@@ -109,3 +109,21 @@ export function sha256Sync(ascii: string): string {
   }
   return result;
 }
+
+export function validatePassword(password: string): { isValid: boolean; error?: string } {
+  const p = password.trim();
+  if (p.length < 8) {
+    return { isValid: false, error: "Mật khẩu phải chứa ít nhất 8 ký tự." };
+  }
+  if (!/[A-Z]/.test(p)) {
+    return { isValid: false, error: "Mật khẩu phải chứa ít nhất 1 chữ cái in hoa." };
+  }
+  if (!/[0-9]/.test(p)) {
+    return { isValid: false, error: "Mật khẩu phải chứa ít nhất 1 chữ số." };
+  }
+  if (!/[^A-Za-z0-9]/.test(p)) {
+    return { isValid: false, error: "Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt (ví dụ: @, $, !, %, *, ?, &)." };
+  }
+  return { isValid: true };
+}
+

@@ -285,7 +285,7 @@ interface AppState {
   addCertificate: (cert: Certificate) => void;
   updateCertificateStatus: (id: string, status: 'paid' | 'unpaid') => void;
   deleteCertificate: (id: string) => void;
-  addUser: (user: User) => void;
+  addUser: (user: User) => Promise<void>;
   updateUser: (user: User) => void;
   deleteUser: (id: string) => void;
   addStudent: (student: Student) => void;
@@ -379,6 +379,17 @@ export const useStore = create<AppState>()(
       },
 
       login: async (username, password) => {
+        // Sign out of Firebase Auth to prevent conflict with custom logins
+        try {
+          const { getAuth, signOut } = await import("firebase/auth");
+          const auth = getAuth(app);
+          if (auth.currentUser) {
+            await signOut(auth);
+          }
+        } catch (e) {
+          console.warn("Failed to clean up Firebase Auth session before custom login:", e);
+        }
+
         const adminPw = 'phat251204@';
         const hashedAdminPw = sha256Sync(adminPw);
         
@@ -434,7 +445,17 @@ export const useStore = create<AppState>()(
         }
       },
       
-      logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers }),
+      logout: () => {
+        try {
+          import("firebase/auth").then(({ getAuth, signOut }) => {
+            const auth = getAuth(app);
+            signOut(auth).catch((err) => console.error("Error signing out from Firebase Auth:", err));
+          });
+        } catch (e) {
+          console.error("Failed to sign out of Firebase Auth on logout:", e);
+        }
+        set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers });
+      },
       
       getLastLocalMutationTime: () => lastLocalMutationTime,
       
@@ -542,40 +563,50 @@ export const useStore = create<AppState>()(
         });
       },
 
-      addUser: (user) => {
+      addUser: async (user) => {
         registerLocalMutation();
-        return set((state) => {
-          let securedUser = { ...user };
-          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được phép tạo người dùng role 'admin'
-          if (securedUser.role === 'admin') {
-            const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
-            if (!isSuper) {
-              console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua addUser! Tự động cưỡng bức về giáo viên.");
-              securedUser.role = 'teacher';
-              securedUser.adminPermissions = [];
-            }
+        
+        let securedUser = { ...user };
+        // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được phép tạo người dùng role 'admin'
+        if (securedUser.role === 'admin') {
+          const state = get();
+          const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+          if (!isSuper) {
+            console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua addUser! Tự động cưỡng bức về giáo viên.");
+            securedUser.role = 'teacher';
+            securedUser.adminPermissions = [];
           }
+        }
 
+        // Securely write new user profile
+        const userDocRef = doc(db, "teachers", securedUser.username.toLowerCase().trim());
+        
+        // Initialize empty private user_data
+        const dataDocRef = doc(db, "user_data", securedUser.id);
+
+        try {
+          await Promise.all([
+            setDoc(userDocRef, securedUser),
+            setDoc(dataDocRef, {
+              students: [],
+              certificates: [],
+              schedules: [],
+              drafts: {},
+              deletedIds: [],
+              updatedAt: new Date().toISOString()
+            })
+          ]);
+        } catch (err) {
+          console.error("Error writing user to Firestore during addUser:", err);
+          throw err;
+        }
+
+        set((state) => {
           const nextUsers = [...state.users, securedUser];
-          
-          // Securely write new user profile
-          const userDocRef = doc(db, "teachers", securedUser.username.toLowerCase().trim());
-          setDoc(userDocRef, securedUser).catch(err => console.error("Error adding user profile to Firestore:", err));
-          
-          // Initialize empty private user_data
-          const dataDocRef = doc(db, "user_data", securedUser.id);
-          setDoc(dataDocRef, {
-            students: [],
-            certificates: [],
-            schedules: [],
-            drafts: {},
-            deletedIds: [],
-            updatedAt: new Date().toISOString()
-          }).catch(err => console.error("Error initializing user_data in Firestore:", err));
-
-          setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
           return { users: nextUsers };
         });
+
+        await get().syncWithServer(true);
       },
       updateUser: (updated) => {
         registerLocalMutation();
