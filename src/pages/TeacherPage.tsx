@@ -19,6 +19,7 @@ import { AppInstallModal } from "../components/AppInstallModal";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
+import { saveAs } from "file-saver";
 import {
   LogOut,
   User as UserIcon,
@@ -57,7 +58,8 @@ import {
   Wallet,
   Smartphone,
   Video,
-  Crown
+  Crown,
+  Share2
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -97,6 +99,7 @@ export default function TeacherPage() {
   // States for Payment Status Modal
   const [paymentModalStatus, setPaymentModalStatus] = useState<'idle' | 'verifying' | 'success' | 'failed'>('idle');
   const [paymentOrderCode, setPaymentOrderCode] = useState<string | null>(null);
+  const [mobileImageModalUrl, setMobileImageModalUrl] = useState<string | null>(null);
 
   // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web (State-based Modal & Toast)
   useEffect(() => {
@@ -558,6 +561,27 @@ export default function TeacherPage() {
     return canvas;
   };
 
+  const handleShareMobileImage = async (url: string) => {
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const file = new File([blob], `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`, { type: "image/png" });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: "Phiếu Học Tập",
+          text: `Gửi phiếu học tập của học sinh ${selectedStudent?.name || "Học sinh"}`
+        });
+      } else {
+        alert("Trình duyệt này không hỗ trợ nút chia sẻ nhanh. Bạn hãy nhấn giữ trực tiếp vào ảnh ở trên để Lưu/Chia sẻ thủ công nhé!");
+      }
+    } catch (error) {
+      console.error("Lỗi chia sẻ:", error);
+      alert("Nút chia sẻ nhanh bị lỗi hoặc bị chặn. Bạn hãy nhấn giữ trực tiếp vào ảnh ở trên để Lưu/Chia sẻ thủ công nhé!");
+    }
+  };
+
   const handleDownloadImage = async () => {
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
@@ -571,10 +595,17 @@ export default function TeacherPage() {
       const canvas = await generateCleanCanvas(targetElement);
 
       const pngUrl = canvas.toDataURL("image/png", 1.0);
-      const link = document.createElement("a");
-      link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
-      link.href = pngUrl;
-      link.click();
+      
+      canvas.toBlob((blob) => {
+        if (blob) {
+          saveAs(blob, `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`);
+        } else {
+          const link = document.createElement("a");
+          link.download = `Phieu_Hoc_Tap_${selectedStudent?.name || "HocSinh"}.png`;
+          link.href = pngUrl;
+          link.click();
+        }
+      }, "image/png");
     } catch (error) {
       console.error("Lỗi tiến trình chụp ảnh:", error);
       alert("Không thể dựng ảnh lúc này.");
@@ -1691,7 +1722,7 @@ export default function TeacherPage() {
             </button>
 
             <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 tracking-tight select-none pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 mb-1">
-              <span className="text-base animate-pulse">💝</span>
+              <Heart className="w-4 h-4 text-rose-500 fill-rose-500/10 animate-pulse" />
               <span>Đồng Hành &amp; Ủng Hộ Phiếu Học Tập</span>
             </h3>
 
@@ -1707,7 +1738,7 @@ export default function TeacherPage() {
                 }`}
               >
                 <Heart className={`w-3.5 h-3.5 ${mascotModalTab === 'donate' ? 'text-rose-500 fill-rose-500/15' : 'text-slate-400'}`} />
-                <span>Đóng Góp Ủng Hộ (Donate) 💖</span>
+                <span>Đóng Góp Ủng Hộ (Donate)</span>
               </button>
               <button
                 type="button"
@@ -1719,7 +1750,7 @@ export default function TeacherPage() {
                 }`}
               >
                 <Sparkles className={`w-3.5 h-3.5 ${mascotModalTab === 'premium' ? 'text-amber-500 fill-amber-500/15' : 'text-slate-400'}`} />
-                <span>Nâng Cấp VIP Premium (Tự Động) 🌟</span>
+                <span>Nâng Cấp VIP Premium (Tự Động)</span>
               </button>
             </div>
 
@@ -2080,7 +2111,7 @@ export default function TeacherPage() {
                 className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
               >
                 <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
-                  Nâng Cấp VIP Premium 🌟
+                  Nâng Cấp VIP Premium
                 </span>
                 <div className="w-11 h-11 bg-rose-600 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
                   <Heart className="w-5 h-5 animate-pulse text-white" />
@@ -2105,7 +2136,7 @@ export default function TeacherPage() {
           className={`group relative flex items-center justify-center w-16 h-16 bg-transparent cursor-pointer focus:outline-none select-none transition-all duration-300 ${
             isFabOpen ? "scale-105" : ""
           }`}
-          title="Menu Tác Vụ Nhanh & VIP ⚡"
+          title="Menu Tác Vụ Nhanh & VIP"
         >
           {/* Circular glow background or pulse */}
           <div className={`absolute inset-0 rounded-full transition-all duration-300 blur-md ${
@@ -2385,6 +2416,49 @@ export default function TeacherPage() {
       </header>
 
       </div>
+
+      {/* Mobile Image Download & Long Press Save Modal */}
+      {mobileImageModalUrl && (
+        <div className="fixed inset-0 bg-black/85 z-[9999] flex flex-col items-center justify-center p-4 backdrop-blur-md animate-fadeIn font-sans">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl relative border border-slate-150 dark:border-slate-800 flex flex-col items-center">
+            <button 
+              onClick={() => setMobileImageModalUrl(null)} 
+              className="absolute top-4 right-4 p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 rounded-full cursor-pointer transition-all"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/50 rounded-full flex items-center justify-center mb-3">
+              <Download className="w-6 h-6 text-emerald-600 dark:text-emerald-400 animate-bounce" />
+            </div>
+
+            <h3 className="text-base font-black text-slate-800 dark:text-slate-100 text-center mb-1">
+              Ảnh Phiếu Học Tập Sẵn Sàng!
+            </h3>
+            
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 text-center mb-4 leading-relaxed px-2">
+              Bạn đang dùng thiết bị di động. Hãy <strong className="text-indigo-600 dark:text-indigo-400">nhấn giữ (chạm và đè)</strong> vào ảnh phía dưới rồi chọn <strong className="text-emerald-600 dark:text-emerald-400">"Lưu hình ảnh"</strong> hoặc <strong className="text-emerald-600 dark:text-emerald-400">"Chia sẻ"</strong> để gửi qua Zalo nhen!
+            </p>
+
+            {/* RENDERED IMAGE STYLED FOR LONG-PRESS */}
+            <div className="w-full max-h-[350px] overflow-y-auto border border-slate-150 dark:border-slate-800 rounded-2xl shadow-inner bg-slate-50 p-1 mb-4 flex justify-center">
+              <img 
+                src={mobileImageModalUrl} 
+                alt="Phiếu học tập" 
+                className="w-full h-auto rounded-xl max-w-[240px] pointer-events-auto select-all" 
+                style={{ WebkitUserSelect: 'auto', userSelect: 'auto' }}
+              />
+            </div>
+
+            <button
+              onClick={() => handleShareMobileImage(mobileImageModalUrl)}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-97 transition-all cursor-pointer"
+            >
+              <Share2 className="w-4 h-4" /> Chia Sẻ Nhanh (Zalo, Messenger)
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* App Download / Installation Modal (PWA & Native Guides) */}
       <AppInstallModal

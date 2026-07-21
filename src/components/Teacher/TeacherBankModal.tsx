@@ -125,7 +125,7 @@ export function TeacherBankModal({ isOpen, onClose }: { isOpen: boolean; onClose
           </div>
 
           <div>
-             <label className="block text-[12px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1 flex items-center gap-1"><Upload className="w-3 h-3"/> Mã QR Tùy Chỉnh (Ghi đè VietQR gốc)</label>
+             <label className="block text-[12px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1 flex items-center gap-1"><Upload className="w-3 h-3"/> Mã QR Tùy Chỉnh (Ghi đè mã QR hệ thống)</label>
              <input type="file" accept="image/*" onChange={handleFileUpload} disabled={isScanning} className="w-full text-sm font-medium text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer border border-gray-200 p-2 rounded-2xl disabled:opacity-50" />
              {isScanning && <p className="text-xs text-teal-600 mt-2 font-bold animate-pulse">Trí tuệ nhân tạo đang phân tích ảnh...</p>}
           </div>

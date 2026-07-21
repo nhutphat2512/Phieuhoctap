@@ -141,9 +141,9 @@ export function PaymentStatusModal({
                 {status === "failed" && "Chưa nhận được tinh tinh..."}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 px-2 leading-relaxed font-medium">
-                {status === "verifying" && "Hệ thống đang rà soát dữ liệu giao dịch VietQR 24/7 tức thì từ ngân hàng MB... Tiến trình thường mất từ 2-5 giây."}
+                {status === "verifying" && "Hệ thống đang rà soát dữ liệu chuyển khoản 24/7 tức thì từ ngân hàng MB... Tiến trình thường mất từ 2-5 giây."}
                 {status === "success" && "Chào mừng thầy cô gia nhập đội ngũ Hội Viên VIP! Tài khoản của thầy cô đã được kích hoạt VIP Premium vĩnh viễn / tự động thành công."}
-                {status === "failed" && "Hệ thống vẫn chưa tìm thấy tin nhắn biến động số dư VietQR trùng với hóa đơn của thầy cô. Nếu đã chuyển thành công, xin vui lòng chờ 10 giây rồi thử kiểm tra lại."}
+                {status === "failed" && "Hệ thống vẫn chưa tìm thấy tin nhắn biến động số dư trùng với hóa đơn của thầy cô. Nếu đã chuyển thành công, xin vui lòng chờ 10 giây rồi thử kiểm tra lại."}
               </p>
             </div>
 

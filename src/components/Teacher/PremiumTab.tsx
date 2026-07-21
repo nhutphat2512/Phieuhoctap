@@ -183,7 +183,7 @@ export function PremiumTab() {
                     ? "Bạn đang dùng thử miễn phí 3 ngày Gói Đăng Ký VIP với đầy đủ các quyền lợi cao cấp nhất. Vui lòng đăng ký chính thức khi hết hạn để tiếp tục sử dụng đồng bộ đám mây."
                     : subInfo.type === "premium"
                     ? "Gói Đăng Ký VIP của thầy cô hiện đang hoạt động bình thường trên hệ thống đám mây. Mọi dữ liệu lớp học đều được sao lưu tự động và an toàn."
-                    : "Hệ thống hỗ trợ 3 ngày dùng thử hoàn toàn miễn phí cho tất cả giáo viên để thẩm định chất lượng, sau đó thầy cô có thể kích hoạt gói VIP tự động an toàn qua VietQR PayOS."
+                    : "Hệ thống hỗ trợ 3 ngày dùng thử hoàn toàn miễn phí cho tất cả giáo viên để thẩm định chất lượng, sau đó thầy cô có thể kích hoạt gói VIP tự động an toàn qua chuyển khoản."
                   }
                 </p>
               </div>
@@ -225,7 +225,7 @@ export function PremiumTab() {
                   <span className="text-xs font-bold text-slate-400">/ Tháng</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Tự động kích hoạt ngay lập tức qua cổng VietQR PayOS cực kỳ nhanh gọn 24/7. Hỗ trợ thanh toán mọi ngân hàng Việt Nam.
+                  Tự động kích hoạt ngay lập tức qua chuyển khoản tự động cực kỳ nhanh gọn 24/7. Hỗ trợ thanh toán mọi ngân hàng Việt Nam.
                 </p>
               </div>
 
@@ -361,19 +361,9 @@ export function PremiumTab() {
               Lịch Sử Giao Dịch & Thanh Toán
             </h3>
             <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              Xem lại danh sách tất cả hóa đơn tự động PayOS và yêu cầu kích hoạt thủ công của thầy cô.
+              Xem lại danh sách tất cả hóa đơn tự động PayOS của thầy cô.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setIsManualFormOpen(!isManualFormOpen);
-              setStatusMessage(null);
-            }}
-            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-extrabold text-xs tracking-wide rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-          >
-            {isManualFormOpen ? "Đóng form gửi" : "Kích hoạt thủ công qua chuyển khoản"}
-          </button>
         </div>
 
         {/* Inline Status Message */}
@@ -387,110 +377,6 @@ export function PremiumTab() {
           </div>
         )}
 
-        {/* Form kích hoạt thủ công */}
-        {isManualFormOpen && (
-          <form onSubmit={handleManualSubmit} className="bg-slate-50/50 dark:bg-slate-950/20 border border-slate-200/60 dark:border-slate-800/60 rounded-3xl p-5 sm:p-6 space-y-4 animate-in fade-in duration-200">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Cột 1: Thông tin chuyển khoản */}
-              <div className="space-y-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-850 p-4 rounded-2xl">
-                <span className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest block">
-                  Thông tin Chuyển Khoản Ngân Hàng
-                </span>
-                <div className="text-xs space-y-2 text-slate-600 dark:text-slate-300">
-                  <div className="flex justify-between border-b border-slate-100 dark:border-slate-800/50 pb-1.5">
-                    <span className="text-slate-450">Ngân hàng:</span>
-                    <span className="font-extrabold text-slate-850 dark:text-white">{config?.premiumBankName || 'MB Bank'}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 dark:border-slate-800/50 pb-1.5">
-                    <span className="text-slate-450">Số tài khoản:</span>
-                    <span className="font-mono font-extrabold text-slate-900 dark:text-white select-all">{config?.premiumAccountNo || '0012512049999'}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 dark:border-slate-800/50 pb-1.5">
-                    <span className="text-slate-450">Chủ tài khoản:</span>
-                    <span className="font-extrabold uppercase text-slate-850 dark:text-white">{config?.premiumAccountName || 'DOAN NHUT PHAT'}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 dark:border-slate-800/50 pb-1.5">
-                    <span className="text-slate-450">Số tiền:</span>
-                    <span className="font-extrabold text-emerald-500">{premiumPrice.toLocaleString("vi-VN")} đ</span>
-                  </div>
-                  <div className="flex flex-col gap-1 pt-1">
-                    <span className="text-slate-450 text-[11px]">Nội dung chuyển khoản chuẩn:</span>
-                    <span className="font-mono font-extrabold text-amber-600 dark:text-amber-400 select-all bg-amber-550/5 dark:bg-amber-500/2 px-2.5 py-1.5 rounded-lg border border-amber-500/10 text-center text-xs">
-                      {config?.premiumActivationCode || 'PREMIUM49K'} {currentUser.username}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cột 2: Form Upload & Gửi */}
-              <div className="space-y-3.5">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
-                    Mã giao dịch hoặc Ghi chú chuyển khoản
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ví dụ: MB-123456 hoặc Số tài khoản của thầy cô..."
-                    value={manualNotes}
-                    onChange={(e) => setManualNotes(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:text-white font-bold"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
-                    Ảnh chụp biên lai chuyển khoản (Tùy chọn)
-                  </label>
-                  <div className="relative border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 p-4 transition-all hover:bg-slate-50/50 dark:hover:bg-slate-950/20 text-center">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                    />
-                    {manualImage ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate max-w-[200px]">
-                          {fileName || "Đã chọn ảnh biên lai"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setManualImage("");
-                            setFileName("");
-                          }}
-                          className="text-[10px] font-black text-rose-500 uppercase hover:underline cursor-pointer relative z-10"
-                        >
-                          Xóa ảnh
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                          Kéo thả hoặc click chọn file ảnh
-                        </p>
-                        <p className="text-[10px] text-slate-450">
-                          Hỗ trợ PNG, JPG, WEBP tối đa 5MB
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmittingManual}
-                  className="w-full py-2.5 px-4 bg-indigo-500 hover:bg-indigo-600 disabled:bg-slate-300 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-md shadow-indigo-500/10 flex items-center justify-center gap-1"
-                >
-                  {isSubmittingManual ? "Đang gửi yêu cầu..." : "Gửi yêu cầu kích hoạt VIP"}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-
         {/* Bảng danh sách lịch sử */}
         <div className="overflow-hidden border border-slate-150 dark:border-slate-850 rounded-2xl bg-white dark:bg-slate-900 shadow-xs">
           {myTransactions.length === 0 ? (
@@ -499,7 +385,7 @@ export function PremiumTab() {
                 Thầy cô chưa có giao dịch nào trên tài khoản này.
               </p>
               <p className="text-[11px] text-slate-450">
-                Mọi đơn hàng tự động PayOS hoặc yêu cầu thủ công sẽ hiển thị chi tiết tại đây.
+                Mọi đơn hàng tự động PayOS sẽ hiển thị chi tiết tại đây.
               </p>
             </div>
           ) : (
@@ -530,7 +416,7 @@ export function PremiumTab() {
                       <td className="p-3 sm:p-4 font-normal text-slate-500 dark:text-slate-400">
                         {item.paymentMethod === 'payos' ? (
                           <span className="inline-flex items-center gap-1">
-                            Cổng VietQR PayOS
+                            Cổng chuyển khoản tự động
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1">

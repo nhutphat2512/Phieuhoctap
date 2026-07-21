@@ -3,14 +3,16 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { PayOS } from "@payos/node";
 import crypto from "crypto";
+import { GoogleGenAI, Type } from "@google/genai";
+import mammoth from "mammoth";
 
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  // JSON and urlencoded body parsers
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  // JSON and urlencoded body parsers with limits for document uploads
+  app.use(express.json({ limit: "20mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
   // API Route: Unified /api/create-payment used by useStore()
   app.post("/api/create-payment", async (req, res) => {
@@ -165,6 +167,125 @@ async function startServer() {
     } catch (error: any) {
       console.error("Error checking payment status on proxy:", error);
       res.status(500).json({ error: error.message || "Failed to fetch payment status" });
+    }
+  });
+
+  // API Route: Parse student list from documents (PDF, Word, TXT, CSV) using Gemini AI
+  app.post("/api/parse-student-list", async (req, res) => {
+    const { fileBase64, mimeType, fileName, rawText } = req.body;
+
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({
+          error: "Chức năng phân tích tài liệu bằng AI yêu cầu cấu hình GEMINI_API_KEY trong mục Cài đặt hệ thống (Secrets)."
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      let contents: any[] = [];
+
+      // If it is a Word document, extract raw text first using mammoth
+      if (fileBase64 && mimeType && mimeType.includes("officedocument.wordprocessingml")) {
+        try {
+          const buffer = Buffer.from(fileBase64, "base64");
+          const extractionResult = await mammoth.extractRawText({ buffer });
+          const extractedText = extractionResult.value;
+          
+          if (!extractedText.trim()) {
+            return res.status(400).json({ error: "Không tìm thấy nội dung văn bản nào trong tệp Word này." });
+          }
+
+          contents.push({
+            text: `Bạn là trợ lý giáo vụ đắc lực. Hãy phân tích nội dung văn bản được trích xuất từ tệp Microsoft Word dưới đây để tìm danh sách lớp và danh sách học sinh. 
+Trích xuất toàn bộ tên học sinh (chuẩn hóa viết hoa chuẩn tiếng Việt), số điện thoại phụ huynh liên hệ (nếu có, chỉ lấy các chữ số), và tên lớp học (nếu có, ví dụ "Lớp 9A").
+
+Nội dung tệp Word:
+---
+${extractedText}
+---`
+          });
+        } catch (docxErr: any) {
+          console.error("Lỗi khi đọc tệp Word bằng mammoth:", docxErr);
+          return res.status(500).json({ error: `Lỗi xử lý tệp Word: ${docxErr.message || docxErr}` });
+        }
+      } 
+      // If it is a PDF file, send it directly to Gemini as inlineData since Gemini natively parses PDF documents
+      else if (fileBase64 && mimeType && mimeType === "application/pdf") {
+        contents.push({
+          inlineData: {
+            mimeType: "application/pdf",
+            data: fileBase64
+          }
+        });
+        contents.push({
+          text: "Bạn là một trợ lý giáo vụ thông thái. Hãy đọc tài liệu PDF đính kèm (là danh sách lớp, danh sách học sinh) và trích xuất danh sách học sinh. Hãy tìm kiếm toàn bộ tên học sinh có trong tài liệu, số điện thoại phụ huynh liên lạc (nếu có, chỉ lấy số liên tiếp), và tên lớp học chính nếu được đề cập đến."
+        });
+      } 
+      // Fallback for TXT, CSV, or raw input
+      else if (rawText) {
+        contents.push({
+          text: `Bạn là trợ lý giáo vụ thông thái. Hãy phân tích đoạn văn bản chứa danh sách học sinh dưới đây và trích xuất danh sách học sinh. 
+Chuẩn hóa viết hoa chuẩn tiếng Việt tên học sinh, trích xuất số điện thoại phụ huynh liên hệ nếu có (chỉ lấy số liên tiếp), và xác định tên lớp học chính nếu đề cập đến.
+
+Nội dung văn bản cần phân tích:
+---
+${rawText}
+---`
+        });
+      } else {
+        return res.status(400).json({ error: "Tham số đầu vào không đầy đủ hoặc định dạng tệp không được hỗ trợ. Vui lòng tải lên tệp PDF, Word (docx), TXT, hoặc CSV." });
+      }
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: contents,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              className: {
+                type: Type.STRING,
+                description: "Tên lớp học được tìm thấy trong tài liệu (ví dụ: 'Toán 9A', 'Lớp Lý 12'). Nếu không tìm thấy hoặc có nhiều lớp khác nhau, hãy để trống hoặc xác định lớp chính."
+              },
+              students: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: {
+                      type: Type.STRING,
+                      description: "Họ và tên đầy đủ của học sinh. Viết hoa chuẩn tiếng Việt (ví dụ: 'Nguyễn Văn An')."
+                    },
+                    phone: {
+                      type: Type.STRING,
+                      description: "Số điện thoại của phụ huynh học sinh này nếu được tìm thấy trong tài liệu. Chỉ lấy chuỗi số liền nhau (ví dụ: '0912345678'). Nếu không tìm thấy, để trống."
+                    }
+                  },
+                  required: ["name"]
+                }
+              }
+            },
+            required: ["students"]
+          }
+        }
+      });
+
+      const parsedResult = JSON.parse(response.text || "{}");
+      res.json({ status: "success", data: parsedResult });
+
+    } catch (error: any) {
+      console.error("Lỗi khi phân tích danh sách học sinh bằng Gemini:", error);
+      res.status(500).json({ error: error.message || "Không thể phân tích tài liệu học tập." });
     }
   });
 

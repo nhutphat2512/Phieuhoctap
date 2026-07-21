@@ -9,6 +9,8 @@ import {
   Crown,
   Check,
   ChevronDown,
+  Clock,
+  Sparkles,
 } from "lucide-react";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
@@ -755,12 +757,12 @@ export function TeacherProfileModal({
                   <div>
                     {isUserPremium(currentUser) ? (
                       currentUser?.trialExpiresAt && new Date(currentUser.trialExpiresAt) > new Date() ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-500 text-[10px] font-extrabold uppercase tracking-wide border border-amber-500/20">
-                          TRIAL ACTIVE ⏱️
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-500 text-[10px] font-extrabold uppercase tracking-wide border border-amber-500/20">
+                          <Clock className="w-3 h-3 text-amber-550 dark:text-amber-500" /> TRIAL ACTIVE
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-500 text-[10px] font-extrabold uppercase tracking-wide border border-emerald-500/20">
-                          PRO ACTIVE 🚀
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-500 text-[10px] font-extrabold uppercase tracking-wide border border-emerald-500/20">
+                          <Sparkles className="w-3 h-3 text-emerald-550 dark:text-emerald-500" /> PRO ACTIVE
                         </span>
                       )
                     ) : (

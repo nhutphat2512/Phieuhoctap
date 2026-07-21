@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { getDaysInMonth } from "date-fns";
-import { Save, X } from "lucide-react";
+import { Save, X, Download, Share2 } from "lucide-react";
+import { saveAs } from "file-saver";
 
 import {
   useStore,
@@ -26,6 +27,7 @@ export function CertificateForm({
 }) {
   const [searchTerm] = useState("");
   const [isConfirmingClearComments, setIsConfirmingClearComments] = useState(false);
+  const [mobileImageModalUrl, setMobileImageModalUrl] = useState<string | null>(null);
 
   const filteredStudents = useMemo(() => {
     if (!searchTerm.trim()) return students;
@@ -71,6 +73,27 @@ export function CertificateForm({
           window.open(`https://zalo.me/${cleanPhone}`, "_blank");
         }
       }
+    }
+  };
+
+  const handleShareMobileImage = async (url: string) => {
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const file = new File([blob], `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`, { type: "image/png" });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: "Phiếu Học Tập",
+          text: `Gửi phiếu học tập của học sinh ${draft.studentName || "Học sinh"}`
+        });
+      } else {
+        alert("Trình duyệt này không hỗ trợ nút chia sẻ nhanh. Bạn hãy nhấn giữ trực tiếp vào ảnh ở trên để Lưu/Chia sẻ thủ công nhé!");
+      }
+    } catch (error) {
+      console.error("Lỗi chia sẻ:", error);
+      alert("Nút chia sẻ nhanh bị lỗi hoặc bị chặn. Bạn hãy nhấn giữ trực tiếp vào ảnh ở trên để Lưu/Chia sẻ thủ công nhé!");
     }
   };
 
@@ -145,10 +168,17 @@ export function CertificateForm({
           context.drawImage(img, 0, 0, width, height);
           
           const pngUrl = canvas.toDataURL("image/png", 1.0);
-          const link = document.createElement("a");
-          link.download = `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`;
-          link.href = pngUrl;
-          link.click();
+          
+          canvas.toBlob((blob) => {
+            if (blob) {
+              saveAs(blob, `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`);
+            } else {
+              const link = document.createElement("a");
+              link.download = `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`;
+              link.href = pngUrl;
+              link.click();
+            }
+          }, "image/png");
         }
         urlHelper.revokeObjectURL(blobUrl);
       };
@@ -554,6 +584,48 @@ export function CertificateForm({
           </div>
         </div>
       </div>
+      {/* Mobile Image Download & Long Press Save Modal */}
+      {mobileImageModalUrl && (
+        <div className="fixed inset-0 bg-black/85 z-[9999] flex flex-col items-center justify-center p-4 backdrop-blur-md animate-fadeIn font-sans">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl relative border border-slate-150 dark:border-slate-800 flex flex-col items-center">
+            <button 
+              onClick={() => setMobileImageModalUrl(null)} 
+              className="absolute top-4 right-4 p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 rounded-full cursor-pointer transition-all"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/50 rounded-full flex items-center justify-center mb-3">
+              <Download className="w-6 h-6 text-emerald-600 dark:text-emerald-400 animate-bounce" />
+            </div>
+
+            <h3 className="text-base font-black text-slate-800 dark:text-slate-100 text-center mb-1">
+              Ảnh Phiếu Học Tập Sẵn Sàng!
+            </h3>
+            
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 text-center mb-4 leading-relaxed px-2">
+              Bạn đang dùng thiết bị di động. Hãy <strong className="text-indigo-600 dark:text-indigo-400">nhấn giữ (chạm và đè)</strong> vào ảnh phía dưới rồi chọn <strong className="text-emerald-600 dark:text-emerald-400">"Lưu hình ảnh"</strong> hoặc <strong className="text-emerald-600 dark:text-emerald-400">"Chia sẻ"</strong> để gửi qua Zalo nhen!
+            </p>
+
+            {/* RENDERED IMAGE STYLED FOR LONG-PRESS */}
+            <div className="w-full max-h-[350px] overflow-y-auto border border-slate-150 dark:border-slate-800 rounded-2xl shadow-inner bg-slate-50 p-1 mb-4 flex justify-center">
+              <img 
+                src={mobileImageModalUrl} 
+                alt="Phiếu học tập" 
+                className="w-full h-auto rounded-xl max-w-[240px] pointer-events-auto select-all" 
+                style={{ WebkitUserSelect: 'auto', userSelect: 'auto' }}
+              />
+            </div>
+
+            <button
+              onClick={() => handleShareMobileImage(mobileImageModalUrl)}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-97 transition-all cursor-pointer"
+            >
+              <Share2 className="w-4 h-4" /> Chia Sẻ Nhanh (Zalo, Messenger)
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -246,7 +246,7 @@ export default function LoginPage() {
         if (!demoUser) {
           demoUser = {
             id: 'u-demo-teacher',
-            name: 'Thầy Minh Trí (Demo)',
+            name: 'Thầy Ronaldo',
             username: demoUsername,
             password: hashedDemoPassword,
             role: 'teacher',
@@ -258,6 +258,13 @@ export default function LoginPage() {
             phone: '0909123456'
           };
           addUser(demoUser);
+        } else if (demoUser.name !== 'Thầy Ronaldo') {
+          demoUser = {
+            ...demoUser,
+            name: 'Thầy Ronaldo'
+          };
+          const { updateUser } = useStore.getState();
+          updateUser(demoUser);
         }
 
         // 2. Thêm học sinh mẫu nếu chưa có học sinh nào của giáo viên demo

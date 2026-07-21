@@ -47,11 +47,13 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   
   const [simulatedStudentId, setSimulatedStudentId] = useState<string>("");
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [isDemoUnlocked, setIsDemoUnlocked] = useState(false);
 
-  const isPremiumActive = !!(currentUser && isUserPremium(currentUser));
+  const isPremiumActive = !!(currentUser && isUserPremium(currentUser)) || isDemoUnlocked;
 
   useEffect(() => {
     localStorage.removeItem("premium_qr_unlocked");
+    localStorage.removeItem("demo_premium_used");
   }, []);
 
   // 🌟 Lưu ý: Tiến trình rà soát URL và kích hoạt Premium tự động đã được hợp nhất lên cấp cha (TeacherPage.tsx)
@@ -121,9 +123,50 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   }, [drafts, selectedMonth, selectedYear]);
 
   const handleScannedData = useCallback((data: string, isSimulation = false) => {
-    if (!data.startsWith("PHIEUHOCTAP-STU-")) return;
-    const studentId = data.replace("PHIEUHOCTAP-STU-", "");
-    const student = students.find((s) => s.id === studentId);
+    const cleanData = data.trim();
+    let studentId = "";
+    
+    const index = cleanData.indexOf("PHIEUHOCTAP-STU-");
+    if (index !== -1) {
+      studentId = cleanData.substring(index + "PHIEUHOCTAP-STU-".length).trim();
+    } else {
+      // 1. Try case-insensitive direct or substring match on student ID
+      const lowerData = cleanData.toLowerCase();
+      const matchingStudentById = students.find(s => {
+        const sid = s.id.trim().toLowerCase();
+        return sid === lowerData || lowerData.includes(sid) || sid.includes(lowerData);
+      });
+      
+      if (matchingStudentById) {
+        studentId = matchingStudentById.id;
+      } else {
+        // 2. Try matching by phone number (clean up non-digits)
+        const cleanDigits = cleanData.replace(/\D/g, "");
+        if (cleanDigits.length >= 6) {
+          const matchingByPhone = students.find(s => {
+            const sPhone = (s.phone || "").replace(/\D/g, "");
+            return sPhone && (sPhone.includes(cleanDigits) || cleanDigits.includes(sPhone));
+          });
+          if (matchingByPhone) {
+            studentId = matchingByPhone.id;
+          }
+        }
+        
+        // 3. Try matching by student name (case-insensitive, trimmed)
+        if (!studentId) {
+          const matchingByName = students.find(s => {
+            const sName = s.name.trim().toLowerCase();
+            return sName === lowerData || lowerData.includes(sName) || sName.includes(lowerData);
+          });
+          if (matchingByName) {
+            studentId = matchingByName.id;
+          }
+        }
+      }
+    }
+
+    if (!studentId) return;
+    const student = students.find((s) => s.id === studentId || s.id.trim() === studentId.trim());
     if (!student) return;
 
     const now = Date.now();
@@ -156,12 +199,12 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     toastTimeoutRef.current = setTimeout(() => setRecentScannedStudent(null), 4500);
 
     // Limit demo user premium status on this device
-    if (currentUser?.username === 'giao_vien_demo') {
+    if (currentUser?.username === 'giao_vien_demo' && !isDemoUnlocked) {
       localStorage.setItem('demo_premium_used', 'true');
       useStore.setState({ currentUser: { ...currentUser } });
       alert("🎉 Bạn đã trải nghiệm tính năng điểm danh QR Premium thành công!\n\nVì đây là tài khoản Demo công cộng, mỗi thiết bị chỉ được thử nghiệm tính năng Premium 1 lần duy nhất để tránh bị lạm dụng. Để tiếp tục sử dụng trọn vẹn tất cả tính năng cao cấp không giới hạn, xin vui lòng đăng ký tài khoản của riêng bạn!");
     }
-  }, [students, selectedDay, getDraftForUpdate, updateDraft, currentUser]);
+  }, [students, selectedDay, getDraftForUpdate, updateDraft, currentUser, isDemoUnlocked]);
 
   useEffect(() => {
     let animationId: number; let streamObj: MediaStream | null = null; let active = true;
@@ -392,7 +435,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 </span>
                 <h3 className="text-2xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400">/ Tháng</span></h3>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Đăng ký gia hạn hoặc kích hoạt tài khoản VIP chính thức an toàn, tự động kích hoạt tức thì qua cổng VietQR PayOS.
+                  Đăng ký gia hạn hoặc kích hoạt tài khoản VIP chính thức an toàn, tự động kích hoạt tức thì qua cổng chuyển khoản tự động.
                 </p>
               </div>
               <button
@@ -406,6 +449,8 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
               </button>
             </div>
           </div>
+
+
         </div>
       )}
     </div>

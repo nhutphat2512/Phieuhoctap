@@ -34,7 +34,16 @@ function RootRoute() {
 }
 
 export default function App() {
-  const { theme } = useStore();
+  const { theme, currentUser, updateUser } = useStore();
+
+  // Automatically migrate logged-in demo user name to 'Thầy Ronaldo'
+  useEffect(() => {
+    if (currentUser && currentUser.username === 'giao_vien_demo' && currentUser.name !== 'Thầy Ronaldo') {
+      const updatedUser = { ...currentUser, name: 'Thầy Ronaldo' };
+      updateUser(updatedUser);
+      useStore.setState({ currentUser: updatedUser });
+    }
+  }, [currentUser, updateUser]);
 
   // Load and apply system theme on initial mount
   useEffect(() => {

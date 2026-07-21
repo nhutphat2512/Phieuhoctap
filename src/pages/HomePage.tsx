@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import DonateButton from "../components/DonateButton";
 import { AppInstallModal } from "../components/AppInstallModal";
 import { sha256Sync } from "../utils/hash";
+import InteractiveGuide from "../components/InteractiveGuide";
 import {
   Sparkles,
   BookOpen,
@@ -284,52 +285,52 @@ export default function HomePage() {
   const testimonials = [
     {
       name: "Cô Minh Thư",
-      role: "GV Tiếng Anh THCS (Tự do)",
+      role: "Giáo viên Tiếng Anh cấp THCS",
       avatar: "👩‍🏫",
-      quote: "Trước đây tôi tốn cả tiếng đồng hồ mỗi tối để chấm điểm, nhận xét và nhắn tin từng nhóm Zalo phụ huynh. Từ khi dùng hệ thống này, tôi tạo phiếu đánh giá xuất sắc bằng PDF chỉ trong 30 giây!",
-      badge: "Tiết kiệm 12h/tuần"
+      quote: "Trước đây tôi mất nhiều thời gian mỗi tối để ghi nhận điểm số, soạn lời nhận xét và liên lạc thủ công tới phụ huynh qua ứng dụng nhắn tin. Từ khi áp dụng hệ thống này, việc phát hành báo cáo học tập định dạng PDF chuẩn hóa chỉ mất chưa đầy một phút.",
+      badge: "Tối ưu hóa 12 giờ/tuần"
     },
     {
       name: "Thầy Quốc Bảo",
-      role: "Chủ Trung tâm Toán Tư Duy",
+      role: "Quản lý Trung tâm Đào tạo Toán",
       avatar: "👨‍🏫",
-      quote: "Khi mở rộng lên 5 lớp dạy thêm, việc đối soát học phí là cực hình. Tính năng tự tạo mã QR và báo cáo thu chi hàng tháng giúp trung tâm chúng tôi hoạt động vô cùng trơn tru.",
-      badge: "Quản lý 120 học sinh"
+      quote: "Khi mở rộng quy mô lên nhiều lớp học, công tác đối soát học phí trở nên rất phức tạp. Tính năng tự động tạo mã QR thanh toán tích hợp biểu mẫu giao dịch giúp hoạt động quản trị của chúng tôi diễn ra vô cùng chuẩn xác.",
+      badge: "Quản lý hơn 120 học viên"
     },
     {
       name: "Cô Thảo Nguyên",
-      role: "GV Toán & Tiếng Việt Tiểu học",
+      role: "Giáo viên Tiểu học chuyên môn Toán & Tiếng Việt",
       avatar: "👩‍🎨",
-      quote: "Các em học sinh rất thích quét mã QR điểm danh mỗi khi đến lớp. Phụ huynh cũng nhận được phiếu báo bài qua Zalo vô cùng chỉn chu, chuyên nghiệp như trường quốc tế.",
-      badge: "99% PH hài lòng"
+      quote: "Học sinh rất hợp tác với quy trình quét mã QR để ghi nhận chuyên cần khi vào lớp. Phụ huynh cũng nhận được phiếu báo bài trực tuyến có bố cục khoa học, rõ ràng, giúp tăng mức độ hài lòng và tin cậy.",
+      badge: "99% Phụ huynh hài lòng"
     },
     {
       name: "Thầy Hoàng Lâm",
-      role: "GV Vật Lý Lớp 10-12",
+      role: "Giáo viên Vật Lý cấp THPT",
       avatar: "👨‍🎓",
-      quote: "Việc theo dõi chuyên cần bằng QR giúp lớp ôn thi đại học 80 học sinh của tôi ổn định nề nếp cực nhanh. Phụ huynh nhận thông báo tự động nên rất an tâm và tin tưởng.",
-      badge: "Ổn định lớp 80+ HS"
+      quote: "Công cụ quản lý chuyên cần bằng mã QR giúp nâng cao ý thức tự giác của học viên lớp luyện thi rất hiệu quả. Phụ huynh yên tâm theo dõi sát sao lộ trình chuyên cần nhờ tính năng thông báo tự động.",
+      badge: "Quản lý lớp sĩ số 80+"
     },
     {
       name: "Cô Ánh Tuyết",
-      role: "GV Ngữ Văn THPT",
+      role: "Giáo viên Ngữ Văn cấp THPT",
       avatar: "👩‍💻",
-      quote: "Tôi cực kỳ thích mẫu nhận xét nhanh. Chỉ cần chọn mẫu và tinh chỉnh một chút là có ngay phiếu học tập đong đầy tình cảm gửi phụ huynh, tiết kiệm 80% thời gian soạn lời phê.",
-      badge: "Soạn lời phê x5"
+      quote: "Hệ thống sở hữu bộ mẫu nhận xét đa dạng và chuẩn mực sư phạm. Việc tuyển chọn và tinh chỉnh nội dung đánh giá giúp tôi tiết kiệm đáng kể thời gian mà vẫn đảm bảo tính cá nhân hóa cho từng phiếu học sinh.",
+      badge: "Soạn lời phê chuẩn hóa"
     },
     {
       name: "Thầy Đức Minh",
-      role: "GV Hóa Học cấp 3",
+      role: "Giáo viên Hóa Học cấp THPT",
       avatar: "👨‍🔬",
-      quote: "Hệ thống tự động liên kết QR thanh toán học phí theo số buổi học thực tế giúp tôi giải phóng khỏi đống sổ sách cộng trừ phức tạp mỗi khi thu tiền học cuối tháng.",
-      badge: "Thu phí chuẩn 100%"
+      quote: "Hệ thống tự động liên kết mã QR chuyển khoản học phí dựa trên số buổi chuyên cần thực tế đi học của học sinh, hỗ trợ tối đa việc loại bỏ sai sót số liệu sổ sách cuối tháng.",
+      badge: "Đối soát tự động 100%"
     },
     {
       name: "Cô Hồng Hạnh",
-      role: "GV Tiểu học & Bán trú",
+      role: "Giáo viên Tiểu học & Quản lý bán trú",
       avatar: "👩‍💼",
-      quote: "Giao diện siêu trực quan, dễ dùng trên điện thoại. Tôi vừa chấm bài xong là thao tác gửi kết quả cho phụ huynh qua Zalo chỉ bằng vài lượt chạm nhanh chóng.",
-      badge: "Dễ sử dụng 10/10"
+      quote: "Ứng dụng vận hành ổn định và tối ưu tốt trên nền tảng di động. Sau khi chấm bài, tôi có thể cập nhật kết quả và chuyển tới phụ huynh một cách nhanh chóng, đồng bộ.",
+      badge: "Giao diện tối ưu 10/10"
     }
   ];
 
@@ -666,6 +667,11 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* 🌟 HƯỚNG DẪN NHANH & VIDEO DEMO TRỰC QUAN */}
+      <section className="px-4 py-8 max-w-7xl mx-auto">
+        <InteractiveGuide />
+      </section>
+
       {/* COMBINED Space-Saving Features, Calculator, and Testimonials Dashboard */}
       <section id="features-dashboard" className="px-4 py-12 bg-white dark:bg-slate-900 border-t border-b border-slate-100 dark:border-slate-850 transition-colors">
         <div className="max-w-7xl mx-auto space-y-10">
@@ -842,9 +848,6 @@ export default function HomePage() {
                 </div>
 
                 <div className="bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-900/30 flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                    <Clock className="w-3.5 h-3.5" />
-                  </div>
                   <div className="text-left leading-tight">
                     <h5 className="text-[9px] font-black text-white">Tiết kiệm khoảng:</h5>
                     <span className="text-[11px] font-black text-teal-350">{savedHours} giờ rảnh rỗi / tháng!</span>
@@ -860,11 +863,11 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Column 3: Interactive Testimonials Grid / Carousel (lg:col-span-4) */}
+            {/* Column 3: Interactive Testimonials Grid / Carousel (lg:col-span-4) - CLEANED OF ICONS */}
             <div className="lg:col-span-4 space-y-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-base font-black text-slate-800 dark:text-slate-100 text-left flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <Users className="w-4.5 h-4.5 text-indigo-600 shrink-0" /> Thầy Cô đang nói gì?
+                <h3 className="text-base font-black text-slate-800 dark:text-slate-100 text-left pb-2 border-b border-slate-100 dark:border-slate-800">
+                  Thầy Cô đang nói gì?
                 </h3>
                 
                 {/* Active testimonial card */}
@@ -877,7 +880,6 @@ export default function HomePage() {
                   
                   <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-150 dark:border-slate-800">
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-lg bg-indigo-100 dark:bg-indigo-950 rounded p-1">{testimonials[selectedQuote]?.avatar}</span>
                       <div className="text-left">
                         <h4 className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
                           {testimonials[selectedQuote]?.name}
@@ -894,28 +896,27 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Avatar Selector & Controller - showing we have a LOT of reviews */}
+              {/* Selector & Controller - showing we have a LOT of reviews */}
               <div className="space-y-2 text-left pt-2">
                 <span className="text-[9px] font-bold text-slate-450 uppercase tracking-wider block">
                   Đánh giá khác ({testimonials.length} thầy cô nhiệt huyết):
                 </span>
                 
-                {/* Row of clickable teacher avatars */}
+                {/* Row of clickable teacher names WITHOUT icons */}
                 <div className="flex flex-wrap gap-1.5">
                   {testimonials.map((t, idx) => (
                     <button
                       key={idx}
                       onClick={() => setSelectedQuote(idx)}
-                      className={`p-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer ${
+                      className={`p-1.5 px-2 rounded-lg border flex items-center transition-all cursor-pointer ${
                         idx === selectedQuote
                           ? "bg-indigo-600 dark:bg-indigo-500 border-indigo-600 dark:border-indigo-500 text-white shadow-md shadow-indigo-600/10 scale-105"
                           : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-850 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300"
                       }`}
                       title={`${t.name} - ${t.role}`}
                     >
-                      <span className="text-xs">{t.avatar}</span>
-                      <span className="text-[9px] font-bold hidden sm:inline-block md:hidden lg:inline-block max-w-[55px] truncate">
-                        {t.name.replace("Cô ", "").replace("Thầy ", "")}
+                      <span className="text-[9.5px] font-extrabold truncate">
+                        {t.name}
                       </span>
                     </button>
                   ))}

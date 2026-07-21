@@ -92,8 +92,8 @@ export default function CertificatePreview({
                 }}
               />
             </div>
-            <h1 className="text-2xl font-black text-[#1e293b] tracking-wider uppercase font-serif">
-              Phiếu Học Tập
+            <h1 className="text-2xl font-black text-[#1e293b] font-sans">
+              PHIẾU HỌC TẬP
             </h1>
             {/* 🌟 ĐÃ FIX: Viên thuốc Tháng/Năm bù trừ cao độ trục dọc pt-1 pb-1.5 chống tụt chữ */}
             <div className="mt-1.5 inline-flex flex-row items-center justify-center bg-[#ebf0f5] text-[#1e293b] px-3 pt-1 pb-1.5 rounded-full border border-[#f59e0b]/30 shadow-xs leading-normal">
@@ -239,33 +239,33 @@ export default function CertificatePreview({
                 <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Bảng kê học phí</span>
               </div>
               
-              <div className="space-y-1.5 text-[11px] font-semibold text-[#475569] bg-[#f8fafc] p-3 rounded-xl border border-[#e2e8f0]/60 w-full">
-                <div className="flex flex-row justify-between items-center gap-2 whitespace-nowrap w-full">
-                  <span>Số buổi học:</span>
-                  <span className="font-black text-[#1e293b]">{attendedDaysCount} buổi</span>
+              <div className="space-y-1.5 text-[11px] font-semibold text-[#475569] bg-[#f8fafc] p-3 rounded-xl border border-[#e2e8f0]/60 w-full min-w-0">
+                <div className="flex flex-row justify-between items-center gap-2 w-full min-w-0">
+                  <span className="truncate">Số buổi học:</span>
+                  <span className="font-black text-[#1e293b] shrink-0 whitespace-nowrap">{attendedDaysCount} buổi</span>
                 </div>
-                <div className="flex flex-row justify-between items-center gap-2 whitespace-nowrap w-full">
-                  <span>Học phí mỗi buổi:</span>
-                  <span className="font-black text-[#1e293b]">{draft.pricePerSession?.toLocaleString('vi-VN')} đ</span>
+                <div className="flex flex-row justify-between items-center gap-2 w-full min-w-0">
+                  <span className="truncate">Học phí mỗi buổi:</span>
+                  <span className="font-black text-[#1e293b] shrink-0 whitespace-nowrap">{draft.pricePerSession?.toLocaleString('vi-VN')} đ</span>
                 </div>
                 {draft.additionalFees > 0 && (
-                  <div className="flex flex-row justify-between items-center gap-2 text-[#854d0e] whitespace-nowrap w-full">
-                    <span>Phụ thu ({draft.feeReason || "Khác"}):</span>
-                    <span className="font-black">+{draft.additionalFees?.toLocaleString('vi-VN')} đ</span>
+                  <div className="flex flex-row justify-between items-center gap-2 text-[#854d0e] w-full min-w-0">
+                    <span className="truncate mr-1" title={draft.feeReason || "Khác"}>Phụ thu ({draft.feeReason || "Khác"}):</span>
+                    <span className="font-black shrink-0 whitespace-nowrap">+{draft.additionalFees?.toLocaleString('vi-VN')} đ</span>
                   </div>
                 )}
                 {draft.deductions > 0 && (
-                  <div className="flex flex-row justify-between items-center gap-2 text-[#047857] whitespace-nowrap w-full">
-                    <span>Giảm trừ ({draft.deductionReason || "Phép"}):</span>
-                    <span className="font-black">-{draft.deductions?.toLocaleString('vi-VN')} đ</span>
+                  <div className="flex flex-row justify-between items-center gap-2 text-[#047857] w-full min-w-0">
+                    <span className="truncate mr-1" title={draft.deductionReason || "Phép"}>Giảm trừ ({draft.deductionReason || "Phép"}):</span>
+                    <span className="font-black shrink-0 whitespace-nowrap">-{draft.deductions?.toLocaleString('vi-VN')} đ</span>
                   </div>
                 )}
                 
                 <div className="border-t border-[#e2e8f0] my-1.5 pb-1.5"></div>
                 
-                <div className="flex flex-row justify-between items-center gap-1.5 text-[11px] whitespace-nowrap w-full">
+                <div className="flex flex-row justify-between items-center gap-1.5 text-[11px] w-full min-w-0">
                   <span className="font-black text-[#1e293b] uppercase tracking-wide text-[10px] shrink-0">Cần thanh toán:</span>
-                  <span className="font-black text-[#e11d48] text-[14px] font-mono shrink-0 select-all">
+                  <span className="font-black text-[#e11d48] text-[14px] font-mono shrink-0 select-all whitespace-nowrap">
                     {draft.totalFee?.toLocaleString('vi-VN')} đ
                   </span>
                 </div>
@@ -284,7 +284,7 @@ export default function CertificatePreview({
                   <div className="relative w-18 h-18 bg-[#ffffff] p-1 rounded-lg border border-[#e2e8f0] flex items-center justify-center shadow-sm shrink-0 mr-2">
                     <img 
                       src={qrCodeUrl} 
-                      alt="VietQR code" 
+                      alt="QR code" 
                       className="w-full h-full object-contain" 
                       crossOrigin="anonymous" 
                     />

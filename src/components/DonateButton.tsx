@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, Copy, Check, Download, ExternalLink, Sparkles } from "lucide-react";
+import { X, Copy, Check, Download, ExternalLink, Sparkles, Coffee } from "lucide-react";
 import html2canvas from "html2canvas";
 import { saveAs } from "file-saver";
 
@@ -129,8 +129,9 @@ export default function DonateButton() {
                   <div className="w-16 h-16 overflow-hidden rounded-full mb-2 flex items-center justify-center bg-transparent">
                     <img src="/mascot.png" alt="Mascot Banner" className="w-full h-full object-contain" />
                   </div>
-                  <p className="text-zinc-700 dark:text-zinc-300 text-sm font-medium leading-relaxed">
-                    ☕ Dự án này được phát triển độc lập. Nếu bạn thấy hữu ích, mời mình một ly cà phê nha, để duy trì server và tiếp tục update web ✨
+                  <p className="text-zinc-700 dark:text-zinc-300 text-sm font-medium leading-relaxed flex flex-col items-center gap-1.5">
+                    <span className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-extrabold"><Coffee className="w-4 h-4 text-amber-500 fill-amber-500/15 animate-pulse" /> Mời Mình Ly Cà Phê nha!</span>
+                    <span>Dự án này được phát triển độc lập. Nếu bạn thấy hữu ích, mời mình một ly cà phê nha, để duy trì server và tiếp tục update web. <Sparkles className="w-3.5 h-3.5 text-indigo-500 inline ml-1" /></span>
                   </p>
                 </div>
 
@@ -169,7 +170,7 @@ export default function DonateButton() {
                   {/* Central QR Code in White Card */}
                   <div className="bg-white rounded-[26px] p-3.5 my-4 mx-2 shadow-2xl relative z-10 flex flex-col items-center border border-amber-500/10">
                     <div className="w-full flex justify-between items-center px-1 mb-2">
-                      <span className="text-[10px] font-black text-indigo-700 tracking-tight">VietQR</span>
+                      <span className="text-[10px] font-black text-indigo-700 tracking-tight">Chuyển Khoản Nhanh</span>
                       <span className="text-[10px] font-black tracking-widest text-[#004e9c] flex items-center gap-0.5">
                         <span className="text-rose-600">★</span> MB
                       </span>
@@ -186,9 +187,9 @@ export default function DonateButton() {
                     </div>
 
                     <div className="w-full flex justify-between items-center px-1 mt-2 text-[8px] font-extrabold text-stone-400 uppercase tracking-widest leading-none">
-                      <span>VietQR Pay</span>
-                      <span>VietQR Global</span>
-                      <span>napas 247</span>
+                      <span>Quét Mã</span>
+                      <span>Chuyển Khoản</span>
+                      <span>Nhanh Chóng</span>
                     </div>
                   </div>
 

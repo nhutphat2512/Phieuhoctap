@@ -389,10 +389,15 @@ export function ClassManager({
       dateObj: Date;
     }> = [];
 
+    const myStudentIds = new Set(students.map(s => s.id));
+
     Object.values(drafts).forEach((draft) => {
       if (!draft || !draft.studentId || !draft.attendedDays) return;
 
       const sId = draft.studentId;
+      // 🔒 LÁ CHẮN BẢO MẬT: Chỉ hiển thị nhật ký/lịch sử của học sinh thuộc quyền quản lý của giáo viên này
+      if (!myStudentIds.has(sId)) return;
+
       const sName = draft.studentName || "Học sinh";
       const cName = draft.className || "Chưa xếp lớp";
       const m = draft.month || selectedMonth;
@@ -430,7 +435,7 @@ export function ClassManager({
 
     // Sort descending by dateObj
     return logs.sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
-  }, [drafts, selectedMonth, selectedYear]);
+  }, [drafts, selectedMonth, selectedYear, students]);
 
   // Filter logs based on filters
   const filteredLogs = useMemo(() => {
@@ -605,11 +610,50 @@ export function ClassManager({
   }, []);
 
   const handleScannedData = useCallback((data: string) => {
-    if (!data.startsWith("PHIEUHOCTAP-STU-")) return;
-    const studentId = data.replace("PHIEUHOCTAP-STU-", "");
+    const cleanData = data.trim();
+    let studentId = "";
     
-    // Lookup student
-    const student = students.find((s) => s.id === studentId);
+    const index = cleanData.indexOf("PHIEUHOCTAP-STU-");
+    if (index !== -1) {
+      studentId = cleanData.substring(index + "PHIEUHOCTAP-STU-".length).trim();
+    } else {
+      // 1. Try case-insensitive direct or substring match on student ID
+      const lowerData = cleanData.toLowerCase();
+      const matchingStudentById = students.find(s => {
+        const sid = s.id.trim().toLowerCase();
+        return sid === lowerData || lowerData.includes(sid) || sid.includes(lowerData);
+      });
+      
+      if (matchingStudentById) {
+        studentId = matchingStudentById.id;
+      } else {
+        // 2. Try matching by phone number (clean up non-digits)
+        const cleanDigits = cleanData.replace(/\D/g, "");
+        if (cleanDigits.length >= 6) {
+          const matchingByPhone = students.find(s => {
+            const sPhone = (s.phone || "").replace(/\D/g, "");
+            return sPhone && (sPhone.includes(cleanDigits) || cleanDigits.includes(sPhone));
+          });
+          if (matchingByPhone) {
+            studentId = matchingByPhone.id;
+          }
+        }
+        
+        // 3. Try matching by student name (case-insensitive, trimmed)
+        if (!studentId) {
+          const matchingByName = students.find(s => {
+            const sName = s.name.trim().toLowerCase();
+            return sName === lowerData || lowerData.includes(sName) || sName.includes(lowerData);
+          });
+          if (matchingByName) {
+            studentId = matchingByName.id;
+          }
+        }
+      }
+    }
+
+    if (!studentId) return;
+    const student = students.find((s) => s.id === studentId || s.id.trim() === studentId.trim());
     if (!student) return;
 
     // Debounce

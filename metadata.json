@@ -1,7 +1,9 @@
 {
   "name": "Quản Lý Lớp Học Thêm",
   "description": "Hệ thống tạo phiếu đánh giá học tập, điểm danh và quản lý học phí cho giáo viên dạy thêm.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": [
+    "camera"
+  ],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
