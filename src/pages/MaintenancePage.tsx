@@ -66,14 +66,16 @@ export default function MaintenancePage() {
           </motion.p>
         </div>
         {/* Helpful text for users */}
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
-          className="text-xs text-slate-500"
-        >
-          Rất xin lỗi vì sự bất tiện này. Cảm ơn Thầy/Cô đã thông cảm và kiên nhẫn chờ đợi!
-        </motion.p>
+        <div className="space-y-4">
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.4 }}
+            className="text-xs text-slate-500"
+          >
+            Rất xin lỗi vì sự bất tiện này. Cảm ơn Thầy/Cô đã thông cảm và kiên nhẫn chờ đợi!
+          </motion.p>
+        </div>
 
       </div>
     </div>

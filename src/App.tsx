@@ -65,18 +65,15 @@ function AppContent() {
     }
   }, [theme]);
 
-  // Intercept and show maintenance screen if enabled (excluding Admin paths and Admin login flow)
+  // Intercept and show maintenance screen if enabled (excluding Admin paths, Admin users, and the Login page)
   const isMaintenanceActive = !!config?.maintenanceMode;
+  const isAdminUser = currentUser && (currentUser.username === 'admin@phieuhoctap.com' || currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin');
   const currentPath = location.pathname;
   
-  // Checking if there is a query parameter redirect to /admin
-  const searchParams = new URLSearchParams(location.search);
-  const isRedirectToAdmin = searchParams.get('redirect')?.startsWith('/admin');
-  
-  // We only exclude the /admin page itself, or the /login page if we are specifically logging in as an Admin (via URL redirect)
-  const isExcludedPath = currentPath.startsWith('/admin') || (currentPath === '/login' && isRedirectToAdmin);
+  // We exclude the /admin page itself, or the /login page entirely so admins can log in, or any logged-in Admin user
+  const isExcludedPath = currentPath.startsWith('/admin') || currentPath === '/login';
 
-  if (isMaintenanceActive && !isExcludedPath) {
+  if (isMaintenanceActive && !isAdminUser && !isExcludedPath) {
     return <MaintenancePage />;
   }
 
