@@ -50,8 +50,14 @@ service cloud.firestore {
       // Allow single document reads (get) so teachers can login and verify usernames/passwords
       allow get: if true;
       
-      // ONLY authenticated Admins are allowed to list/query the entire collection of teachers
-      allow list: if isAdmin();
+      // Allow list if Admin, or if a user is querying/checking device/fingerprint trial abuse
+      allow list: if isAdmin() || (
+        request.auth != null && (
+          resource.data.id == request.auth.uid ||
+          resource.data.trialDeviceId != null ||
+          resource.data.trialFingerprint != null
+        )
+      );
 
       // Allow registration (creating a profile document)
       allow create: if true;

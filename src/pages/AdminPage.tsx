@@ -41,12 +41,20 @@ export default function AdminPage() {
     premiumRequests,
     approvePremiumRequest,
     rejectPremiumRequest,
-    cancelPremiumRequest
+    cancelPremiumRequest,
+    syncWithServer
   } = useStore();
   
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'students' | 'receipts' | 'comments' | 'admins' | 'premium'>('stats');
   const [isLoading, setIsLoading] = useState(true);
+
+  // Tự động đồng bộ kéo dữ liệu mới nhất từ Firestore khi tải trang hoặc đổi Tab
+  useEffect(() => {
+    if (typeof syncWithServer === "function") {
+      syncWithServer(false).catch((e) => console.error("Lỗi đồng bộ dữ liệu Admin:", e));
+    }
+  }, [activeTab, syncWithServer]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -696,45 +704,77 @@ export default function AdminPage() {
                   </div>
                </div>
 
-               {/* Utility bar for Backup / Restore & Reset */}
+               {/* Utility bar for Backup / Restore & Reset & Maintenance Mode */}
                {hasPermission('backup_restore') && (
-                 <div className="bg-slate-50 dark:bg-slate-955/40 p-6 rounded-[28px] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-                   <div className="space-y-1 text-center sm:text-left">
-                     <h4 className="text-sm font-extrabold">Công Cụ Hệ Thống</h4>
-                     <p className="text-xs text-slate-500">Xuất/Nhập dữ liệu dự phòng JSON hoặc khôi phục cài đặt gốc.</p>
-                   </div>
-                   
-                   <div className="flex flex-wrap items-center gap-3">
-                     <label className="px-5 py-2.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-950 shadow-sm flex items-center gap-3 cursor-pointer transition-all shrink-0">
-                       <Upload className="w-3.5 h-3.5 text-indigo-500" /> Nhập sao lưu
-                       <input type="file" accept=".json" onChange={handleImportData} className="hidden" />
-                     </label>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                   {/* Công cụ Sao Lưu & Khôi Phục */}
+                   <div className="bg-slate-50 dark:bg-slate-955/40 p-6 rounded-[28px] border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-4">
+                     <div className="space-y-1 text-center sm:text-left">
+                       <h4 className="text-sm font-extrabold text-slate-850 dark:text-white">Công Cụ Hệ Thống</h4>
+                       <p className="text-xs text-slate-500">Xuất/Nhập dữ liệu dự phòng JSON hoặc khôi phục cài đặt gốc.</p>
+                     </div>
                      
-                     <button
-                       onClick={handleExportData}
-                       className="px-5 py-2.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-950 shadow-sm flex items-center gap-2 cursor-pointer transition-all"
-                     >
-                       <Download className="w-3.5 h-3.5 text-indigo-500" /> Xuất sao lưu
-                     </button>
+                     <div className="flex flex-wrap items-center gap-3 justify-center sm:justify-start">
+                       <label className="px-5 py-2.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-950 shadow-sm flex items-center gap-3 cursor-pointer transition-all shrink-0">
+                         <Upload className="w-3.5 h-3.5 text-indigo-500" /> Nhập sao lưu
+                         <input type="file" accept=".json" onChange={handleImportData} className="hidden" />
+                       </label>
+                       
+                       <button
+                         onClick={handleExportData}
+                         className="px-5 py-2.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-950 shadow-sm flex items-center gap-2 cursor-pointer transition-all"
+                       >
+                         <Download className="w-3.5 h-3.5 text-indigo-500" /> Xuất sao lưu
+                       </button>
 
-                     <button
-                       onClick={async () => {
-                         if (isConfirmingReset) {
-                           await handleAbsoluteReset();
-                           setIsConfirmingReset(false);
-                         } else {
-                           setIsConfirmingReset(true);
-                           setTimeout(() => setIsConfirmingReset(false), 3000);
-                         }
-                       }}
-                       className={`px-5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-sm border cursor-pointer ${
-                          isConfirmingReset 
-                            ? 'bg-rose-600 text-white border-rose-600 animate-pulse' 
-                            : 'bg-rose-50 dark:bg-rose-955/10 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-955/25'
-                       }`}
-                     >
-                       {isConfirmingReset ? 'Ấn lần nữa để Reset' : '⚠️ Reset Hệ Thống'}
-                     </button>
+                       <button
+                         onClick={async () => {
+                           if (isConfirmingReset) {
+                             await handleAbsoluteReset();
+                             setIsConfirmingReset(false);
+                           } else {
+                             setIsConfirmingReset(true);
+                             setTimeout(() => setIsConfirmingReset(false), 3000);
+                           }
+                         }}
+                         className={`px-5 py-2.5 rounded-xl font-bold text-xs transition-all shadow-sm border cursor-pointer ${
+                            isConfirmingReset 
+                              ? 'bg-rose-600 text-white border-rose-600 animate-pulse' 
+                              : 'bg-rose-50 dark:bg-rose-955/10 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-955/25'
+                         }`}
+                       >
+                         {isConfirmingReset ? 'Ấn lần nữa để Reset' : '⚠️ Reset Hệ Thống'}
+                       </button>
+                     </div>
+                   </div>
+
+                   {/* Chế độ bảo trì hệ thống */}
+                   <div className="bg-slate-50 dark:bg-slate-955/40 p-6 rounded-[28px] border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-4">
+                     <div className="space-y-1 text-center sm:text-left">
+                       <div className="flex items-center gap-2 justify-center sm:justify-start">
+                         <AlertCircle className="w-4 h-4 text-red-500 animate-pulse" />
+                         <h4 className="text-sm font-extrabold text-slate-850 dark:text-white">Chế độ bảo trì hệ thống</h4>
+                       </div>
+                       <p className="text-xs text-slate-500">
+                         Khi kích hoạt, tất cả người dùng (trừ Quản trị viên) sẽ hiển thị màn hình thông báo bảo trì.
+                       </p>
+                     </div>
+
+                     <div className="flex items-center justify-between p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Trạng thái bảo trì:</span>
+                       <button
+                         onClick={handleToggleMaintenanceMode}
+                         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                           config?.maintenanceMode ? 'bg-red-500' : 'bg-slate-300 dark:bg-slate-700'
+                         }`}
+                       >
+                         <span
+                           className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                             config?.maintenanceMode ? 'translate-x-5' : 'translate-x-0'
+                           }`}
+                         />
+                       </button>
+                     </div>
                    </div>
                  </div>
                )}
@@ -1891,33 +1931,6 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 {/* Left panel: General Configuration Forms */}
                 <div className="lg:col-span-5 space-y-6">
-                  {/* Maintenance Mode Configuration */}
-                  <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl space-y-4">
-                    <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                      <AlertCircle className="w-5 h-5 text-red-500" />
-                      <h3 className="font-extrabold text-sm text-slate-850 dark:text-white uppercase tracking-wider">
-                        Chế độ bảo trì hệ thống
-                      </h3>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
-                      Khi kích hoạt, tất cả người dùng (trừ tài khoản Quản trị viên) khi truy cập website sẽ hiển thị màn hình thông báo bảo trì và tạm thời không thể sử dụng.
-                    </p>
-                    <div className="flex items-center justify-between p-3.5 bg-red-50 dark:bg-red-950/20 rounded-2xl border border-red-100 dark:border-red-900/30">
-                      <span className="text-xs font-black text-red-700 dark:text-red-400">Trạng thái bảo trì:</span>
-                      <button
-                        onClick={handleToggleMaintenanceMode}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          config?.maintenanceMode ? 'bg-red-500' : 'bg-slate-300 dark:bg-slate-700'
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                            config?.maintenanceMode ? 'translate-x-5' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
 
                   <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl space-y-5">
                     <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
