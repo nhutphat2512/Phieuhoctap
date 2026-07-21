@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { useStore } from "../store";
+import { useStore, User } from "../store";
 import DonateButton from "../components/DonateButton";
 import { AppInstallModal } from "../components/AppInstallModal";
 import { sha256Sync } from "../utils/hash";
@@ -42,12 +42,16 @@ export default function HomePage() {
 
     setTimeout(async () => {
       try {
-        const { users, students, addUser, login } = useStore.getState();
-        const hashedDemoPassword = sha256Sync('demo123');
+        const { login } = useStore.getState();
+        const { getDoc, doc, setDoc, getFirestore } = await import("firebase/firestore");
+        const db = getFirestore();
         const demoUsername = 'giao_vien_demo';
+        const hashedDemoPassword = sha256Sync('demo123');
 
-        // 1. Kiểm tra / tạo tài khoản demo nếu chưa tồn tại
-        let demoUser = users.find(u => u.username === demoUsername);
+        // 1. Kiểm tra / tạo tài khoản demo nếu chưa tồn tại trong Firestore
+        const demoUserDoc = await getDoc(doc(db, "teachers", demoUsername));
+        let demoUser = demoUserDoc.exists() ? demoUserDoc.data() as User : null;
+        
         if (!demoUser) {
           demoUser = {
             id: 'u-demo-teacher',
@@ -62,12 +66,15 @@ export default function HomePage() {
             address: '123 Đường Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh',
             phone: '0909123456'
           };
-          addUser(demoUser);
+          
+          await setDoc(doc(db, "teachers", demoUsername), demoUser);
         }
 
-        // 2. Thêm học sinh mẫu nếu chưa có học sinh nào của giáo viên demo
-        const hasDemoStudents = students.some(s => s.teacherId === 'u-demo-teacher');
-        if (!hasDemoStudents) {
+        // 2. Thêm học sinh mẫu nếu chưa có học sinh nào của giáo viên demo trong user_data của demo-teacher
+        const demoUserDataDoc = await getDoc(doc(db, "user_data", 'u-demo-teacher'));
+        const hasDemoData = demoUserDataDoc.exists() && demoUserDataDoc.data()?.students?.length > 0;
+        
+        if (!hasDemoData) {
           const demoStudents = [
             {
               id: 's-demo-1',
@@ -161,14 +168,18 @@ export default function HomePage() {
             }
           };
 
-          useStore.setState({
-            students: [...useStore.getState().students, ...demoStudents],
-            drafts: { ...useStore.getState().drafts, ...demoDrafts }
+          await setDoc(doc(db, "user_data", 'u-demo-teacher'), {
+            students: demoStudents,
+            drafts: demoDrafts,
+            certificates: [],
+            schedules: [],
+            deletedIds: [],
+            updatedAt: new Date().toISOString()
           });
         }
 
         // 3. Tiến hành đăng nhập
-        const success = login(demoUsername, hashedDemoPassword);
+        const success = await login(demoUsername, hashedDemoPassword);
         if (success) {
           navigate('/teacher');
         } else {

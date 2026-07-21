@@ -5,12 +5,14 @@ import LoginPage from "./pages/LoginPage";
 import TeacherPage from "./pages/TeacherPage";
 import AdminPage from "./pages/AdminPage";
 import HomePage from "./pages/HomePage";
+import MaintenancePage from "./pages/MaintenancePage";
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { currentUser } = useStore();
   if (!currentUser) return <Navigate to="/login" replace />;
-  if (currentUser.role !== "admin") return <Navigate to="/" replace />;
+  const isSuper = currentUser.username === "admin@phieuhoctap.com" || currentUser.username === "nhutphat2512@gmail.com" || currentUser.role === "admin";
+  if (!isSuper) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -34,7 +36,14 @@ function RootRoute() {
 }
 
 export default function App() {
-  const { theme, currentUser, updateUser } = useStore();
+  const { theme, currentUser, updateUser, config, fetchSystemConfig } = useStore();
+
+  // Load global system config on mount to fetch maintenance mode state
+  useEffect(() => {
+    if (typeof fetchSystemConfig === 'function') {
+      fetchSystemConfig().catch((e) => console.error("Error fetching global config:", e));
+    }
+  }, [fetchSystemConfig]);
 
   // Automatically migrate logged-in demo user name to 'Thầy Ronaldo'
   useEffect(() => {
@@ -54,6 +63,16 @@ export default function App() {
       root.classList.remove("dark");
     }
   }, [theme]);
+
+  // Intercept and show maintenance screen if enabled (excluding Admin paths and Admin users)
+  const isMaintenanceActive = !!config?.maintenanceMode;
+  const isAdminUser = currentUser?.username === 'admin@phieuhoctap.com' || currentUser?.username === 'nhutphat2512@gmail.com' || currentUser?.role === 'admin';
+  const currentPath = window.location.pathname;
+  const isExcludedPath = currentPath === '/login' || currentPath.startsWith('/admin');
+
+  if (isMaintenanceActive && !isAdminUser && !isExcludedPath) {
+    return <MaintenancePage />;
+  }
 
   return (
     <BrowserRouter>

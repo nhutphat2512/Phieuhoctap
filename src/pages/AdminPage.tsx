@@ -149,6 +149,19 @@ export default function AdminPage() {
     alert("🎉 Đã cập nhật thành công cấu hình Premium của hệ thống! Thông tin sẽ tự động đồng bộ real-time sang tất cả tài khoản Giáo viên.");
   };
 
+  const handleToggleMaintenanceMode = () => {
+    const isCurrentlyMaintenance = !!config?.maintenanceMode;
+    updateConfig({
+      ...config,
+      maintenanceMode: !isCurrentlyMaintenance
+    });
+    alert(
+      !isCurrentlyMaintenance 
+        ? "⚠️ Đã BẬT Chế độ bảo trì hệ thống! Tất cả người dùng sẽ hiển thị màn hình bảo trì khi truy cập ứng dụng."
+        : "✅ Đã TẮT Chế độ bảo trì hệ thống! Ứng dụng đã hoạt động bình thường trở lại."
+    );
+  };
+
   const handleTogglePremium = (teacher: User) => {
     const isCurrentlyActive = !!teacher.isPremiumActive;
     const expiresAt = new Date();
@@ -1867,6 +1880,34 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 {/* Left panel: General Configuration Forms */}
                 <div className="lg:col-span-5 space-y-6">
+                  {/* Maintenance Mode Configuration */}
+                  <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl space-y-4">
+                    <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                      <AlertCircle className="w-5 h-5 text-red-500" />
+                      <h3 className="font-extrabold text-sm text-slate-850 dark:text-white uppercase tracking-wider">
+                        Chế độ bảo trì hệ thống
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                      Khi kích hoạt, tất cả người dùng (trừ tài khoản Quản trị viên) khi truy cập website sẽ hiển thị màn hình thông báo bảo trì và tạm thời không thể sử dụng.
+                    </p>
+                    <div className="flex items-center justify-between p-3.5 bg-red-50 dark:bg-red-950/20 rounded-2xl border border-red-100 dark:border-red-900/30">
+                      <span className="text-xs font-black text-red-700 dark:text-red-400">Trạng thái bảo trì:</span>
+                      <button
+                        onClick={handleToggleMaintenanceMode}
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          config?.maintenanceMode ? 'bg-red-500' : 'bg-slate-300 dark:bg-slate-700'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                            config?.maintenanceMode ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl space-y-5">
                     <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                       <Sparkles className="w-5 h-5 text-amber-500 fill-amber-500/20" />

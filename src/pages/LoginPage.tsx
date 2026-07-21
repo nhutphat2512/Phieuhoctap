@@ -51,7 +51,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   
-  const { login, addUser, users, theme, toggleTheme, syncWithServer } = useStore();
+  const { login, addUser, checkUsernameExists, users, theme, toggleTheme, syncWithServer } = useStore();
   const navigate = useNavigate();
 
   // Reset verification token on form transition
@@ -68,7 +68,7 @@ export default function LoginPage() {
     }
   }, [syncWithServer]);
 
-  const handleRecover = (e: React.FormEvent) => {
+  const handleRecover = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotError('');
     setForgotSuccess('');
@@ -83,41 +83,65 @@ export default function LoginPage() {
         setForgotError('Vui lòng nhập đầy đủ tài khoản và tên hiển thị.');
         return;
       }
-      const foundUser = users.find(u => u.username.toLowerCase() === forgotUsername.trim().toLowerCase());
-      if (!foundUser) {
-        setForgotError('Không tìm thấy tài khoản trong hệ thống.');
-        return;
-      }
+      
+      setIsLoading(true);
+      try {
+        const { getDoc, doc, getFirestore } = await import("firebase/firestore");
+        const db = getFirestore();
+        const usernameNormalized = forgotUsername.trim().toLowerCase();
+        const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
+        
+        if (!userDocSnap.exists()) {
+          setForgotError('Không tìm thấy tài khoản trong hệ thống.');
+          setIsLoading(false);
+          return;
+        }
+        
+        const foundUser = userDocSnap.data() as User;
+        const cleanDbName = foundUser.name.trim().toLowerCase().replace(/\s+/g, '');
+        const cleanInputName = forgotName.trim().toLowerCase().replace(/\s+/g, '');
+        
+        if (cleanDbName !== cleanInputName) {
+          setForgotError('Tên hiển thị không chính xác so với tài khoản đã đăng ký.');
+          setIsLoading(false);
+          return;
+        }
 
-      const cleanDbName = foundUser.name.trim().toLowerCase().replace(/\s+/g, '');
-      const cleanInputName = forgotName.trim().toLowerCase().replace(/\s+/g, '');
-      if (cleanDbName !== cleanInputName) {
-        setForgotError('Tên hiển thị không chính xác so với tài khoản đã đăng ký.');
-        return;
+        setForgotStep(2);
+        setForgotSuccess('Xác minh chính xác! Hãy nhập mật khẩu mới của bạn bên dưới.');
+      } catch (err) {
+        setForgotError('Đã xảy ra lỗi kết nối với máy chủ.');
+      } finally {
+        setIsLoading(false);
       }
-
-      setForgotStep(2);
-      setForgotSuccess('Xác minh chính xác! Hãy nhập mật khẩu mới của bạn bên dưới.');
     } else { 
       if (!forgotNewPassword.trim() || forgotNewPassword.length < 4) {
         setForgotError('Mật khẩu mới phải có tối thiểu 4 ký tự.');
         return;
       }
-      const foundUser = users.find(u => u.username.toLowerCase() === forgotUsername.trim().toLowerCase());
-      if (!foundUser) {
-        setForgotError('Đã xảy ra lỗi hệ thống, vui lòng thử lại.');
-        return;
-      }
-
+      
       setIsLoading(true);
-      setTimeout(async () => {
+      try {
+        const { getDoc, doc, getFirestore } = await import("firebase/firestore");
+        const db = getFirestore();
+        const usernameNormalized = forgotUsername.trim().toLowerCase();
+        const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
+        
+        if (!userDocSnap.exists()) {
+          setForgotError('Đã xảy ra lỗi hệ thống, vui lòng thử lại.');
+          setIsLoading(false);
+          return;
+        }
+        
+        const foundUser = userDocSnap.data() as User;
         const hashedPassword = await hashPassword(forgotNewPassword.trim());
         const { updateUser } = useStore.getState();
+        
         updateUser({
           ...foundUser,
           password: hashedPassword
         });
-        setIsLoading(false);
+        
         setForgotSuccess('Khôi phục mật khẩu thành công! Hãy đăng nhập lại bằng mật khẩu mới.');
         setTimeout(() => {
           setIsForgotPassword(false);
@@ -127,11 +151,15 @@ export default function LoginPage() {
           setForgotNewPassword('');
           setForgotSuccess('');
         }, 2200);
-      }, 800);
+      } catch (err) {
+        setForgotError('Lỗi cập nhật mật khẩu mới.');
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
       setError('Vui lòng nhập đầy đủ tài khoản và mật khẩu');
@@ -146,9 +174,9 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
 
-    setTimeout(async () => {
+    try {
       const inputPasswordHash = await hashPassword(password.trim());
-      const success = login(username.trim(), inputPasswordHash);
+      const success = await login(username.trim(), inputPasswordHash);
       if (success) {
         const user = useStore.getState().currentUser;
         setSuccessMsg(user?.role === 'admin' ? 'Đăng nhập Admin thành công...' : 'Đăng nhập Giáo viên thành công...');
@@ -157,30 +185,36 @@ export default function LoginPage() {
         setError('Tài khoản hoặc mật khẩu không chính xác');
         setIsLoading(false);
       }
-    }, 600);
+    } catch (err) {
+      setError('Lỗi hệ thống trong quá trình đăng nhập.');
+      setIsLoading(false);
+    }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!regName || !username || !password) {
       setError('Vui lòng nhập đầy đủ thông tin');
-      return;
-    }
-    
-    if (users.find(u => u.username === username)) {
-      setError('Tài khoản đã tồn tại, vui lòng chọn tên khác');
-      return;
-    }
-
-    if (!turnstileToken) {
-      setError('Vui lòng hoàn thành xác minh bảo mật (Cloudflare Turnstile)');
       return;
     }
 
     setIsLoading(true);
     setError('');
 
-    setTimeout(async () => {
+    try {
+      const exists = await checkUsernameExists(username);
+      if (exists) {
+        setError('Tài khoản đã tồn tại, vui lòng chọn tên khác');
+        setIsLoading(false);
+        return;
+      }
+
+      if (!turnstileToken) {
+        setError('Vui lòng hoàn thành xác minh bảo mật (Cloudflare Turnstile)');
+        setIsLoading(false);
+        return;
+      }
+
       const securePasswordHash = await hashPassword(password.trim());
       const newUser: User = {
         id: Math.random().toString(36).substring(2, 9),
@@ -193,11 +227,14 @@ export default function LoginPage() {
       addUser(newUser);
       setSuccessMsg('Tạo tài khoản thành công! Đang chuyển hướng...');
       
-      setTimeout(() => {
-        login(username, securePasswordHash);
+      setTimeout(async () => {
+        await login(username, securePasswordHash);
         navigate('/teacher');
       }, 1000);
-    }, 800);
+    } catch (err) {
+      setError('Lỗi đăng ký tài khoản mới.');
+      setIsLoading(false);
+    }
   };
 
   const handleGoogleSignIn = async () => {

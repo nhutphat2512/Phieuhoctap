@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, query, where } from "firebase/firestore";
 import emailjs from '@emailjs/browser';
 import { sha256Sync } from '../utils/hash';
 
@@ -252,6 +252,7 @@ export interface SystemConfig {
   payosClientId?: string;
   payosApiKey?: string;
   payosChecksumKey?: string;
+  maintenanceMode?: boolean;
 }
 
 export interface Schedule {
@@ -278,7 +279,8 @@ interface AppState {
   deletedIds: string[];
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
   clearDraft: (studentId: string) => void;
-  login: (username: string, password?: string) => boolean;
+  login: (username: string, password?: string) => Promise<boolean>;
+  checkUsernameExists: (username: string) => Promise<boolean>;
   logout: () => void;
   addCertificate: (cert: Certificate) => void;
   updateCertificateStatus: (id: string, status: 'paid' | 'unpaid') => void;
@@ -310,6 +312,7 @@ interface AppState {
   activatePremiumUserManually: (userId: string) => Promise<boolean>;
   getLastLocalMutationTime: () => number;
   loginWithGoogle: () => Promise<User | null>;
+  fetchSystemConfig: () => Promise<void>;
 }
 
 let lastLocalMutationTime = Date.now();
@@ -352,7 +355,8 @@ export const useStore = create<AppState>()(
         premiumActivationCode: 'PREMIUM49K',
         payosClientId: '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
         payosApiKey: 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
-        payosChecksumKey: 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016'
+        payosChecksumKey: 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016',
+        maintenanceMode: false
       },
 
       updateDraft: (studentId, updates) => {
@@ -374,13 +378,14 @@ export const useStore = create<AppState>()(
         });
       },
 
-      login: (username, password) => {
+      login: async (username, password) => {
         const adminPw = 'phat251204@';
         const hashedAdminPw = sha256Sync(adminPw);
+        
+        // 1. Check for Super Admin
         if (username === 'admin@phieuhoctap.com' && (password === adminPw || password === hashedAdminPw)) {
           const adminUser: User = { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', role: 'admin' };
           
-          // 🛡️ LÁ CHẮN BẢO MẬT: Đặt chữ ký phiên đăng nhập chính hãng của super admin
           if (typeof window !== 'undefined') {
             sessionStorage.setItem('admin_verified_session', getAdminSessionSignature());
           }
@@ -390,23 +395,43 @@ export const useStore = create<AppState>()(
             const nextUsers = cleanUsers.some(u => u.username === 'admin@phieuhoctap.com') ? cleanUsers : [...cleanUsers, adminUser];
             return { currentUser: adminUser, users: nextUsers };
           });
+          
           setTimeout(() => {
             get().syncWithServer(false).catch(() => {});
           }, 100);
           return true;
         }
 
-        let success = false;
-        set((state) => {
-          if (username === 'admin' || username === 'Admin') return state;
-          const user = state.users.find(u => u.username === username && u.password === password);
-          if (user) { success = true; return { currentUser: user }; }
-          return state;
-        });
-        if (success) { 
-          setTimeout(() => get().syncWithServer(false).catch(() => {}), 100); 
+        // 2. Regular user / teacher login from Firestore securely
+        try {
+          const usernameNormalized = username.toLowerCase().trim();
+          const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
+          
+          if (userDocSnap.exists()) {
+            const user = userDocSnap.data() as User;
+            if (user.password === password) {
+              set({ currentUser: user });
+              // Force pull the user's private data doc
+              setTimeout(() => get().syncWithServer(false).catch(() => {}), 100);
+              return true;
+            }
+          }
+        } catch (err) {
+          console.error("Login firestore error:", err);
         }
-        return success;
+        
+        return false;
+      },
+
+      checkUsernameExists: async (username: string) => {
+        try {
+          const usernameNormalized = username.toLowerCase().trim();
+          const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
+          return userDocSnap.exists();
+        } catch (err) {
+          console.error("Error checking username existence:", err);
+          return false;
+        }
       },
       
       logout: () => set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers }),
@@ -427,19 +452,26 @@ export const useStore = create<AppState>()(
           }
           
           const email = firebaseUser.email;
-          const state = get();
+          const usernameNormalized = email.toLowerCase().trim();
           
-          // Tìm tài khoản hiện có khớp với email làm username hoặc email field
-          let existingUser = state.users.find(u => 
-            (u.username && u.username.toLowerCase() === email.toLowerCase()) || 
-            (u.email && u.email.toLowerCase() === email.toLowerCase())
-          );
+          // Secure direct fetch from teachers collection
+          const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
+          let existingUser = userDocSnap.exists() ? (userDocSnap.data() as User) : null;
           
           if (existingUser) {
+            let role = existingUser.role;
+            if (usernameNormalized === 'nhutphat2512@gmail.com') {
+              role = 'admin';
+            }
             const updatedUser = {
               ...existingUser,
+              role,
               avatarUrl: existingUser.avatarUrl || firebaseUser.photoURL || undefined
             };
+            
+            if (updatedUser.role !== existingUser.role) {
+              await setDoc(doc(db, "teachers", usernameNormalized), updatedUser);
+            }
             
             set({ currentUser: updatedUser });
             await get().syncWithServer(true);
@@ -451,7 +483,7 @@ export const useStore = create<AppState>()(
               name: firebaseUser.displayName || email.split('@')[0],
               username: email,
               email: email,
-              role: 'teacher',
+              role: usernameNormalized === 'nhutphat2512@gmail.com' ? 'admin' : 'teacher',
               avatarUrl: firebaseUser.photoURL || undefined
             };
             
@@ -459,6 +491,9 @@ export const useStore = create<AppState>()(
               users: [...state.users, newUser],
               currentUser: newUser
             }));
+            
+            // Save newly registered Gmail user to teachers collection
+            await setDoc(doc(db, "teachers", usernameNormalized), newUser);
             
             await get().syncWithServer(true);
             return newUser;
@@ -511,9 +546,10 @@ export const useStore = create<AppState>()(
         registerLocalMutation();
         return set((state) => {
           let securedUser = { ...user };
-          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com) được phép tạo người dùng role 'admin'
+          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được phép tạo người dùng role 'admin'
           if (securedUser.role === 'admin') {
-            if (!state.currentUser || state.currentUser.username !== 'admin@phieuhoctap.com') {
+            const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+            if (!isSuper) {
               console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua addUser! Tự động cưỡng bức về giáo viên.");
               securedUser.role = 'teacher';
               securedUser.adminPermissions = [];
@@ -521,6 +557,22 @@ export const useStore = create<AppState>()(
           }
 
           const nextUsers = [...state.users, securedUser];
+          
+          // Securely write new user profile
+          const userDocRef = doc(db, "teachers", securedUser.username.toLowerCase().trim());
+          setDoc(userDocRef, securedUser).catch(err => console.error("Error adding user profile to Firestore:", err));
+          
+          // Initialize empty private user_data
+          const dataDocRef = doc(db, "user_data", securedUser.id);
+          setDoc(dataDocRef, {
+            students: [],
+            certificates: [],
+            schedules: [],
+            drafts: {},
+            deletedIds: [],
+            updatedAt: new Date().toISOString()
+          }).catch(err => console.error("Error initializing user_data in Firestore:", err));
+
           setTimeout(() => get().syncWithServer(true).catch(() => {}), 100);
           return { users: nextUsers };
         });
@@ -531,9 +583,10 @@ export const useStore = create<AppState>()(
           let securedUpdated = { ...updated };
           const original = state.users.find(u => u.id === updated.id);
 
-          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ super-admin (admin@phieuhoctap.com) được đổi role của tài khoản khác thành 'admin'
+          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được đổi role của tài khoản khác thành 'admin'
           if (securedUpdated.role === 'admin') {
-            if (!state.currentUser || state.currentUser.username !== 'admin@phieuhoctap.com') {
+            const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+            if (!isSuper) {
               console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua updateUser! Tự động cưỡng bức về cũ.");
               securedUpdated.role = original ? original.role : 'teacher';
               if (securedUpdated.role !== 'admin') {
@@ -545,8 +598,9 @@ export const useStore = create<AppState>()(
           }
 
           // Chặn đứng hành vi thay đổi thông tin của super-admin từ các tài khoản mạo danh khác
-          if (securedUpdated.username === 'admin@phieuhoctap.com') {
-            if (!state.currentUser || state.currentUser.username !== 'admin@phieuhoctap.com') {
+          if (securedUpdated.username === 'admin@phieuhoctap.com' || securedUpdated.username === 'nhutphat2512@gmail.com') {
+            const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+            if (!isSuper) {
               console.error("☠️ Phát hiện hành vi can thiệp tài khoản Super Admin trái phép!");
               if (original) {
                 securedUpdated = { ...original };
@@ -558,6 +612,11 @@ export const useStore = create<AppState>()(
 
           const nextUsers = state.users.map(u => u.id === securedUpdated.id ? securedUpdated : u);
           const nextCurrentUser = state.currentUser?.id === securedUpdated.id ? securedUpdated : state.currentUser;
+          
+          // Securely update user profile in Firestore
+          const userDocRef = doc(db, "teachers", securedUpdated.username.toLowerCase().trim());
+          setDoc(userDocRef, securedUpdated).catch(err => console.error("Error updating user profile in Firestore:", err));
+          
           setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
           return { users: nextUsers, currentUser: nextCurrentUser };
         });
@@ -566,8 +625,16 @@ export const useStore = create<AppState>()(
       deleteUser: (id) => {
         registerLocalMutation();
         return set((state) => {
+          const userToDelete = state.users.find(u => u.id === id);
           const nextUsers = state.users.filter(u => u.id !== id);
           const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          
+          // Securely delete from Firestore
+          if (userToDelete) {
+            deleteDoc(doc(db, "teachers", userToDelete.username.toLowerCase().trim())).catch(() => {});
+            deleteDoc(doc(db, "user_data", id)).catch(() => {});
+          }
+          
           setTimeout(() => get().syncWithServer(true, { users: nextUsers, students: state.students, certificates: state.certificates, deletedIds: nextDeletedIds }).catch(() => {}), 50);
           return { users: nextUsers, deletedIds: nextDeletedIds };
         });
@@ -651,6 +718,20 @@ export const useStore = create<AppState>()(
         registerLocalMutation();
         set({ config });
         setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      fetchSystemConfig: async () => {
+        try {
+          const configSnap = await getDoc(doc(db, "system_config", "global"));
+          if (configSnap.exists()) {
+            const data = configSnap.data();
+            set((state) => ({
+              config: { ...state.config, ...data }
+            }));
+          }
+        } catch (err) {
+          console.error("Error fetching system configuration:", err);
+        }
       },
 
       addPremiumRequest: (req) => {
@@ -759,11 +840,24 @@ export const useStore = create<AppState>()(
 
         // 🛡️ Lá chắn chống lạm dụng dùng thử (Anti-Trial Abuse Shield)
         // Kiểm tra xem thiết bị (deviceId) hoặc dấu vân tay trình duyệt (fingerprint) này đã được dùng ở bất kỳ tài khoản nào khác chưa
-        const hasDeviceClaimedTrial = (state.users || []).some(u => 
-          u.hasUsedTrial && 
-          u.id !== state.currentUser?.id && 
-          (u.trialDeviceId === deviceId || u.trialFingerprint === fingerprint)
-        );
+        let hasDeviceClaimedTrial = false;
+        try {
+          const teachersColl = collection(db, "teachers");
+          const qDevice = query(teachersColl, where("trialDeviceId", "==", deviceId));
+          const qFingerprint = query(teachersColl, where("trialFingerprint", "==", fingerprint));
+          
+          const [deviceSnap, fingerprintSnap] = await Promise.all([
+            getDocs(qDevice),
+            getDocs(qFingerprint)
+          ]);
+          
+          const otherDeviceClaim = deviceSnap.docs.some(dDoc => dDoc.id !== state.currentUser?.username.toLowerCase().trim() && dDoc.data().hasUsedTrial);
+          const otherFingerprintClaim = fingerprintSnap.docs.some(fDoc => fDoc.id !== state.currentUser?.username.toLowerCase().trim() && fDoc.data().hasUsedTrial);
+          
+          hasDeviceClaimedTrial = otherDeviceClaim || otherFingerprintClaim;
+        } catch (err) {
+          console.error("Error checking trial claim via Firestore:", err);
+        }
 
         const hasLocalClaimToken = typeof window !== 'undefined' && localStorage.getItem('pht_trial_claimed_local') === 'true';
 
@@ -943,276 +1037,166 @@ export const useStore = create<AppState>()(
             return;
           }
           const state = get();
-          const docRef = doc(db, "app_data", "global_store");
-          
-          if (forceCleanData) {
-            registerLocalMutation();
+          if (!state.currentUser) return;
+
+          const isAdmin = state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com' || state.currentUser.role === 'admin';
+
+          if (isAdmin) {
+            // ==========================================
+            // 🛡️ LUỒNG ĐỒNG BỘ CHO QUẢN TRỊ VIÊN (ADMIN)
+            // ==========================================
+            const teachersSnap = await getDocs(collection(db, "teachers"));
+            const allUsers = teachersSnap.docs.map(d => d.data() as User);
             
-            const rawUsers = forceCleanData.users !== undefined ? forceCleanData.users : state.users;
-            const filteredUsers = (rawUsers || []).filter((u: any) => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin');
-            if (!filteredUsers.some((u: any) => u && u.username === 'admin@phieuhoctap.com')) {
-              filteredUsers.push(mockTeachers[0]);
-            }
+            const userDataSnap = await getDocs(collection(db, "user_data"));
             
-            const mergedDeletedIds = Array.from(new Set([
-              ...(state.deletedIds || []),
-              ...(forceCleanData.deletedIds || [])
-            ]));
-
-            const rawStudents = forceCleanData.students !== undefined ? forceCleanData.students : state.students;
-            const rawCertificates = forceCleanData.certificates !== undefined ? forceCleanData.certificates : state.certificates;
-            const rawSchedules = forceCleanData.schedules !== undefined ? forceCleanData.schedules : state.schedules;
-            const rawPremiumRequests = forceCleanData.premiumRequests !== undefined ? forceCleanData.premiumRequests : state.premiumRequests;
-            const rawDrafts = forceCleanData.drafts !== undefined ? forceCleanData.drafts : state.drafts;
-
-            const finalUsersClean = filteredUsers.filter((u: any) => u && u.id && !mergedDeletedIds.includes(u.id));
-            const finalStudentsClean = (rawStudents || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
-            const finalCertificatesClean = (rawCertificates || []).filter((c: any) => c && c.id && !mergedDeletedIds.includes(c.id));
-            const finalSchedulesClean = (rawSchedules || []).filter((s: any) => s && s.id && !mergedDeletedIds.includes(s.id));
-
-            const cleanPayload = JSON.parse(
-              safeJsonStringify({
-                users: finalUsersClean,
-                students: finalStudentsClean,
-                certificates: finalCertificatesClean,
-                schedules: finalSchedulesClean,
-                premiumRequests: rawPremiumRequests || [],
-                drafts: rawDrafts || {},
-                deletedIds: mergedDeletedIds,
-                updatedAt: new Date().toISOString()
-              })
-            );
-            await setDoc(docRef, cleanPayload);
-            return;
-          }
-
-          let data = null;
-
-          if (pushState) {
-            registerLocalMutation();
-            const docSnap = await getDoc(docRef);
-            const latestState = get();
+            let allStudents: Student[] = [];
+            let allCertificates: Certificate[] = [];
+            let allSchedules: Schedule[] = [];
+            let allDrafts: Record<string, Partial<Certificate>> = {};
+            let allDeletedIds: string[] = [];
             
-            let cloudDeletedIds: string[] = [];
-            let cloudUsers: User[] = [];
-            if (docSnap.exists()) {
-              const cloudData = docSnap.data();
-              if (cloudData && Array.isArray(cloudData.deletedIds)) {
-                cloudDeletedIds = cloudData.deletedIds;
-              }
-              if (cloudData && Array.isArray(cloudData.users)) {
-                cloudUsers = cloudData.users.filter((u: any) => u && u.id);
-              }
-            }
-
-            const mergedDeletedIds = Array.from(new Set([
-              ...(latestState.deletedIds || []),
-              ...cloudDeletedIds
-            ]));
-
-            let mergedUsers = [...(latestState.users || [])].filter((u: any) => u && u.id);
-            let mergedStudents = [...(latestState.students || [])].filter((s: any) => s && s.id);
-            let mergedCertificates = [...(latestState.certificates || [])].filter((c: any) => c && c.id);
-            let mergedSchedules = [...(latestState.schedules || [])].filter((s: any) => s && s.id);
-            let mergedDrafts = { ...latestState.drafts };
-
-            if (docSnap.exists()) {
-              const cloudData = docSnap.data();
-              if (cloudData) {
-                cloudUsers.forEach(cu => {
-                   if (cu && cu.username && cu.username !== 'admin' && cu.username !== 'Admin' && !mergedUsers.some(mu => mu && mu.id === cu.id)) {
-                    mergedUsers.push(cu);
-                  }
-                });
-                
-                const cloudStudents: Student[] = (cloudData.students || []).filter((s: any) => s && s.id);
-                cloudStudents.forEach(cs => {
-                  if (cs && cs.id && !mergedStudents.some(ms => ms && ms.id === cs.id)) {
-                    mergedStudents.push(cs);
-                  }
-                });
-
-                const cloudCerts: Certificate[] = (cloudData.certificates || []).filter((c: any) => c && c.id);
-                cloudCerts.forEach(cc => {
-                  if (cc && cc.id && !mergedCertificates.some(mc => mc && mc.id === cc.id)) {
-                    mergedCertificates.push(cc);
-                  }
-                });
-
-                const cloudSchedules: Schedule[] = (cloudData.schedules || []).filter((s: any) => s && s.id);
-                cloudSchedules.forEach(cs => {
-                  if (cs && cs.id && !mergedSchedules.some(ms => ms && ms.id === cs.id)) {
-                    mergedSchedules.push(cs);
-                   }
-                });
-
-                const cloudDrafts: Record<string, any> = cloudData.drafts || {};
-                Object.keys(cloudDrafts).forEach(studentId => {
-                  if (!mergedDrafts[studentId] || Object.keys(mergedDrafts[studentId]).length === 0) {
-                    mergedDrafts[studentId] = cloudDrafts[studentId];
-                  } else {
-                    mergedDrafts[studentId] = { ...cloudDrafts[studentId], ...mergedDrafts[studentId] };
-                  }
-                });
-              }
-            }
-
-            mergedUsers = mergedUsers.filter(u => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
-
-            // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI KHÔNG KHƠI PHỤC ADMIN TRÁI PHÉP:
-            // Tự động kiểm tra chéo từng tài khoản được yêu cầu đẩy lên với trạng thái thực tế cũ trên cơ sở dữ liệu (cloudUsers).
-            // Nếu tài khoản mới đề xuất có role: 'admin' mà người tạo ra việc đồng bộ này không phải Super Admin (admin@phieuhoctap.com)
-            // VÀ tài khoản này trên cơ sở dữ liệu gốc chưa từng được cấp quyền admin, chúng ta SẼ GIÁNG CHỨC VỀ 'teacher' ngay lập tức!
-            const isSuperAdminPushing = latestState.currentUser?.username === 'admin@phieuhoctap.com';
-            mergedUsers = mergedUsers.map((u: any) => {
-              if (u.username === 'admin@phieuhoctap.com') {
-                return { ...u, role: 'admin' };
-              }
-              if (u.role === 'admin') {
-                if (!isSuperAdminPushing) {
-                  const existingCloudUser = cloudUsers.find((cu: any) => cu.id === u.id || cu.username === u.username);
-                  if (!existingCloudUser || existingCloudUser.role !== 'admin') {
-                    console.error(`🛡️ LÁ CHẮN BẢO MẬT: Từ chối đồng bộ quyền Admin cho người dùng '${u.username}'!`);
-                    return {
-                      ...u,
-                      role: 'teacher',
-                      adminPermissions: []
-                    };
-                  }
-                }
-              }
-              return u;
+            userDataSnap.docs.forEach(doc => {
+              const d = doc.data();
+              if (Array.isArray(d.students)) allStudents.push(...d.students);
+              if (Array.isArray(d.certificates)) allCertificates.push(...d.certificates);
+              if (Array.isArray(d.schedules)) allSchedules.push(...d.schedules);
+              if (d.drafts) Object.assign(allDrafts, d.drafts);
+              if (Array.isArray(d.deletedIds)) allDeletedIds.push(...d.deletedIds);
             });
-
-            mergedStudents = mergedStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
-            mergedCertificates = mergedCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
-            mergedSchedules = mergedSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
-
-            Object.keys(mergedDrafts).forEach(studentId => {
-              if (mergedDeletedIds.includes(studentId) || !mergedStudents.some(s => s && s.id === studentId)) {
-                delete mergedDrafts[studentId];
-              }
-            });
-
-            if (!mergedUsers.some(u => u && u.username === 'admin@phieuhoctap.com')) {
-              mergedUsers.push(mockTeachers[0]);
+            
+            const premiumSnap = await getDocs(collection(db, "premium_requests"));
+            const allPremiumRequests = premiumSnap.docs.map(d => d.data() as PremiumRequest);
+            
+            let systemConfig = state.config;
+            const configSnap = await getDoc(doc(db, "system_config", "global"));
+            if (configSnap.exists()) {
+              systemConfig = { ...state.config, ...configSnap.data() };
             }
-
-            const cleanData = JSON.parse(
-              safeJsonStringify({
-                users: mergedUsers,
-                students: mergedStudents,
-                certificates: mergedCertificates,
-                premiumRequests: latestState.premiumRequests || [],
-                drafts: mergedDrafts,
-                schedules: mergedSchedules,
-                deletedIds: mergedDeletedIds,
-                updatedAt: new Date().toISOString()
-              })
-            );
-
-            await setDoc(docRef, cleanData, { merge: true });
-            data = { users: mergedUsers, students: mergedStudents, certificates: mergedCertificates, premiumRequests: latestState.premiumRequests || [], drafts: mergedDrafts, schedules: mergedSchedules, deletedIds: mergedDeletedIds };
+            
+            if (pushState) {
+              const latestState = get();
+              if (latestState.config) {
+                await setDoc(doc(db, "system_config", "global"), latestState.config, { merge: true });
+              }
+              for (const req of (latestState.premiumRequests || [])) {
+                await setDoc(doc(db, "premium_requests", req.id), req, { merge: true });
+              }
+              for (const u of (latestState.users || [])) {
+                await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), u, { merge: true });
+              }
+            }
+            
+            set({
+              users: allUsers,
+              students: allStudents,
+              certificates: allCertificates,
+              schedules: allSchedules,
+              premiumRequests: allPremiumRequests,
+              drafts: allDrafts,
+              config: systemConfig
+            });
+            
           } else {
-            // Ngăn chặn kéo đè dữ liệu từ server nếu giáo viên đang có thao tác chỉnh sửa trong vòng 8 giây qua
-            if (Date.now() - lastLocalMutationTime < 8000) {
-              return;
+            // ==========================================
+            // 🔒 LUỒNG ĐỒNG BỘ RIÊNG TƯ (STANDARD TEACHER)
+            // ==========================================
+            const userId = state.currentUser.id;
+            const docRef = doc(db, "user_data", userId);
+            
+            let systemConfig = state.config;
+            const configSnap = await getDoc(doc(db, "system_config", "global"));
+            if (configSnap.exists()) {
+              systemConfig = { ...state.config, ...configSnap.data() };
             }
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-              data = docSnap.data();
+            
+            const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));
+            let refreshedProfile = state.currentUser;
+            if (profileSnap.exists()) {
+              refreshedProfile = profileSnap.data() as User;
             }
-          }
-
-          if (data) {
-            set((prev) => {
-              let nextCurrentUser = prev.currentUser;
+            
+            if (pushState) {
+              const latestState = get();
+              const myStudents = (latestState.students || []).filter(s => s && s.teacherId === userId);
+              const myCertificates = (latestState.certificates || []).filter(c => c && c.teacherId === userId);
+              const mySchedules = (latestState.schedules || []).filter(s => s && s.teacherId === userId);
               
-              if (prev.currentUser && Array.isArray(data.users)) {
-                const refreshed = data.users.find((u: any) => u && u.id === prev.currentUser?.id);
-                if (refreshed) {
-                  nextCurrentUser = refreshed;
-                }
-              }
-
-              // 🛡️ LÁ CHẮN LONG MẠCH: Ép chết nick admin@phieuhoctap.com luôn luôn giữ role admin, bất tử trước mọi bug đồng bộ cloud
-              if (nextCurrentUser && nextCurrentUser.username === 'admin@phieuhoctap.com') {
-                nextCurrentUser.role = 'admin';
-              }
-
-              const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
-              const mergedDeletedIds = Array.from(new Set([ ...(prev.deletedIds || []), ...cloudDeletedIds ]));
-
-              let finalUsers = Array.isArray(data.users) ? [...data.users].filter((u: any) => u && u.id) : [...prev.users].filter((u: any) => u && u.id);
-              prev.users.forEach((localU) => {
-                if (localU && localU.id && !mergedDeletedIds.includes(localU.id) && !finalUsers.some((u: any) => u && u.id === localU.id)) {
-                  finalUsers.push(localU);
+              const myDrafts = { ...latestState.drafts };
+              Object.keys(myDrafts).forEach(studentId => {
+                if (!myStudents.some(s => s.id === studentId)) {
+                  delete myDrafts[studentId];
                 }
               });
-              finalUsers = finalUsers.filter((u: any) => u && u.id && u.username && u.username !== 'admin' && u.username !== 'Admin' && !mergedDeletedIds.includes(u.id));
               
-              if (!finalUsers.some((u: any) => u && u.username === 'admin@phieuhoctap.com')) {
-                finalUsers = [...finalUsers, mockTeachers[0]];
+              const cleanData = JSON.parse(
+                safeJsonStringify({
+                  students: myStudents,
+                  certificates: myCertificates,
+                  schedules: mySchedules,
+                  drafts: myDrafts,
+                  deletedIds: latestState.deletedIds || [],
+                  updatedAt: new Date().toISOString()
+                })
+              );
+              
+              await setDoc(docRef, cleanData, { merge: true });
+              
+              // Đồng bộ thông tin cá nhân của giáo viên đó lên tài khoản chính
+              await setDoc(doc(db, "teachers", refreshedProfile.username.toLowerCase().trim()), refreshedProfile, { merge: true });
+              
+              // Đồng bộ các yêu cầu premium của giáo viên đó lên Firestore
+              const myPremiumRequests = (latestState.premiumRequests || []).filter(r => r.userId === userId);
+              for (const req of myPremiumRequests) {
+                await setDoc(doc(db, "premium_requests", req.id), req, { merge: true });
               }
-
-              const serverStudents = Array.isArray(data.students) ? data.students.filter((s: any) => s && s.id) : prev.students;
-              const serverCertificates = Array.isArray(data.certificates) ? data.certificates.filter((c: any) => c && c.id) : prev.certificates;
-              const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter((s: any) => s && s.id) : prev.schedules || [];
-              const serverPremiumRequests = Array.isArray(data.premiumRequests) ? data.premiumRequests.filter((pr: any) => pr && pr.id) : prev.premiumRequests || [];
-
-              const finalStudents = serverStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
-              prev.students.forEach((localS) => {
-                if (localS && localS.id && !mergedDeletedIds.includes(localS.id) && !finalStudents.some((s) => s && s.id === localS.id)) {
-                  finalStudents.push(localS);
-                }
-              });
-
-              const finalCertificates = serverCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
-              prev.certificates.forEach((localC) => {
-                if (localC && localC.id && !mergedDeletedIds.includes(localC.id) && !finalCertificates.some((c) => c && c.id === localC.id)) {
-                  finalCertificates.push(localC);
-                }
-              });
-
-              const finalSchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
-              (prev.schedules || []).forEach((localS) => {
-                if (localS && localS.id && !mergedDeletedIds.includes(localS.id) && !finalSchedules.some((s) => s && s.id === localS.id)) {
-                  finalSchedules.push(localS);
-                }
-              });
-
-              const finalPremiumRequests = serverPremiumRequests.filter((pr: any) => pr && pr.id && !mergedDeletedIds.includes(pr.id));
-              (prev.premiumRequests || []).forEach((localPR) => {
-                if (localPR && localPR.id && !mergedDeletedIds.includes(localPR.id) && !finalPremiumRequests.some((pr: any) => pr && pr.id === localPR.id)) {
-                  finalPremiumRequests.push(localPR);
-                }
-              });
-
-              const serverDrafts = data.drafts || {};
-              const finalDrafts: Record<string, any> = {};
-              Object.keys(serverDrafts).forEach((studentId) => {
-                if (!mergedDeletedIds.includes(studentId)) {
-                  finalDrafts[studentId] = serverDrafts[studentId];
-                }
-              });
-
-              Object.keys(finalDrafts).forEach(studentId => {
-                if (mergedDeletedIds.includes(studentId) || !finalStudents.some(s => s.id === studentId)) {
-                  delete finalDrafts[studentId];
-                }
-              });
-
-              return {
-                users: finalUsers,
-                students: finalStudents,
-                certificates: finalCertificates,
-                schedules: finalSchedules,
-                premiumRequests: finalPremiumRequests,
-                drafts: finalDrafts,
-                currentUser: nextCurrentUser,
-                deletedIds: mergedDeletedIds
-              };
-            });
+              
+            } else {
+              if (Date.now() - lastLocalMutationTime < 8000) {
+                return;
+              }
+              
+              const docSnap = await getDoc(docRef);
+              if (docSnap.exists()) {
+                const data = docSnap.data();
+                
+                set((prev) => {
+                  const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+                  const mergedDeletedIds = Array.from(new Set([ ...(prev.deletedIds || []), ...cloudDeletedIds ]));
+                  
+                  const otherStudents = (prev.students || []).filter(s => s && s.teacherId !== userId);
+                  const otherCertificates = (prev.certificates || []).filter(c => c && c.teacherId !== userId);
+                  const otherSchedules = (prev.schedules || []).filter(s => s && s.teacherId !== userId);
+                  const otherPremiumRequests = (prev.premiumRequests || []).filter(r => r && r.userId !== userId);
+                  
+                  const serverStudents = Array.isArray(data.students) ? data.students.filter(s => s) : [];
+                  const finalMyStudents = serverStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
+                  
+                  const serverCertificates = Array.isArray(data.certificates) ? data.certificates.filter(c => c) : [];
+                  const finalMyCertificates = serverCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
+                  
+                  const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter(s => s) : [];
+                  const finalMySchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
+                  
+                  const myPremiumRequestsInState = (prev.premiumRequests || []).filter(r => r && r.userId === userId);
+                  const serverDrafts = data.drafts || {};
+                  
+                  return {
+                    students: [...otherStudents, ...finalMyStudents],
+                    certificates: [...otherCertificates, ...finalMyCertificates],
+                    schedules: [...otherSchedules, ...finalMySchedules],
+                    premiumRequests: [...otherPremiumRequests, ...myPremiumRequestsInState],
+                    drafts: serverDrafts,
+                    currentUser: refreshedProfile,
+                    config: systemConfig,
+                    deletedIds: mergedDeletedIds,
+                    users: [refreshedProfile]
+                  };
+                });
+              } else {
+                set({ currentUser: refreshedProfile, config: systemConfig, users: [refreshedProfile] });
+              }
+            }
           }
         } catch (e: any) {
           if (e && (e.message?.includes('offline') || e.code === 'unavailable' || e.message?.includes('get document') || e.message?.includes('Failed to get'))) {
