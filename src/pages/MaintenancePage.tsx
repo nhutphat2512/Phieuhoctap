@@ -29,9 +29,7 @@ export default function MaintenancePage() {
             <Settings className="w-24 h-24" />
           </motion.div>
           
-          <div className="bg-slate-800/80 border border-slate-700/50 p-4 rounded-[32px] shadow-2xl relative z-10 backdrop-blur-md flex items-center justify-center">
-            <img src="/logo.png" alt="Logo" className="w-16 h-16 object-contain" />
-          </div>
+          <img src="/logo.png" alt="Logo" className="w-20 h-20 object-contain relative z-10 drop-shadow-2xl" />
         </div>
 
         {/* Title & Description */}

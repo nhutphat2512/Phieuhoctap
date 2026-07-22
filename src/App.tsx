@@ -93,16 +93,18 @@ function AppContent() {
   const isAdminUser = currentUser && (currentUser.username === 'admin@phieuhoctap.com' || currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin');
   const currentPath = location.pathname;
   
-  // Allow login/admin paths strictly so admins can access /admin or /login
-  const isAdminOrLoginPath = currentPath === '/admin' || currentPath === '/login';
+  // Require secret admin path /admin2512 or ?admin=true parameter for unauthenticated access during maintenance mode
+  const isSecretAdminPath = currentPath === '/admin2512' || currentPath.startsWith('/admin2512');
+  const isAdminAccessAttempt = isSecretAdminPath || location.search.includes('admin=true');
 
-  if (isMaintenanceActive && !isAdminUser && !isAdminOrLoginPath) {
+  if (isMaintenanceActive && !isAdminUser && !isAdminAccessAttempt) {
     return <MaintenancePage />;
   }
 
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/admin2512" element={<LoginPage />} />
       
       <Route
         path="/admin"

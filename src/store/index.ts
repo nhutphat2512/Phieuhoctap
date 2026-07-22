@@ -754,9 +754,14 @@ export const useStore = create<AppState>()(
         });
       },
 
-      updateConfig: (config) => {
+      updateConfig: async (config) => {
         registerLocalMutation();
         set({ config });
+        try {
+          await setDoc(doc(db, "system_config", "global"), config, { merge: true });
+        } catch (err) {
+          console.error("Error writing system_config to Firestore:", err);
+        }
         setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
       },
 
@@ -1111,7 +1116,7 @@ export const useStore = create<AppState>()(
             let systemConfig = state.config;
             const configSnap = await getDoc(doc(db, "system_config", "global"));
             if (configSnap.exists()) {
-              systemConfig = { ...state.config, ...configSnap.data() };
+              systemConfig = { ...configSnap.data(), ...state.config };
             }
             
             if (pushState) {
@@ -1176,7 +1181,7 @@ export const useStore = create<AppState>()(
             let systemConfig = state.config;
             const configSnap = await getDoc(doc(db, "system_config", "global"));
             if (configSnap.exists()) {
-              systemConfig = { ...state.config, ...configSnap.data() };
+              systemConfig = { ...configSnap.data(), ...state.config };
             }
             
             const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));

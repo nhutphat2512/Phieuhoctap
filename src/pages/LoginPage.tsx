@@ -51,7 +51,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   
-  const { login, addUser, checkUsernameExists, users, theme, toggleTheme, syncWithServer } = useStore();
+  const { login, addUser, checkUsernameExists, users, theme, toggleTheme, syncWithServer, config } = useStore();
   const navigate = useNavigate();
 
   // Reset verification token on form transition
@@ -180,8 +180,14 @@ export default function LoginPage() {
       const success = await login(username.trim(), inputPasswordHash);
       if (success) {
         const user = useStore.getState().currentUser;
-        setSuccessMsg(user?.role === 'admin' ? 'Đăng nhập Admin thành công...' : 'Đăng nhập Giáo viên thành công...');
-        setTimeout(() => navigate(user?.role === 'admin' ? '/admin' : '/teacher'), 800);
+        const isSuperOrAdmin = user?.username === 'admin@phieuhoctap.com' || user?.username === 'nhutphat2512@gmail.com' || user?.role === 'admin';
+        if (config?.maintenanceMode && !isSuperOrAdmin) {
+          setError('Hệ thống hiện đang bảo trì. Chỉ Quản trị viên mới có thể đăng nhập lúc này.');
+          setIsLoading(false);
+          return;
+        }
+        setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập Admin thành công...' : 'Đăng nhập Giáo viên thành công...');
+        setTimeout(() => navigate(isSuperOrAdmin ? '/admin' : '/teacher'), 800);
       } else {
         setError('Tài khoản hoặc mật khẩu không chính xác');
         setIsLoading(false);
@@ -255,8 +261,14 @@ export default function LoginPage() {
       const { loginWithGoogle } = useStore.getState();
       const user = await loginWithGoogle();
       if (user) {
-        setSuccessMsg(user.role === 'admin' ? 'Đăng nhập admin thành công...' : 'Đăng nhập Gmail thành công...');
-        setTimeout(() => navigate(user.role === 'admin' ? '/admin' : '/teacher'), 800);
+        const isSuperOrAdmin = user.username === 'admin@phieuhoctap.com' || user.username === 'nhutphat2512@gmail.com' || user.role === 'admin';
+        if (config?.maintenanceMode && !isSuperOrAdmin) {
+          setError('Hệ thống hiện đang bảo trì. Chỉ Quản trị viên mới có thể đăng nhập lúc này.');
+          setIsLoading(false);
+          return;
+        }
+        setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập admin thành công...' : 'Đăng nhập Gmail thành công...');
+        setTimeout(() => navigate(isSuperOrAdmin ? '/admin' : '/teacher'), 800);
       }
     } catch (err: any) {
       console.error("Lỗi đăng nhập Gmail:", err);
@@ -562,6 +574,13 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white/75 dark:bg-slate-900/60 backdrop-blur-lg border border-white/30 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200">
+          {config?.maintenanceMode && (
+            <div className="mb-6 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2.5">
+              <span className="text-base shrink-0">⚠️</span>
+              <span>Hệ thống đang bảo trì. Cổng đăng nhập dành riêng cho Quản trị viên (Admin).</span>
+            </div>
+          )}
+
           {/* Tabs */}
           {!successMsg && !isForgotPassword && (
             <div className="flex bg-slate-50/50 dark:bg-slate-950/40 p-1.5 rounded-2xl mb-8 border border-slate-200/50 dark:border-slate-800/50 transition-colors duration-300">
