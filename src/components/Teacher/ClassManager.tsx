@@ -788,22 +788,25 @@ export function ClassManager({
     const startCam = async () => {
       if (!isQrScannerOpen || !scanning || !videoRef.current) return;
       try {
-        let stream: MediaStream;
+        let stream: MediaStream | null = null;
         try {
-          // Attempt standard back camera constraints as ideal
           stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { ideal: "environment" } }
           });
-        } catch (e) {
-          console.log("No back camera available or constraints overconstrained in ClassManager modal, trying generic video stream", e);
-          // Fallback to any general camera
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true
-          });
+        } catch (e1) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "user" }
+            });
+          } catch (e2) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: true
+            });
+          }
         }
 
-        if (!active) {
-          stream.getTracks().forEach(t => t.stop());
+        if (!active || !stream) {
+          if (stream) stream.getTracks().forEach(t => t.stop());
           return;
         }
         streamObj = stream;
@@ -813,8 +816,13 @@ export function ClassManager({
           await videoRef.current.play().catch(e => console.log("video play error", e));
           requestAnimationFrame(tick);
         }
-      } catch (err) {
-        console.error("Camera access failed:", err);
+      } catch (err: any) {
+        console.warn(
+          "Camera access failed in ClassManager modal:",
+          err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError'
+            ? "Không tìm thấy thiết bị camera trên máy tính / thiết bị này."
+            : err?.message
+        );
       }
     };
 

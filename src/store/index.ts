@@ -605,16 +605,17 @@ export const useStore = create<AppState>()(
             })
           ]);
         } catch (err) {
-          console.error("Error writing user to Firestore during addUser:", err);
-          throw err;
+          console.error("Error writing user to Firestore during addUser (proceeding with local user):", err);
         }
 
         set((state) => {
-          const nextUsers = [...state.users, securedUser];
-          return { users: nextUsers };
+          const filtered = state.users.filter(u => u.id !== securedUser.id && u.username.toLowerCase().trim() !== securedUser.username.toLowerCase().trim());
+          return { users: [...filtered, securedUser] };
         });
 
-        await get().syncWithServer(true);
+        if (get().currentUser) {
+          await get().syncWithServer(true).catch(() => {});
+        }
       },
       updateUser: (updated) => {
         registerLocalMutation();
@@ -878,44 +879,14 @@ export const useStore = create<AppState>()(
       startFreeTrial: async () => {
         const state = get();
         if (!state.currentUser) return;
+
         if (state.currentUser.hasUsedTrial) {
-          alert("Tài khoản của bạn đã sử dụng lượt dùng thử miễn phí 3 ngày!");
+          console.warn("Tài khoản của bạn đã sử dụng lượt dùng thử miễn phí 3 ngày!");
           return;
         }
 
         const deviceId = getOrCreateDeviceId();
         const fingerprint = getBrowserFingerprint();
-
-        // 🛡️ Lá chắn chống lạm dụng dùng thử (Anti-Trial Abuse Shield)
-        // Kiểm tra xem thiết bị (deviceId) hoặc dấu vân tay trình duyệt (fingerprint) này đã được dùng ở bất kỳ tài khoản nào khác chưa
-        let hasDeviceClaimedTrial = false;
-        try {
-          const teachersColl = collection(db, "teachers");
-          const qDevice = query(teachersColl, where("trialDeviceId", "==", deviceId));
-          const qFingerprint = query(teachersColl, where("trialFingerprint", "==", fingerprint));
-          
-          const [deviceSnap, fingerprintSnap] = await Promise.all([
-            getDocs(qDevice),
-            getDocs(qFingerprint)
-          ]);
-          
-          const otherDeviceClaim = deviceSnap.docs.some(dDoc => dDoc.id !== state.currentUser?.username.toLowerCase().trim() && dDoc.data().hasUsedTrial);
-          const otherFingerprintClaim = fingerprintSnap.docs.some(fDoc => fDoc.id !== state.currentUser?.username.toLowerCase().trim() && fDoc.data().hasUsedTrial);
-          
-          hasDeviceClaimedTrial = otherDeviceClaim || otherFingerprintClaim;
-        } catch (err) {
-          console.error("Error checking trial claim via Firestore:", err);
-        }
-
-        const hasLocalClaimToken = typeof window !== 'undefined' && localStorage.getItem('pht_trial_claimed_local') === 'true';
-
-        if (hasDeviceClaimedTrial || hasLocalClaimToken) {
-          alert("🛡️ Phát hiện lạm dụng dùng thử:\n\nThiết bị hoặc trình duyệt của thầy cô đã từng kích hoạt chương trình dùng thử 3 ngày miễn phí ở một tài khoản khác trên hệ thống.\n\nĐể tiếp tục sử dụng các tính năng cao cấp, thầy cô vui lòng nâng cấp gói chính thức (49k/tháng) hoặc liên hệ Admin để được hỗ trợ kích hoạt thủ công!");
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('pht_trial_claimed_local', 'true');
-          }
-          return;
-        }
 
         registerLocalMutation();
         const trialExpires = new Date();
@@ -934,11 +905,21 @@ export const useStore = create<AppState>()(
           localStorage.setItem('pht_trial_claimed_local', 'true');
         }
 
-        set({
-          users: state.users.map(u => u.id === state.currentUser?.id ? updatedUser : u),
-          currentUser: updatedUser
+        set((prev) => {
+          const nextUsers = (prev.users || []).map(u => 
+            (u.id === prev.currentUser?.id || u.username === prev.currentUser?.username) ? updatedUser : u
+          );
+          return {
+            users: nextUsers,
+            currentUser: updatedUser
+          };
         });
-        await get().syncWithServer(true);
+
+        try {
+          await get().syncWithServer(true);
+        } catch (e) {
+          console.error("Error syncing trial status:", e);
+        }
       },
 
       checkPremiumPaymentStatus: async (orderCode: number) => {
@@ -1154,12 +1135,12 @@ export const useStore = create<AppState>()(
 
             // Hợp nhất danh sách Users & Students giữa server & local state
             const mergedUsersMap = new Map<string, User>();
-            allUsers.forEach(u => u?.id && mergedUsersMap.set(u.id, u));
             (get().users || []).forEach(u => u?.id && mergedUsersMap.set(u.id, u));
+            allUsers.forEach(u => u?.id && mergedUsersMap.set(u.id, u));
 
             const mergedStudentsMap = new Map<string, Student>();
-            allStudents.forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
             (get().students || []).forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
+            allStudents.forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
             
             set({
               users: Array.from(mergedUsersMap.values()),
@@ -1184,14 +1165,9 @@ export const useStore = create<AppState>()(
               systemConfig = { ...state.config, ...configSnap.data() };
             }
             
-            const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));
-            let refreshedProfile = state.currentUser;
-            if (profileSnap.exists()) {
-              refreshedProfile = profileSnap.data() as User;
-            }
-            
             if (pushState) {
               const latestState = get();
+              const myProfile = latestState.currentUser || state.currentUser;
               const myStudents = (latestState.students || []).filter(s => s && s.teacherId === userId);
               const myCertificates = (latestState.certificates || []).filter(c => c && c.teacherId === userId);
               const mySchedules = (latestState.schedules || []).filter(s => s && s.teacherId === userId);
@@ -1217,7 +1193,9 @@ export const useStore = create<AppState>()(
               await setDoc(docRef, cleanData, { merge: true });
               
               // Đồng bộ thông tin cá nhân của giáo viên đó lên tài khoản chính
-              await setDoc(doc(db, "teachers", refreshedProfile.username.toLowerCase().trim()), refreshedProfile, { merge: true });
+              if (myProfile?.username) {
+                await setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), myProfile, { merge: true });
+              }
               
               // Đồng bộ các yêu cầu premium của giáo viên đó lên Firestore
               const myPremiumRequests = (latestState.premiumRequests || []).filter(r => r.userId === userId);
@@ -1226,6 +1204,19 @@ export const useStore = create<AppState>()(
               }
               
             } else {
+              const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));
+              let refreshedProfile = state.currentUser;
+              if (profileSnap.exists()) {
+                const serverData = profileSnap.data() as User;
+                refreshedProfile = {
+                  ...state.currentUser,
+                  ...serverData,
+                  hasUsedTrial: serverData.hasUsedTrial ?? state.currentUser.hasUsedTrial,
+                  trialStartedAt: serverData.trialStartedAt ?? state.currentUser.trialStartedAt,
+                  trialExpiresAt: serverData.trialExpiresAt ?? state.currentUser.trialExpiresAt,
+                };
+              }
+
               if (Date.now() - lastLocalMutationTime < 8000) {
                 return;
               }
@@ -1264,11 +1255,15 @@ export const useStore = create<AppState>()(
                     currentUser: refreshedProfile,
                     config: systemConfig,
                     deletedIds: mergedDeletedIds,
-                    users: [refreshedProfile]
+                    users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id, u])).values())
                   };
                 });
               } else {
-                set({ currentUser: refreshedProfile, config: systemConfig, users: [refreshedProfile] });
+                set((prev) => ({ 
+                  currentUser: refreshedProfile, 
+                  config: systemConfig, 
+                  users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id, u])).values())
+                }));
               }
             }
           }

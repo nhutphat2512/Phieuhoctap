@@ -42,7 +42,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [scanning, setScanning] = useState(true);
+  const [scanning, setScanning] = useState(false);
   const [useFacingEnvironment, setUseFacingEnvironment] = useState(true);
   const [scanLog, setScanLog] = useState<Array<{ time: string; studentName: string; className: string; status: string; id: string }>>([]);
   const [recentScannedStudent, setRecentScannedStudent] = useState<{ id: string; name: string; className: string; status: string; time: string } | null>(null);
@@ -377,24 +377,49 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     const startCam = async () => {
       if (!scanning || !videoRef.current) return;
       setCameraError(null);
-      addDiagLog("Đang yêu cầu quyền truy cập Camera từ thiết bị...", "info");
+      addDiagLog("Đang kiểm tra thiết bị và yêu cầu quyền truy cập Camera...", "info");
+
+      if (!navigator?.mediaDevices?.getUserMedia) {
+        const noMediaMsg = "Trình duyệt không hỗ trợ API Camera (getUserMedia).";
+        addDiagLog(`[LỖI API CAMERA] ${noMediaMsg}`, "error");
+        setCameraError(noMediaMsg);
+        return;
+      }
+
       try {
-        let stream: MediaStream;
+        let stream: MediaStream | null = null;
+        
+        // Attempt 1: Ideal facing mode and resolution
         try { 
           stream = await navigator.mediaDevices.getUserMedia({ 
             video: { 
               facingMode: useFacingEnvironment ? { ideal: "environment" } : "user",
-              width: { ideal: 1280, min: 640 },
-              height: { ideal: 720, min: 480 }
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
             } 
           }); 
           addDiagLog("Đã nhận luồng camera với cấu hình tối ưu.", "success");
-        } catch (e: any) { 
-          addDiagLog(`Lỗi cấu hình camera chính (${e?.name || 'Error'}), thử chế độ mặc định...`, "warn");
-          stream = await navigator.mediaDevices.getUserMedia({ video: true }); 
-          addDiagLog("Đã nhận luồng camera mặc định.", "success");
+        } catch (e1: any) { 
+          addDiagLog(`Cấu hình camera ưu tiên không khả thi (${e1?.name || 'Error'}): ${e1?.message || e1}. Thử chế độ cam trước/sau đơn giản...`, "warn");
+          
+          // Attempt 2: Simple facingMode
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: useFacingEnvironment ? "environment" : "user" }
+            });
+            addDiagLog("Đã nhận luồng camera theo hướng đơn giản thành công.", "success");
+          } catch (e2: any) {
+            addDiagLog(`Thử tiếp chế độ camera mặc định bất kỳ (video: true)...`, "warn");
+            // Attempt 3: Any video device
+            stream = await navigator.mediaDevices.getUserMedia({ video: true }); 
+            addDiagLog("Đã nhận luồng camera mặc định.", "success");
+          }
         }
-        if (!active) { stream.getTracks().forEach(t => t.stop()); return; }
+
+        if (!active || !stream) { 
+          if (stream) stream.getTracks().forEach(t => t.stop()); 
+          return; 
+        }
         streamObj = stream;
 
         // Inspect track settings
@@ -402,7 +427,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
         if (videoTrack) {
           const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
           const trackLabel = videoTrack.label || "Camera thiết bị";
-          addDiagLog(`Đã kết nối thiết bị: "${trackLabel}" (${settings.width || '?'}x${settings.height || '?'})`, "info");
+          addDiagLog(`Đã kết nối camera: "${trackLabel}" (${settings.width || '?'}x${settings.height || '?'})`, "info");
         }
 
         if (videoRef.current) {
@@ -415,10 +440,18 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           requestAnimationFrame(tick);
         }
       } catch (err: any) {
-        const errCode = err?.name || "CAMERA_PERM_DENIED";
+        const errCode = err?.name || "CAMERA_ERROR";
         const errMsg = err?.message || "Không thể truy cập camera";
-        addDiagLog(`[LỖI QUYỀN CAMERA] ${errCode}: ${errMsg}`, "error", err);
-        setCameraError(`Lỗi cấp quyền camera (${errCode}): ${errMsg}`);
+        
+        let friendlyMsg = `Lỗi camera (${errCode}): ${errMsg}`;
+        if (errCode === 'NotFoundError' || errCode === 'DevicesNotFoundError') {
+          friendlyMsg = "Không tìm thấy thiết bị camera trên máy tính / thiết bị này (Requested device not found). Bạn có thể tải tệp ảnh mã QR hoặc chọn nhanh học sinh ở danh sách bên dưới.";
+        } else if (errCode === 'NotAllowedError' || errCode === 'PermissionDeniedError') {
+          friendlyMsg = "Quyền truy cập Camera đã bị từ chối trong trình duyệt. Vui lòng nhấp vào biểu tượng ổ khóa trên thanh địa chỉ để bật lại camera.";
+        }
+
+        addDiagLog(`[LỖI QUYỀN / PHẦN CỨNG CAMERA] ${errCode}: ${errMsg}`, "error", err);
+        setCameraError(friendlyMsg);
         setStreamMetrics(prev => ({ ...prev, lastError: `${errCode}: ${errMsg}` }));
       }
     };
@@ -569,7 +602,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
   const daysInMonthList = useMemo(() => Array.from({ length: new Date(selectedYear, selectedMonth, 0).getDate() }, (_, i) => i + 1), [selectedMonth, selectedYear]);
 
   return (
-    <div className="w-full flex flex-col gap-6 relative" id="qr-attendance-core-tab">
+    <div className={`w-full flex flex-col gap-6 relative ${!isPremiumActive ? "h-[550px] overflow-hidden" : ""}`} id="qr-attendance-core-tab">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs">
         <div className="space-y-1">
           <h1 className="text-base sm:text-lg font-black uppercase text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -839,6 +872,79 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           </div>
         </div>
       </div>
+
+      {/* 🔒 MÀN HÌNH KHÓA PAYWALL PREMIUM OVERLAY */}
+      {!isPremiumActive && (
+        <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-xl z-40 flex flex-col items-center justify-center py-6 px-4 rounded-3xl text-white overflow-y-auto">
+          <div className="text-center space-y-2 max-w-xl mt-2 mb-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-500/45 rounded-full text-xs font-black uppercase text-amber-300">
+              <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300 animate-pulse" /> PHIẾU HỌC TẬP PREMIUM VIP
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-300">
+              Kích Hoạt Bàn Điểm Danh Tự Động
+            </h2>
+            <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
+              Tính năng quét mã QR học sinh để ghi nhận điểm danh và trừ buổi học gói tự động là tính năng Premium VIP. Vui lòng trải nghiệm dùng thử 3 ngày miễn phí hoặc nâng cấp tài khoản.
+            </p>
+          </div>
+
+          <div className="w-full max-w-2xl grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Gói Dùng Thử 0Đ (Hiển thị nếu chưa từng dùng thử) */}
+            {!currentUser?.hasUsedTrial ? (
+              <div className="p-6 bg-slate-900/90 rounded-3xl border border-amber-500/40 flex flex-col justify-between text-center space-y-4 shadow-xl">
+                <div className="space-y-2">
+                  <span className="inline-block text-[10px] uppercase font-extrabold text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                    DÙNG THỬ MIỄN PHÍ
+                  </span>
+                  <h3 className="text-2xl font-black text-amber-400">0 đ <span className="text-xs font-bold text-slate-400">/ 3 Ngày</span></h3>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Trải nghiệm 100% tính năng Premium VIP của Bàn quét QR điểm danh hoàn toàn miễn phí trong vòng 3 ngày.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await startFreeTrial();
+                  }}
+                  className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black py-3 px-4 rounded-xl shadow-lg shadow-amber-500/20 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 fill-slate-950 text-slate-950" /> BẮT ĐẦU DÙNG THỬ 3 NGÀY MIỄN PHÍ
+                </button>
+              </div>
+            ) : (
+              <div className="p-6 bg-slate-900/50 rounded-3xl border border-slate-800 flex flex-col justify-center items-center text-center space-y-2 opacity-80">
+                <Lock className="w-8 h-8 text-amber-400" />
+                <h4 className="text-sm font-bold text-slate-300">Đã hết 3 ngày dùng thử</h4>
+                <p className="text-[11px] text-slate-400 max-w-[200px]">
+                  Mỗi tài khoản được nhận 1 lần dùng thử 3 ngày miễn phí.
+                </p>
+              </div>
+            )}
+
+            {/* Gói Trả Phí Hàng Tháng */}
+            <div className="p-6 bg-slate-900/90 rounded-3xl border border-indigo-500/40 flex flex-col justify-between text-center space-y-4 shadow-xl">
+              <div className="space-y-2">
+                <span className="inline-block text-[10px] uppercase font-extrabold text-indigo-400 bg-indigo-400/10 px-2.5 py-0.5 rounded-full border border-indigo-500/30">
+                  GIA HẠN PREMIUM VIP
+                </span>
+                <h3 className="text-2xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400">/ Tháng</span></h3>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Đăng ký gia hạn hoặc kích hoạt tài khoản VIP chính thức, tự động xác nhận kích hoạt tức thì qua PayOS.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await createPremiumPaymentLink();
+                }}
+                className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-black py-3 px-4 rounded-xl shadow-lg text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+              >
+                <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG PAYOS
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
