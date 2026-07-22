@@ -1116,7 +1116,7 @@ export const useStore = create<AppState>()(
             let systemConfig = state.config;
             const configSnap = await getDoc(doc(db, "system_config", "global"));
             if (configSnap.exists()) {
-              systemConfig = { ...configSnap.data(), ...state.config };
+              systemConfig = { ...state.config, ...configSnap.data() };
             }
             
             if (pushState) {
@@ -1181,7 +1181,7 @@ export const useStore = create<AppState>()(
             let systemConfig = state.config;
             const configSnap = await getDoc(doc(db, "system_config", "global"));
             if (configSnap.exists()) {
-              systemConfig = { ...configSnap.data(), ...state.config };
+              systemConfig = { ...state.config, ...configSnap.data() };
             }
             
             const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));
