@@ -1076,21 +1076,48 @@ export default function AdminPage() {
                      className="bg-white dark:bg-slate-900 p-6 rounded-[28px] border border-slate-200 dark:border-slate-850 shadow-xl flex flex-col gap-6 group hover:border-slate-300 dark:hover:border-slate-705 transition-all hover:-translate-y-1"
                    >
                      <div className="flex items-start justify-between">
-                       <div className="flex items-center gap-4">
-                         <div className="w-14 h-14 bg-slate-50 dark:bg-slate-955 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-slate-100 dark:border-slate-850 flex-shrink-0">
+                       <div className="flex items-center gap-4 overflow-hidden">
+                         <div className="w-14 h-14 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-indigo-100 dark:border-indigo-900/30 flex-shrink-0">
                            👨‍🏫
                          </div>
                          <div className="overflow-hidden">
                            <h3 className="font-bold text-slate-900 dark:text-white text-lg truncate">{u.name}</h3>
-                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{u.className}</p>
+                           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                             {u.centerName || u.className || "Giáo viên độc lập"}
+                           </p>
                          </div>
                        </div>
+                       <button
+                         type="button"
+                         onClick={() => handleTogglePremium(u)}
+                         className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wider uppercase border transition-all cursor-pointer shrink-0 ${
+                           u.isPremiumActive
+                             ? 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                             : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                         }`}
+                         title="Bấm để bật/tắt VIP Premium"
+                       >
+                         {u.isPremiumActive ? '⭐ VIP' : 'Thường'}
+                       </button>
                      </div>
                      
-                     <div className="bg-slate-50 dark:bg-slate-955 p-3 rounded-xl border border-slate-100 dark:border-slate-850 flex flex-col gap-1.5">
-                        <div className="flex justify-between items-center text-sm">
-                           <span className="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-widest">Username</span>
-                           <span className="text-indigo-600 dark:text-indigo-400 font-sans font-extrabold uppercase tracking-wide">GIÁO VIÊN</span>
+                     <div className="bg-slate-50 dark:bg-slate-955 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-850 flex flex-col gap-2.5 text-xs">
+                        <div className="flex justify-between items-center">
+                           <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Tài khoản (Username)</span>
+                           <span className="text-slate-900 dark:text-slate-200 font-mono font-bold">{u.username}</span>
+                        </div>
+                        <div className="h-px bg-slate-200/60 dark:bg-slate-800/80" />
+                        <div className="flex justify-between items-center">
+                           <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Số học sinh</span>
+                           <span className="text-indigo-600 dark:text-indigo-400 font-extrabold text-sm">
+                             {students.filter(s => s && (s.teacherId === u.id || s.teacherId === u.username)).length} học sinh
+                           </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                           <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Số phiếu học phí</span>
+                           <span className="text-teal-600 dark:text-teal-400 font-extrabold text-sm">
+                             {certificates.filter(c => c && (c.teacherId === u.id || c.teacherId === u.username)).length} phiếu
+                           </span>
                         </div>
                      </div>
 

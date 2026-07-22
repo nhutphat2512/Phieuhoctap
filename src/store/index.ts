@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, query, where } from "firebase/firestore";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, query, where, onSnapshot } from "firebase/firestore";
 import emailjs from '@emailjs/browser';
 import { sha256Sync } from '../utils/hash';
 
@@ -1075,7 +1075,13 @@ export const useStore = create<AppState>()(
             // 🛡️ LUỒNG ĐỒNG BỘ CHO QUẢN TRỊ VIÊN (ADMIN)
             // ==========================================
             const teachersSnap = await getDocs(collection(db, "teachers"));
-            const allUsers = teachersSnap.docs.map(d => d.data() as User);
+            const allUsers = teachersSnap.docs.map(d => {
+              const data = d.data() as User;
+              if (!data.id) data.id = d.id;
+              if (!data.username) data.username = d.id;
+              if (!data.role) data.role = 'teacher';
+              return data;
+            });
             
             const userDataSnap = await getDocs(collection(db, "user_data"));
             
@@ -1085,11 +1091,30 @@ export const useStore = create<AppState>()(
             let allDrafts: Record<string, Partial<Certificate>> = {};
             let allDeletedIds: string[] = [];
             
-            userDataSnap.docs.forEach(doc => {
-              const d = doc.data();
-              if (Array.isArray(d.students)) allStudents.push(...d.students);
-              if (Array.isArray(d.certificates)) allCertificates.push(...d.certificates);
-              if (Array.isArray(d.schedules)) allSchedules.push(...d.schedules);
+            userDataSnap.docs.forEach(docSnap => {
+              const d = docSnap.data();
+              const teacherId = docSnap.id;
+              if (Array.isArray(d.students)) {
+                d.students.forEach((s: Student) => {
+                  if (s && s.id) {
+                    allStudents.push({ ...s, teacherId: s.teacherId || teacherId });
+                  }
+                });
+              }
+              if (Array.isArray(d.certificates)) {
+                d.certificates.forEach((c: Certificate) => {
+                  if (c && c.id) {
+                    allCertificates.push({ ...c, teacherId: c.teacherId || teacherId });
+                  }
+                });
+              }
+              if (Array.isArray(d.schedules)) {
+                d.schedules.forEach((sch: Schedule) => {
+                  if (sch && sch.id) {
+                    allSchedules.push({ ...sch, teacherId: sch.teacherId || teacherId });
+                  }
+                });
+              }
               if (d.drafts) Object.assign(allDrafts, d.drafts);
               if (Array.isArray(d.deletedIds)) allDeletedIds.push(...d.deletedIds);
             });
@@ -1109,7 +1134,9 @@ export const useStore = create<AppState>()(
                 await setDoc(doc(db, "premium_requests", req.id), req, { merge: true });
               }
               for (const u of (latestState.users || [])) {
-                await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), u, { merge: true });
+                if (u && u.username) {
+                  await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), u, { merge: true });
+                }
               }
 
               // 🌟 ĐỒNG BỘ TOÀN BỘ HỌC SINH/PHIẾU/THỜI KHÓA BIỂU SANG DỮ LIỆU CÁC GIÁO VIÊN NẾU CÓ THAY ĐỔI TỪ ADMIN
@@ -1135,12 +1162,28 @@ export const useStore = create<AppState>()(
 
             // Hợp nhất danh sách Users & Students giữa server & local state
             const mergedUsersMap = new Map<string, User>();
-            (get().users || []).forEach(u => u?.id && mergedUsersMap.set(u.id, u));
-            allUsers.forEach(u => u?.id && mergedUsersMap.set(u.id, u));
+            allUsers.forEach(u => {
+              const key = u.id || u.username;
+              if (key) mergedUsersMap.set(key, u);
+            });
+            (get().users || []).forEach(u => {
+              const key = u?.id || u?.username;
+              if (key && !mergedUsersMap.has(key)) {
+                mergedUsersMap.set(key, u);
+              }
+            });
 
             const mergedStudentsMap = new Map<string, Student>();
-            (get().students || []).forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
-            allStudents.forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
+            allStudents.forEach(s => {
+              if (s && s.id && !allDeletedIds.includes(s.id)) {
+                mergedStudentsMap.set(s.id, s);
+              }
+            });
+            (get().students || []).forEach(s => {
+              if (s && s.id && !allDeletedIds.includes(s.id) && !mergedStudentsMap.has(s.id)) {
+                mergedStudentsMap.set(s.id, s);
+              }
+            });
             
             set({
               users: Array.from(mergedUsersMap.values()),
@@ -1217,7 +1260,7 @@ export const useStore = create<AppState>()(
                 };
               }
 
-              if (Date.now() - lastLocalMutationTime < 8000) {
+              if (Date.now() - lastLocalMutationTime < 1500) {
                 return;
               }
               
@@ -1255,24 +1298,20 @@ export const useStore = create<AppState>()(
                     currentUser: refreshedProfile,
                     config: systemConfig,
                     deletedIds: mergedDeletedIds,
-                    users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id, u])).values())
+                    users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id || u.username, u])).values())
                   };
                 });
               } else {
                 set((prev) => ({ 
                   currentUser: refreshedProfile, 
                   config: systemConfig, 
-                  users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id, u])).values())
+                  users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id || u.username, u])).values())
                 }));
               }
             }
           }
         } catch (e: any) {
-          if (e && (e.message?.includes('offline') || e.code === 'unavailable' || e.message?.includes('get document') || e.message?.includes('Failed to get'))) {
-            console.warn("Firestore is currently offline or unavailable. Sync deferred:", e.message);
-          } else {
-            console.error("Firestore sync error:", e);
-          }
+          console.warn("Firestore sync note:", e?.message || e);
         }
       }
     }),
@@ -1347,10 +1386,106 @@ export const useStore = create<AppState>()(
   )
 );
 
-if (typeof window !== 'undefined') {
-  setInterval(() => {
-    if (Date.now() - lastLocalMutationTime > 15000) {
-      useStore.getState().syncWithServer(false).catch(() => {});
+let activeUnsubscribers: Array<() => void> = [];
+let currentListeningUserId: string | null = null;
+
+function setupRealtimeListeners() {
+  const store = useStore.getState();
+  const currentUser = store.currentUser;
+  const targetId = currentUser ? (currentUser.id || currentUser.username) : null;
+
+  if (currentListeningUserId === targetId) return;
+
+  activeUnsubscribers.forEach(unsub => {
+    try { unsub(); } catch {}
+  });
+  activeUnsubscribers = [];
+  currentListeningUserId = targetId;
+
+  if (!currentUser) return;
+
+  const isAdmin = currentUser.username === 'admin@phieuhoctap.com' || currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin';
+
+  if (isAdmin) {
+    try {
+      const unsub1 = onSnapshot(collection(db, "teachers"), () => {
+        useStore.getState().syncWithServer(false).catch(() => {});
+      }, (err) => {
+        console.warn("Realtime listener error on teachers:", err);
+      });
+      activeUnsubscribers.push(unsub1);
+    } catch (e) {
+      console.warn("Realtime error setting up teachers snapshot:", e);
     }
-  }, 15000);
+
+    try {
+      const unsub2 = onSnapshot(collection(db, "user_data"), () => {
+        useStore.getState().syncWithServer(false).catch(() => {});
+      }, (err) => {
+        console.warn("Realtime listener error on user_data:", err);
+      });
+      activeUnsubscribers.push(unsub2);
+    } catch (e) {
+      console.warn("Realtime error setting up user_data snapshot:", e);
+    }
+  } else {
+    const userId = currentUser.id;
+    if (userId) {
+      try {
+        const unsubUserDoc = onSnapshot(doc(db, "user_data", userId), (docSnap) => {
+          if (!docSnap.exists()) return;
+          if (Date.now() - lastLocalMutationTime < 1500) return;
+
+          const data = docSnap.data();
+          const currentState = useStore.getState();
+          const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
+          const mergedDeletedIds = Array.from(new Set([ ...(currentState.deletedIds || []), ...cloudDeletedIds ]));
+
+          const otherStudents = (currentState.students || []).filter(s => s && s.teacherId !== userId);
+          const otherCertificates = (currentState.certificates || []).filter(c => c && c.teacherId !== userId);
+          const otherSchedules = (currentState.schedules || []).filter(s => s && s.teacherId !== userId);
+
+          const serverStudents = Array.isArray(data.students) ? data.students.filter(s => s) : [];
+          const finalMyStudents = serverStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
+
+          const serverCertificates = Array.isArray(data.certificates) ? data.certificates.filter(c => c) : [];
+          const finalMyCertificates = serverCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
+
+          const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter(s => s) : [];
+          const finalMySchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
+
+          useStore.setState({
+            students: [...otherStudents, ...finalMyStudents],
+            certificates: [...otherCertificates, ...finalMyCertificates],
+            schedules: [...otherSchedules, ...finalMySchedules],
+            deletedIds: mergedDeletedIds,
+            drafts: data.drafts || currentState.drafts
+          });
+        }, (err) => {
+          console.warn("Realtime listener error on user_data doc:", err);
+        });
+        activeUnsubscribers.push(unsubUserDoc);
+      } catch (e) {
+        console.warn("Realtime error setting up user_data snapshot:", e);
+      }
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  useStore.subscribe(() => {
+    setupRealtimeListeners();
+  });
+
+  setTimeout(() => {
+    setupRealtimeListeners();
+    useStore.getState().syncWithServer(false).catch(() => {});
+  }, 100);
+
+  setInterval(() => {
+    const state = useStore.getState();
+    if (state.currentUser && Date.now() - lastLocalMutationTime > 2000) {
+      state.syncWithServer(false).catch(() => {});
+    }
+  }, 3000);
 }

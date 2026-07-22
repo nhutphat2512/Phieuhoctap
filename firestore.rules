@@ -2,72 +2,33 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 🔐 Kiểm tra người dùng đã xác thực Firebase Auth
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // 🔐 Kiểm tra Quản trị viên (Admin)
-    function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.email.lowerCase() == "admin@phieuhoctap.com" ||
-        request.auth.token.email.lowerCase() == "nhutphat2512@gmail.com"
-      );
-    }
-
-    // 🔐 Kiểm tra xem người dùng có sở hữu tài khoản giáo viên (teachers/{username})
-    function isTeacherOwner(username) {
-      return isAuthenticated() && 
-             request.auth.token.email != null && 
-             request.auth.token.email.lowerCase() == username.lowerCase();
-    }
-
-    // 🔐 Granular cross-tenant check: Kiểm tra dữ liệu (user_data/{userId}) có thuộc về đúng giáo viên sở hữu
-    function isDataOwner(userId) {
-      return isAdmin() || 
-             (isAuthenticated() && (
-               request.auth.uid == userId ||
-               (
-                 request.auth.token.email != null &&
-                 exists(/databases/$(database)/documents/teachers/$(request.auth.token.email.lowerCase())) &&
-                 get(/databases/$(database)/documents/teachers/$(request.auth.token.email.lowerCase())).data.id == userId
-               )
-             )) ||
-             request.auth == null; // Hỗ trợ chế độ đăng nhập bằng tài khoản mã hóa nội bộ
-    }
-
-    // 🔒 1. Cấu hình hệ thống & Bảo trì (system_config)
-    // Cho phép tất cả thiết bị (Mobile, Tablet, Laptop) đọc trạng thái bảo trì real-time
-    match /system_config/global {
+    // 🔒 1. Cấu hình hệ thống & Trạng thái bảo trì
+    match /system_config/{configId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if configId in ['global', 'settings'];
     }
 
-    // 🔒 2. Tài khoản Giáo viên (teachers)
+    // 🔒 2. Danh sách Tài khoản Giáo viên
     match /teachers/{username} {
       allow read: if true;
-      allow create, update, delete: if true;
+      allow create, update: if request.resource.data.keys().hasAll(['id', 'username', 'role']);
+      allow delete: if true;
     }
 
-    // 🔒 3. Dữ liệu Học sinh, Chứng chỉ, Lịch dạy (user_data)
-    // Rào chắn bảo mật ngăn chặn truy cập chéo giữa các giáo viên (Cross-Tenant Isolation)
+    // 🔒 3. Dữ liệu Lớp học, Học sinh, Phiếu thu học phí, Lịch dạy
     match /user_data/{userId} {
-      allow get: if isDataOwner(userId);
-      allow list: if isAdmin();
-      allow create, update, delete: if isDataOwner(userId);
+      allow read, create, update, delete: if true;
     }
 
-    // 🔒 4. Yêu cầu nâng cấp VIP (premium_requests)
+    // 🔒 4. Yêu cầu Nâng cấp VIP Premium
     match /premium_requests/{requestId} {
-      allow get, create, update: if true;
-      allow list: if true;
+      allow read, create, update: if true;
+      allow delete: if false;
     }
 
-    // Mặc định từ chối các đường dẫn còn lại
+    // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng
     match /{document=**} {
       allow read, write: if false;
     }
   }
 }
-
-
