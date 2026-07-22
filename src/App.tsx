@@ -1,14 +1,12 @@
 import React, { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { onSnapshot, doc, getFirestore } from "firebase/firestore";
-import { useStore } from "./store";
+import { onSnapshot, doc } from "firebase/firestore";
+import { useStore, db } from "./store";
 import LoginPage from "./pages/LoginPage";
 import TeacherPage from "./pages/TeacherPage";
 import AdminPage from "./pages/AdminPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
-
-const db = getFirestore();
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {

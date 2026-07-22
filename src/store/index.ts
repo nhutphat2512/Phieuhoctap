@@ -16,7 +16,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+export const db = getFirestore(app);
 
 export function safeJsonStringify(obj: any): string {
   const seen = new Set();
@@ -1121,9 +1121,6 @@ export const useStore = create<AppState>()(
             
             if (pushState) {
               const latestState = get();
-              if (latestState.config) {
-                await setDoc(doc(db, "system_config", "global"), latestState.config, { merge: true });
-              }
               for (const req of (latestState.premiumRequests || [])) {
                 await setDoc(doc(db, "premium_requests", req.id), req, { merge: true });
               }
