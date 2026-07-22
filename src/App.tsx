@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { onSnapshot, doc, getFirestore } from "firebase/firestore";
 import { useStore } from "./store";
 import LoginPage from "./pages/LoginPage";
 import TeacherPage from "./pages/TeacherPage";
@@ -7,10 +8,12 @@ import AdminPage from "./pages/AdminPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 
+const db = getFirestore();
+
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { currentUser } = useStore();
-  if (!currentUser) return <Navigate to="/login" replace />;
+  if (!currentUser) return <Navigate to="/login?admin=true" replace />;
   const isSuper = currentUser.username === "admin@phieuhoctap.com" || currentUser.username === "nhutphat2512@gmail.com" || currentUser.role === "admin";
   if (!isSuper) return <Navigate to="/" replace />;
   return <>{children}</>;
@@ -39,11 +42,31 @@ function AppContent() {
   const { theme, currentUser, updateUser, config, fetchSystemConfig } = useStore();
   const location = useLocation();
 
-  // Load global system config on mount to fetch maintenance mode state
+  // Load & listen to global system config realtime from Firestore
   useEffect(() => {
+    let unsub: (() => void) | null = null;
+    try {
+      unsub = onSnapshot(doc(db, "system_config", "global"), (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          useStore.setState((prev) => ({
+            config: { ...prev.config, ...data }
+          }));
+        }
+      }, (err) => {
+        console.warn("Realtime system config error:", err);
+      });
+    } catch (e) {
+      console.error("Failed to setup realtime listener for config:", e);
+    }
+
     if (typeof fetchSystemConfig === 'function') {
       fetchSystemConfig().catch((e) => console.error("Error fetching global config:", e));
     }
+
+    return () => {
+      if (unsub) unsub();
+    };
   }, [fetchSystemConfig]);
 
   // Automatically migrate logged-in demo user name to 'Thầy Ronaldo'
@@ -65,15 +88,15 @@ function AppContent() {
     }
   }, [theme]);
 
-  // Intercept and show maintenance screen if enabled (excluding Admin paths, Admin users, and the Login page)
+  // Intercept and show maintenance screen if enabled across ALL devices
   const isMaintenanceActive = !!config?.maintenanceMode;
   const isAdminUser = currentUser && (currentUser.username === 'admin@phieuhoctap.com' || currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin');
   const currentPath = location.pathname;
   
-  // We exclude the /admin page itself, or the /login page entirely so admins can log in, or any logged-in Admin user
-  const isExcludedPath = currentPath.startsWith('/admin') || currentPath === '/login';
+  // Allow login/admin paths strictly so admins can access /admin or /login
+  const isAdminOrLoginPath = currentPath === '/admin' || currentPath === '/login';
 
-  if (isMaintenanceActive && !isAdminUser && !isExcludedPath) {
+  if (isMaintenanceActive && !isAdminUser && !isAdminOrLoginPath) {
     return <MaintenancePage />;
   }
 

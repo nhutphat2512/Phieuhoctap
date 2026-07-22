@@ -330,7 +330,8 @@ let nextPushStateNeeded = false;
 let pendingForceCleanData: any = null;
 
 const mockTeachers: User[] = [
-  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin' }
+  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin' },
+  { id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', password: sha256Sync('phat251204@'), role: 'admin' }
 ];
 
 const mockStudents: Student[] = [];
@@ -394,8 +395,12 @@ export const useStore = create<AppState>()(
         const hashedAdminPw = sha256Sync(adminPw);
         
         // 1. Check for Super Admin
-        if (username === 'admin@phieuhoctap.com' && (password === adminPw || password === hashedAdminPw)) {
-          const adminUser: User = { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', role: 'admin' };
+        const usernameNorm = username.toLowerCase().trim();
+        const isSuperLogin = (usernameNorm === 'admin@phieuhoctap.com' || usernameNorm === 'nhutphat2512@gmail.com' || usernameNorm === 'admin');
+        if (isSuperLogin && (password === adminPw || password === hashedAdminPw)) {
+          const adminUser: User = usernameNorm === 'nhutphat2512@gmail.com'
+            ? { id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', role: 'admin' }
+            : { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', role: 'admin' };
           
           if (typeof window !== 'undefined') {
             sessionStorage.setItem('admin_verified_session', getAdminSessionSignature());
@@ -403,7 +408,7 @@ export const useStore = create<AppState>()(
 
           set((state) => {
             const cleanUsers = state.users.filter(u => u.username !== 'admin' && u.username !== 'Admin');
-            const nextUsers = cleanUsers.some(u => u.username === 'admin@phieuhoctap.com') ? cleanUsers : [...cleanUsers, adminUser];
+            const nextUsers = cleanUsers.some(u => u.username.toLowerCase().trim() === adminUser.username.toLowerCase().trim()) ? cleanUsers : [...cleanUsers, adminUser];
             return { currentUser: adminUser, users: nextUsers };
           });
           
@@ -674,16 +679,20 @@ export const useStore = create<AppState>()(
       addStudent: (student) => {
         registerLocalMutation();
         return set((state) => {
-          const nextStudents = [...state.students, student];
-          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          const teacherId = student.teacherId || state.currentUser?.id;
+          const studentWithTeacher = { ...student, teacherId };
+          const nextStudents = [...state.students, studentWithTeacher];
+          setTimeout(() => get().syncWithServer(true, { users: state.users, students: nextStudents, certificates: state.certificates, deletedIds: state.deletedIds || [] }).catch(() => {}), 50);
           return { students: nextStudents };
         });
       },
       updateStudent: (updated) => {
         registerLocalMutation();
         return set((state) => {
-          const nextStudents = state.students.map(s => s.id === updated.id ? updated : s);
-          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          const teacherId = updated.teacherId || state.currentUser?.id;
+          const updatedStudent = { ...updated, teacherId };
+          const nextStudents = state.students.map(s => s.id === updatedStudent.id ? updatedStudent : s);
+          setTimeout(() => get().syncWithServer(true, { users: state.users, students: nextStudents, certificates: state.certificates, deletedIds: state.deletedIds || [] }).catch(() => {}), 50);
           return { students: nextStudents };
         });
       },
@@ -1116,11 +1125,40 @@ export const useStore = create<AppState>()(
               for (const u of (latestState.users || [])) {
                 await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), u, { merge: true });
               }
+
+              // 🌟 ĐỒNG BỘ TOÀN BỘ HỌC SINH/PHIẾU/THỜI KHÓA BIỂU SANG DỮ LIỆU CÁC GIÁO VIÊN NẾU CÓ THAY ĐỔI TỪ ADMIN
+              const teacherIds = new Set<string>();
+              (latestState.users || []).forEach(u => u?.id && teacherIds.add(u.id));
+              (latestState.students || []).forEach(s => s?.teacherId && teacherIds.add(s.teacherId));
+              if (state.currentUser?.id) teacherIds.add(state.currentUser.id);
+
+              for (const tId of Array.from(teacherIds)) {
+                const tStudents = (latestState.students || []).filter(s => s && (s.teacherId === tId || (!s.teacherId && tId === state.currentUser?.id)));
+                const tCertificates = (latestState.certificates || []).filter(c => c && (c.teacherId === tId || (!c.teacherId && tId === state.currentUser?.id)));
+                const tSchedules = (latestState.schedules || []).filter(sch => sch && (sch.teacherId === tId || (!sch.teacherId && tId === state.currentUser?.id)));
+                
+                await setDoc(doc(db, "user_data", tId), {
+                  students: tStudents,
+                  certificates: tCertificates,
+                  schedules: tSchedules,
+                  deletedIds: latestState.deletedIds || [],
+                  updatedAt: new Date().toISOString()
+                }, { merge: true });
+              }
             }
+
+            // Hợp nhất danh sách Users & Students giữa server & local state
+            const mergedUsersMap = new Map<string, User>();
+            allUsers.forEach(u => u?.id && mergedUsersMap.set(u.id, u));
+            (get().users || []).forEach(u => u?.id && mergedUsersMap.set(u.id, u));
+
+            const mergedStudentsMap = new Map<string, Student>();
+            allStudents.forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
+            (get().students || []).forEach(s => s?.id && mergedStudentsMap.set(s.id, s));
             
             set({
-              users: allUsers,
-              students: allStudents,
+              users: Array.from(mergedUsersMap.values()),
+              students: Array.from(mergedStudentsMap.values()),
               certificates: allCertificates,
               schedules: allSchedules,
               premiumRequests: allPremiumRequests,

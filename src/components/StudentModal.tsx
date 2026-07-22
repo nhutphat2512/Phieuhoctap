@@ -3,7 +3,7 @@ import { useStore, Student } from '../store';
 import { X, Check, UploadCloud, FileText, Loader2, AlertCircle, FileCheck } from 'lucide-react';
 
 export function StudentModal({ isOpen, onClose, studentId, defaultClassName, forceTeacherId, onSaved }: { isOpen: boolean; onClose: () => void; studentId?: string; defaultClassName?: string; forceTeacherId?: string; onSaved?: (id: string) => void }) {
-  const { students, addStudent, updateStudent, users } = useStore();
+  const { students, addStudent, updateStudent, users, currentUser } = useStore();
   
   const teachers = React.useMemo(() => {
     return (users || []).filter(u => u && u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com');
@@ -269,10 +269,12 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
         return;
       }
 
+      const resolvedTeacherId = forceTeacherId || selectedTeacherId || (users.find(u => u.role === 'teacher')?.id) || currentUser?.id;
+
       studentsParsed.forEach((s) => {
         const newStudent: Student = {
           id: Math.random().toString(36).substring(2, 9),
-          teacherId: forceTeacherId || selectedTeacherId || undefined,
+          teacherId: resolvedTeacherId,
           name: s.name,
           phone: s.phone || '',
           className: className || 'Lớp chưa đặt tên',
@@ -287,6 +289,8 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
     } else {
       if (!name.trim()) return;
 
+      const resolvedTeacherId = forceTeacherId || selectedTeacherId || (users.find(u => u.role === 'teacher')?.id) || currentUser?.id;
+
       if (studentId) {
         const existing = students.find(st => st.id === studentId);
         if (existing) {
@@ -299,14 +303,14 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
             pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
             packageTotalSessions: paymentMethod === 'package' ? packageTotal : undefined,
             packageRemainingSessions: paymentMethod === 'package' ? packageRemaining : undefined,
-            teacherId: forceTeacherId || selectedTeacherId || undefined,
+            teacherId: resolvedTeacherId,
           });
         }
         if (onSaved) onSaved(studentId);
       } else {
         const newStudent: Student = {
           id: Math.random().toString(36).substring(2, 9),
-          teacherId: forceTeacherId || selectedTeacherId || undefined,
+          teacherId: resolvedTeacherId,
           name: name.trim(),
           phone,
           className: className || 'Lớp chưa đặt tên',

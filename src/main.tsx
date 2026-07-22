@@ -3,18 +3,13 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
-// Register PWA Service Worker
+// Unregister any legacy PWA Service Worker if present
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((registration) => {
-        console.log("PWA ServiceWorker registered successfully with scope: ", registration.scope);
-      })
-      .catch((error) => {
-        console.error("PWA ServiceWorker registration failed: ", error);
-      });
-  });
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      registration.unregister();
+    }
+  }).catch(() => {});
 }
 
 const container = document.getElementById("root");

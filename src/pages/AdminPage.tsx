@@ -18,6 +18,13 @@ import { StudentModal } from '../components/StudentModal';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
 
+export const isSuperAdminUser = (u?: User | null) => {
+  if (!u) return false;
+  const username = (u.username || '').toLowerCase().trim();
+  const email = (u.email || '').toLowerCase().trim();
+  return username === 'admin@phieuhoctap.com' || username === 'nhutphat2512@gmail.com' || username === 'admin' || email === 'nhutphat2512@gmail.com' || email === 'admin@phieuhoctap.com';
+};
+
 export default function AdminPage() {
   const { 
     currentUser, 
@@ -76,7 +83,7 @@ export default function AdminPage() {
   const hasPermission = (permission: string) => {
     if (!currentUser) return false;
     // Admin toi cao co tat ca moi quyen
-    if (currentUser.username === 'admin@phieuhoctap.com') return true;
+    if (isSuperAdminUser(currentUser)) return true;
     
     // Cac admin khac phu thuoc vao mang adminPermissions cua ho
     if (!currentUser.adminPermissions) {
@@ -250,7 +257,7 @@ export default function AdminPage() {
       return;
     }
 
-    const isSuper = admin.username === 'admin@phieuhoctap.com';
+    const isSuper = isSuperAdminUser(admin);
     let updatedPassword = admin.password;
     if (editAdminPassword.trim()) {
       const pwdValidation = validatePassword(editAdminPassword);
@@ -288,7 +295,7 @@ export default function AdminPage() {
   };
 
   const togglePermissionForAdmin = (admin: User, permissionId: string) => {
-    if (admin.username === 'admin@phieuhoctap.com') return;
+    if (isSuperAdminUser(admin)) return;
 
     const currentPerms = admin.adminPermissions || [];
     let updatedPerms: string[];
@@ -417,7 +424,7 @@ export default function AdminPage() {
     if (item.id === 'receipts') return hasPermission('manage_receipts');
     if (item.id === 'comments') return hasPermission('manage_comments');
     if (item.id === 'admins') return currentUser?.role === 'admin';
-    if (item.id === 'premium') return currentUser?.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
+    if (item.id === 'premium') return isSuperAdminUser(currentUser) || hasPermission('manage_teachers');
     return true;
   });
 
@@ -430,7 +437,7 @@ export default function AdminPage() {
         if (item.id === 'receipts') return hasPermission('manage_receipts');
         if (item.id === 'comments') return hasPermission('manage_comments');
         if (item.id === 'admins') return currentUser.role === 'admin';
-        if (item.id === 'premium') return currentUser.username === 'admin@phieuhoctap.com' || hasPermission('manage_teachers');
+        if (item.id === 'premium') return isSuperAdminUser(currentUser) || hasPermission('manage_teachers');
         return true;
       });
       if (allowed.length > 0 && !allowed.some(item => item.id === activeTab)) {
@@ -791,7 +798,7 @@ export default function AdminPage() {
                      </div>
                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest z-10">Tài khoản Giáo Viên</p>
                      <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">
-                       {users.filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com').length}
+                       {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length}
                      </span>
                   </motion.div>
                   
@@ -883,7 +890,7 @@ export default function AdminPage() {
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                           data={users
-                            .filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com')
+                            .filter(u => u.role === 'teacher' && !isSuperAdminUser(u))
                             .map(teacher => {
                               const tCerts = certificates.filter(c => c.teacherId === teacher.id);
                               const exp = tCerts.reduce((sum, cert) => sum + (cert.totalFee || 0), 0);
@@ -1003,7 +1010,7 @@ export default function AdminPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-150/60 dark:divide-slate-800/80 text-sm">
-                        {users.filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com').map(teacher => {
+                        {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).map(teacher => {
                           const tStudents = students.filter(s => s.teacherId === teacher.id);
                           const tCerts = certificates.filter(c => c.teacherId === teacher.id);
                           const exp = tCerts.reduce((sum, cert) => sum + (cert.totalFee || 0), 0);
@@ -1023,7 +1030,7 @@ export default function AdminPage() {
                           );
                         })}
 
-                        {users.filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com').length === 0 && (
+                        {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length === 0 && (
                           <tr>
                             <td colSpan={7} className="py-8 text-center text-slate-400">
                               Chưa có dữ liệu thống kê giáo viên nào
@@ -1059,8 +1066,8 @@ export default function AdminPage() {
                </div>
                
                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                 {/* 🛡️ GIA CỐ BẢO MẬT: Ẩn hoàn toàn admin@phieuhoctap.com mới ra khỏi danh sách hiển thị */}
-                 {users.filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com' && u.username !== 'admin').map((u, i) => (
+                 {/* 🛡️ GIA CỐ BẢO MẬT: Ẩn hoàn toàn admin ra khỏi danh sách hiển thị */}
+                 {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).map((u, i) => (
                    <motion.div 
                      initial={{ opacity: 0, scale: 0.95 }}
                      animate={{ opacity: 1, scale: 1 }}
@@ -1115,7 +1122,7 @@ export default function AdminPage() {
                    </motion.div>
                  ))}
                  
-                 {users.filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com' && u.username !== 'admin').length === 0 && (
+                 {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length === 0 && (
                    <div className="col-span-full py-20 text-center">
                      <div className="w-20 h-20 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">📭</div>
                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">Chưa có giáo viên nào</h3>
@@ -1172,7 +1179,7 @@ export default function AdminPage() {
                       className="bg-transparent text-xs font-bold text-slate-600 dark:text-slate-300 focus:outline-none cursor-pointer w-full"
                     >
                       <option value="all">Tất cả giáo viên</option>
-                      {users.filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com').map(t => (
+                      {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).map(t => (
                         <option key={t.id} value={t.id}>{t.name}</option>
                       ))}
                     </select>
@@ -1351,7 +1358,7 @@ export default function AdminPage() {
                     className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 focus:outline-none cursor-pointer"
                   >
                     <option value="all">Tất cả giáo viên</option>
-                    {users.filter(u => u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com').map(t => (
+                    {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).map(t => (
                       <option key={t.id} value={t.id}>{t.name}</option>
                     ))}
                   </select>
@@ -1599,12 +1606,12 @@ export default function AdminPage() {
                     Tài Khoản <span className="text-indigo-600 dark:text-indigo-400">Quản Trị</span>
                   </h2>
                   <p className="text-slate-500 dark:text-slate-400 font-medium">
-                    Có <span className="text-indigo-600 dark:text-indigo-400 font-bold">{users.filter(u => u.role === 'admin' || u.username === 'admin@phieuhoctap.com').length}</span> tài khoản quản trị hệ thống đang hoạt động và được phân quyền.
+                    Có <span className="text-indigo-600 dark:text-indigo-400 font-bold">{users.filter(u => u.role === 'admin' || isSuperAdminUser(u)).length}</span> tài khoản quản trị hệ thống đang hoạt động và được phân quyền.
                   </p>
                 </div>
                 
                 {/* Add admin trigger button */}
-                {currentUser?.username === 'admin@phieuhoctap.com' && (
+                {isSuperAdminUser(currentUser) && (
                   <button
                     onClick={() => setIsAddingAdmin(!isAddingAdmin)}
                     className="bg-indigo-650 hover:bg-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold py-3.5 px-6 rounded-2xl flex items-center justify-center gap-3 text-sm shadow-md transition-all active:scale-95 cursor-pointer shrink-0 animate-none"
@@ -1712,9 +1719,9 @@ export default function AdminPage() {
               {/* List of Admins */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 animate-none">
                 {users
-                  .filter(u => u.role === 'admin' || u.username === 'admin@phieuhoctap.com' || u.username === 'admin')
+                  .filter(u => u.role === 'admin' || isSuperAdminUser(u))
                   .map((admin) => {
-                    const isSuper = admin.username === 'admin@phieuhoctap.com';
+                    const isSuper = isSuperAdminUser(admin);
                     const isEditing = editingAdminId === admin.id;
 
                     return (
@@ -1787,7 +1794,7 @@ export default function AdminPage() {
                           </div>
 
                           {/* Quick controls (only available to super admin, and cannot delete self/other super admin) */}
-                          {currentUser?.username === 'admin@phieuhoctap.com' && (
+                          {isSuperAdminUser(currentUser) && (
                             <div className="flex items-center gap-1.5 shrink-0">
                               {isEditing ? (
                                 <>
@@ -1882,7 +1889,7 @@ export default function AdminPage() {
                                 <button
                                   key={perm.id}
                                   onClick={() => togglePermissionForAdmin(admin, perm.id)}
-                                  disabled={isSuper || currentUser?.username !== 'admin@phieuhoctap.com'}
+                                  disabled={isSuper || !isSuperAdminUser(currentUser)}
                                   className={`flex flex-col text-left p-3.5 rounded-2xl border transition-all text-xs h-full justify-between ${
                                     hasPerm
                                       ? 'bg-emerald-50/50 dark:bg-emerald-955/5 border-emerald-200 dark:border-emerald-850 text-emerald-850 dark:text-emerald-400 ring-2 ring-emerald-500/10'
@@ -2030,7 +2037,7 @@ export default function AdminPage() {
 
                     <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[480px] overflow-y-auto pr-2 space-y-1">
                       {users
-                        .filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com')
+                        .filter(u => u.role === 'teacher' && !isSuperAdminUser(u))
                         .filter(u => {
                           if (!premiumTeacherSearch) return true;
                           const query = premiumTeacherSearch.toLowerCase();
@@ -2072,7 +2079,7 @@ export default function AdminPage() {
                             </div>
                           );
                         })}
-                      {users.filter(u => u.role === 'teacher' && u.username !== 'admin' && u.username !== 'admin@phieuhoctap.com').length === 0 && (
+                      {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length === 0 && (
                         <p className="text-center text-xs text-slate-400 py-6">Chưa có tài khoản giáo viên nào trong danh sách.</p>
                       )}
                     </div>

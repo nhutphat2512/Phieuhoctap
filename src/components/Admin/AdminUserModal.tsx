@@ -46,7 +46,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -98,7 +98,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       expiresAtVal = undefined;
     }
 
-    const isSuperAdmin = currentUser?.username === 'admin@phieuhoctap.com';
+    const isSuperAdmin = currentUser?.username === 'admin@phieuhoctap.com' || currentUser?.username === 'nhutphat2512@gmail.com' || currentUser?.username === 'admin' || currentUser?.email === 'nhutphat2512@gmail.com' || currentUser?.email === 'admin@phieuhoctap.com';
     if (existingUser?.role === 'admin' && !isSuperAdmin) {
       setError("Bạn không có quyền chỉnh sửa tài khoản Admin này!");
       return;
@@ -126,7 +126,13 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
     if (userId) {
       updateUser(userData);
     } else {
-      addUser(userData);
+      await addUser(userData);
+    }
+
+    try {
+      await useStore.getState().syncWithServer(true);
+    } catch (e) {
+      console.error("Error syncing after user modification:", e);
     }
 
     onClose();

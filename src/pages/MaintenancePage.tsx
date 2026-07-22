@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Hammer, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 
 export default function MaintenancePage() {
   return (
@@ -29,8 +29,8 @@ export default function MaintenancePage() {
             <Settings className="w-24 h-24" />
           </motion.div>
           
-          <div className="bg-slate-800/80 border border-slate-700/50 p-6 rounded-[32px] shadow-2xl relative z-10 backdrop-blur-md">
-            <Hammer className="w-12 h-12 text-amber-400" />
+          <div className="bg-slate-800/80 border border-slate-700/50 p-4 rounded-[32px] shadow-2xl relative z-10 backdrop-blur-md flex items-center justify-center">
+            <img src="/logo.png" alt="Logo" className="w-16 h-16 object-contain" />
           </div>
         </div>
 
