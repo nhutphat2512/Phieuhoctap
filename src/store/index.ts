@@ -153,10 +153,13 @@ export function getBrowserFingerprint(): string {
 
 export function isUserPremium(user: User | null | undefined): boolean {
   if (!user) return false;
-  if (user.username === 'giao_vien_demo') {
-    if (typeof window !== 'undefined' && localStorage.getItem('demo_premium_used') === 'true') {
-      return false;
-    }
+  if (
+    user.username === 'giao_vien_demo' || 
+    user.role === 'admin' || 
+    user.email === 'admin@phieuhoctap.com' || 
+    user.email === 'nhutphat2512@gmail.com'
+  ) {
+    return true;
   }
 
   // Support 3-day free trial

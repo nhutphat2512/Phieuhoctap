@@ -596,10 +596,11 @@ export function ClassManager({
     setSelectedStudentForCard(st);
     try {
       const dataUrl = await QRCode.toDataURL(`PHIEUHOCTAP-STU-${st.id}`, {
-        width: 300,
-        margin: 1,
+        width: 400,
+        margin: 2,
+        errorCorrectionLevel: 'M',
         color: {
-          dark: "#1e1b4b", // deep indigo
+          dark: "#000000",
           light: "#ffffff",
         },
       });
@@ -610,58 +611,112 @@ export function ClassManager({
   }, []);
 
   const handleScannedData = useCallback((data: string) => {
+    if (!data) return;
     const cleanData = data.trim();
+    if (!cleanData) return;
+
+    // Retrieve latest state of ALL store students as fallback
+    const allStoreStudents = useStore.getState().students || [];
+    const poolOfStudents = students.length ? students : allStoreStudents;
+
     let studentId = "";
-    
-    const index = cleanData.indexOf("PHIEUHOCTAP-STU-");
-    if (index !== -1) {
-      studentId = cleanData.substring(index + "PHIEUHOCTAP-STU-".length).trim();
+
+    // 1. Check standard prefix "PHIEUHOCTAP-STU-" or "STU-"
+    const indexPhieu = cleanData.indexOf("PHIEUHOCTAP-STU-");
+    if (indexPhieu !== -1) {
+      studentId = cleanData.substring(indexPhieu + "PHIEUHOCTAP-STU-".length).trim();
     } else {
-      // 1. Try case-insensitive direct or substring match on student ID
-      const lowerData = cleanData.toLowerCase();
-      const matchingStudentById = students.find(s => {
-        const sid = s.id.trim().toLowerCase();
-        return sid === lowerData || lowerData.includes(sid) || sid.includes(lowerData);
-      });
-      
-      if (matchingStudentById) {
-        studentId = matchingStudentById.id;
-      } else {
-        // 2. Try matching by phone number (clean up non-digits)
-        const cleanDigits = cleanData.replace(/\D/g, "");
-        if (cleanDigits.length >= 6) {
-          const matchingByPhone = students.find(s => {
-            const sPhone = (s.phone || "").replace(/\D/g, "");
-            return sPhone && (sPhone.includes(cleanDigits) || cleanDigits.includes(sPhone));
-          });
-          if (matchingByPhone) {
-            studentId = matchingByPhone.id;
-          }
-        }
-        
-        // 3. Try matching by student name (case-insensitive, trimmed)
-        if (!studentId) {
-          const matchingByName = students.find(s => {
-            const sName = s.name.trim().toLowerCase();
-            return sName === lowerData || lowerData.includes(sName) || sName.includes(lowerData);
-          });
-          if (matchingByName) {
-            studentId = matchingByName.id;
-          }
-        }
+      const indexStu = cleanData.indexOf("STU-");
+      if (indexStu !== -1) {
+        studentId = cleanData.substring(indexStu + "STU-".length).trim();
       }
     }
 
-    if (!studentId) return;
-    const student = students.find((s) => s.id === studentId || s.id.trim() === studentId.trim());
-    if (!student) return;
+    const lowerData = cleanData.toLowerCase();
 
-    // Debounce
+    // 2. Direct ID or Substring Match
+    let student = poolOfStudents.find((s) => {
+      const sid = s.id.trim().toLowerCase();
+      if (studentId) {
+        return sid === studentId.toLowerCase() || sid.includes(studentId.toLowerCase());
+      }
+      return sid === lowerData || lowerData.includes(sid) || sid.includes(lowerData);
+    });
+
+    // 3. Fallback search in ALL store students
+    if (!student && allStoreStudents.length > 0) {
+      student = allStoreStudents.find((s) => {
+        const sid = s.id.trim().toLowerCase();
+        if (studentId) return sid === studentId.toLowerCase();
+        return sid === lowerData || lowerData.includes(sid);
+      });
+    }
+
+    // 4. Try phone number matching if cleanData contains digits
+    if (!student) {
+      const cleanDigits = cleanData.replace(/\D/g, "");
+      if (cleanDigits.length >= 6) {
+        student = poolOfStudents.find((s) => {
+          const sPhone = (s.phone || "").replace(/\D/g, "");
+          return sPhone && (sPhone.includes(cleanDigits) || cleanDigits.includes(sPhone));
+        });
+      }
+    }
+
+    // 5. Try student name matching
+    if (!student) {
+      student = poolOfStudents.find((s) => {
+        const sName = s.name.trim().toLowerCase();
+        return sName === lowerData || lowerData.includes(sName) || sName.includes(lowerData);
+      });
+    }
+
     const now = Date.now();
-    if (lastScannedRef.current.id === studentId && now - lastScannedRef.current.time < 4000) {
+
+    // 🚨 IF NO MATCHING STUDENT FOUND
+    if (!student) {
+      if (lastScannedRef.current.id === cleanData && now - lastScannedRef.current.time < 3000) {
+        return;
+      }
+      lastScannedRef.current = { id: cleanData, time: now };
+
+      const notFoundStatus = `Mã không khớp: "${cleanData.length > 25 ? cleanData.substring(0, 22) + "..." : cleanData}"`;
+      setRecentScannedStudent({
+        name: "Mã QR Chưa Khớp",
+        className: "N/A",
+        status: notFoundStatus,
+        time: new Date().toLocaleTimeString()
+      });
+
+      setScanLog((prev) => [
+        {
+          time: new Date().toLocaleTimeString(),
+          studentName: "Mã QR Không Thuộc Danh Sách",
+          className: cleanData,
+          status: "Chưa tìm thấy học sinh",
+        },
+        ...prev
+      ]);
+
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = setTimeout(() => {
+        setRecentScannedStudent(null);
+      }, 4000);
       return;
     }
-    lastScannedRef.current = { id: studentId, time: now };
+
+    // 🚨 IF RE-SCANNED TOO QUICKLY
+    if (lastScannedRef.current.id === student.id && now - lastScannedRef.current.time < 3000) {
+      setRecentScannedStudent({
+        name: student.name,
+        className: student.className,
+        status: "Vừa quét xong (Đã ghi nhận)",
+        time: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    lastScannedRef.current = { id: student.id, time: now };
 
     // Update Attendance (mark present for activeDay)
     const draft = getDraftForUpdate(student);
@@ -710,10 +765,25 @@ export function ClassManager({
   }, [students, selectedDay, getDraftForUpdate, updateDraft, triggerSaveStatus]);
 
   // Webcam effect
+  const handleScannedDataRef = useRef(handleScannedData);
+  useEffect(() => {
+    handleScannedDataRef.current = handleScannedData;
+  }, [handleScannedData]);
+
   useEffect(() => {
     let animationId: number;
     let streamObj: MediaStream | null = null;
     let active = true;
+    let lastScanTime = 0;
+
+    let barcodeDetector: any = null;
+    if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+      try {
+        barcodeDetector = new (window as any).BarcodeDetector({ formats: ["qr_code"] });
+      } catch (e) {
+        barcodeDetector = null;
+      }
+    }
 
     const startCam = async () => {
       if (!isQrScannerOpen || !scanning || !videoRef.current) return;
@@ -740,7 +810,7 @@ export function ClassManager({
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           videoRef.current.setAttribute("playsinline", "true");
-          videoRef.current.play().catch(e => console.log("video play error", e));
+          await videoRef.current.play().catch(e => console.log("video play error", e));
           requestAnimationFrame(tick);
         }
       } catch (err) {
@@ -748,23 +818,70 @@ export function ClassManager({
       }
     };
 
-    const tick = () => {
-      if (!active || !videoRef.current || !canvasRef.current || !isQrScannerOpen || !scanning) return;
-      if (videoRef.current.readyState === videoRef.current.HAVE_CURRENT_DATA) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (ctx) {
-          canvas.width = videoRef.current.videoWidth;
-          canvas.height = videoRef.current.videoHeight;
-          ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const qrCode = jsQR(imgData.data, imgData.width, imgData.height);
-          if (qrCode && qrCode.data) {
-            handleScannedData(qrCode.data);
+    const tick = async () => {
+      if (!active || !videoRef.current || !isQrScannerOpen || !scanning) return;
+      const video = videoRef.current;
+
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        const now = Date.now();
+
+        if (barcodeDetector) {
+          if (now - lastScanTime > 80) {
+            lastScanTime = now;
+            try {
+              const barcodes = await barcodeDetector.detect(video);
+              if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                handleScannedDataRef.current(barcodes[0].rawValue);
+              }
+            } catch (e) {
+              // Ignore frame error
+            }
+          }
+        } else if (canvasRef.current && now - lastScanTime > 100) {
+          lastScanTime = now;
+          const canvas = canvasRef.current;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (ctx) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            const targetW = Math.min(vw, 480);
+            const scale = targetW / vw;
+            const targetH = Math.floor(vh * scale);
+
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+
+            ctx.drawImage(video, 0, 0, targetW, targetH);
+            const imgData = ctx.getImageData(0, 0, targetW, targetH);
+
+            let qrCode = jsQR(imgData.data, targetW, targetH, {
+              inversionAttempts: "attemptBoth",
+            });
+
+            if (!qrCode?.data) {
+              const d = imgData.data;
+              for (let i = 0; i < d.length; i += 4) {
+                const gray = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+                const bw = gray > 120 ? 255 : 0;
+                d[i] = bw; d[i + 1] = bw; d[i + 2] = bw;
+              }
+              qrCode = jsQR(d, targetW, targetH, {
+                inversionAttempts: "attemptBoth",
+              });
+            }
+
+            if (qrCode && qrCode.data) {
+              handleScannedDataRef.current(qrCode.data);
+            }
           }
         }
       }
-      animationId = requestAnimationFrame(tick);
+
+      if (active) {
+        animationId = requestAnimationFrame(tick);
+      }
     };
 
     if (isQrScannerOpen && scanning) {
@@ -781,7 +898,7 @@ export function ClassManager({
         videoRef.current.srcObject = null;
       }
     };
-  }, [isQrScannerOpen, scanning, handleScannedData]);
+  }, [isQrScannerOpen, scanning]);
 
   const testTriggerScan = (stId: string) => {
     if (!stId) return;
@@ -1837,7 +1954,7 @@ export function ClassManager({
 
                 {/* Footer notes on the card */}
                 <p className="text-[7px] font-bold text-slate-400 tracking-widest uppercase mt-3">
-                  Mã thẻ: PHIEUHOCTAP-STU-{selectedStudentForCard.id.slice(0, 8)}
+                  Mã thẻ: PHIEUHOCTAP-STU-{selectedStudentForCard.id}
                 </p>
                 <div className="text-[6px] text-indigo-400 dark:text-indigo-500 mt-1 font-bold">
                   Vui lòng đưa thẻ này ra trước camera quét khi vào lớp
