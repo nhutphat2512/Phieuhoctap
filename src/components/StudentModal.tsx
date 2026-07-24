@@ -341,253 +341,227 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{studentId ? 'Sửa Thông Tin Học Sinh' : 'Thêm Học Sinh Mới'}</h2>
-          <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl animate-in fade-in zoom-in duration-200 max-h-[85vh] sm:max-h-[88vh] flex flex-col overflow-hidden">
+        <div className="flex justify-between items-center mb-3 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{studentId ? 'Sửa Thông Tin Học Sinh' : 'Thêm Học Sinh Mới'}</h2>
+          <button onClick={onClose} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {!forceTeacherId && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Giáo viên phụ trách</label>
-              <select
-                value={selectedTeacherId}
-                onChange={(e) => setSelectedTeacherId(e.target.value)}
-                className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 shadow-sm cursor-pointer"
-                required
-              >
-                <option value="" disabled className="dark:bg-slate-800 dark:text-slate-400">-- Chọn Giáo Viên --</option>
-                {teachers.map(t => (
-                  <option key={t.id} value={t.id} className="dark:bg-slate-800 dark:text-slate-100">{t.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {!studentId && (
-            <div className="flex bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-2">
-              <button
-                type="button"
-                onClick={() => setImportMode('single')}
-                className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-all cursor-pointer ${importMode === 'single' ? 'bg-white dark:bg-slate-700 text-indigo-650 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
-              >
-                Nhập lẻ học sinh
-              </button>
-              <button
-                type="button"
-                onClick={() => setImportMode('bulk')}
-                className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-all cursor-pointer ${importMode === 'bulk' ? 'bg-white dark:bg-slate-700 text-indigo-650 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
-              >
-                Nhập danh sách nhanh
-              </button>
-            </div>
-          )}
-
-          {importMode === 'single' ? (
-            <>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="space-y-4 overflow-y-auto pr-1.5 flex-1 custom-scrollbar pb-2">
+            {!forceTeacherId && (
               <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Tên Học Sinh</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-                  placeholder="VD: Nguyễn Văn A"
-                  required={importMode === 'single'}
-                />
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Giáo viên phụ trách</label>
+                <select
+                  value={selectedTeacherId}
+                  onChange={(e) => setSelectedTeacherId(e.target.value)}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 shadow-sm cursor-pointer"
+                  required
+                >
+                  <option value="" disabled className="dark:bg-slate-800 dark:text-slate-400">-- Chọn Giáo Viên --</option>
+                  {teachers.map(t => (
+                    <option key={t.id} value={t.id} className="dark:bg-slate-800 dark:text-slate-100">{t.name}</option>
+                  ))}
+                </select>
               </div>
+            )}
+            {!studentId && (
+              <div className="flex bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-2">
+                <button
+                  type="button"
+                  onClick={() => setImportMode('single')}
+                  className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-all cursor-pointer ${importMode === 'single' ? 'bg-white dark:bg-slate-700 text-indigo-650 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                >
+                  Nhập lẻ học sinh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportMode('bulk')}
+                  className={`flex-1 py-1.5 text-xs font-black rounded-lg transition-all cursor-pointer ${importMode === 'bulk' ? 'bg-white dark:bg-slate-700 text-indigo-650 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                >
+                  Nhập danh sách nhanh
+                </button>
+              </div>
+            )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1 flex items-center gap-1.5">
-                  <span>Số điện thoại Zalo</span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 lowercase normal-case italic font-normal">(để mở chat gửi phiếu nhanh)</span>
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-                  placeholder="VD: 0912345678"
-                />
-              </div>
-            </>
-          ) : (
-            <div className="space-y-4">
-              {/* Drag and Drop Zone */}
-              <div
-                onDragEnter={handleDrag}
-                onDragOver={handleDrag}
-                onDragLeave={handleDrag}
-                onDrop={handleDrop}
-                className={`relative border-2 border-dashed rounded-2xl p-4 transition-all duration-200 text-center flex flex-col items-center justify-center cursor-pointer ${
-                  isDragActive
-                    ? "border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20"
-                    : "border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10"
-                }`}
-                onClick={() => document.getElementById("file-upload-input")?.click()}
-              >
-                <input
-                  id="file-upload-input"
-                  type="file"
-                  accept=".pdf,.docx,.txt,.csv"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                
-                {isParsingFile ? (
-                  <div className="py-4 space-y-3 flex flex-col items-center justify-center">
-                    <Loader2 className="w-8 h-8 text-indigo-600 dark:text-indigo-400 animate-spin" />
-                    <div className="space-y-1">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100">AI đang quét & phân tích danh sách...</p>
-                      <p className="text-[10px] text-slate-400 dark:text-slate-500 italic">Vui lòng chờ trong giây lát</p>
+            {importMode === 'single' ? (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Tên Học Sinh</label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                    placeholder="VD: Nguyễn Văn A"
+                    required={importMode === 'single'}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1 flex items-center gap-1.5">
+                    <span>Số điện thoại Zalo</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 lowercase normal-case italic font-normal">(để mở chat gửi phiếu nhanh)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                    placeholder="VD: 0912345678"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                {/* Drag and Drop Zone */}
+                <div
+                  onDragEnter={handleDrag}
+                  onDragOver={handleDrag}
+                  onDragLeave={handleDrag}
+                  onDrop={handleDrop}
+                  className={`relative border-2 border-dashed rounded-2xl p-4 transition-all duration-200 text-center flex flex-col items-center justify-center cursor-pointer ${
+                    isDragActive
+                      ? "border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20"
+                      : "border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10"
+                  }`}
+                  onClick={() => document.getElementById("file-upload-input")?.click()}
+                >
+                  <input
+                    id="file-upload-input"
+                    type="file"
+                    accept=".pdf,.docx,.txt,.csv"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  
+                  {isParsingFile ? (
+                    <div className="py-4 space-y-3 flex flex-col items-center justify-center">
+                      <Loader2 className="w-8 h-8 text-indigo-600 dark:text-indigo-400 animate-spin" />
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100">AI đang quét & phân tích danh sách...</p>
+                        <p className="text-[10px] text-slate-400 dark:text-slate-500 italic">Vui lòng chờ trong giây lát</p>
+                      </div>
                     </div>
-                  </div>
-                ) : parsedStudents && parsedStudents.length > 0 ? (
-                  <div className="py-2 space-y-2 flex flex-col items-center justify-center">
-                    <div className="p-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-full">
-                      <FileCheck className="w-6 h-6 animate-pulse" />
+                  ) : parsedStudents && parsedStudents.length > 0 ? (
+                    <div className="py-2 space-y-2 flex flex-col items-center justify-center">
+                      <div className="p-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-full">
+                        <FileCheck className="w-6 h-6 animate-pulse" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">Tải tệp & phân tích thành công!</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Tìm thấy <span className="font-bold text-indigo-650 dark:text-indigo-400">{parsedStudents.length} học sinh</span></p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setParsedStudents(null);
+                          setBulkNamesText("");
+                          setParseError(null);
+                        }}
+                        className="mt-1 text-[10px] text-rose-500 hover:text-rose-600 font-extrabold underline uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
+                      >
+                        Xóa & Quét tệp khác
+                      </button>
                     </div>
-                    <div className="space-y-1">
-                      <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">Tải tệp & phân tích thành công!</p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Tìm thấy <span className="font-bold text-indigo-650 dark:text-indigo-400">{parsedStudents.length} học sinh</span></p>
+                  ) : (
+                    <div className="py-4 space-y-2 flex flex-col items-center justify-center">
+                      <div className="p-2 bg-indigo-50 dark:bg-slate-850 text-indigo-600 dark:text-indigo-400 rounded-2xl border border-indigo-100/30 dark:border-slate-750">
+                        <UploadCloud className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Kéo thả danh sách hoặc <span className="text-indigo-600 dark:text-indigo-400 underline">bấm để chọn</span></p>
+                        <p className="text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase tracking-wider font-extrabold font-mono">PDF • DOCX • TXT • CSV (TỐI ĐA 10MB)</p>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setParsedStudents(null);
-                        setBulkNamesText("");
-                        setParseError(null);
-                      }}
-                      className="mt-1 text-[10px] text-rose-500 hover:text-rose-600 font-extrabold underline uppercase tracking-wider cursor-pointer active:scale-95 transition-all"
-                    >
-                      Xóa & Quét tệp khác
-                    </button>
-                  </div>
-                ) : (
-                  <div className="py-4 space-y-2 flex flex-col items-center justify-center">
-                    <div className="p-2 bg-indigo-50 dark:bg-slate-850 text-indigo-600 dark:text-indigo-400 rounded-2xl border border-indigo-100/30 dark:border-slate-750">
-                      <UploadCloud className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Kéo thả danh sách hoặc <span className="text-indigo-600 dark:text-indigo-400 underline">bấm để chọn</span></p>
-                      <p className="text-[9px] text-slate-400 dark:text-slate-500 mt-1 uppercase tracking-wider font-extrabold font-mono">PDF • DOCX • TXT • CSV (TỐI ĐA 10MB)</p>
+                  )}
+                </div>
+
+                {parseError && (
+                  <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 rounded-2xl p-3 flex gap-2 items-start text-xs text-rose-700 dark:text-rose-300">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-extrabold uppercase tracking-wide text-[10px]">Lỗi phân tích tệp</p>
+                      <p className="leading-normal font-medium">{parseError}</p>
                     </div>
                   </div>
                 )}
-              </div>
 
-              {parseError && (
-                <div className="bg-rose-50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 rounded-2xl p-3 flex gap-2 items-start text-xs text-rose-700 dark:text-rose-300">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <p className="font-extrabold uppercase tracking-wide text-[10px]">Lỗi phân tích tệp</p>
-                    <p className="leading-normal font-medium">{parseError}</p>
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+                    {parsedStudents ? "Danh sách học sinh nhận diện được" : "Hoặc tự nhập tay danh sách"}
+                  </label>
+                  <textarea
+                    value={bulkNamesText}
+                    onChange={(e) => {
+                      setBulkNamesText(e.target.value);
+                      if (parsedStudents) {
+                        // Nếu bắt đầu gõ trực tiếp, chuyển sang phân tích tay
+                        setParsedStudents(null);
+                      }
+                    }}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm min-h-[140px] leading-relaxed resize-none font-medium"
+                    placeholder="Ví dụ:&#10;Nguyễn Văn An&#10;Trần Thị Bình&#10;Phan Hoàng Châu"
+                    required={importMode === 'bulk'}
+                  />
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1.5 italic leading-normal ml-1">
+                    {parsedStudents 
+                      ? "Bạn có thể chỉnh sửa trực tiếp danh sách học sinh nhận diện ở trên trước khi bấm Xác nhận."
+                      : "Nhập danh sách học sinh (mỗi học sinh một dòng hoặc tách nhau bằng dấu phẩy). Hệ thống sẽ tự động khởi tạo từng học sinh trong danh sách."}
+                  </p>
                 </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
-                  {parsedStudents ? "Danh sách học sinh nhận diện được" : "Hoặc tự nhập tay danh sách"}
-                </label>
-                <textarea
-                  value={bulkNamesText}
-                  onChange={(e) => {
-                    setBulkNamesText(e.target.value);
-                    if (parsedStudents) {
-                      // Nếu bắt đầu gõ trực tiếp, chuyển sang phân tích tay
-                      setParsedStudents(null);
-                    }
-                  }}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm min-h-[140px] leading-relaxed resize-none font-medium"
-                  placeholder="Ví dụ:&#10;Nguyễn Văn An&#10;Trần Thị Bình&#10;Phan Hoàng Châu"
-                  required={importMode === 'bulk'}
-                />
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1.5 italic leading-normal ml-1">
-                  {parsedStudents 
-                    ? "Bạn có thể chỉnh sửa trực tiếp danh sách học sinh nhận diện ở trên trước khi bấm Xác nhận."
-                    : "Nhập danh sách học sinh (mỗi học sinh một dòng hoặc tách nhau bằng dấu phẩy). Hệ thống sẽ tự động khởi tạo từng học sinh trong danh sách."}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Lớp</label>
-            <input
-              type="text"
-              value={className}
-              onChange={(e) => handleClassNameChange(e.target.value)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-              placeholder="VD: TOÁN LỚP 9"
-              required
-            />
-            {existingClasses.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                 {existingClasses.map(c => (
-                   <button
-                     key={c}
-                     type="button"
-                     onClick={() => handleClassNameChange(c)}
-                     className={`px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-lg transition-all ${className === c ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'}`}
-                   >
-                     {c}
-                   </button>
-                 ))}
               </div>
             )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Lớp</label>
+              <input
+                type="text"
+                value={className}
+                onChange={(e) => handleClassNameChange(e.target.value)}
+                className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                placeholder="VD: TOÁN LỚP 9"
+                required
+              />
+              {existingClasses.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                   {existingClasses.map(c => (
+                     <button
+                       key={c}
+                       type="button"
+                       onClick={() => handleClassNameChange(c)}
+                       className={`px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold rounded-lg transition-all ${className === c ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'}`}
+                     >
+                       {c}
+                     </button>
+                   ))}
+                </div>
+              )}
+            </div>
           </div>
 
-
-
-          {false ? (
-             <div>
-                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Đơn giá / buổi (VNĐ)</label>
-                <input
-                  type="text"
-                  value={pricePerSession === 0 ? '' : pricePerSession.toLocaleString('vi-VN')}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, '');
-                    setPricePerSession(Number(val));
-                  }}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-                />
-             </div>
-          ) : false ? (
-             <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Tổng buổi</label>
-                  <input
-                    type="number"
-                    value={packageTotal}
-                    onChange={(e) => setPackageTotal(Number(e.target.value))}
-                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Còn lại</label>
-                  <input
-                    type="number"
-                    value={packageRemaining}
-                    onChange={(e) => setPackageRemaining(Number(e.target.value))}
-                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
-                  />
-                </div>
-             </div>
-          ) : null}
-
-          <button
-            ref={submitBtnRef}
-            type="submit"
-            className="mt-6 w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-2xl py-3.5 font-bold shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2 border border-indigo-400/20"
-          >
-            <Check className="w-5 h-5" />
-            Xác nhận
-          </button>
+          {/* Sticky Footer với nút Hủy và nút Lưu cố định luôn hiển thị ở đáy */}
+          <div className="pt-3 mt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl font-bold text-xs transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              ref={submitBtnRef}
+              type="submit"
+              className="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-xl py-2.5 px-4 font-bold text-xs shadow-md transition-transform active:scale-95 flex items-center justify-center gap-1.5 border border-indigo-400/20 cursor-pointer"
+            >
+              <Check className="w-4 h-4" />
+              Lưu
+            </button>
+          </div>
         </form>
       </div>
     </div>

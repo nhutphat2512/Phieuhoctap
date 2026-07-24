@@ -931,14 +931,14 @@ export function ScheduleTab() {
       {/* Pop-up Modals to Add / Edit Class Times slots */}
       <AnimatePresence>
         {isFormOpen && (
-          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[100] p-3 sm:p-4 animate-in fade-in duration-200">
             <motion.div
               initial={{ scale: 0.94, opacity: 0, y: 15 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.94, opacity: 0, y: 15 }}
-              className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] max-w-lg w-full p-6 sm:p-7 shadow-2xl space-y-5"
+              className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] max-w-lg w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[85vh] sm:max-h-[88vh] overflow-hidden"
             >
-              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-850 pb-4">
+              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-850 pb-3 shrink-0 mb-3">
                 <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                   <span>{editingId ? "Cập nhật Ca Dạy: " : "Thêm Lịch Ca Dạy Mới"}</span>
                 </h3>
@@ -950,355 +950,357 @@ export function ScheduleTab() {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                
-                {/* Presets list box */}
-                {presets.length > 0 && (
-                  <div className="p-3 bg-indigo-500/5 dark:bg-indigo-950/25 border border-indigo-100/40 dark:border-indigo-900/40 rounded-2xl space-y-1.5 shadow-xs">
-                    <span className="text-[10px] font-black uppercase text-indigo-650 dark:text-indigo-400 block tracking-wider flex items-center gap-1">
-                      Áp dụng nhanh lịch mẫu đã lưu:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5 max-h-[140px] overflow-y-auto pr-1">
-                      {presets.map((p) => (
-                        <div key={p.id} className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-lg px-2 py-1 text-xs shadow-xs" id={`schedule-preset-${p.id}`}>
+              <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="space-y-4 overflow-y-auto pr-1.5 flex-1 custom-scrollbar pb-2">
+                  
+                  {/* Presets list box */}
+                  {presets.length > 0 && (
+                    <div className="p-3 bg-indigo-500/5 dark:bg-indigo-950/25 border border-indigo-100/40 dark:border-indigo-900/40 rounded-2xl space-y-1.5 shadow-xs">
+                      <span className="text-[10px] font-black uppercase text-indigo-650 dark:text-indigo-400 block tracking-wider flex items-center gap-1">
+                        Áp dụng nhanh lịch mẫu đã lưu:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 max-h-[140px] overflow-y-auto pr-1">
+                        {presets.map((p) => (
+                          <div key={p.id} className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 rounded-lg px-2 py-1 text-xs shadow-xs" id={`schedule-preset-${p.id}`}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setClassName(p.className);
+                                setStartTime(p.startTime);
+                                setEndTime(p.endTime);
+                                setLocation(p.location || "");
+                                setNotes(p.notes || "");
+                                setIsReminderActive(p.isReminderActive);
+                                setReminderAheadMinutes(p.reminderAheadMinutes);
+                                showToast(`Đã chọn lịch mẫu: ${p.presetName} ✨`);
+                              }}
+                              className="font-black text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 text-[10px] truncate max-w-[150px] cursor-pointer text-left font-sans"
+                              title={`Lớp: ${p.className} | Giờ: ${p.startTime} - ${p.endTime}`}
+                            >
+                              {p.presetName}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = presets.filter(item => item.id !== p.id);
+                                savePresetsToStorage(updated);
+                                showToast("Đã xoá lịch mẫu! 🗑️");
+                              }}
+                              className="text-slate-400 hover:text-rose-500 rounded p-0.5 cursor-pointer ml-1 transition-colors"
+                              title="Xoá"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Live Overlap Conflicts Warning */}
+                  {liveFormConflicts.length > 0 && (
+                    <motion.div 
+                      initial={{ opacity: 0, y: -5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="p-3.5 bg-amber-500/10 dark:bg-amber-500/5 border border-amber-200 dark:border-amber-900/40 rounded-2xl space-y-1.5 shadow-sm text-left"
+                    >
+                      <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-extrabold text-xs">
+                        <AlertTriangle className="w-4 h-4 text-amber-500" />
+                        <span>PHÁT HIỆN TRÙNG LỊCH CA DẠY!</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed font-semibold">
+                        Khung giờ chọn trùng với các ca dạy hiện tại:
+                      </p>
+                      <ul className="list-disc pl-4 text-[10px] text-slate-600 dark:text-slate-300 font-medium space-y-0.5">
+                        {liveFormConflicts.map((conflict, i) => (
+                          <li key={i}>{conflict}</li>
+                        ))}
+                      </ul>
+                    </motion.div>
+                  )}
+
+                  {/* Class picker (Autocomplete input style + Suggestions click) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
+                      Tên Lớp Dạy Học (*)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={50}
+                      placeholder="Ví dụ: Nhóm Toán K6, Lớp Anh Văn Cô Mai..."
+                      value={className}
+                      onChange={(e) => setClassName(e.target.value)}
+                      className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 focus:dark:bg-slate-900 border border-slate-200 focus:border-indigo-500 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-medium focus:ring-1 focus:ring-indigo-500/30 outline-hidden transition-all text-slate-800 dark:text-slate-100"
+                    />
+                    {/* Suggestions block of text if exists classes of teacher */}
+                    {teacherClasses.length > 0 && (
+                      <div className="flex items-center gap-1 flex-wrap mt-1.5">
+                        <span className="text-[10px] text-slate-405 font-bold mr-1">Lớp của bạn:</span>
+                        {teacherClasses.map((existName) => (
+                          <button
+                            key={existName}
+                            type="button"
+                            onClick={() => setClassName(existName)}
+                            className={`text-[10px] px-2 py-1 rounded-md border cursor-pointer font-bold transition-all ${
+                              className === existName 
+                                ? "bg-indigo-500/10 border-indigo-500/40 text-indigo-600" 
+                                : "bg-slate-50 hover:bg-slate-100 border-slate-200 dark:bg-slate-850 dark:hover:bg-slate-800 dark:border-slate-750 text-slate-500 dark:text-slate-300"
+                            }`}
+                          >
+                            {existName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Day selector block */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
+                      Chọn các thứ trong tuần (* - Cho phép chọn nhiều ngày)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[2, 3, 4, 5, 6, 7, 8].map((dayNum) => {
+                        const isSelected = selectedDays.includes(dayNum);
+                        return (
+                          <button
+                            key={dayNum}
+                            type="button"
+                            onClick={() => {
+                              if (isSelected) {
+                                setSelectedDays(selectedDays.filter((d) => d !== dayNum));
+                              } else {
+                                setSelectedDays([...selectedDays, dayNum].sort());
+                              }
+                            }}
+                            className={`px-3 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                              isSelected
+                                ? "bg-indigo-600 border-indigo-650 text-white shadow-xs"
+                                : "bg-slate-50 hover:bg-slate-100 border-slate-200 dark:bg-slate-950 dark:hover:bg-slate-800 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            {DAYS_MAP[dayNum]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDays([2, 3, 4, 5, 6])}
+                        className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
+                      >
+                        Thứ 2 - Thứ 6
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDays([2, 3, 4, 5, 6, 7])}
+                        className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
+                      >
+                        Thứ 2 - Thứ 7
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDays([7, 8])}
+                        className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
+                      >
+                        Cuối tuần (T7, CN)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDays([2, 3, 4, 5, 6, 7, 8])}
+                        className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
+                      >
+                        Chọn tất cả
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+
+                    {/* Start time */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
+                        Giờ Bắt Đầu
+                      </label>
+                      <input
+                        type="time"
+                        required
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black focus:border-indigo-500 outline-hidden transition-all text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+
+                    {/* End time */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
+                        Giờ Kết Thúc
+                      </label>
+                      <input
+                        type="time"
+                        required
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black focus:border-indigo-500 outline-hidden transition-all text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+
+                  </div>
+
+                  {/* Location / Room */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
+                      Phòng Dạy / Điểm Chỉ / Link phòng Online (Không bắt buộc)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ví dụ: Phòng 302, Link Zoom, Meet..."
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 focus:dark:bg-slate-900 border border-slate-200 focus:border-indigo-500 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-semibold outline-hidden transition-all text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+
+                  {/* Reminders Switch setup */}
+                  <div className="p-3.5 bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-850 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div>
+                          <span className="text-xs font-black text-slate-700 dark:text-slate-200 block">Kích hoạt chuông báo lịch</span>
+                          <span className="text-[10px] text-slate-405 block">Đẩy âm thanh cảnh báo tới máy tính / thiết bị</span>
+                        </div>
+                      </div>
+                      
+                      {/* Retro toggle button */}
+                      <button
+                        type="button"
+                        onClick={() => setIsReminderActive(!isReminderActive)}
+                        className={`w-11 h-6.5 rounded-full p-0.5 cursor-pointer transition-colors ${
+                          isReminderActive ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-800"
+                        }`}
+                      >
+                        <div className={`w-5.5 h-5.5 bg-white rounded-full transition-transform shadow-xs ${
+                          isReminderActive ? "translate-x-4.5" : "translate-x-0"
+                        }`} />
+                      </button>
+                    </div>
+
+                    {isReminderActive && (
+                      <div className="pt-2.5 border-t border-slate-150/40 dark:border-slate-850/60 flex items-center justify-between gap-3 animate-in slide-in-from-top-1.5 duration-150">
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Thời gian chuông reo báo trước:</span>
+                        <select
+                          value={reminderAheadMinutes}
+                          onChange={(e) => setReminderAheadMinutes(Number(e.target.value))}
+                          className="bg-white dark:bg-slate-900 border border-slate-205 dark:border-slate-800 rounded-lg px-2.5 py-1 text-xs font-black focus:border-indigo-500 outline-hidden"
+                        >
+                          {REMINDER_AHEAD_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Notes Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
+                      Ghi chú ca dạy
+                    </label>
+                    <textarea
+                      placeholder="Mở rộng bài học, chuẩn bị tài liệu gì, bài cũ tập nào..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      rows={2}
+                      className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 focus:dark:bg-slate-900 border border-slate-200 focus:border-indigo-500 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-medium outline-hidden transition-all text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+
+                  {/* Preset Control Form Block */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-850 space-y-2">
+                    {!savingPreset ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!className.trim()) {
+                            setAlertMessage("Vui lòng điền 'Tên Lớp Dạy Học' trước khi lưu lịch mẫu!");
+                            return;
+                          }
+                          setPresetNameInput(`${className.trim()} (${startTime})`);
+                          setSavingPreset(true);
+                        }}
+                        className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 text-[11px] font-black text-indigo-600 dark:text-indigo-400 border border-indigo-100/40 dark:border-indigo-900/40 rounded-xl cursor-pointer transition-all"
+                      >
+                        <span className="flex items-center gap-1.5">Lưu thông tin hiện tại làm Lịch mẫu (Mở nhanh sau này) <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" /></span>
+                      </button>
+                    ) : (
+                      <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-150 dark:border-slate-850 space-y-2 animate-in slide-in-from-bottom-2 duration-155">
+                        <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block tracking-wider">
+                          Đặt tên cho Lịch mẫu này:
+                        </span>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={presetNameInput}
+                            onChange={(e) => setPresetNameInput(e.target.value)}
+                            placeholder="Tên Ca Mẫu (VD: Nhóm Toán Khung Giờ B)"
+                            className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 font-bold focus:border-indigo-550 outline-hidden"
+                          />
                           <button
                             type="button"
                             onClick={() => {
-                              setClassName(p.className);
-                              setStartTime(p.startTime);
-                              setEndTime(p.endTime);
-                              setLocation(p.location || "");
-                              setNotes(p.notes || "");
-                              setIsReminderActive(p.isReminderActive);
-                              setReminderAheadMinutes(p.reminderAheadMinutes);
-                              showToast(`Đã chọn lịch mẫu: ${p.presetName} ✨`);
+                              if (!presetNameInput.trim()) {
+                                setAlertMessage("Vui lòng nhập tên lịch mẫu!");
+                                return;
+                              }
+                              const newPreset = {
+                                id: String(Date.now()),
+                                presetName: presetNameInput.trim(),
+                                className: className.trim(),
+                                startTime,
+                                endTime,
+                                location: location.trim() || undefined,
+                                notes: notes.trim() || undefined,
+                                isReminderActive,
+                                reminderAheadMinutes
+                              };
+                              const updated = [newPreset, ...presets];
+                              savePresetsToStorage(updated);
+                              setSavingPreset(false);
+                              showToast("Đã lưu lịch mẫu mới thành công! ⭐");
                             }}
-                            className="font-black text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 text-[10px] truncate max-w-[150px] cursor-pointer text-left font-sans"
-                            title={`Lớp: ${p.className} | Giờ: ${p.startTime} - ${p.endTime}`}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-black px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-all active:scale-95"
                           >
-                            {p.presetName}
+                            Lưu mẫu
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              const updated = presets.filter(item => item.id !== p.id);
-                              savePresetsToStorage(updated);
-                              showToast("Đã xoá lịch mẫu! 🗑️");
-                            }}
-                            className="text-slate-400 hover:text-rose-500 rounded p-0.5 cursor-pointer ml-1 transition-colors"
-                            title="Xoá"
+                            onClick={() => setSavingPreset(false)}
+                            className="bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all active:scale-95"
                           >
-                            <X className="w-3 h-3" />
+                            Huỷ
                           </button>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Live Overlap Conflicts Warning */}
-                {liveFormConflicts.length > 0 && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: -5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="p-3.5 bg-amber-500/10 dark:bg-amber-500/5 border border-amber-200 dark:border-amber-900/40 rounded-2xl space-y-1.5 shadow-sm text-left"
-                  >
-                    <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-extrabold text-xs">
-                      <AlertTriangle className="w-4 h-4 text-amber-500" />
-                      <span>PHÁT HIỆN TRÙNG LỊCH CA DẠY!</span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed font-semibold">
-                      Khung giờ chọn trùng với các ca dạy hiện tại:
-                    </p>
-                    <ul className="list-disc pl-4 text-[10px] text-slate-600 dark:text-slate-300 font-medium space-y-0.5">
-                      {liveFormConflicts.map((conflict, i) => (
-                        <li key={i}>{conflict}</li>
-                      ))}
-                    </ul>
-                  </motion.div>
-                )}
-
-                {/* Class picker (Autocomplete input style + Suggestions click) */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                    Tên Lớp Dạy Học (*)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={50}
-                    placeholder="Ví dụ: Nhóm Toán K6, Lớp Anh Văn Cô Mai..."
-                    value={className}
-                    onChange={(e) => setClassName(e.target.value)}
-                    className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 focus:dark:bg-slate-900 border border-slate-200 focus:border-indigo-500 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-medium focus:ring-1 focus:ring-indigo-500/30 outline-hidden transition-all text-slate-800 dark:text-slate-100"
-                  />
-                  {/* Suggestions block of text if exists classes of teacher */}
-                  {teacherClasses.length > 0 && (
-                    <div className="flex items-center gap-1 flex-wrap mt-1.5">
-                      <span className="text-[10px] text-slate-405 font-bold mr-1">Lớp của bạn:</span>
-                      {teacherClasses.map((existName) => (
-                        <button
-                          key={existName}
-                          type="button"
-                          onClick={() => setClassName(existName)}
-                          className={`text-[10px] px-2 py-1 rounded-md border cursor-pointer font-bold transition-all ${
-                            className === existName 
-                              ? "bg-indigo-500/10 border-indigo-500/40 text-indigo-600" 
-                              : "bg-slate-50 hover:bg-slate-100 border-slate-200 dark:bg-slate-850 dark:hover:bg-slate-800 dark:border-slate-750 text-slate-500 dark:text-slate-300"
-                          }`}
-                        >
-                          {existName}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Day selector block */}
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                    Chọn các thứ trong tuần (* - Cho phép chọn nhiều ngày)
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[2, 3, 4, 5, 6, 7, 8].map((dayNum) => {
-                      const isSelected = selectedDays.includes(dayNum);
-                      return (
-                        <button
-                          key={dayNum}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedDays(selectedDays.filter((d) => d !== dayNum));
-                            } else {
-                              setSelectedDays([...selectedDays, dayNum].sort());
-                            }
-                          }}
-                          className={`px-3 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
-                            isSelected
-                              ? "bg-indigo-600 border-indigo-650 text-white shadow-xs"
-                              : "bg-slate-50 hover:bg-slate-100 border-slate-200 dark:bg-slate-950 dark:hover:bg-slate-800 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {DAYS_MAP[dayNum]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mt-1">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDays([2, 3, 4, 5, 6])}
-                      className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
-                    >
-                      Thứ 2 - Thứ 6
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDays([2, 3, 4, 5, 6, 7])}
-                      className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
-                    >
-                      Thứ 2 - Thứ 7
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDays([7, 8])}
-                      className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
-                    >
-                      Cuối tuần (T7, CN)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDays([2, 3, 4, 5, 6, 7, 8])}
-                      className="text-[10px] px-2 py-1 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 dark:bg-slate-950 dark:hover:bg-slate-850 dark:text-indigo-400 font-bold transition-all cursor-pointer border border-indigo-100/30 dark:border-indigo-950/20"
-                    >
-                      Chọn tất cả
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-
-                  {/* Start time */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                      Giờ Bắt Đầu
-                    </label>
-                    <input
-                      type="time"
-                      required
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black focus:border-indigo-500 outline-hidden transition-all text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-
-                  {/* End time */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                      Giờ Kết Thúc
-                    </label>
-                    <input
-                      type="time"
-                      required
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-black focus:border-indigo-500 outline-hidden transition-all text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-
-                </div>
-
-                {/* Location / Room */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                    Phòng Dạy / Điểm Chỉ / Link phòng Online (Không bắt buộc)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: Phòng 302, Link Zoom, Meet..."
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 focus:dark:bg-slate-900 border border-slate-200 focus:border-indigo-500 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-semibold outline-hidden transition-all text-slate-800 dark:text-slate-100"
-                  />
-                </div>
-
-                {/* Reminders Switch setup */}
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-850 rounded-2xl space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div>
-                        <span className="text-xs font-black text-slate-700 dark:text-slate-200 block">Kích hoạt chuông báo lịch</span>
-                        <span className="text-[10px] text-slate-405 block">Đẩy âm thanh cảnh báo tới máy tính / thiết bị</span>
                       </div>
-                    </div>
-                    
-                    {/* Retro toggle button */}
-                    <button
-                      type="button"
-                      onClick={() => setIsReminderActive(!isReminderActive)}
-                      className={`w-11 h-6.5 rounded-full p-0.5 cursor-pointer transition-colors ${
-                        isReminderActive ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-800"
-                      }`}
-                    >
-                      <div className={`w-5.5 h-5.5 bg-white rounded-full transition-transform shadow-xs ${
-                        isReminderActive ? "translate-x-4.5" : "translate-x-0"
-                      }`} />
-                    </button>
+                    )}
                   </div>
-
-                  {isReminderActive && (
-                    <div className="pt-2.5 border-t border-slate-150/40 dark:border-slate-850/60 flex items-center justify-between gap-3 animate-in slide-in-from-top-1.5 duration-150">
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Thời gian chuông reo báo trước:</span>
-                      <select
-                        value={reminderAheadMinutes}
-                        onChange={(e) => setReminderAheadMinutes(Number(e.target.value))}
-                        className="bg-white dark:bg-slate-900 border border-slate-205 dark:border-slate-800 rounded-lg px-2.5 py-1 text-xs font-black focus:border-indigo-500 outline-hidden"
-                      >
-                        {REMINDER_AHEAD_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
                 </div>
 
-                {/* Notes Input */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                    Ghi chú ca dạy
-                  </label>
-                  <textarea
-                    placeholder="Mở rộng bài học, chuẩn bị tài liệu gì, bài cũ tập nào..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={2}
-                    className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 focus:dark:bg-slate-900 border border-slate-200 focus:border-indigo-500 dark:border-slate-800 rounded-xl px-4 py-3 text-xs font-medium outline-hidden transition-all text-slate-800 dark:text-slate-100"
-                  />
-                </div>
-
-                {/* Preset Control Form Block */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-850 space-y-2">
-                  {!savingPreset ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!className.trim()) {
-                          setAlertMessage("Vui lòng điền 'Tên Lớp Dạy Học' trước khi lưu lịch mẫu!");
-                          return;
-                        }
-                        setPresetNameInput(`${className.trim()} (${startTime})`);
-                        setSavingPreset(true);
-                      }}
-                      className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/20 dark:hover:bg-indigo-950/40 text-[11px] font-black text-indigo-600 dark:text-indigo-400 border border-indigo-100/40 dark:border-indigo-900/40 rounded-xl cursor-pointer transition-all"
-                    >
-                      <span className="flex items-center gap-1.5">Lưu thông tin hiện tại làm Lịch mẫu (Mở nhanh sau này) <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" /></span>
-                    </button>
-                  ) : (
-                    <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-150 dark:border-slate-850 space-y-2 animate-in slide-in-from-bottom-2 duration-155">
-                      <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block tracking-wider">
-                        Đặt tên cho Lịch mẫu này:
-                      </span>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={presetNameInput}
-                          onChange={(e) => setPresetNameInput(e.target.value)}
-                          placeholder="Tên Ca Mẫu (VD: Nhóm Toán Khung Giờ B)"
-                          className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 font-bold focus:border-indigo-550 outline-hidden"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!presetNameInput.trim()) {
-                              setAlertMessage("Vui lòng nhập tên lịch mẫu!");
-                              return;
-                            }
-                            const newPreset = {
-                              id: String(Date.now()),
-                              presetName: presetNameInput.trim(),
-                              className: className.trim(),
-                              startTime,
-                              endTime,
-                              location: location.trim() || undefined,
-                              notes: notes.trim() || undefined,
-                              isReminderActive,
-                              reminderAheadMinutes
-                            };
-                            const updated = [newPreset, ...presets];
-                            savePresetsToStorage(updated);
-                            setSavingPreset(false);
-                            showToast("Đã lưu lịch mẫu mới thành công! ⭐");
-                          }}
-                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-black px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-all active:scale-95"
-                        >
-                          Lưu mẫu
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSavingPreset(false)}
-                          className="bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all active:scale-95"
-                        >
-                          Huỷ
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Submits block */}
-                <div className="flex gap-2.5 pt-3">
+                {/* Sticky Footer Submits block */}
+                <div className="flex gap-2.5 pt-3 mt-2 border-t border-slate-100 dark:border-slate-800 shrink-0">
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="flex-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-250 font-bold py-3 rounded-2xl text-xs cursor-pointer transition-all active:scale-98 text-center"
+                    className="flex-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-250 font-bold py-2.5 rounded-xl text-xs cursor-pointer transition-all active:scale-98 text-center"
                   >
                     Bỏ qua
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white font-black py-3 rounded-2xl text-xs shadow-lg shadow-indigo-500/10 cursor-pointer transition-all active:scale-98 uppercase tracking-wider"
+                    className="flex-1 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white font-black py-2.5 rounded-xl text-xs shadow-lg shadow-indigo-500/10 cursor-pointer transition-all active:scale-98 uppercase tracking-wider"
                   >
                     {editingId ? "Cập Nhật Ca Dạy" : "Thêm vào lịch"}
                   </button>
