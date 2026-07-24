@@ -161,40 +161,50 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     const allStoreStudents = useStore.getState().students || [];
     const poolOfStudents = students.length ? students : allStoreStudents;
 
-    let studentId = "";
+    const searchTerms: string[] = [cleanData];
 
-    // 1. Check standard prefix "PHIEUHOCTAP-STU-" or "STU-"
+    // Extract student ID from standard prefixes "PHIEUHOCTAP-STU-" or "STU-" or "stu_"
     const indexPhieu = cleanData.indexOf("PHIEUHOCTAP-STU-");
     if (indexPhieu !== -1) {
-      studentId = cleanData.substring(indexPhieu + "PHIEUHOCTAP-STU-".length).trim();
-    } else {
-      const indexStu = cleanData.indexOf("STU-");
-      if (indexStu !== -1) {
-        studentId = cleanData.substring(indexStu + "STU-".length).trim();
-      }
+      const extracted = cleanData.substring(indexPhieu + "PHIEUHOCTAP-STU-".length).trim();
+      if (extracted) searchTerms.push(extracted);
     }
 
-    const lowerData = cleanData.toLowerCase();
+    const indexStu = cleanData.indexOf("STU-");
+    if (indexStu !== -1) {
+      const extracted = cleanData.substring(indexStu + "STU-".length).trim();
+      if (extracted) searchTerms.push(extracted);
+    }
 
-    // 2. Direct ID or Substring Match
-    let student = poolOfStudents.find((s) => {
-      const sid = s.id.trim().toLowerCase();
-      if (studentId) {
-        return sid === studentId.toLowerCase() || sid.includes(studentId.toLowerCase());
-      }
-      return sid === lowerData || lowerData.includes(sid) || sid.includes(lowerData);
-    });
+    let student: Student | undefined = undefined;
 
-    // 3. Fallback search in ALL store students
-    if (!student && allStoreStudents.length > 0) {
-      student = allStoreStudents.find((s) => {
+    // 1. Match by exact or normalized ID across candidate terms
+    for (const term of searchTerms) {
+      const lowerTerm = term.toLowerCase();
+      student = poolOfStudents.find((s) => {
         const sid = s.id.trim().toLowerCase();
-        if (studentId) return sid === studentId.toLowerCase();
-        return sid === lowerData || lowerData.includes(sid);
+        const cleanSid = sid.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+        const cleanTerm = lowerTerm.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+        return sid === lowerTerm || cleanSid === cleanTerm || (cleanTerm.length >= 3 && cleanSid.includes(cleanTerm));
       });
+      if (student) break;
     }
 
-    // 4. Try phone number matching if cleanData contains digits
+    // 2. Fallback search in ALL store students
+    if (!student && allStoreStudents.length > 0) {
+      for (const term of searchTerms) {
+        const lowerTerm = term.toLowerCase();
+        student = allStoreStudents.find((s) => {
+          const sid = s.id.trim().toLowerCase();
+          const cleanSid = sid.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+          const cleanTerm = lowerTerm.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+          return sid === lowerTerm || cleanSid === cleanTerm || (cleanTerm.length >= 3 && cleanSid.includes(cleanTerm));
+        });
+        if (student) break;
+      }
+    }
+
+    // 3. Try phone number matching if cleanData contains digits
     if (!student) {
       const cleanDigits = cleanData.replace(/\D/g, "");
       if (cleanDigits.length >= 6) {
@@ -205,11 +215,12 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       }
     }
 
-    // 5. Try student name matching
+    // 4. Try student name matching
     if (!student) {
+      const lowerData = cleanData.toLowerCase();
       student = poolOfStudents.find((s) => {
         const sName = s.name.trim().toLowerCase();
-        return sName === lowerData || lowerData.includes(sName) || sName.includes(lowerData);
+        return sName === lowerData || (lowerData.length >= 3 && lowerData.includes(sName)) || (sName.length >= 3 && sName.includes(lowerData));
       });
     }
 
@@ -217,24 +228,24 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
 
     // 🚨 IF NO MATCHING STUDENT FOUND
     if (!student) {
-      if (lastScannedRef.current.id === cleanData && now - lastScannedRef.current.time < 3000) {
+      if (lastScannedRef.current.id === cleanData && now - lastScannedRef.current.time < 2500) {
         return;
       }
       lastScannedRef.current = { id: cleanData, time: now };
 
-      const notFoundStatus = `Mã không khớp: "${cleanData.length > 25 ? cleanData.substring(0, 22) + "..." : cleanData}"`;
+      const notFoundStatus = `Mã không khớp: "${cleanData.length > 22 ? cleanData.substring(0, 20) + "..." : cleanData}"`;
       setRecentScannedStudent({
         id: "unknown",
         name: "Mã QR Chưa Khớp Học Sinh",
         className: "N/A",
         status: notFoundStatus,
-        time: new Date().toLocaleTimeString()
+        time: new Date().toLocaleTimeString('vi-VN')
       });
 
       setScanLog((prev) => [
         {
           id: "unmatched-" + Date.now(),
-          time: new Date().toLocaleTimeString(),
+          time: new Date().toLocaleTimeString('vi-VN'),
           studentName: "Mã QR Không Thuộc Danh Sách",
           className: cleanData,
           status: "Chưa tìm thấy học sinh"
@@ -243,25 +254,18 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       ]);
 
       if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-      toastTimeoutRef.current = setTimeout(() => setRecentScannedStudent(null), 4000);
+      toastTimeoutRef.current = setTimeout(() => setRecentScannedStudent(null), 3500);
       return;
     }
 
-    // 🚨 IF RE-SCANNED TOO QUICKLY
-    if (lastScannedRef.current.id === student.id && now - lastScannedRef.current.time < 3000) {
-      setRecentScannedStudent({
-        id: student.id,
-        name: student.name,
-        className: student.className,
-        status: "Vừa quét xong (Đã ghi nhận)",
-        time: new Date().toLocaleTimeString()
-      });
+    // 🚨 IF RE-SCANNED TOO QUICKLY (within 2.5s for same student)
+    if (lastScannedRef.current.id === student.id && now - lastScannedRef.current.time < 2500) {
       return;
     }
 
     lastScannedRef.current = { id: student.id, time: now };
 
-    // SUCCESS: Record attendance
+    // 🎯 AUTO CHECK-IN IMMEDIATELY ("ĐIỂM DANH LUÔN")
     const draft = getDraftForUpdate(student);
     let records = draft.attendedDays ? [...draft.attendedDays] : [];
     const existingIndex = records.findIndex((r) => r.day === selectedDay);
@@ -271,31 +275,30 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       const existing = records[existingIndex];
       if (existing.isAbsent) {
         records[existingIndex] = { ...existing, isAbsent: false, homework: existing.homework || "none" };
-        statusText = "Điểm danh lại (Có mặt)";
+        statusText = `✅ ĐIỂM DANH LẠI (CÓ MẶT NGÀY ${selectedDay}/${selectedMonth})`;
       } else {
-        statusText = "Đã có mặt";
+        statusText = `✅ ĐÃ CÓ MẶT TỪ TRƯỚC (NGÀY ${selectedDay}/${selectedMonth})`;
       }
     } else {
       records.push({ day: selectedDay, homework: "none", isAbsent: false });
-      statusText = "Điểm danh (Có mặt)";
+      statusText = `✅ ĐIỂM DANH CÓ MẶT THÀNH CÔNG (NGÀY ${selectedDay}/${selectedMonth})`;
     }
 
     updateDraft(student.id, { ...draft, attendedDays: records });
     playSuccessSound();
-    try { confetti({ particleCount: 30, spread: 60, origin: { y: 0.8 } }); } catch (e) {}
 
     setRecentScannedStudent({
       id: student.id,
       name: student.name,
       className: student.className,
       status: statusText,
-      time: new Date().toLocaleTimeString()
+      time: new Date().toLocaleTimeString('vi-VN')
     });
 
     setScanLog((prev) => [
       {
         id: student.id + "-" + Date.now(),
-        time: new Date().toLocaleTimeString(),
+        time: new Date().toLocaleTimeString('vi-VN'),
         studentName: student.name,
         className: student.className,
         status: statusText
@@ -306,51 +309,12 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     toastTimeoutRef.current = setTimeout(() => setRecentScannedStudent(null), 4500);
 
-  }, [students, selectedDay, getDraftForUpdate, updateDraft]);
+  }, [students, selectedDay, selectedMonth, getDraftForUpdate, updateDraft]);
 
   const handleScannedDataRef = useRef(handleScannedData);
   useEffect(() => {
     handleScannedDataRef.current = handleScannedData;
   }, [handleScannedData]);
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        const imgData = ctx.getImageData(0, 0, img.width, img.height);
-        let qrCode = jsQR(imgData.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
-        
-        if (!qrCode?.data) {
-          const d = imgData.data;
-          for (let i = 0; i < d.length; i += 4) {
-            const gray = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
-            const bw = gray > 120 ? 255 : 0;
-            d[i] = bw; d[i + 1] = bw; d[i + 2] = bw;
-          }
-          qrCode = jsQR(d, img.width, img.height, { inversionAttempts: "attemptBoth" });
-        }
-
-        if (qrCode?.data) {
-          handleScannedDataRef.current(qrCode.data, false);
-          alert("✅ Đã quét mã QR thành công từ hình ảnh!");
-        } else {
-          alert("❌ Không quét được mã QR từ hình ảnh này. Vui lòng thử chọn ảnh rõ nét hơn.");
-        }
-      };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
 
   useEffect(() => {
     let animationId: number;
@@ -625,8 +589,8 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 flex flex-col gap-6">
           <div className="bg-white dark:bg-slate-900 rounded-3xl border p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div className="flex items-center gap-2"><Camera className="w-5 h-5 text-emerald-500 animate-pulse" /><h3 className="font-extrabold text-sm sm:text-base">Khung Hình Ống Kính Điểm Danh</h3></div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+              <div className="flex items-center gap-2"><Camera className="w-5 h-5 text-emerald-500 animate-pulse shrink-0" /><h3 className="font-extrabold text-sm sm:text-base">Khung Hình Ống Kính Điểm Danh</h3></div>
               <div className="flex items-center gap-2 flex-wrap">
                 <button 
                   type="button" 
@@ -637,17 +601,18 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{useFacingEnvironment ? "Cam Sau" : "Cam Trước"}</span>
                 </button>
-                <label className="py-1.5 px-3 rounded-xl font-bold text-xs cursor-pointer shadow-sm bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 flex items-center gap-1.5 transition-colors">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Tải ảnh QR</span>
-                  <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-                </label>
-                <button onClick={() => setScanning(!scanning)} className={`py-1.5 px-3 rounded-xl font-bold text-xs cursor-pointer shadow-sm ${scanning ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>{scanning ? "Tắt Camera" : "Bật Camera"}</button>
+                <button 
+                  type="button"
+                  onClick={() => setScanning(!scanning)} 
+                  className={`py-1.5 px-3 rounded-xl font-bold text-xs cursor-pointer shadow-sm transition-colors ${scanning ? "bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300"}`}
+                >
+                  {scanning ? "Tắt Camera" : "Bật Camera"}
+                </button>
               </div>
             </div>
 
             {scanning ? (
-              <div className="relative aspect-video rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 overflow-hidden flex items-center justify-center border border-slate-800 shadow-inner group">
+              <div className="relative min-h-[300px] sm:min-h-[380px] aspect-video w-full rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 overflow-hidden flex items-center justify-center border border-slate-800 shadow-inner group">
                 {/* Tech Grid Background pattern beneath camera feed */}
                 <div 
                   className="absolute inset-0 opacity-20 pointer-events-none"
@@ -658,8 +623,8 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 />
 
                 {/* Viewfinder Target Reticle & Animated Laser Line */}
-                <div className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center">
-                  <div className="w-[190px] h-[190px] border-2 border-dashed border-emerald-400/60 rounded-2xl relative shadow-[0_0_25px_rgba(16,185,129,0.3)] backdrop-blur-[0.5px]">
+                <div className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center p-4">
+                  <div className="w-[160px] h-[160px] sm:w-[210px] sm:h-[210px] border-2 border-dashed border-emerald-400/60 rounded-2xl relative shadow-[0_0_25px_rgba(16,185,129,0.3)] backdrop-blur-[0.5px]">
                     {/* Viewfinder Corner Brackets */}
                     <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-emerald-400 rounded-tl" />
                     <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-emerald-400 rounded-tr" />
@@ -671,21 +636,21 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent blur-[1px] top-0 animate-[bounce_3.5s_infinite] z-20 pointer-events-none" />
 
                 {/* Live Status Badge */}
-                <div className="absolute top-3 left-3 z-20 bg-slate-900/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-700/60 flex items-center gap-2 shadow-lg">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-                  <span className="text-[11px] font-bold text-slate-200 uppercase tracking-wider">Ống Kính Điểm Danh Trực Tiếp</span>
+                <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 bg-slate-900/85 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full border border-slate-700/60 flex items-center gap-2 shadow-lg max-w-[calc(100%-20px)]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
+                  <span className="text-[10px] sm:text-[11px] font-bold text-slate-200 uppercase tracking-wider truncate">Ống Kính Điểm Danh Trực Tiếp</span>
                 </div>
 
                 {recentScannedStudent && (
-                  <div className="absolute inset-0 bg-emerald-950/95 flex flex-col items-center justify-center text-center p-6 z-30 animate-in fade-in zoom-in-95 duration-200 backdrop-blur-md">
-                    <div className="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xl font-black mb-4 shadow-lg shadow-emerald-500/30">
-                      <Check className="w-11 h-11" />
+                  <div className="absolute inset-x-2.5 bottom-2.5 sm:inset-4 bg-emerald-950/95 border border-emerald-500/50 rounded-2xl p-4 sm:p-6 z-30 flex flex-col items-center justify-center text-center shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
+                    <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center text-lg sm:text-2xl font-black mb-2 sm:mb-3 shadow-lg shadow-emerald-500/30 shrink-0">
+                      <Check className="w-7 h-7 sm:w-10 sm:h-10" />
                     </div>
-                    <h1 className="text-white text-2xl font-black uppercase truncate max-w-full px-4">{recentScannedStudent.name}</h1>
-                    <p className="text-emerald-100 text-xs font-extrabold uppercase mt-1 bg-emerald-900/80 px-3 py-1 rounded-full border border-emerald-700">
+                    <h1 className="text-white text-base sm:text-xl font-black uppercase truncate max-w-full px-2">{recentScannedStudent.name}</h1>
+                    <p className="text-emerald-100 text-[11px] sm:text-xs font-extrabold uppercase mt-1 bg-emerald-900/80 px-3 py-1 rounded-full border border-emerald-700/80">
                       LỚP: {recentScannedStudent.className}
                     </p>
-                    <p className="text-emerald-200/90 text-xs font-bold mt-2">{recentScannedStudent.status}</p>
+                    <p className="text-emerald-300 text-xs sm:text-sm font-black mt-2 flex items-center gap-1.5">{recentScannedStudent.status}</p>
                   </div>
                 )}
 
@@ -693,7 +658,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 <canvas ref={canvasRef} className="hidden" />
               </div>
             ) : (
-              <div className="relative aspect-video rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-6 flex flex-col items-center justify-center text-center border border-slate-800 shadow-md overflow-hidden">
+              <div className="relative min-h-[280px] sm:min-h-[340px] aspect-video w-full rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-5 sm:p-6 flex flex-col items-center justify-center text-center border border-slate-800 shadow-md overflow-hidden">
                 {/* Decorative Educational Background Graphic */}
                 <div 
                   className="absolute inset-0 opacity-15 pointer-events-none"
@@ -704,15 +669,15 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                 />
 
                 <div className="relative z-10 flex flex-col items-center max-w-md">
-                  <div className="w-16 h-16 rounded-3xl bg-indigo-500/10 border border-indigo-400/30 flex items-center justify-center mb-3 shadow-inner text-indigo-400">
-                    <Camera className="w-8 h-8" />
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-indigo-500/10 border border-indigo-400/30 flex items-center justify-center mb-3 shadow-inner text-indigo-400">
+                    <Camera className="w-7 h-7 sm:w-8 sm:h-8" />
                   </div>
                   
-                  <h4 className="text-base font-extrabold text-white mb-1">
+                  <h4 className="text-sm sm:text-base font-extrabold text-white mb-1">
                     Ống Kính Camera Điểm Danh Tự Động
                   </h4>
                   <p className="text-xs text-slate-300 font-medium mb-5 leading-relaxed">
-                    Sẵn sàng quét thẻ QR học viên khi vào lớp. Bật camera để nhận diện tự động hoặc tải tệp ảnh mã QR từ thiết bị.
+                    Sẵn sàng quét thẻ QR học viên khi vào lớp. Đặt camera cố định trước cửa lớp để nhận diện tự động tức thì.
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-3">
@@ -723,10 +688,6 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
                     >
                       <Camera className="w-4 h-4" /> Bật Camera Ngay
                     </button>
-                    <label className="py-2.5 px-5 bg-indigo-600/90 hover:bg-indigo-600 text-white font-extrabold rounded-xl text-xs transition-all active:scale-95 shadow-lg shadow-indigo-950/50 flex items-center gap-2 cursor-pointer">
-                      <Upload className="w-4 h-4" /> Tải Ảnh QR Lên
-                      <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-                    </label>
                   </div>
                 </div>
               </div>

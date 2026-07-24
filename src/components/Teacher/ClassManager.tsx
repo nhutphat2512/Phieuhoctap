@@ -619,40 +619,50 @@ export function ClassManager({
     const allStoreStudents = useStore.getState().students || [];
     const poolOfStudents = students.length ? students : allStoreStudents;
 
-    let studentId = "";
+    const searchTerms: string[] = [cleanData];
 
-    // 1. Check standard prefix "PHIEUHOCTAP-STU-" or "STU-"
+    // Extract student ID from standard prefixes "PHIEUHOCTAP-STU-" or "STU-" or "stu_"
     const indexPhieu = cleanData.indexOf("PHIEUHOCTAP-STU-");
     if (indexPhieu !== -1) {
-      studentId = cleanData.substring(indexPhieu + "PHIEUHOCTAP-STU-".length).trim();
-    } else {
-      const indexStu = cleanData.indexOf("STU-");
-      if (indexStu !== -1) {
-        studentId = cleanData.substring(indexStu + "STU-".length).trim();
-      }
+      const extracted = cleanData.substring(indexPhieu + "PHIEUHOCTAP-STU-".length).trim();
+      if (extracted) searchTerms.push(extracted);
     }
 
-    const lowerData = cleanData.toLowerCase();
+    const indexStu = cleanData.indexOf("STU-");
+    if (indexStu !== -1) {
+      const extracted = cleanData.substring(indexStu + "STU-".length).trim();
+      if (extracted) searchTerms.push(extracted);
+    }
 
-    // 2. Direct ID or Substring Match
-    let student = poolOfStudents.find((s) => {
-      const sid = s.id.trim().toLowerCase();
-      if (studentId) {
-        return sid === studentId.toLowerCase() || sid.includes(studentId.toLowerCase());
-      }
-      return sid === lowerData || lowerData.includes(sid) || sid.includes(lowerData);
-    });
+    let student: Student | undefined = undefined;
 
-    // 3. Fallback search in ALL store students
-    if (!student && allStoreStudents.length > 0) {
-      student = allStoreStudents.find((s) => {
+    // 1. Match by exact or normalized ID across candidate terms
+    for (const term of searchTerms) {
+      const lowerTerm = term.toLowerCase();
+      student = poolOfStudents.find((s) => {
         const sid = s.id.trim().toLowerCase();
-        if (studentId) return sid === studentId.toLowerCase();
-        return sid === lowerData || lowerData.includes(sid);
+        const cleanSid = sid.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+        const cleanTerm = lowerTerm.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+        return sid === lowerTerm || cleanSid === cleanTerm || (cleanTerm.length >= 3 && cleanSid.includes(cleanTerm));
       });
+      if (student) break;
     }
 
-    // 4. Try phone number matching if cleanData contains digits
+    // 2. Fallback search in ALL store students
+    if (!student && allStoreStudents.length > 0) {
+      for (const term of searchTerms) {
+        const lowerTerm = term.toLowerCase();
+        student = allStoreStudents.find((s) => {
+          const sid = s.id.trim().toLowerCase();
+          const cleanSid = sid.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+          const cleanTerm = lowerTerm.replace(/^(phieuhoctap-)?stu[-_]?/, "");
+          return sid === lowerTerm || cleanSid === cleanTerm || (cleanTerm.length >= 3 && cleanSid.includes(cleanTerm));
+        });
+        if (student) break;
+      }
+    }
+
+    // 3. Try phone number matching if cleanData contains digits
     if (!student) {
       const cleanDigits = cleanData.replace(/\D/g, "");
       if (cleanDigits.length >= 6) {
@@ -663,11 +673,12 @@ export function ClassManager({
       }
     }
 
-    // 5. Try student name matching
+    // 4. Try student name matching
     if (!student) {
+      const lowerData = cleanData.toLowerCase();
       student = poolOfStudents.find((s) => {
         const sName = s.name.trim().toLowerCase();
-        return sName === lowerData || lowerData.includes(sName) || sName.includes(lowerData);
+        return sName === lowerData || (lowerData.length >= 3 && lowerData.includes(sName)) || (sName.length >= 3 && sName.includes(lowerData));
       });
     }
 
@@ -1183,12 +1194,11 @@ export function ClassManager({
         const element = previewRef.current;
         if (!element) continue;
 
-        const targetElement = element.querySelector(".print-target") as HTMLDivElement || element;
-        const clonedEl = targetElement.cloneNode(true) as HTMLDivElement;
+        const clonedEl = element.cloneNode(true) as HTMLDivElement;
         clonedEl.style.transform = "none";
         clonedEl.style.transformOrigin = "initial";
         clonedEl.style.margin = "0";
-        clonedEl.style.width = "494px"; // 510px minus padding for borders
+        clonedEl.style.width = "510px";
         clonedEl.style.display = "block";
         clonedEl.style.boxSizing = "border-box";
 
@@ -1350,31 +1360,31 @@ export function ClassManager({
 
       {/* Controls */}
       <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-stretch md:items-end border border-slate-200 dark:border-slate-800 w-full">
-        <div className="flex-1 grid grid-cols-3 gap-2 sm:gap-3 w-full">
+        <div className="flex-1 grid grid-cols-3 gap-2 sm:gap-3 w-full min-w-0">
           <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide truncate">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
               Tháng
             </label>
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2.5 sm:pl-3 pr-5 sm:pr-6 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs"
             >
               {Array.from({ length: 12 }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
-                  {i + 1}
+                  {String(i + 1).padStart(2, "0")}
                 </option>
               ))}
             </select>
           </div>
           <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide truncate">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
               Năm
             </label>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-850 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2.5 sm:pl-3 pr-5 sm:pr-6 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs"
             >
               {[
                 currentDate.getFullYear() - 1,
@@ -1388,17 +1398,17 @@ export function ClassManager({
             </select>
           </div>
           <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase mb-1.5 tracking-wide truncate">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
               Ngày
             </label>
             <select
               value={selectedDay}
               onChange={(e) => setSelectedDay(Number(e.target.value))}
-              className="w-full min-w-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2.5 sm:pl-3 pr-5 sm:pr-6 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs"
             >
               {Array.from({ length: daysInMonth }).map((_, i) => (
                 <option key={i + 1} value={i + 1}>
-                  {i + 1}
+                  {String(i + 1).padStart(2, "0")}
                 </option>
               ))}
             </select>

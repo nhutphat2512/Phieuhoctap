@@ -517,11 +517,13 @@ export default function TeacherPage() {
     hiddenContainer.style.width = "1200px"; 
     document.body.appendChild(hiddenContainer);
 
-    const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
+    // Bắt đúng thẻ chứa 510px gốc của CertificatePreview để đảm bảo 100% giống preview
+    const rootCard = (previewRef.current || targetElement.closest(".bg-\\[\\#ffffff\\]") || targetElement) as HTMLDivElement;
+    const clonedNode = rootCard.cloneNode(true) as HTMLDivElement;
     clonedNode.style.transform = "none";
     clonedNode.style.transformOrigin = "initial";
     clonedNode.style.margin = "0";
-    clonedNode.style.width = "494px"; 
+    clonedNode.style.width = "510px"; 
     clonedNode.style.display = "block";
     clonedNode.style.boxSizing = "border-box";
     hiddenContainer.appendChild(clonedNode);
@@ -542,12 +544,17 @@ export default function TeacherPage() {
       } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
         svg.setAttribute("width", "72");
         svg.setAttribute("height", "72");
+      } else if (svg.classList.contains("w-16") || svg.classList.contains("h-16")) {
+        svg.setAttribute("width", "64");
+        svg.setAttribute("height", "64");
       }
       svg.style.display = "inline-block";
       svg.style.verticalAlign = "middle";
       svg.style.position = "relative";
       svg.style.top = "-1px";
     });
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
 
     const canvas = await html2canvas(clonedNode, {
       scale: 3, 

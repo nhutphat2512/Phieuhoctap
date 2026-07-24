@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { getDaysInMonth } from "date-fns";
 import { Save, X, Download, Share2 } from "lucide-react";
 import { saveAs } from "file-saver";
+import html2canvas from "html2canvas";
 
 import {
   useStore,
@@ -97,7 +98,7 @@ export function CertificateForm({
     }
   };
 
-  // 🚀 SIÊU HÀM CHỤP ẢNH FOREIGN_OBJECT SVG GỐC
+  // 🚀 HÀM CHỤP ẢNH HTML2CANVAS CHUẨN KÍCH THƯỚC PREVIEW
   const handleDownloadImage = async () => {
     const targetElement = document.querySelector(
       ".print-target"
@@ -111,86 +112,76 @@ export function CertificateForm({
     try {
       await document.fonts.ready;
       
-      const width = 500;
-      const height = targetElement.offsetHeight;
+      const rootCard = (targetElement.closest(".bg-\\[\\#ffffff\\]") || targetElement) as HTMLDivElement;
 
-      const clonedNode = targetElement.cloneNode(true) as HTMLDivElement;
-      clonedNode.style.width = `${width}px`;
+      const hiddenContainer = document.createElement("div");
+      hiddenContainer.style.position = "fixed";
+      hiddenContainer.style.top = "-9999px";
+      hiddenContainer.style.left = "-9999px";
+      hiddenContainer.style.width = "1200px";
+      document.body.appendChild(hiddenContainer);
+
+      const clonedNode = rootCard.cloneNode(true) as HTMLDivElement;
       clonedNode.style.transform = "none";
+      clonedNode.style.transformOrigin = "initial";
       clonedNode.style.margin = "0";
-      clonedNode.style.position = "relative";
+      clonedNode.style.width = "510px";
+      clonedNode.style.display = "block";
       clonedNode.style.boxSizing = "border-box";
+      hiddenContainer.appendChild(clonedNode);
 
-      let stylesHtml = "";
-      for (const sheet of Array.from(document.styleSheets)) {
-        try {
-          const rules = Array.from(sheet.cssRules || sheet.rules);
-          stylesHtml += rules.map(rule => rule.cssText).join("\n");
-        } catch (e) {
-          // Bỏ qua lỗi CORS
+      clonedNode.querySelectorAll("svg").forEach((svg) => {
+        if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
+          svg.setAttribute("width", "16");
+          svg.setAttribute("height", "16");
+        } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
+          svg.setAttribute("width", "14");
+          svg.setAttribute("height", "14");
+        } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
+          svg.setAttribute("width", "20");
+          svg.setAttribute("height", "20");
+        } else if (svg.classList.contains("w-14") || svg.classList.contains("h-14")) {
+          svg.setAttribute("width", "56");
+          svg.setAttribute("height", "56");
+        } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
+          svg.setAttribute("width", "72");
+          svg.setAttribute("height", "72");
+        } else if (svg.classList.contains("w-16") || svg.classList.contains("h-16")) {
+          svg.setAttribute("width", "64");
+          svg.setAttribute("height", "64");
         }
-      }
+        svg.style.display = "inline-block";
+        svg.style.verticalAlign = "middle";
+        svg.style.position = "relative";
+        svg.style.top = "-1px";
+      });
 
-      const htmlString = new XMLSerializer().serializeToString(clonedNode)
-        .replace(/&nbsp;/g, "&#160;");
+      await new Promise((r) => setTimeout(r, 100));
 
-      const svgString = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-          <defs>
-            <style type="text/css">
-              ${stylesHtml}
-              .print-target { width: 500px !important; max-width: 500px !important; min-width: 500px !important; }
-            </style>
-          </defs>
-          <foreignObject width="100%" height="100%">
-            <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: sans-serif; width: 100%; height: 100%;">
-              ${htmlString}
-            </div>
-          </foreignObject>
-        </svg>
-      `;
+      const canvas = await html2canvas(clonedNode, {
+        scale: 3,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: "#ffffff",
+        logging: false,
+      });
 
-      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-      const urlHelper = window.URL || (window as any).webkitURL;
-      const blobUrl = urlHelper.createObjectURL(svgBlob);
+      document.body.removeChild(hiddenContainer);
 
-      const img = new Image();
-      img.src = blobUrl;
-      
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = width * 3;
-        canvas.height = height * 3;
-        
-        const context = canvas.getContext("2d");
-        if (context) {
-          context.scale(3, 3);
-          context.drawImage(img, 0, 0, width, height);
-          
-          const pngUrl = canvas.toDataURL("image/png", 1.0);
-          
-          canvas.toBlob((blob) => {
-            if (blob) {
-              saveAs(blob, `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`);
-            } else {
-              const link = document.createElement("a");
-              link.download = `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`;
-              link.href = pngUrl;
-              link.click();
-            }
-          }, "image/png");
+      const pngUrl = canvas.toDataURL("image/png", 1.0);
+      canvas.toBlob((blob) => {
+        if (blob) {
+          saveAs(blob, `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`);
+        } else {
+          const link = document.createElement("a");
+          link.download = `Phieu_Hoc_Tap_${draft.studentName || "HocSinh"}.png`;
+          link.href = pngUrl;
+          link.click();
         }
-        urlHelper.revokeObjectURL(blobUrl);
-      };
-
-      img.onerror = (e) => {
-        console.error("Lỗi dựng ảnh SVG:", e);
-        alert("Trình duyệt đang bận xử lý, b bấm tải lại phát nữa nhen b!");
-      };
-
+      }, "image/png");
     } catch (error) {
       console.error("Lỗi xuất ảnh:", error);
-      alert("Lỗi tiến trình tải ảnh!");
+      alert("Không thể dựng ảnh lúc này!");
     }
   };
 
