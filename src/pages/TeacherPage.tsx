@@ -7,6 +7,8 @@ import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
 import { DashboardTab } from "../components/Teacher/DashboardTab";
 import { OnlineClassTab } from "../components/Teacher/OnlineClassTab";
 import { PremiumTab } from "../components/Teacher/PremiumTab";
+import { ExamBuilderTab } from "../components/Teacher/ExamBuilderTab";
+import { SchoolTeachingTab } from "../components/Teacher/SchoolTeachingTab";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
 import CertificatePreview from "../components/Teacher/CertificatePreview";
@@ -59,7 +61,8 @@ import {
   Smartphone,
   Video,
   Crown,
-  Share2
+  Share2,
+  School
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -260,7 +263,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'qr' | 'schedule' | 'dashboard' | 'online' | 'premium'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam'>('workspace');
   const [isLoading, setIsLoading] = useState(true);
   const [isStudentLoading, setIsStudentLoading] = useState(false);
 
@@ -843,6 +846,41 @@ export default function TeacherPage() {
           </button>
 
           <button
+            id="school-tab-trigger"
+            type="button"
+            onClick={() => {
+              setActiveTab('school');
+              setIsMobileSidebarOpen(false);
+            }}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
+              activeTab === 'school'
+                ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20 active:scale-95"
+                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
+            } ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Giảng Dạy Trường Học: Sổ điểm TT22/27, Giáo án 5512, Sổ đầu bài"
+          >
+            <School className="w-5 h-5 shrink-0 text-blue-400" />
+            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Giảng Dạy Ở Trường
+            </span>
+            <span className={`absolute ${
+              isSidebarCollapsed && !isMobileSidebarOpen 
+                ? "top-1.5 right-1.5" 
+                : "top-1/2 -translate-y-1/2 right-4.5"
+            } flex h-2 w-2`}>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500 animate-pulse"></span>
+            </span>
+          </button>
+
+          <button
             id="qr-scanner-tab-trigger"
             type="button"
             onClick={() => {
@@ -923,6 +961,42 @@ export default function TeacherPage() {
                 : "top-1/2 -translate-y-1/2 right-4.5"
             } flex h-2 w-2`}>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse"></span>
+            </span>
+          </button>
+
+          <button
+            id="exam-tab-trigger"
+            type="button"
+            onClick={() => {
+              setActiveTab('exam');
+              setIsMobileSidebarOpen(false);
+            }}
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
+              activeTab === 'exam'
+                ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20 active:scale-95"
+                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
+            } ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "justify-center p-3 gap-0"
+                : "px-3.5 py-3 gap-3"
+            }`}
+            title="Quét Làm - Soạn Đề & Trộn Đề Thi AI Siêu Tốc"
+          >
+            <Sparkles className="w-5 h-5 shrink-0 text-amber-400" />
+            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
+              isSidebarCollapsed && !isMobileSidebarOpen
+                ? "opacity-0 max-w-0"
+                : "opacity-100 max-w-[200px]"
+            }`}>
+              Soạn & Trộn Đề AI
+            </span>
+            <span className={`absolute ${
+              isSidebarCollapsed && !isMobileSidebarOpen 
+                ? "top-1.5 right-1.5" 
+                : "top-1/2 -translate-y-1/2 right-4.5"
+            } flex h-2 w-2`}>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-purple-500"></span>
             </span>
           </button>
 
@@ -1291,6 +1365,17 @@ export default function TeacherPage() {
               </div>
             </div>
           </motion.main>
+        ) : activeTab === 'school' ? (
+          <motion.main
+            key="school-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <SchoolTeachingTab />
+          </motion.main>
         ) : activeTab === 'qr' ? (
           <motion.main
             key="qr-tab-content"
@@ -1312,6 +1397,17 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <ScheduleTab />
+          </motion.main>
+        ) : activeTab === 'exam' ? (
+          <motion.main
+            key="exam-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <ExamBuilderTab />
           </motion.main>
         ) : activeTab === 'online' ? (
           <motion.main

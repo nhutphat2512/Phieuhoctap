@@ -124,10 +124,16 @@ export default function CertificatePreview({
                 <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Giáo viên phụ trách</span>
               </div>
               <p className="text-base font-black text-[#1e293b] truncate">{teacherName}</p>
-              {/* 🌟 FIX: Tag Đồng bộ hệ thống */}
-              <div className="text-[11px] font-bold text-[#047857] bg-[#ecfdf5] px-2.5 py-1 rounded border border-[#a7f3d0]/30 text-center inline-block leading-normal whitespace-nowrap">
-                Đã đồng bộ hệ thống
-              </div>
+              {/* Tag Trạng Thái Thanh Toán */}
+              {draft.paymentStatus === 'paid' ? (
+                <div className="text-[11px] font-black text-[#047857] bg-[#ecfdf5] px-2.5 py-1 rounded border border-[#a7f3d0]/80 text-center inline-block leading-normal whitespace-nowrap">
+                  ✓ ĐÃ THANH TOÁN
+                </div>
+              ) : (
+                <div className="text-[11px] font-black text-[#be123c] bg-[#fff1f2] px-2.5 py-1 rounded border border-[#fecdd3]/80 text-center inline-block leading-normal whitespace-nowrap">
+                  ⚠ CHƯA THANH TOÁN
+                </div>
+              )}
             </div>
           </div>
  

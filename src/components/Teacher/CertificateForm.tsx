@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { getDaysInMonth } from "date-fns";
-import { Save, X, Download, Share2 } from "lucide-react";
+import { Save, X, Download, Share2, CheckCircle2, XCircle } from "lucide-react";
 import { saveAs } from "file-saver";
 import html2canvas from "html2canvas";
 
@@ -571,6 +571,40 @@ export function CertificateForm({
               <span>
                 {((draft.attendedDays?.filter((d: any) => !d.isAbsent) || []).reduce((sum: number, d: any) => sum + (d.price !== undefined && d.price !== null ? d.price : (draft.pricePerSession || 0)), 0) + draft.additionalFees - draft.deductions).toLocaleString("vi-VN")} VNĐ
               </span>
+            </div>
+
+            {/* Trạng thái đóng học phí */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Trạng Thái Thu Học Phí (Tháng {draft.month}/{draft.year})
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, paymentStatus: 'paid' })}
+                  className={`py-3 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 border transition-all cursor-pointer shadow-xs ${
+                    draft.paymentStatus === 'paid'
+                      ? "bg-emerald-500 text-white border-emerald-600 shadow-md shadow-emerald-500/20 scale-[1.02]"
+                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>🟢 ĐÃ THU HỌC PHÍ</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, paymentStatus: 'unpaid' })}
+                  className={`py-3 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 border transition-all cursor-pointer shadow-xs ${
+                    draft.paymentStatus === 'unpaid' || !draft.paymentStatus
+                      ? "bg-rose-500 text-white border-rose-600 shadow-md shadow-rose-500/20 scale-[1.02]"
+                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                  }`}
+                >
+                  <XCircle className="w-4 h-4 shrink-0" />
+                  <span>🔴 CHƯA THU / CÒN THIẾU</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -16,7 +16,7 @@ interface DashboardTabProps {
 }
 
 export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
-  const { certificates, users, currentUser, startFreeTrial, createPremiumPaymentLink, config } = useStore();
+  const { certificates, drafts, students, users, currentUser, startFreeTrial, createPremiumPaymentLink, config } = useStore();
 
   const isPremiumActive = !!(currentUser && isUserPremium(currentUser));
 
@@ -87,14 +87,68 @@ export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
 
-  // Filter certificates based on role (teacher sees their own, admin sees all if wanted)
+  // Filter certificates based on role & synthesize from active student drafts
   const myCerts = useMemo(() => {
     if (!currentUser) return [];
-    if (currentUser.role === 'admin') {
-      return certificates || [];
-    }
-    return (certificates || []).filter(c => c.teacherId === currentUser.id);
-  }, [certificates, currentUser]);
+
+    // 1. Get explicit certificates
+    const explicitCerts = (certificates || []).filter(c => {
+      if (currentUser.role === 'admin') return true;
+      return c.teacherId === currentUser.id;
+    });
+
+    const certMap = new Map<string, any>();
+    explicitCerts.forEach(c => {
+      const key = `${c.studentId}-${c.year}-${c.month}`;
+      certMap.set(key, c);
+    });
+
+    // 2. Synthesize drafts from active students so chart updates in real-time
+    const myStudents = currentUser.role === 'admin'
+      ? (students || [])
+      : (students || []).filter(s => s.teacherId === currentUser.id || !s.teacherId);
+
+    myStudents.forEach(st => {
+      const draft = drafts[st.id];
+      if (draft && draft.month && draft.year) {
+        const key = `${st.id}-${draft.year}-${draft.month}`;
+        if (!certMap.has(key)) {
+          const attendedDays = draft.attendedDays || [];
+          const attendedCount = attendedDays.filter((d: any) => !d.isAbsent).length;
+          if (attendedCount > 0 || (draft.additionalFees || 0) > 0) {
+            const sessionFee = attendedDays
+              .filter((d: any) => !d.isAbsent)
+              .reduce((sum: number, d: any) => sum + (d.price !== undefined && d.price !== null ? d.price : (draft.pricePerSession || st.pricePerSession || 0)), 0);
+            const totalFee = Math.max(0, sessionFee + (draft.additionalFees || 0) - (draft.deductions || 0));
+
+            certMap.set(key, {
+              id: key,
+              studentId: st.id,
+              studentName: st.name,
+              className: st.className,
+              month: draft.month,
+              year: draft.year,
+              paymentMethod: st.paymentMethod || 'monthly',
+              attendedDays: attendedDays,
+              pricePerSession: draft.pricePerSession || st.pricePerSession || 0,
+              additionalFees: draft.additionalFees || 0,
+              feeReason: draft.feeReason || '',
+              deductions: draft.deductions || 0,
+              deductionReason: draft.deductionReason || '',
+              totalFee: totalFee,
+              teacherId: currentUser.id,
+              teacherName: currentUser.name,
+              comments: draft.comments || '',
+              dateCreated: new Date().toISOString(),
+              paymentStatus: draft.paymentStatus || 'unpaid',
+            });
+          }
+        }
+      }
+    });
+
+    return Array.from(certMap.values());
+  }, [certificates, drafts, students, currentUser]);
 
   // Extract all unique years present in certificates to populate selection
   const yearOptions = useMemo(() => {
@@ -196,7 +250,26 @@ export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
         </div>
       </div>
 
-      {/* Removed subscription-status-banner. Premium details are now managed in the dedicated Premium tab */}
+      {/* GUIDANCE CALLOUT BANNER */}
+      <div className="bg-gradient-to-r from-emerald-500/10 via-indigo-500/10 to-blue-500/10 border border-indigo-200/80 dark:border-indigo-800/60 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
+        <div className="flex items-start gap-3">
+          <div className="p-2.5 bg-indigo-600 text-white rounded-2xl shadow-sm shrink-0 mt-0.5">
+            <Sparkles className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              💡 Hướng Dẫn Đánh Dấu Trạng Thái Học Phí (Đã Thu / Còn Thiếu)
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Biểu đồ doanh thu tự động phân loại theo trạng thái đóng tiền của học sinh:
+              <br />
+              • <strong>Cách 1 (Nhanh nhất):</strong> Tại màn <strong>Quản Lý Lớp Học</strong> 👉 Bấm trực tiếp nút <strong>[🟢 Đã thu]</strong> hoặc <strong>[🔴 Còn thiếu]</strong> trên từng học sinh.
+              <br />
+              • <strong>Cách 2:</strong> Vào <strong>Lập Phiếu & Nhận Xét</strong> 👉 Chọn <strong>[🟢 ĐÃ THU HỌC PHÍ]</strong> hoặc <strong>[🔴 CHƯA THU / CÒN THIẾU]</strong> rồi bấm Lưu phiếu.
+            </p>
+          </div>
+        </div>
+      </div>
 
 
       {/* STATS OVERVIEW CARDS */}

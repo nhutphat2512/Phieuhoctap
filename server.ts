@@ -289,6 +289,210 @@ ${rawText}
     }
   });
 
+  // API Route: AI Quét - Soạn & Trích xuất Đề Thi Siêu Tốc (OCR & Exam Parser)
+  app.post("/api/parse-exam", async (req, res) => {
+    const { fileBase64, mimeType, fileName, rawText, promptCustom } = req.body;
+
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({
+          error: "Chức năng AI Soạn & Quét Đề Thi yêu cầu cấu hình GEMINI_API_KEY trong mục Cài đặt hệ thống (Secrets)."
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      let contents: any[] = [];
+
+      // Image Upload (Camera snapshot or Image upload OCR)
+      if (fileBase64 && mimeType && mimeType.startsWith("image/")) {
+        contents.push({
+          inlineData: {
+            mimeType: mimeType,
+            data: fileBase64
+          }
+        });
+        contents.push({
+          text: `Bạn là Chuyên gia Khảo thí và Trợ lý AI Soạn Đề Thi thông minh. Hãy đọc hình ảnh đề thi/tài liệu này và trích xuất toàn bộ câu hỏi trắc nghiệm hoặc tự luận thành định dạng trắc nghiệm 4 lựa chọn (A, B, C, D). 
+          Nếu là bài tự luận hoặc hình ảnh chụp bài tập, hãy chuyển đổi câu hỏi đó thành trắc nghiệm chuẩn kèm đáp án đúng và lời giải chi tiết giải thích rõ ràng.
+          Yêu cầu bổ sung: ${promptCustom || "Trích xuất đầy đủ, chính xác toàn bộ câu hỏi trong ảnh."}`
+        });
+      }
+      // PDF File
+      else if (fileBase64 && mimeType && mimeType === "application/pdf") {
+        contents.push({
+          inlineData: {
+            mimeType: "application/pdf",
+            data: fileBase64
+          }
+        });
+        contents.push({
+          text: `Bạn là Chuyên gia Khảo thí và Trợ lý AI Soạn Đề Thi thông minh. Hãy đọc tệp PDF đề thi đính kèm và trích xuất toàn bộ các câu hỏi.
+          Xác định tiêu đề đề thi, môn học, lớp, thời gian làm bài, danh sách các câu hỏi trắc nghiệm kèm 4 lựa chọn A, B, C, D, đáp án đúng (chỉ số 0=A, 1=B, 2=C, 3=D), mức độ (Easy/Medium/Hard) và Lời giải chi tiết giải thích vì sao đáp án đó đúng.
+          Yêu cầu bổ sung: ${promptCustom || "Giữ nguyên tính chính xác của đề thi."}`
+        });
+      }
+      // Word (.docx) File
+      else if (fileBase64 && mimeType && mimeType.includes("officedocument.wordprocessingml")) {
+        try {
+          const buffer = Buffer.from(fileBase64, "base64");
+          const extractionResult = await mammoth.extractRawText({ buffer });
+          const extractedText = extractionResult.value;
+
+          if (!extractedText.trim()) {
+            return res.status(400).json({ error: "Không tìm thấy nội dung văn bản nào trong tệp Word này." });
+          }
+
+          contents.push({
+            text: `Bạn là Chuyên gia Khảo thí AI Soạn Đề Thi. Hãy phân tích văn bản đề thi trích xuất từ tệp Word dưới đây:
+---
+${extractedText}
+---
+Hãy phân tích thành cấu trúc đề thi gồm tiêu đề, môn học, lớp, thời gian, danh sách câu hỏi trắc nghiệm (với 4 đáp án A, B, C, D), chỉ số đáp án đúng (0 cho A, 1 cho B, 2 cho C, 3 cho D), mức độ khó và lời giải chi tiết.`
+          });
+        } catch (docxErr: any) {
+          return res.status(500).json({ error: `Lỗi đọc tệp Word: ${docxErr.message || docxErr}` });
+        }
+      }
+      // Raw text input or Prompt
+      else if (rawText) {
+        contents.push({
+          text: `Bạn là Chuyên gia Khảo thí AI Soạn Đề Thi. Hãy đọc đoạn văn bản/đề thi thô dưới đây và chuẩn hóa thành danh sách câu hỏi trắc nghiệm hoàn chỉnh:
+---
+${rawText}
+---
+Xác định tiêu đề đề thi, môn học, lớp, thời gian làm bài, danh sách câu hỏi kèm 4 lựa chọn A, B, C, D, đáp án đúng (index 0, 1, 2, 3) và Lời giải chi tiết.`
+        });
+      } else {
+        return res.status(400).json({ error: "Vui lòng tải lên ảnh chụp đề thi, tệp PDF, tệp Word hoặc dán văn bản đề thi." });
+      }
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: contents,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING, description: "Tiêu đề đề thi (Ví dụ: Đề Kiểm Tra 1 Tiết Môn Toán Lớp 9)" },
+              subject: { type: Type.STRING, description: "Tên môn học (Toán, Vật Lý, Hóa Học, Tiếng Anh, Lịch Sử...)" },
+              grade: { type: Type.STRING, description: "Khối lớp (Ví dụ: Lớp 9, Lớp 12...)" },
+              durationMinutes: { type: Type.NUMBER, description: "Thời gian làm bài tính bằng phút (Ví dụ: 45, 60, 90)" },
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING, description: "ID định danh câu hỏi, ví dụ: q1, q2..." },
+                    question: { type: Type.STRING, description: "Nội dung câu hỏi đầy đủ" },
+                    options: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: "Mảng 4 phương án trả lời lần lượt tương ứng [A, B, C, D]"
+                    },
+                    correctAnswer: { type: Type.NUMBER, description: "Chỉ số đáp án đúng: 0 tương ứng A, 1 tương ứng B, 2 tương ứng C, 3 tương ứng D" },
+                    explanation: { type: Type.STRING, description: "Lời giải chi tiết từng bước giải thích tại sao chọn đáp án đó" },
+                    difficulty: { type: Type.STRING, description: "Mức độ: Easy (Nhận biết), Medium (Thông hiểu), Hard (Vận dụng cao)" }
+                  },
+                  required: ["id", "question", "options", "correctAnswer", "explanation"]
+                }
+              }
+            },
+            required: ["title", "subject", "questions"]
+          }
+        }
+      });
+
+      const parsedResult = JSON.parse(response.text || "{}");
+      res.json({ status: "success", data: parsedResult });
+
+    } catch (error: any) {
+      console.error("Lỗi khi quét & phân tích đề thi bằng Gemini AI:", error);
+      res.status(500).json({ error: error.message || "Không thể phân tích đề thi bằng AI." });
+    }
+  });
+
+  // API Route: AI Tự Động Sinh Câu Hỏi Thi Theo Yêu Cầu (Instant AI Question Generator)
+  app.post("/api/generate-questions", async (req, res) => {
+    const { topic, subject, grade, count, difficulty, customInstruction } = req.body;
+
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({
+          error: "Chức năng AI Sinh Đề Thi yêu cầu cấu hình GEMINI_API_KEY trong mục Cài đặt hệ thống (Secrets)."
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      const promptText = `Bạn là Chuyên gia Giáo dục & Khảo thí hàng đầu. Hãy tạo ${count || 5} câu hỏi trắc nghiệm chất lượng cao về:
+- Môn học: ${subject || "Toán Học"}
+- Khối lớp: ${grade || "Lớp 9"}
+- Chủ đề/Bài học: ${topic || "Tổng hợp kiến thức"}
+- Mức độ khó: ${difficulty || "Trung bình (Thông hiểu)"}
+- Yêu cầu đặc biệt: ${customInstruction || "Nội dung câu hỏi chuẩn hóa giáo dục, có bẫy thông minh, 4 phương án A, B, C, D và lời giải chi tiết thuyết phục."}
+
+Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số đáp án đúng (0=A, 1=B, 2=C, 3=D) và lời giải giải thích cặn kẽ.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ text: promptText }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING, description: "Mã câu hỏi" },
+                    question: { type: Type.STRING, description: "Nội dung câu hỏi" },
+                    options: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: "Mảng 4 phương án [A, B, C, D]"
+                    },
+                    correctAnswer: { type: Type.NUMBER, description: "Chỉ số đáp án đúng (0, 1, 2 hoặc 3)" },
+                    explanation: { type: Type.STRING, description: "Lời giải chi tiết từng bước" },
+                    difficulty: { type: Type.STRING, description: "Easy/Medium/Hard" }
+                  },
+                  required: ["id", "question", "options", "correctAnswer", "explanation"]
+                }
+              }
+            },
+            required: ["questions"]
+          }
+        }
+      });
+
+      const parsedResult = JSON.parse(response.text || "{}");
+      res.json({ status: "success", data: parsedResult });
+
+    } catch (error: any) {
+      console.error("Lỗi khi sinh câu hỏi thi bằng AI:", error);
+      res.status(500).json({ error: error.message || "Không thể tự động tạo câu hỏi thi." });
+    }
+  });
+
   // Vite development middleware vs Static Production server
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
