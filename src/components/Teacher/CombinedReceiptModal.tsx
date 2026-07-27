@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useStore, Student, Certificate } from '../../store';
-import { X, Users, Calculator, Sparkles, CheckCircle2, Download, Printer, Send, Search, Check, Calendar, Trash2, ArrowRight, Info, Gift, BookOpen, MessageSquare } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { X, Users, Calculator, Sparkles, CheckCircle2, Download, Send, Search, Check, Calendar, Trash2, ArrowRight, Info, Gift, BookOpen, MessageSquare, FileText } from 'lucide-react';
 import { saveAs } from 'file-saver';
+import { jsPDF } from 'jspdf';
+import { exportNodeToCanvas } from '../../utils/styleExporter';
 
 interface CombinedReceiptModalProps {
   isOpen: boolean;
@@ -47,6 +48,7 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
   const [autoSyncCertificates, setAutoSyncCertificates] = useState<boolean>(true);
 
   const [isGeneratingImg, setIsGeneratingImg] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showToast, setShowToast] = useState<string | null>(null);
 
   const receiptCardRef = useRef<HTMLDivElement>(null);
@@ -431,41 +433,17 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
     }
   };
 
-  // Export Receipt Card PNG Image
+  // Export Receipt Card PNG Image (Bypass oklch CSS errors)
   const handleDownloadImage = async () => {
     if (!receiptCardRef.current) return;
     setIsGeneratingImg(true);
 
     try {
-      const rootEl = receiptCardRef.current;
-      const hiddenContainer = document.createElement("div");
-      hiddenContainer.style.position = "absolute";
-      hiddenContainer.style.top = "-9999px";
-      hiddenContainer.style.left = "-9999px";
-      hiddenContainer.style.width = "1200px";
-      document.body.appendChild(hiddenContainer);
-
-      const clonedNode = rootEl.cloneNode(true) as HTMLDivElement;
-      clonedNode.style.transform = "none";
-      clonedNode.style.margin = "0";
-      clonedNode.style.width = "560px";
-      clonedNode.style.display = "block";
-      hiddenContainer.appendChild(clonedNode);
-
-      await new Promise(r => setTimeout(r, 150));
-
-      const canvas = await html2canvas(clonedNode, {
-        scale: 3,
-        useCORS: true,
-        backgroundColor: "#ffffff",
-        logging: false
-      });
-
-      document.body.removeChild(hiddenContainer);
+      const canvas = await exportNodeToCanvas(receiptCardRef.current, "560px");
 
       canvas.toBlob((blob) => {
         if (blob) {
-          saveAs(blob, `Phieu_Hoc_Phi_Gop_${parentName.replace(/\s+/g, '_') || 'GiaDinh'}_T${selectedMonth}.png`);
+          saveAs(blob, `Phieu_Hoc_Phi_Gop_${parentName.replace(/\s+/g, '_') || 'GiaDinh'}_T${selectedMonth}_${selectedYear}.png`);
           triggerToast("Đã tải thành công ảnh Phiếu Học Phí Gộp Gia Đình (PNG)!");
         }
       });
@@ -474,6 +452,40 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
       triggerToast("Lỗi xuất ảnh phiếu gộp: " + (err?.message || "Vui lòng thử lại"));
     } finally {
       setIsGeneratingImg(false);
+    }
+  };
+
+  // Export Receipt Card PDF File (Bypass oklch CSS errors)
+  const handleDownloadPdf = async () => {
+    if (!receiptCardRef.current) return;
+    setIsGeneratingPdf(true);
+
+    try {
+      const canvas = await exportNodeToCanvas(receiptCardRef.current, "560px");
+      const imgData = canvas.toDataURL("image/png");
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4"
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
+      const margin = 12;
+      const availableWidth = pdfWidth - margin * 2;
+      const imgHeight = (canvas.height * availableWidth) / canvas.width;
+
+      pdf.addImage(imgData, "PNG", margin, margin, availableWidth, imgHeight);
+
+      const fileName = `Phieu_Hoc_Phi_Gop_${parentName.replace(/\s+/g, '_') || 'GiaDinh'}_T${selectedMonth}_${selectedYear}.pdf`;
+      pdf.save(fileName);
+
+      triggerToast("Đã tải thành công tệp PDF Phiếu Học Phí Gộp!");
+    } catch (err: any) {
+      console.error(err);
+      triggerToast("Lỗi xuất file PDF: " + (err?.message || "Vui lòng thử lại"));
+    } finally {
+      setIsGeneratingPdf(false);
     }
   };
 
@@ -520,10 +532,6 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
     } else {
       window.open(`https://zalo.me`, '_blank');
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   if (!isOpen) return null;
@@ -1127,11 +1135,20 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
               <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={handleDownloadImage}
-                  disabled={isGeneratingImg}
-                  className="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-sm"
+                  disabled={isGeneratingImg || isGeneratingPdf}
+                  className="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-sm disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {isGeneratingImg ? 'Đang tạo...' : 'Tải Ảnh PNG'}
+                </button>
+
+                <button
+                  onClick={handleDownloadPdf}
+                  disabled={isGeneratingPdf || isGeneratingImg}
+                  className="py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-sm disabled:opacity-50"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  {isGeneratingPdf ? 'Đang tạo...' : 'Tải File PDF'}
                 </button>
 
                 <button
@@ -1140,14 +1157,6 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
                 >
                   <Send className="w-3.5 h-3.5" />
                   Gửi Zalo
-                </button>
-
-                <button
-                  onClick={handlePrint}
-                  className="py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-sm"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  In Phiếu
                 </button>
               </div>
             </div>

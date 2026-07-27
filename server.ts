@@ -305,13 +305,16 @@ async function startServer() {
           studentAnsText = userVal || "(Bỏ trống)";
           correctAnsText = targetKey || "(Không có)";
         } else {
-          const selectedOptIdx = studentMcqAnswers[idx];
-          isCorrect = selectedOptIdx === q.correctAnswer;
+          const rawSelected = studentMcqAnswers[idx] !== undefined ? studentMcqAnswers[idx] : studentMcqAnswers[q.id];
+          const selectedOptIdx = rawSelected !== undefined && rawSelected !== null ? Number(rawSelected) : undefined;
+          const correctOptIdx = q.correctAnswer !== undefined && q.correctAnswer !== null ? Number(q.correctAnswer) : undefined;
+
+          isCorrect = selectedOptIdx !== undefined && !isNaN(selectedOptIdx) && correctOptIdx !== undefined && !isNaN(correctOptIdx) && selectedOptIdx === correctOptIdx;
           if (isCorrect) totalEarnedPoints += pointsPerQuestion;
 
-          const letters = ["A", "B", "C", "D"];
-          studentAnsText = selectedOptIdx !== undefined ? `${letters[selectedOptIdx]}. ${q.options[selectedOptIdx] || ""}` : "(Bỏ trống)";
-          correctAnsText = q.correctAnswer !== undefined ? `${letters[q.correctAnswer]}. ${q.options[q.correctAnswer] || ""}` : "A";
+          const letters = ["A", "B", "C", "D", "E", "F"];
+          studentAnsText = selectedOptIdx !== undefined && !isNaN(selectedOptIdx) ? `${letters[selectedOptIdx] || selectedOptIdx}. ${q.options?.[selectedOptIdx] || ""}` : "(Bỏ trống)";
+          correctAnsText = correctOptIdx !== undefined && !isNaN(correctOptIdx) ? `${letters[correctOptIdx] || correctOptIdx}. ${q.options?.[correctOptIdx] || ""}` : "(Chưa có đáp án)";
         }
 
         return {
@@ -344,6 +347,7 @@ async function startServer() {
 
       res.json({
         status: "ok",
+        submission: submissionRecord,
         studentName: submissionRecord.studentName,
         overallScore,
         maxScore: 10,

@@ -1,5 +1,7 @@
 // 🎨 BỘ KHỬ MÀU CSS4 (oklch/oklab/lab/lch/color(...)) -> RGB
 // html2canvas KHÔNG hỗ trợ parse các hàm màu CSS hiện đại.
+import html2canvas from "html2canvas";
+
 const MODERN_COLOR_FN_REGEX = /(oklch|oklab|lch|lab|color)\([^)]*\)/gi;
 
 let _conversionCtx: CanvasRenderingContext2D | null = null;
@@ -102,3 +104,65 @@ export const applyComputedStylesRecursively = (originalEl: Element, clonedEl: El
     }
   }
 };
+
+/**
+ * An toàn xuất HTML Element thành Canvas mà KHÔNG bị lỗi oklch trong html2canvas
+ */
+export async function exportNodeToCanvas(rootEl: HTMLElement, customWidth: string = "560px"): Promise<HTMLCanvasElement> {
+  const hiddenContainer = document.createElement("div");
+  hiddenContainer.style.position = "absolute";
+  hiddenContainer.style.top = "-9999px";
+  hiddenContainer.style.left = "-9999px";
+  hiddenContainer.style.width = "1200px";
+  document.body.appendChild(hiddenContainer);
+
+  const clonedNode = rootEl.cloneNode(true) as HTMLDivElement;
+  clonedNode.style.transform = "none";
+  clonedNode.style.margin = "0";
+  clonedNode.style.width = customWidth;
+  clonedNode.style.display = "block";
+  clonedNode.style.backgroundColor = "#ffffff";
+  hiddenContainer.appendChild(clonedNode);
+
+  // Ép computed inline styles chuẩn RGB cho tất cả element con
+  applyComputedStylesRecursively(rootEl, clonedNode, true);
+
+  await new Promise((r) => setTimeout(r, 150));
+
+  try {
+    const canvas = await html2canvas(clonedNode, {
+      scale: 3,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      onclone: (clonedDoc) => {
+        // Loại bỏ toàn bộ thẻ <style> và <link rel="stylesheet"> khỏi tài liệu clone
+        // Chặn đứng html2canvas tự động parse CSS chứa hàm màu oklch
+        const styleEls = Array.from(clonedDoc.querySelectorAll("style, link[rel='stylesheet']"));
+        styleEls.forEach((s) => s.remove());
+
+        // Bơm style reset thuần túy
+        const safeStyle = clonedDoc.createElement("style");
+        safeStyle.innerHTML = `
+          * {
+            box-sizing: border-box !important;
+            text-shadow: none !important;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+          }
+          body, html {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+          }
+        `;
+        clonedDoc.head.appendChild(safeStyle);
+      },
+    });
+
+    return canvas;
+  } finally {
+    if (hiddenContainer.parentNode) {
+      document.body.removeChild(hiddenContainer);
+    }
+  }
+}
+

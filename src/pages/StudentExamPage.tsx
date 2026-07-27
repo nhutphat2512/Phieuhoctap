@@ -120,6 +120,18 @@ export default function StudentExamPage() {
 
   // Server Submission Result
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  // Refs for instantaneous state checks in async events & anti-cheat handlers
+  const submittingRef = useRef<boolean>(false);
+  const examStateRef = useRef<"entry" | "in_progress" | "submitted">(examState);
+
+  useEffect(() => {
+    examStateRef.current = examState;
+  }, [examState]);
+
+  useEffect(() => {
+    submittingRef.current = submitting;
+  }, [submitting]);
   const [resultData, setResultData] = useState<{
     overallScore: number;
     maxScore: number;
@@ -317,8 +329,8 @@ export default function StudentExamPage() {
     // 3. Direct Firestore REST API Backup Fallback
     if (!savedRemoteOk) {
       try {
-        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+        const FIREBASE_PROJECT_ID = "phieu-hoc-tap";
+        const FIREBASE_API_KEY = "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU";
         const key = `${examCode.toUpperCase()}_${safeStudentKey}`;
         const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_drafts/${key}?key=${FIREBASE_API_KEY}`;
 
@@ -629,6 +641,9 @@ export default function StudentExamPage() {
     const maxViolations = examPayload.antiCheat.maxViolations || 3;
 
     const handleTabViolation = (reason: string) => {
+      // Guard: Do NOT trigger violation if exam is submitting, submitted, or not in_progress
+      if (examStateRef.current !== "in_progress" || submittingRef.current) return;
+
       const now = Date.now();
       // Debounce violations within 1.2 seconds to avoid duplicate triggers from ESC + fullscreenchange
       if (now - lastViolationTimeRef.current < 1200) return;
@@ -824,7 +839,7 @@ export default function StudentExamPage() {
 
   // Submit Exam
   const handleSubmitExam = async (isAutoSubmit = false) => {
-    if (submitting || !examPayload) return;
+    if (submitting || submittingRef.current || !examPayload) return;
 
     if (isAutoSubmit) {
       setIsTimeUp(true);
@@ -836,7 +851,9 @@ export default function StudentExamPage() {
     }
 
     if (timerRef.current) clearInterval(timerRef.current);
+    submittingRef.current = true;
     setSubmitting(true);
+    setShowViolationModal(false);
     addLog("info", `Thí sinh ${studentName} thực hiện nộp bài thi...`, `Lý do: ${isAutoSubmit ? "Hết giờ / Vi phạm" : "Nộp chủ động"}`);
 
     let submitResult: any = null;
@@ -863,8 +880,19 @@ export default function StudentExamPage() {
         const contentType = res.headers.get("content-type");
         if (contentType && contentType.includes("application/json")) {
           const data = await res.json();
-          if (data && data.status === "ok" && data.submission) {
-            submitResult = data.submission;
+          if (data && data.status === "ok") {
+            submitResult = data.submission || {
+              id: data.id || `sub_${Date.now()}`,
+              studentName: data.studentName || studentName,
+              studentSbd: studentSbd || "SBD000",
+              studentClass: studentClass || "Tự do",
+              overallScore: data.overallScore ?? 0,
+              maxScore: data.maxScore || 10,
+              timeTakenSeconds: data.timeTakenSeconds || timeTakenSeconds,
+              violationCount: data.violationCount || violationCount,
+              submittedAt: data.submittedAt || new Date().toLocaleTimeString("vi-VN"),
+              detailedGrading: data.detailedGrading || []
+            };
           }
         }
       }
@@ -874,17 +902,18 @@ export default function StudentExamPage() {
 
     // 2. Client-side Grading Fallback if Server API failed
     if (!submitResult) {
-      try {
-        const cleanCode = (examPayload.examCode || "").toUpperCase();
-        let secretQuestions: any[] = [];
-        let sessionToUpdate: any = null;
+      const cleanCode = (examPayload.examCode || examCode || "").toUpperCase();
+      let secretQuestions: any[] = [];
+      let sessionToUpdate: any = null;
 
-        let docSnap = await getDoc(doc(db, "online_exams", cleanCode));
-        if (!docSnap.exists()) {
-          docSnap = await getDoc(doc(db, "online_classes", cleanCode));
+      // Safely attempt to fetch exam session doc from Firestore/LocalStorage
+      try {
+        let docSnap = await getDoc(doc(db, "online_exams", cleanCode)).catch(() => null);
+        if (!docSnap || !docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "online_classes", cleanCode)).catch(() => null);
         }
 
-        if (docSnap.exists()) {
+        if (docSnap && docSnap.exists()) {
           const rawData = docSnap.data();
           const jsonStr = rawData?.dataJson;
           if (jsonStr) {
@@ -895,112 +924,121 @@ export default function StudentExamPage() {
             secretQuestions = sessionToUpdate.secretQuestions || [];
           }
         }
+      } catch (e) {
+        console.warn("Error fetching Firestore exam doc during fallback submit:", e);
+      }
 
-        if (!sessionToUpdate) {
+      if (!sessionToUpdate) {
+        try {
           const localData = localStorage.getItem(`online_exam_${cleanCode}`);
           if (localData) {
             sessionToUpdate = JSON.parse(localData);
             secretQuestions = sessionToUpdate.secretQuestions || [];
           }
-        }
+        } catch (e) {}
+      }
 
-        // Perform local grading against secretQuestions or public questions
-        const questionsToGrade = secretQuestions.length > 0 ? secretQuestions : examPayload.questions;
-        let overallScore = 0;
-        let maxScore = 0;
-        const detailedGrading: any[] = [];
+      // Perform local grading against secretQuestions or public examPayload.questions
+      const questionsToGrade = secretQuestions.length > 0 ? secretQuestions : (examPayload.questions || []);
+      const totalQ = Math.max(1, questionsToGrade.length);
+      const pointsPerQuestion = 10 / totalQ;
+      let overallEarned = 0;
+      const detailedGrading: any[] = [];
+      const letters = ["A", "B", "C", "D", "E", "F"];
 
-        questionsToGrade.forEach((q: any, idx: number) => {
-          const qNum = idx + 1;
-          const qType = q.type || (q.tfAnswers ? "tf" : q.shortAnswerKey ? "short" : "mcq");
+      questionsToGrade.forEach((q: any, idx: number) => {
+        const qNum = idx + 1;
+        const qType = q.type || (q.tfAnswers ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq");
 
-          if (qType === "mcq") {
-            maxScore += 0.25;
-            const selected = mcqAnswers[q.id];
-            const isCorrect = q.correctAnswer !== undefined && selected === q.correctAnswer;
-            if (isCorrect) overallScore += 0.25;
+        if (qType === "mcq") {
+          const rawSel = mcqAnswers[idx] !== undefined ? mcqAnswers[idx] : mcqAnswers[q.id];
+          const selected = rawSel !== undefined && rawSel !== null ? Number(rawSel) : undefined;
+          const correct = q.correctAnswer !== undefined && q.correctAnswer !== null ? Number(q.correctAnswer) : undefined;
 
-            detailedGrading.push({
-              questionId: q.id,
-              qNum,
-              type: "mcq",
-              isCorrect,
-              earnedScore: isCorrect ? 0.25 : 0,
-              studentAns: selected !== undefined ? q.options?.[selected] || "Chưa chọn" : "Bỏ trống",
-              correctAns: q.correctAnswer !== undefined ? q.options?.[q.correctAnswer] || "" : "Đã nộp"
-            });
-          } else if (qType === "tf") {
-            maxScore += 1.0;
-            const studentAnswers = tfAnswers[q.id] || [];
-            const correctAnswers = q.tfAnswers || [];
+          const isCorrect = selected !== undefined && !isNaN(selected) && correct !== undefined && !isNaN(correct) && selected === correct;
+          if (isCorrect) overallEarned += pointsPerQuestion;
 
-            let correctCount = 0;
-            for (let i = 0; i < 4; i++) {
-              if (studentAnswers[i] !== undefined && studentAnswers[i] === correctAnswers[i]) {
-                correctCount++;
-              }
+          detailedGrading.push({
+            questionNo: `Câu ${qNum}`,
+            questionText: q.question || q.text || `Câu hỏi ${qNum}`,
+            studentAnswer: selected !== undefined && !isNaN(selected) ? `${letters[selected] || selected}. ${q.options?.[selected] || ""}` : "(Bỏ trống)",
+            correctAnswer: correct !== undefined && !isNaN(correct) ? `${letters[correct] || correct}. ${q.options?.[correct] || ""}` : "(Đã nộp)",
+            isCorrect,
+            explanation: q.explanation || ""
+          });
+        } else if (qType === "tf" || qType === "true_false") {
+          const studentAnswers = tfAnswers[idx] || tfAnswers[q.id] || [];
+          const correctAnswers = q.tfAnswers || [true, false, true, false];
+          let correctSubCount = 0;
+          const subOptions = q.options || ["a", "b", "c", "d"];
+          
+          subOptions.forEach((_: any, optIdx: number) => {
+            if (studentAnswers[optIdx] !== undefined && studentAnswers[optIdx] === correctAnswers[optIdx]) {
+              correctSubCount++;
             }
+          });
 
-            let earned = 0;
-            if (correctCount === 1) earned = 0.1;
-            else if (correctCount === 2) earned = 0.25;
-            else if (correctCount === 3) earned = 0.5;
-            else if (correctCount === 4) earned = 1.0;
+          const ratio = correctSubCount / Math.max(1, subOptions.length);
+          const isCorrect = ratio === 1;
+          overallEarned += pointsPerQuestion * ratio;
 
-            overallScore += earned;
+          const studentAnsStr = studentAnswers.length > 0
+            ? studentAnswers.map((v: boolean, i: number) => `${subOptions[i] || i + 1}: ${v === true ? "ĐÚNG" : v === false ? "SAI" : "-"}`).join(" | ")
+            : "(Bỏ trống)";
 
-            detailedGrading.push({
-              questionId: q.id,
-              qNum,
-              type: "tf",
-              correctCount,
-              earnedScore: earned,
-              studentAns: studentAnswers.map((a: boolean) => (a === true ? "Đúng" : a === false ? "Sai" : "-")),
-              correctAns: correctAnswers.map((a: boolean) => (a === true ? "Đúng" : "Sai"))
-            });
-          } else if (qType === "short") {
-            maxScore += 0.25;
-            const studentAns = (shortAnswers[q.id] || "").trim().toLowerCase();
-            const expectedAns = (q.shortAnswerKey || "").trim().toLowerCase();
+          const correctAnsStr = correctAnswers.map((v: boolean, i: number) => `${subOptions[i] || i + 1}: ${v === true ? "ĐÚNG" : "SAI"}`).join(" | ");
 
-            const isCorrect = expectedAns !== "" && studentAns === expectedAns;
-            if (isCorrect) overallScore += 0.25;
+          detailedGrading.push({
+            questionNo: `Câu ${qNum}`,
+            questionText: q.question || q.text || `Câu hỏi ${qNum}`,
+            studentAnswer: studentAnsStr,
+            correctAnswer: correctAnsStr,
+            isCorrect,
+            explanation: q.explanation || ""
+          });
+        } else if (qType === "short" || qType === "short_answer") {
+          const studentAns = String(shortAnswers[idx] !== undefined ? shortAnswers[idx] : shortAnswers[q.id] || "").trim();
+          const expectedAns = String(q.shortAnswerKey || "").trim();
 
-            detailedGrading.push({
-              questionId: q.id,
-              qNum,
-              type: "short",
-              isCorrect,
-              earnedScore: isCorrect ? 0.25 : 0,
-              studentAns: studentAns || "Bỏ trống",
-              correctAns: expectedAns || "Đã nộp"
-            });
-          }
-        });
+          const isCorrect = expectedAns !== "" && studentAns.toLowerCase() === expectedAns.toLowerCase();
+          if (isCorrect) overallEarned += pointsPerQuestion;
 
-        overallScore = Math.round(overallScore * 100) / 100;
+          detailedGrading.push({
+            questionNo: `Câu ${qNum}`,
+            questionText: q.question || q.text || `Câu hỏi ${qNum}`,
+            studentAnswer: studentAns || "(Bỏ trống)",
+            correctAnswer: expectedAns || "(Không có)",
+            isCorrect,
+            explanation: q.explanation || ""
+          });
+        }
+      });
 
-        submitResult = {
-          id: "sub_" + Date.now(),
-          studentName: studentName || "Thí sinh",
-          studentSbd: studentSbd || "SBD000",
-          studentClass: studentClass || "Tự do",
-          overallScore,
-          maxScore,
-          timeTakenSeconds,
-          violationCount,
-          submittedAt: new Date().toISOString(),
-          detailedGrading
-        };
+      const overallScore = Math.min(10, Math.round(overallEarned * 100) / 100);
 
+      submitResult = {
+        id: "sub_" + Date.now(),
+        studentName: studentName || "Thí sinh",
+        studentSbd: studentSbd || "SBD000",
+        studentClass: studentClass || "Tự do",
+        overallScore,
+        maxScore: 10,
+        timeTakenSeconds,
+        violationCount,
+        submittedAt: new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN"),
+        detailedGrading
+      };
+
+      // Safely sync submission record to Cloud Firestore REST & LocalStorage
+      try {
         if (sessionToUpdate) {
           if (!sessionToUpdate.submissions) sessionToUpdate.submissions = [];
           sessionToUpdate.submissions.unshift(submitResult);
 
-          const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-          const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+          const FIREBASE_PROJECT_ID = "phieu-hoc-tap";
+          const FIREBASE_API_KEY = "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU";
           const targetRoomCode = (examPayload?.examCode || examCode || "").toUpperCase();
-          const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_sessions/${targetRoomCode}?key=${FIREBASE_API_KEY}`;
+          const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${targetRoomCode}?key=${FIREBASE_API_KEY}`;
 
           await fetch(firestoreUrl, {
             method: "PATCH",
@@ -1016,8 +1054,8 @@ export default function StudentExamPage() {
             localStorage.setItem(`online_exam_${cleanCode}`, JSON.stringify(sessionToUpdate));
           } catch (e) {}
         }
-      } catch (fallbackErr) {
-        console.error("Client fallback grading error:", fallbackErr);
+      } catch (saveErr) {
+        console.warn("Could not push submission to Firestore REST API, preserved locally:", saveErr);
       }
     }
 
@@ -1037,12 +1075,21 @@ export default function StudentExamPage() {
         maxScore: submitResult.maxScore,
         detailedGrading: submitResult.detailedGrading
       });
+      examStateRef.current = "submitted";
       setExamState("submitted");
+      setShowViolationModal(false);
+      setIsTimeUp(false);
+
+      // Automatically exit fullscreen after submitting
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
     } else {
       addLog("error", `Nộp bài thất bại! Không thể chấm điểm hoặc lưu Firestore`, `Thí sinh: ${studentName}`);
       alert("❌ Lỗi nộp bài thi! Vui lòng thử lại hoặc chụp ảnh bài làm gửi giáo viên.");
     }
 
+    submittingRef.current = false;
     setSubmitting(false);
     setShowViolationModal(false);
   };
@@ -2160,7 +2207,9 @@ export default function StudentExamPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-xs text-indigo-600 dark:text-indigo-400">{item.questionNo}</span>
+                        <span className="font-extrabold text-xs text-indigo-600 dark:text-indigo-400">
+                          {item.questionNo || (item.qNum ? `Câu ${item.qNum}` : `Câu ${idx + 1}`)}
+                        </span>
                         <span
                           className={`px-3 py-1 text-[10px] font-black rounded-full uppercase flex items-center gap-1 ${
                             item.isCorrect
@@ -2173,19 +2222,23 @@ export default function StudentExamPage() {
                         </span>
                       </div>
 
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">{item.questionText}</p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        {item.questionText || item.question || `Câu hỏi ${idx + 1}`}
+                      </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                         <div className="p-2.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-black block">Bài làm của bạn:</span>
                           <span className={item.isCorrect ? "text-emerald-700 dark:text-emerald-300 font-extrabold" : "text-rose-700 dark:text-rose-300 font-extrabold"}>
-                            {item.studentAnswer}
+                            {item.studentAnswer || (Array.isArray(item.studentAns) ? item.studentAns.join(", ") : item.studentAns) || "(Bỏ trống)"}
                           </span>
                         </div>
 
                         <div className="p-2.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-black block">Đáp án đúng chuẩn:</span>
-                          <span className="text-amber-700 dark:text-amber-300 font-extrabold">{item.correctAnswer}</span>
+                          <span className="text-amber-700 dark:text-amber-300 font-extrabold">
+                            {item.correctAnswer || (Array.isArray(item.correctAns) ? item.correctAns.join(", ") : item.correctAns) || "(Đã nộp)"}
+                          </span>
                         </div>
                       </div>
 
@@ -2249,7 +2302,7 @@ export default function StudentExamPage() {
       )}
 
       {/* VIOLATION MODAL ALERT (LOCK SCREEN) */}
-      {showViolationModal && (
+      {showViolationModal && examState === "in_progress" && !submitting && (
         <div className="fixed inset-0 bg-slate-950/80 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-center z-[300] p-4">
           <div className="bg-white dark:bg-slate-900 border-2 border-rose-500 dark:border-rose-600 rounded-3xl p-6 sm:p-8 max-w-lg w-full space-y-5 text-center shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             <div className="w-16 h-16 rounded-3xl bg-rose-100 dark:bg-rose-600/20 text-rose-600 dark:text-rose-500 flex items-center justify-center mx-auto border border-rose-200 dark:border-rose-500/40 shadow-inner">
