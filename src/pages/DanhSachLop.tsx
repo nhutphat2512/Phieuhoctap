@@ -1,4 +1,5 @@
 import React from 'react';
+import { MessageSquare } from 'lucide-react';
 
 // Thiết lập kiểu dữ liệu cho Học sinh
 interface HocSinh {
@@ -41,17 +42,19 @@ const DanhSachLop: React.FC = () => {
                     target="_blank" 
                     rel="noopener noreferrer"
                     style={{
-                      display: 'inline-block',
                       backgroundColor: '#0068ff',
                       color: '#fff',
                       padding: '6px 12px',
                       borderRadius: '20px',
                       textDecoration: 'none',
                       fontSize: '14px',
-                      fontWeight: 'bold'
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px'
                     }}
                   >
-                    💬 Nhắn Zalo PH
+                    <MessageSquare size={14} />
+                    <span>Nhắn Zalo PH</span>
                   </a>
                 </td>
               </tr>

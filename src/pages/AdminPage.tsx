@@ -161,7 +161,7 @@ export default function AdminPage() {
       premiumAccountName: premiumAccountNameInput,
       premiumActivationCode: premiumActivationCodeInput
     });
-    alert("🎉 Đã cập nhật thành công cấu hình Premium của hệ thống! Thông tin sẽ tự động đồng bộ real-time sang tất cả tài khoản Giáo viên.");
+    alert("Đã cập nhật thành công cấu hình Premium của hệ thống! Thông tin sẽ tự động đồng bộ real-time sang tất cả tài khoản Giáo viên.");
   };
 
   const handleToggleMaintenanceMode = () => {
@@ -172,8 +172,8 @@ export default function AdminPage() {
     });
     alert(
       !isCurrentlyMaintenance 
-        ? "⚠️ Đã BẬT Chế độ bảo trì hệ thống! Tất cả người dùng sẽ hiển thị màn hình bảo trì khi truy cập ứng dụng."
-        : "✅ Đã TẮT Chế độ bảo trì hệ thống! Ứng dụng đã hoạt động bình thường trở lại."
+        ? "Đã BẬT Chế độ bảo trì hệ thống! Tất cả người dùng sẽ hiển thị màn hình bảo trì khi truy cập ứng dụng."
+        : "Đã TẮT Chế độ bảo trì hệ thống! Ứng dụng đã hoạt động bình thường trở lại."
     );
   };
 
@@ -187,7 +187,7 @@ export default function AdminPage() {
       premiumExpiresAt: !isCurrentlyActive ? expiresAt.toISOString() : undefined
     };
     updateUser(updated);
-    alert(`🎉 Đã ${isCurrentlyActive ? "hủy" : "cấp"} thành công quyền Premium cho giáo viên "${teacher.name}"!`);
+    alert(`Đã ${isCurrentlyActive ? "hủy" : "cấp"} thành công quyền Premium cho giáo viên "${teacher.name}"!`);
   };
 
   // Comment bank state and logic
@@ -750,7 +750,7 @@ export default function AdminPage() {
                               : 'bg-rose-50 dark:bg-rose-955/10 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-955/25'
                          }`}
                        >
-                         {isConfirmingReset ? 'Ấn lần nữa để Reset' : '⚠️ Reset Hệ Thống'}
+                         {isConfirmingReset ? 'Ấn lần nữa để Reset' : 'Reset Hệ Thống'}
                        </button>
                      </div>
                    </div>

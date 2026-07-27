@@ -171,47 +171,9 @@ async function startServer() {
   });
 
   // =========================================================================
-  // ONLINE EXAM SYSTEM & ANTI-CHEAT ENGINE ENDPOINTS
+  // ONLINE EXAM SYSTEM & ANTI-CHEAT ENGINE ENDPOINTS (Delegated to Persistent Store)
   // =========================================================================
-  const onlineExamSessionsStore: Record<string, {
-    examCode: string;
-    title: string;
-    subject: string;
-    grade: string;
-    durationMinutes: number;
-    antiCheat: {
-      lockTab: boolean;
-      maxViolations: number;
-      requireFullscreen: boolean;
-      blockCopyPaste: boolean;
-    };
-    createdAt: string;
-    secretQuestions: Array<{
-      id: string;
-      question: string;
-      type?: string;
-      options: string[];
-      correctAnswer?: number;
-      shortAnswerKey?: string;
-      tfAnswers?: boolean[];
-      explanation?: string;
-    }>;
-    submissions: Array<{
-      id: string;
-      studentName: string;
-      studentSbd: string;
-      studentClass?: string;
-      overallScore: number;
-      maxScore: number;
-      timeTakenSeconds: number;
-      violationCount: number;
-      submittedAt: string;
-      detailedGrading: any[];
-    }>;
-  }> = {};
-
-  // 1. Teacher Endpoint: Create/Publish Online Exam Session
-  app.post("/api/online-exam/create", (req, res) => {
+  app.post("/api/online-exam/create", async (req, res) => {
     try {
       const { title, subject, grade, durationMinutes, antiCheat, questions, customCode } = req.body;
 
@@ -221,7 +183,7 @@ async function startServer() {
 
       const examCode = (customCode || `THI-${Math.floor(100000 + Math.random() * 900000)}`).toUpperCase();
 
-      onlineExamSessionsStore[examCode] = {
+      const session = {
         examCode,
         title: title || "Đề Thi Trực Tuyến",
         subject: subject || "Chưa phân loại",
@@ -238,6 +200,9 @@ async function startServer() {
         submissions: []
       };
 
+      const { saveExamSession } = await import("./api/_store.js");
+      await saveExamSession(session);
+
       res.json({
         status: "ok",
         examCode,
@@ -250,17 +215,16 @@ async function startServer() {
     }
   });
 
-  // 2. Student Endpoint: Fetch Sanitized Exam Payload (ANSWERS STRIPPED FOR SECURITY)
-  app.get("/api/online-exam/get-student-payload/:examCode", (req, res) => {
+  app.get("/api/online-exam/get-student-payload/:examCode", async (req, res) => {
     try {
       const examCode = (req.params.examCode || "").toUpperCase();
-      const session = onlineExamSessionsStore[examCode];
+      const { getExamSession } = await import("./api/_store.js");
+      const session = await getExamSession(examCode);
 
       if (!session) {
         return res.status(404).json({ error: `Phòng thi có mã "${examCode}" không tồn tại hoặc đã bị khóa.` });
       }
 
-      // SECURITY GUARANTEE: Remove all answer keys and explanations before sending to student
       const sanitizedQuestions = session.secretQuestions.map((q, idx) => ({
         id: q.id || `q_${idx}`,
         question: q.question,
@@ -284,8 +248,7 @@ async function startServer() {
     }
   });
 
-  // 3. Student Endpoint: Submit Answers & Perform Server-Side Grading
-  app.post("/api/online-exam/submit", (req, res) => {
+  app.post("/api/online-exam/submit", async (req, res) => {
     try {
       const {
         examCode,
@@ -299,7 +262,8 @@ async function startServer() {
         violationCount = 0
       } = req.body;
 
-      const session = onlineExamSessionsStore[examCode?.toUpperCase()];
+      const { getExamSession, saveExamSession } = await import("./api/_store.js");
+      const session = await getExamSession(examCode?.toUpperCase());
       if (!session) {
         return res.status(404).json({ error: "Phòng thi không tồn tại hoặc đã kết thúc." });
       }
@@ -340,7 +304,6 @@ async function startServer() {
           studentAnsText = userVal || "(Bỏ trống)";
           correctAnsText = targetKey || "(Không có)";
         } else {
-          // Default MCQ
           const selectedOptIdx = studentMcqAnswers[idx];
           isCorrect = selectedOptIdx === q.correctAnswer;
           if (isCorrect) totalEarnedPoints += pointsPerQuestion;
@@ -376,6 +339,7 @@ async function startServer() {
       };
 
       session.submissions.unshift(submissionRecord);
+      await saveExamSession(session);
 
       res.json({
         status: "ok",
@@ -392,11 +356,11 @@ async function startServer() {
     }
   });
 
-  // 4. Teacher Endpoint: Get Real-time Monitoring Data
-  app.get("/api/online-exam/monitoring/:examCode", (req, res) => {
+  app.get("/api/online-exam/monitoring/:examCode", async (req, res) => {
     try {
       const examCode = (req.params.examCode || "").toUpperCase();
-      const session = onlineExamSessionsStore[examCode];
+      const { getExamSession } = await import("./api/_store.js");
+      const session = await getExamSession(examCode);
 
       if (!session) {
         return res.status(404).json({ error: "Phòng thi không tồn tại." });

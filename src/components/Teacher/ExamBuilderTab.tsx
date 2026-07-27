@@ -342,7 +342,7 @@ export function ExamBuilderTab() {
   // Publish Online Exam Session Handler
   const handlePublishOnlineExam = async () => {
     if (!exam.questions || exam.questions.length === 0) {
-      showToast("⚠️ Đề thi chưa có câu hỏi nào để khởi tạo phòng thi!");
+      showToast("Đề thi chưa có câu hỏi nào để khởi tạo phòng thi!");
       return;
     }
 
@@ -378,10 +378,10 @@ export function ExamBuilderTab() {
       const shareLink = `${host}/student-exam?code=${data.examCode}`;
       setCreatedShareUrl(shareLink);
 
-      showToast(`🎉 Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${data.examCode}`);
+      showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${data.examCode}`);
       fetchMonitoringData(data.examCode);
     } catch (err: any) {
-      showToast(`❌ Lỗi khởi tạo phòng thi: ${err.message || err}`);
+      showToast(`Lỗi khởi tạo phòng thi: ${err.message || err}`);
     } finally {
       setIsPublishingOnline(false);
     }
@@ -470,17 +470,17 @@ export function ExamBuilderTab() {
   // Handle Batch Grading API Submission
   const handleBatchGradeSubmission = async () => {
     if (!isVip) {
-      showToast("🔒 Tính năng AI Chấm Bài chỉ dành cho tài khoản VIP Premium!");
+      showToast("Tính năng AI Chấm Bài chỉ dành cho tài khoản VIP Premium!");
       return;
     }
 
     if (batchFiles.length === 0) {
-      showToast("⚠️ Vui lòng tải lên từ 1 đến 7 tệp bài làm của học sinh!");
+      showToast("Vui lòng tải lên từ 1 đến 7 tệp bài làm của học sinh!");
       return;
     }
 
     setIsGrading(true);
-    setGradingProgressMsg(`🤖 Đang đọc tệp bài làm của ${batchFiles.length} học sinh...`);
+    setGradingProgressMsg(`Đang đọc tệp bài làm của ${batchFiles.length} học sinh...`);
 
     try {
       const submissions = await Promise.all(
@@ -495,7 +495,7 @@ export function ExamBuilderTab() {
         })
       );
 
-      setGradingProgressMsg(`⚡ AI đang đối chiếu đáp án chuẩn & chấm bài cho ${batchFiles.length} học sinh...`);
+      setGradingProgressMsg(`AI đang đối chiếu đáp án chuẩn & chấm bài cho ${batchFiles.length} học sinh...`);
 
       const response = await fetch("/api/grade-batch-submissions", {
         method: "POST",
@@ -538,7 +538,7 @@ export function ExamBuilderTab() {
       const sum = resultsList.reduce((acc, curr) => acc + curr.overallScore, 0);
       const avg = (sum / resultsList.length).toFixed(1);
 
-      showToast(`🎉 Đã hoàn tất chấm cho ${resultsList.length} học sinh! Điểm TB cả lớp: ${avg}/${gradeMaxScore}`);
+      showToast(`Đã hoàn tất chấm cho ${resultsList.length} học sinh! Điểm TB cả lớp: ${avg}/${gradeMaxScore}`);
 
     } catch (err: any) {
       console.error("Lỗi khi AI chấm bài hàng loạt:", err);
@@ -590,17 +590,17 @@ export function ExamBuilderTab() {
   // Handle AI Direct Grading
   const handleGradeSubmission = async () => {
     if (!isVip) {
-      showToast("🔒 Tính năng AI Chấm Bài chỉ dành cho tài khoản VIP Premium!");
+      showToast("Tính năng AI Chấm Bài chỉ dành cho tài khoản VIP Premium!");
       return;
     }
 
     if (!gradeFile && !gradeRawText.trim()) {
-      showToast("⚠️ Vui lòng chọn tệp ảnh/PDF/Word bài làm hoặc dán nội dung bài làm!");
+      showToast("Vui lòng chọn tệp ảnh/PDF/Word bài làm hoặc dán nội dung bài làm!");
       return;
     }
 
     setIsGrading(true);
-    setGradingProgressMsg("🤖 AI đang đọc bài làm & đối chiếu đáp án...");
+    setGradingProgressMsg("AI đang đọc bài làm & đối chiếu đáp án...");
 
     try {
       let fileBase64 = "";
@@ -611,7 +611,7 @@ export function ExamBuilderTab() {
         mimeType = gradeFile.type;
       }
 
-      setGradingProgressMsg("🔍 AI đang phân tích từng câu, chỉ ra vị trí lỗi sai & lập bảng điểm...");
+      setGradingProgressMsg("AI đang phân tích từng câu, chỉ ra vị trí lỗi sai & lập bảng điểm...");
 
       const response = await fetch("/api/grade-submission", {
         method: "POST",
@@ -652,11 +652,11 @@ export function ExamBuilderTab() {
       setGradedResult(result);
       setGradingHistory(prev => [result, ...prev]);
 
-      showToast(`🎉 Đã hoàn tất chấm bài cho học sinh ${result.studentName}! Điểm: ${result.overallScore}/${result.maxScore}`);
+      showToast(`Đã hoàn tất chấm bài cho học sinh ${result.studentName}! Điểm: ${result.overallScore}/${result.maxScore}`);
 
     } catch (err: any) {
       console.error("Lỗi khi AI chấm bài:", err);
-      showToast(`❌ Lỗi chấm bài: ${err.message || err}`);
+      showToast(`Lỗi chấm bài: ${err.message || err}`);
     } finally {
       setIsGrading(false);
       setGradingProgressMsg("");
@@ -666,7 +666,7 @@ export function ExamBuilderTab() {
   // Import Answer Key from Current Exam
   const handleImportAnswerKeyFromExam = () => {
     if (!exam || exam.questions.length === 0) {
-      showToast("⚠️ Không tìm thấy câu hỏi nào trong Đề thi hiện tại!");
+      showToast("Không tìm thấy câu hỏi nào trong Đề thi hiện tại!");
       return;
     }
 
@@ -747,7 +747,7 @@ export function ExamBuilderTab() {
       ...prev,
       questions: prev.questions.map((q) => (q.id === qId ? { ...q, locked: !q.locked } : q))
     }));
-    showToast("📌 Đã thay đổi trạng thái khóa vị trí câu hỏi!");
+    showToast("Đã thay đổi trạng thái khóa vị trí câu hỏi!");
   };
 
   // Handle File Input Change
@@ -763,21 +763,21 @@ export function ExamBuilderTab() {
     }
   };
 
-  // 🚀 AI SCAN & PARSE EXAM
+  // AI SCAN & PARSE EXAM
   const handleScanExam = async () => {
     if (!scanFile && !rawTextPrompt.trim()) {
-      showToast("⚠️ Vui lòng chọn tệp ảnh/PDF/Word hoặc dán văn bản đề thi!");
+      showToast("Vui lòng chọn tệp ảnh/PDF/Word hoặc dán văn bản đề thi!");
       return;
     }
 
     setIsScanning(true);
-    setScanProgressMsg("🤖 Đang kết nối Gemini AI quét tài liệu...");
+    setScanProgressMsg("Đang kết nối Gemini AI quét tài liệu...");
 
     try {
       let bodyData: any = { rawText: rawTextPrompt.trim() };
 
       if (scanFile) {
-        setScanProgressMsg(`📄 Đang xử lý tệp: ${scanFile.name}...`);
+        setScanProgressMsg(`Đang xử lý tệp: ${scanFile.name}...`);
         const base64 = await fileToBase64(scanFile);
         bodyData = {
           fileBase64: base64,
@@ -787,7 +787,7 @@ export function ExamBuilderTab() {
         };
       }
 
-      setScanProgressMsg("✨ AI đang phân tích từng câu hỏi, đáp án & lời giải...");
+      setScanProgressMsg("AI đang phân tích từng câu hỏi, đáp án & lời giải...");
 
       const response = await fetch("/api/parse-exam", {
         method: "POST",
@@ -822,20 +822,20 @@ export function ExamBuilderTab() {
 
         setExam(newExam);
         setActiveSubTab("edit");
-        showToast(`🎉 Thành công! AI đã trích xuất được ${newExam.questions.length} câu hỏi!`);
+        showToast(`Thành công! AI đã trích xuất được ${newExam.questions.length} câu hỏi!`);
       } else {
-        showToast("❌ Không tìm thấy câu hỏi trắc nghiệm nào trong tài liệu này.");
+        showToast("Không tìm thấy câu hỏi trắc nghiệm nào trong tài liệu này.");
       }
     } catch (err: any) {
       console.error(err);
-      showToast(`❌ Lỗi: ${err.message || "Không thể kết nối AI."}`);
+      showToast(`Lỗi: ${err.message || "Không thể kết nối AI."}`);
     } finally {
       setIsScanning(false);
       setScanProgressMsg("");
     }
   };
 
-  // 🚀 AI GENERATE NEW QUESTIONS
+  // AI GENERATE NEW QUESTIONS
   const handleAiGenerateQuestions = async () => {
     setIsAiGenerating(true);
     try {
@@ -868,10 +868,10 @@ export function ExamBuilderTab() {
           questions: [...prev.questions, ...created]
         }));
 
-        showToast(`✨ Đã sinh thêm ${created.length} câu hỏi AI thành công!`);
+        showToast(`Đã sinh thêm ${created.length} câu hỏi AI thành công!`);
       }
     } catch (err: any) {
-      showToast(`❌ Lỗi sinh câu hỏi: ${err.message}`);
+      showToast(`Lỗi sinh câu hỏi: ${err.message}`);
     } finally {
       setIsAiGenerating(false);
     }
@@ -1007,13 +1007,13 @@ export function ExamBuilderTab() {
     });
 
     navigator.clipboard.writeText(csv);
-    showToast("📋 Đã sao chép bảng ma trận đáp án (dạng CSV) vào Clipboard!");
+    showToast("Đã sao chép bảng ma trận đáp án (dạng CSV) vào Clipboard!");
   };
 
-  // 🚀 SHUFFLE EXAM INTO MULTIPLE VARIANTS
+  // SHUFFLE EXAM INTO MULTIPLE VARIANTS
   const generateVariants = () => {
     if (!exam.questions || exam.questions.length === 0) {
-      showToast("⚠️ Đề thi hiện chưa có câu hỏi nào để trộn!");
+      showToast("Đề thi hiện chưa có câu hỏi nào để trộn!");
       return;
     }
 
@@ -1732,7 +1732,7 @@ export function ExamBuilderTab() {
                 ) : q.type === "short_answer" ? (
                   <div className="pl-9">
                     <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-extrabold flex items-center justify-between">
-                      <span>🔑 Đáp số đúng / Từ khóa ngắn:</span>
+                      <span>Đáp số đúng / Từ khóa ngắn:</span>
                       <span className="font-black text-sm text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border">
                         {q.shortAnswerKey || "Chưa nhập đáp số"}
                       </span>
@@ -1766,8 +1766,8 @@ export function ExamBuilderTab() {
 
                 {/* Explanation block */}
                 {q.explanation && (
-                  <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-850">
-                    <strong className="text-indigo-600 dark:text-indigo-400 mr-1">💡 Lời giải:</strong>
+                  <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-855">
+                    <strong className="text-indigo-600 dark:text-indigo-400 mr-1">Lời giải:</strong>
                     {q.explanation}
                   </div>
                 )}
@@ -2300,7 +2300,7 @@ export function ExamBuilderTab() {
                   {/* Lock Tab Switch Toggle */}
                   <label className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
                     <span className="font-bold text-slate-700 dark:text-slate-300">
-                      🔒 Giám sát & Phát hiện thoát tab / out màn hình:
+                      Giám sát & Phát hiện thoát tab / out màn hình:
                     </span>
                     <input
                       type="checkbox"
@@ -2313,7 +2313,7 @@ export function ExamBuilderTab() {
                   {/* Max Violations Limit */}
                   <div className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                     <span className="font-bold text-slate-700 dark:text-slate-300">
-                      🛑 Số lần vi phạm tối đa (Tự nộp nếu vượt):
+                      Số lần vi phạm tối đa (Tự nộp nếu vượt):
                     </span>
                     <select
                       value={onlineMaxViolations}
@@ -2330,7 +2330,7 @@ export function ExamBuilderTab() {
                   {/* Block Copy / Paste & DevTools */}
                   <label className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
                     <span className="font-bold text-slate-700 dark:text-slate-300">
-                      🚫 Khóa Sao chép (Copy/Paste), Chuột phải & F12:
+                      Khóa Sao chép (Copy/Paste), Chuột phải & F12:
                     </span>
                     <input
                       type="checkbox"
@@ -2366,7 +2366,7 @@ export function ExamBuilderTab() {
                 className="w-full py-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 hover:brightness-110 disabled:opacity-50 text-white font-black text-sm rounded-2xl shadow-xl flex items-center justify-center gap-2 cursor-pointer transition-all uppercase tracking-wider active:scale-98"
               >
                 <Sparkles className="w-5 h-5" />
-                <span>{isPublishingOnline ? "Đang khởi tạo phòng thi..." : "🚀 KHỞI TẠO PHÒNG THI ONLINE & LẤY LINK SHARE HỌC SINH"}</span>
+                <span>{isPublishingOnline ? "Đang khởi tạo phòng thi..." : "KHỞI TẠO PHÒNG THI ONLINE & LẤY LINK SHARE HỌC SINH"}</span>
               </button>
             </div>
 
@@ -2405,7 +2405,7 @@ export function ExamBuilderTab() {
                         type="button"
                         onClick={() => {
                           navigator.clipboard.writeText(createdShareUrl);
-                          showToast("📋 Đã sao chép Đường Link phòng thi!");
+                          showToast("Đã sao chép Đường Link phòng thi!");
                         }}
                         className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-md"
                       >
@@ -2497,7 +2497,7 @@ export function ExamBuilderTab() {
                             <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black ${
                               sub.violationCount > 0 ? "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300" : "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
                             }`}>
-                              {sub.violationCount > 0 ? `⚠️ ${sub.violationCount} lần` : "✅ 0 lần"}
+                              {sub.violationCount > 0 ? `${sub.violationCount} lần` : "0 lần"}
                             </span>
                           </td>
                           <td className="p-3 text-right text-slate-400 text-[11px]">{sub.submittedAt}</td>
@@ -2579,7 +2579,7 @@ export function ExamBuilderTab() {
                     onClick={async () => {
                       try {
                         await startFreeTrial();
-                        showToast("🎉 Đã kích hoạt 3 ngày Dùng thử VIP Premium Miễn Phí!");
+                        showToast("Đã kích hoạt 3 ngày Dùng thử VIP Premium Miễn Phí!");
                       } catch (e: any) {
                         showToast(`❌ Lỗi: ${e?.message || e}`);
                       }
@@ -3131,7 +3131,7 @@ export function ExamBuilderTab() {
                           .map((r, i) => `${i + 1}. ${r.studentName}: ${r.overallScore}/${r.maxScore} (${r.gradeLevel})`)
                           .join("\n");
                         navigator.clipboard.writeText(`--- BÁO CÁO ĐIỂM CHẤM BÀI AI ---\n` + tableText);
-                        showToast("📋 Đã sao chép bảng điểm cả lớp vào khay nhớ tạm!");
+                        showToast("Đã sao chép bảng điểm cả lớp vào khay nhớ tạm!");
                       }}
                       className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
                     >
@@ -3371,7 +3371,7 @@ export function ExamBuilderTab() {
                             <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200 text-xs space-y-1">
                               <span className="font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                                 <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
-                                <span>✅ Đáp Án & Lời Giải Chuẩn:</span>
+                                <span>Đáp Án & Lời Giải Chuẩn:</span>
                               </span>
                               <p className="font-medium pl-5">
                                 {q.correctAnswer}
@@ -3381,7 +3381,7 @@ export function ExamBuilderTab() {
                             {/* AI Explanation & Guidance */}
                             {q.explanation && (
                               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs space-y-1">
-                                <span className="font-bold text-slate-900 dark:text-slate-100 block">💡 Phân tích & Hướng dẫn:</span>
+                                <span className="font-bold text-slate-900 dark:text-slate-100 block">Phân tích & Hướng dẫn:</span>
                                 <p className="font-medium text-slate-600 dark:text-slate-400">
                                   {q.explanation}
                                 </p>
@@ -3409,7 +3409,7 @@ export function ExamBuilderTab() {
                       onClick={() => {
                         const copyText = `BÁO CÁO CHẤM BÀI HỌC SINH: ${gradedResult.studentName}\nMôn: ${gradedResult.subject} - ĐIỂM: ${gradedResult.overallScore}/${gradedResult.maxScore}\nNhận xét: ${gradedResult.summaryFeedback}`;
                         navigator.clipboard.writeText(copyText);
-                        showToast("📋 Đã sao chép báo cáo vào khay nhớ tạm!");
+                        showToast("Đã sao chép báo cáo vào khay nhớ tạm!");
                       }}
                       className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 font-bold text-xs rounded-xl cursor-pointer flex items-center gap-2"
                     >

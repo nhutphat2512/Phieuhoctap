@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail, ArrowLeft } from 'lucide-react';
+import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Turnstile } from '../components/Turnstile';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
@@ -312,7 +312,7 @@ export default function LoginPage() {
             isPremiumActive: true,
             premiumExpiresAt: '2030-12-31',
             centerName: 'Trung Tâm Toán & Anh Văn Trí Đức',
-            centerSlogan: 'Khởi nguồn tư duy, vững bước tương lai 🌟',
+            centerSlogan: 'Khởi nguồn tư duy, vững bước tương lai',
             address: '123 Đường Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh',
             phone: '0909123456'
           };
@@ -505,11 +505,11 @@ export default function LoginPage() {
             className="absolute"
           >
             {i % 4 === 0 ? (
-              <span className="text-xl select-none text-emerald-400/70 drop-shadow-sm leading-none">🍃</span>
+              <div className="w-3 h-3 rounded-full bg-emerald-400/40 blur-[1px]" />
             ) : i % 4 === 1 ? (
-              <span className="text-lg select-none text-teal-400/70 drop-shadow-sm leading-none">🌱</span>
+              <div className="w-2.5 h-2.5 rounded-full bg-teal-400/40 blur-[1px]" />
             ) : i % 4 === 2 ? (
-              <span className="text-sm select-none text-lime-400/60 drop-shadow-sm leading-none">☘️</span>
+              <div className="w-2 h-2 rounded-full bg-lime-400/40 blur-[1px]" />
             ) : (
               <div className="w-2 h-2 bg-emerald-300/50 rounded-full blur-[1px] shadow-sm shadow-emerald-400/30" />
             )}
@@ -576,7 +576,7 @@ export default function LoginPage() {
         <div className="bg-white/75 dark:bg-slate-900/60 backdrop-blur-lg border border-white/30 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200">
           {config?.maintenanceMode && (
             <div className="mb-6 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2.5">
-              <span className="text-base shrink-0">⚠️</span>
+              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
               <span>Hệ thống đang bảo trì. Cổng đăng nhập dành riêng cho Quản trị viên (Admin).</span>
             </div>
           )}
@@ -821,7 +821,7 @@ export default function LoginPage() {
                     className="w-full mt-3 bg-gradient-to-tr from-amber-500/10 to-orange-500/10 dark:from-amber-400/10 dark:to-orange-400/10 border border-amber-500/20 dark:border-amber-400/25 text-amber-600 dark:text-amber-400 font-black rounded-xl py-3.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-sm cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400 animate-pulse" />
-                    <span>Dùng thử nhanh bản Demo 🌟</span>
+                    <span>Dùng thử nhanh bản Demo</span>
                   </motion.button>
                 )}
 

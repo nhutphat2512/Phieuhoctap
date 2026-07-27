@@ -137,7 +137,7 @@ export function PaymentStatusModal({
             <div className="space-y-2">
               <h3 className="text-xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">
                 {status === "verifying" && "Đang đối soát số dư..."}
-                {status === "success" && "Nâng cấp Premium Thành Công! 🎉"}
+                {status === "success" && "Nâng cấp Premium Thành Công!"}
                 {status === "failed" && "Chưa nhận được tinh tinh..."}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 px-2 leading-relaxed font-medium">
@@ -196,7 +196,7 @@ export function PaymentStatusModal({
                   onClick={onClose}
                   className="w-full bg-gradient-to-r from-emerald-500 via-teal-600 to-emerald-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg shadow-emerald-500/15 text-xs uppercase tracking-wider select-none cursor-pointer transition-all active:scale-98 flex items-center justify-center gap-2"
                 >
-                  <Sparkles className="w-4 h-4 animate-pulse" /> Trải Nghiệm Premium Ngay! 🎉
+                  <Sparkles className="w-4 h-4 animate-pulse" /> Trải Nghiệm Premium Ngay!
                 </button>
               )}
 
@@ -207,7 +207,7 @@ export function PaymentStatusModal({
                     onClick={onRetry}
                     className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg shadow-indigo-500/15 text-xs uppercase tracking-wider select-none cursor-pointer transition-all active:scale-98 flex items-center justify-center gap-2"
                   >
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0 hidden group-hover:block" /> THỬ KIỂM TRA LẠI XOÁY 🚀
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0 hidden group-hover:block" /> THỬ KIỂM TRA LẠI XOÁY
                   </button>
                   <div className="flex gap-2">
                     <button

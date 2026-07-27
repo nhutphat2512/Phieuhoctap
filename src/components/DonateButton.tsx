@@ -84,7 +84,7 @@ export default function DonateButton() {
 
         {/* Hover label - Đã cập nhật câu chữ tinh tế, lịch sự */}
         <div className="absolute right-16 px-3 py-1.5 rounded-lg bg-slate-900/95 text-white text-[11px] font-bold tracking-wide shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap hidden sm:block">
-          Tiếp sức cùng dự án ❤️
+          Tiếp sức cùng dự án
         </div>
       </motion.button>
 

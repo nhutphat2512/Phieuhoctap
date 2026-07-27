@@ -48,6 +48,7 @@ import {
   Facebook,
   ChevronLeft,
   Lock,
+  ShieldCheck,
   Coffee,
   Gift,
   Smile,
@@ -2065,7 +2066,7 @@ export default function TeacherPage() {
                   </div>
 
                   <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-2xl text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-300">
-                    💡 <strong>Lưu ý:</strong> Chuyển khoản ủng hộ (Donate) là sự gửi tặng tự nguyện không có thời hạn áp dụng cứng hay kích hoạt tự động. Nếu thầy cô muốn được <strong>Kích hoạt nâng cấp tự động có kích hoạt tài khoản VIP trên hệ thống tức thì</strong>, vui lòng chọn tab <strong>"Nâng Cấp VIP Premium"</strong> phía trên nhé!
+                    <strong>Lưu ý:</strong> Chuyển khoản ủng hộ (Donate) là sự gửi tặng tự nguyện không có thời hạn áp dụng cứng hay kích hoạt tự động. Nếu thầy cô muốn được <strong>Kích hoạt nâng cấp tự động có kích hoạt tài khoản VIP trên hệ thống tức thì</strong>, vui lòng chọn tab <strong>"Nâng Cấp VIP Premium"</strong> phía trên nhé!
                   </div>
                 </div>
               ) : (
@@ -2093,7 +2094,7 @@ export default function TeacherPage() {
                         {currentUser?.trialExpiresAt && new Date(currentUser.trialExpiresAt) > new Date() ? (
                           <div className="space-y-1">
                             <p className="text-xs text-amber-600 dark:text-amber-400 font-bold">
-                              🌟 Bạn đang trải nghiệm DÙNG THỬ MIỄN PHÍ 3 NGÀY (0đ)
+                              Bạn đang trải nghiệm DÙNG THỬ MIỄN PHÍ 3 NGÀY (0đ)
                             </p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
                               Ngày kết thúc dùng thử: <span className="font-bold">{new Date(currentUser.trialExpiresAt).toLocaleDateString('vi-VN')} {new Date(currentUser.trialExpiresAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -2120,7 +2121,7 @@ export default function TeacherPage() {
                           }}
                           className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-3.5 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
                         >
-                          <QrCode className="w-4 h-4 animate-bounce" /> Gia hạn Premium qua PayOS (49k/tháng) 🚀
+                          <QrCode className="w-4 h-4" /> Gia hạn Premium qua PayOS (49k/tháng)
                         </button>
                       </div>
                     </div>
@@ -2189,7 +2190,10 @@ export default function TeacherPage() {
                       </div>
 
                       <div className="bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-slate-150 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-2">
-                        <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">🛡️ Bảo mật &amp; Giao dịch tự động:</p>
+                        <p className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 inline" />
+                          <span>Bảo mật &amp; Giao dịch tự động:</span>
+                        </p>
                         <p>• Nhận diện giao dịch cực kỳ chuẩn xác và xử lý tức thì qua cổng thanh toán PayOS.</p>
                         <p>• Mở khóa hoàn toàn tính năng điểm danh QR &amp; quản lý học sinh cloud.</p>
                         <p>• Hệ thống sẽ tự động gửi email thông báo xác nhận thành công ngay lập tức sau 1-2 phút.</p>

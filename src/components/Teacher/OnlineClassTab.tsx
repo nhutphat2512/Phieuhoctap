@@ -264,7 +264,7 @@ export function OnlineClassTab() {
       if (meetLink) {
         setTempUrl(meetLink);
         setTempNotes("Đã tự động liên kết Google Meet qua Google Calendar");
-        showToast("Đã tự động tạo link Google Meet thành công! 🚀");
+        showToast("Đã tự động tạo link Google Meet thành công!");
       } else {
         alert("Đã tạo sự kiện trên Google Calendar nhưng chưa lấy được link Meet.");
       }
@@ -653,7 +653,7 @@ export function OnlineClassTab() {
         </div>
         <div className="space-y-1">
           <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-            💡 Mẹo hay cho tiết dạy trực tuyến:
+            Mẹo hay cho tiết dạy trực tuyến:
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
             Thầy cô chỉ cần thiết lập thông tin phòng một lần duy nhất. Khi muốn học sinh vào lớp, hãy nhấp <strong>Copy Thư Mời</strong> rồi dán trực tiếp vào nhóm Zalo hoặc Facebook Messenger của phụ huynh. Mọi thông tin, đường dẫn cuộc họp và mật khẩu sẽ tự động định dạng thành một bức thư mời vô cùng chuyên nghiệp và lịch sự!

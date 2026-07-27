@@ -28,6 +28,7 @@ import {
   Loader2,
   X,
   ShieldCheck,
+  MessageSquare,
   Headphones,
   Copy,
   ExternalLink,
@@ -85,7 +86,7 @@ export default function HomePage() {
             isPremiumActive: true,
             premiumExpiresAt: '2030-12-31',
             centerName: 'Trung Tâm Toán & Anh Văn Trí Đức',
-            centerSlogan: 'Khởi nguồn tư duy, vững bước tương lai 🌟',
+            centerSlogan: 'Khởi nguồn tư duy, vững bước tương lai',
             address: '123 Đường Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh',
             phone: '0909123456'
           };
@@ -480,7 +481,7 @@ export default function HomePage() {
                 ) : (
                   <Sparkles className="w-4 h-4 text-amber-500 animate-bounce" />
                 )}
-                <span>Dùng Thử Nhanh Demo 🌟</span>
+                <span>Dùng Thử Nhanh Demo</span>
               </button>
             )}
 
@@ -529,8 +530,9 @@ export default function HomePage() {
             <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5">
               {/* Controls */}
               <div className="md:col-span-5 space-y-3">
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 border-b pb-1">
-                  ⚡ Điều chỉnh thông số
+                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 border-b pb-1 flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-amber-500" />
+                  <span>Điều chỉnh thông số</span>
                 </h4>
 
                 <div className="space-y-1 text-left">
@@ -740,8 +742,9 @@ export default function HomePage() {
           {/* Testimonials Carousel */}
           <div className="bg-slate-50 dark:bg-slate-950 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 text-left space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-black text-slate-900 dark:text-white text-base">
-                💬 Đánh giá từ Giáo viên thực tế
+              <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-indigo-500" />
+                <span>Đánh giá từ Giáo viên thực tế</span>
               </h3>
               <span className="text-xs font-bold text-indigo-600">{testimonials[selectedQuote].badge}</span>
             </div>
@@ -1008,8 +1011,8 @@ export default function HomePage() {
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
               className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4 text-center"
             >
-              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xl">
-                🎉
+              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <Sparkles className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 dark:text-white">
                 Dựng Tệp PDF Nhận Xét Thành Công!

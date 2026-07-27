@@ -522,7 +522,7 @@ export default function InteractiveGuide() {
                     </div>
 
                     <div className="bg-amber-500/10 p-1 rounded text-[8px] font-bold text-amber-700 dark:text-amber-400 leading-tight mt-1">
-                      💡 Thầy cô có thể in mã QR dán lên vở để các bé tự quét tiện lợi.
+                      Thầy cô có thể in mã QR dán lên vở để các bé tự quét tiện lợi.
                     </div>
                   </div>
                 </div>

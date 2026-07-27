@@ -329,7 +329,7 @@ export function CertificateForm({
           <div className="space-y-2.5">
             {/* Category 1 */}
             <div>
-              <span className="text-[9px] font-black text-indigo-500 tracking-wider uppercase block mb-1">🌟 Thái độ & Kỷ luật</span>
+              <span className="text-[9px] font-black text-indigo-500 tracking-wider uppercase block mb-1">Thái độ & Kỷ luật</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   "Bé học tập rất chủ động, hăng hái phát biểu xây dựng bài.",
@@ -359,7 +359,7 @@ export function CertificateForm({
 
             {/* Category 2 */}
             <div>
-              <span className="text-[9px] font-black text-teal-600 dark:text-teal-500 tracking-wider uppercase block mb-1">📈 Học thuật & Tiến bộ</span>
+              <span className="text-[9px] font-black text-teal-600 dark:text-teal-500 tracking-wider uppercase block mb-1">Học thuật & Tiến bộ</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   "Thầy cô nhận thấy con có tiến bộ rõ rệt qua từng buổi học.",
@@ -389,7 +389,7 @@ export function CertificateForm({
 
             {/* Category 3 */}
             <div>
-              <span className="text-[9px] font-black text-rose-500 dark:text-rose-400 tracking-wider uppercase block mb-1">💪 Động viên bứt phá</span>
+              <span className="text-[9px] font-black text-rose-500 dark:text-rose-400 tracking-wider uppercase block mb-1">Động viên bứt phá</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   "Con thông minh lắm, cẩn thận thêm xíu nữa là đạt điểm tuyệt đối nha!",

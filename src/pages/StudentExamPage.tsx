@@ -123,7 +123,7 @@ export default function StudentExamPage() {
   // Start Exam
   const handleStartExam = () => {
     if (!studentName.trim()) {
-      alert("⚠️ Vui lòng nhập Họ và Tên học sinh trước khi bắt đầu bài thi!");
+      alert("Vui lòng nhập Họ và Tên học sinh trước khi bắt đầu bài thi!");
       return;
     }
     if (!examPayload) return;
@@ -153,7 +153,7 @@ export default function StudentExamPage() {
       setViolationCount((prev) => {
         const next = prev + 1;
         setViolationMessage(
-          `⚠️ PHÁT HIỆN VI PHẠM: Bài thi đã bị TẠM KHÓA do ${reason}! (Lần vi phạm: ${next}/${maxViolations})`
+          `PHÁT HIỆN VI PHẠM: Bài thi đã bị TẠM KHÓA do ${reason}! (Lần vi phạm: ${next}/${maxViolations})`
         );
         setShowViolationModal(true);
 
@@ -420,9 +420,9 @@ export default function StudentExamPage() {
                     </div>
                     <h3 className="text-lg font-black text-white">{examPayload.title}</h3>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-slate-300 font-medium pt-1">
-                      <div>📌 Môn: <strong className="text-slate-100">{examPayload.subject}</strong></div>
-                      <div>⏱️ Thời gian: <strong className="text-amber-400">{examPayload.durationMinutes} phút</strong></div>
-                      <div>❓ Số câu: <strong className="text-emerald-400">{examPayload.totalQuestions} câu</strong></div>
+                      <div>Môn: <strong className="text-slate-100">{examPayload.subject}</strong></div>
+                      <div>Thời gian: <strong className="text-amber-400">{examPayload.durationMinutes} phút</strong></div>
+                      <div>Số câu: <strong className="text-emerald-400">{examPayload.totalQuestions} câu</strong></div>
                     </div>
                   </div>
 
@@ -713,7 +713,7 @@ export default function StudentExamPage() {
 
                       {item.explanation && (
                         <div className="p-3 bg-indigo-950/40 border border-indigo-900 rounded-xl text-xs text-indigo-200 space-y-1">
-                          <span className="font-black text-indigo-400 block text-[10px] uppercase">💡 Lời giải chi tiết:</span>
+                          <span className="font-black text-indigo-400 block text-[10px] uppercase">Lời giải chi tiết:</span>
                           <p>{item.explanation}</p>
                         </div>
                       )}
@@ -754,7 +754,7 @@ export default function StudentExamPage() {
 
             <div className="space-y-2">
               <span className="text-[10px] bg-rose-950 border border-rose-700 text-rose-300 font-black px-3 py-1 rounded-full uppercase tracking-wider">
-                🔒 BÀI THI ĐÃ BỊ TẠM KHÓA / NGƯNG LÀM BÀI
+                BÀI THI ĐÃ BỊ TẠM KHÓA / NGƯNG LÀM BÀI
               </span>
               <h3 className="text-xl sm:text-2xl font-black text-white">PHÁT HIỆN HÀNH VI VI PHẠM</h3>
             </div>
@@ -769,7 +769,7 @@ export default function StudentExamPage() {
 
             {violationCount >= (examPayload?.antiCheat.maxViolations || 3) ? (
               <div className="p-4 bg-rose-900/80 border border-rose-600 rounded-2xl text-xs text-white font-black uppercase tracking-wider animate-pulse">
-                🛑 BÀI THI ĐÃ BỊ KHÓA VĨNH VIỄN DO VƯỢT QUÁ SỐ LẦN VI PHẠM! HỆ THỐNG ĐANG TỰ ĐỘNG NỘP BÀI...
+                BÀI THI ĐÃ BỊ KHÓA VĨNH VIỄN DO VƯỢT QUÁ SỐ LẦN VI PHẠM! HỆ THỐNG ĐANG TỰ ĐỘNG NỘP BÀI...
               </div>
             ) : (
               <button
