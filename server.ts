@@ -5,6 +5,7 @@ import { PayOS } from "@payos/node";
 import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
+import { saveExamSession, getExamSession } from "./api/_store.js";
 
 async function startServer() {
   const app = express();
@@ -181,7 +182,10 @@ async function startServer() {
         return res.status(400).json({ error: "Đề thi phải có ít nhất 1 câu hỏi." });
       }
 
-      const examCode = (customCode || `THI-${Math.floor(100000 + Math.random() * 900000)}`).toUpperCase();
+      const rawCode = (customCode && String(customCode).trim())
+        ? String(customCode).trim()
+        : `THI-${Math.floor(100000 + Math.random() * 900000)}`;
+      const examCode = rawCode.toUpperCase().replace(/[^A-Z0-9_-]/g, "") || `THI-${Math.floor(100000 + Math.random() * 900000)}`;
 
       const session = {
         examCode,
@@ -200,7 +204,6 @@ async function startServer() {
         submissions: []
       };
 
-      const { saveExamSession } = await import("./api/_store.js");
       await saveExamSession(session);
 
       res.json({
@@ -218,7 +221,6 @@ async function startServer() {
   app.get("/api/online-exam/get-student-payload/:examCode", async (req, res) => {
     try {
       const examCode = (req.params.examCode || "").toUpperCase();
-      const { getExamSession } = await import("./api/_store.js");
       const session = await getExamSession(examCode);
 
       if (!session) {
@@ -262,7 +264,6 @@ async function startServer() {
         violationCount = 0
       } = req.body;
 
-      const { getExamSession, saveExamSession } = await import("./api/_store.js");
       const session = await getExamSession(examCode?.toUpperCase());
       if (!session) {
         return res.status(404).json({ error: "Phòng thi không tồn tại hoặc đã kết thúc." });
@@ -359,7 +360,6 @@ async function startServer() {
   app.get("/api/online-exam/monitoring/:examCode", async (req, res) => {
     try {
       const examCode = (req.params.examCode || "").toUpperCase();
-      const { getExamSession } = await import("./api/_store.js");
       const session = await getExamSession(examCode);
 
       if (!session) {
