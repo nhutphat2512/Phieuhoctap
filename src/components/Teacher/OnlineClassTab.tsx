@@ -15,12 +15,17 @@ import {
   VideoOff, 
   Laptop,
   ArrowUpRight,
-  Share2
+  Share2,
+  Calendar,
+  Globe,
+  RefreshCw
 } from "lucide-react";
+import { createGoogleCalendarEvent } from "../../utils/googleCalendar";
 
 export function OnlineClassTab() {
-  const { currentUser, updateUser, students, config } = useStore();
+  const { currentUser, updateUser, students, config, googleAccessToken, loginWithGoogle } = useStore();
   const [editingClass, setEditingClass] = useState<string | null>(null);
+  const [isCreatingMeet, setIsCreatingMeet] = useState(false);
   const [tempUrl, setTempUrl] = useState("");
   const [tempMeetingId, setTempMeetingId] = useState("");
   const [tempPassword, setTempPassword] = useState("");
@@ -226,6 +231,51 @@ export function OnlineClassTab() {
     showToast(`Đã sao chép thư mời lớp ${className} vào bộ nhớ tạm!`);
   };
 
+  // Google Calendar Meet Generator Handler
+  const handleGenerateGoogleMeet = async (className: string) => {
+    let token = googleAccessToken;
+    if (!token) {
+      const confirmConnect = confirm("Bạn cần kết nối tài khoản Google để tự động sinh link Google Meet. Bạn có muốn kết nối ngay không?");
+      if (confirmConnect) {
+        try {
+          await loginWithGoogle();
+          token = useStore.getState().googleAccessToken;
+        } catch {
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (!token) return;
+
+    try {
+      setIsCreatingMeet(true);
+      showToast("Đang tạo link Google Meet qua Google Calendar API...");
+      const result = await createGoogleCalendarEvent(token, {
+        summary: `Lớp học trực tuyến - ${className}`,
+        description: `Link phòng học Google Meet tự động tạo từ Phiếu Học Tập.`,
+        location: "Google Meet",
+        createMeetLink: true
+      });
+
+      const meetLink = result.hangoutLink || result.htmlLink;
+      if (meetLink) {
+        setTempUrl(meetLink);
+        setTempNotes("Đã tự động liên kết Google Meet qua Google Calendar");
+        showToast("Đã tự động tạo link Google Meet thành công! 🚀");
+      } else {
+        alert("Đã tạo sự kiện trên Google Calendar nhưng chưa lấy được link Meet.");
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert("Lỗi khi tạo Google Meet: " + (err.message || "Không thể kết nối Google Calendar"));
+    } finally {
+      setIsCreatingMeet(false);
+    }
+  };
+
   // Display only the custom rooms manually created by the teacher
   const allClassRooms = useMemo(() => {
     return customRooms.map(r => r.name);
@@ -404,9 +454,27 @@ export function OnlineClassTab() {
                   {isEditing ? (
                     <div className="space-y-3.5">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
-                          Liên kết (URL) lớp học:
-                        </label>
+                        <div className="flex items-center justify-between">
+                          <label className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
+                            Liên kết (URL) lớp học:
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateGoogleMeet(className)}
+                            disabled={isCreatingMeet}
+                            className="text-[10px] font-black text-blue-600 hover:text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 px-2 py-0.5 rounded-lg border border-blue-200/50 dark:border-blue-900/50 transition-all flex items-center gap-1 cursor-pointer"
+                          >
+                            {isCreatingMeet ? (
+                              <>
+                                <RefreshCw className="w-3 h-3 animate-spin" /> Đang tạo Meet...
+                              </>
+                            ) : (
+                              <>
+                                <Video className="w-3 h-3 text-blue-500" /> + Tạo Google Meet tự động
+                              </>
+                            )}
+                          </button>
+                        </div>
                         <input
                           type="text"
                           placeholder="meet.google.com/abc-xyz-123 hoặc Zoom link..."

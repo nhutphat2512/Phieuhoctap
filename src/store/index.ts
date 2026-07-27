@@ -269,6 +269,8 @@ export interface Schedule {
   notes?: string;
   isReminderActive: boolean;
   reminderAheadMinutes: number; // 5, 10, 15, 30
+  googleEventId?: string;
+  googleMeetUrl?: string;
 }
 
 interface AppState {
@@ -280,6 +282,8 @@ interface AppState {
   drafts: Record<string, Partial<Certificate>>;
   config: SystemConfig;
   deletedIds: string[];
+  googleAccessToken: string | null;
+  setGoogleAccessToken: (token: string | null) => void;
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
   clearDraft: (studentId: string) => void;
   login: (username: string, password?: string) => Promise<boolean>;
@@ -350,6 +354,8 @@ export const useStore = create<AppState>()(
       premiumRequests: [],
       drafts: {},
       deletedIds: [],
+      googleAccessToken: null,
+      setGoogleAccessToken: (token: string | null) => set({ googleAccessToken: token }),
       config: {
         commentBank: [],
         premiumPrice: 49000,
@@ -357,9 +363,6 @@ export const useStore = create<AppState>()(
         premiumAccountNo: '0012512049999',
         premiumAccountName: 'DOAN NHUT PHAT',
         premiumActivationCode: 'PREMIUM49K',
-        payosClientId: '1fa23c2b-5636-45ef-a2d6-f864b528ccfa',
-        payosApiKey: 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87',
-        payosChecksumKey: 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016',
         maintenanceMode: false
       },
 
@@ -472,8 +475,15 @@ export const useStore = create<AppState>()(
           const { getAuth, signInWithPopup, GoogleAuthProvider } = await import("firebase/auth");
           const auth = getAuth(app);
           const provider = new GoogleAuthProvider();
+          provider.addScope('https://www.googleapis.com/auth/calendar.events');
           
           const result = await signInWithPopup(auth, provider);
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+          const googleAccessToken = credential?.accessToken || null;
+          if (googleAccessToken) {
+            set({ googleAccessToken });
+          }
+
           const firebaseUser = result.user;
           
           if (!firebaseUser || !firebaseUser.email) {
@@ -857,10 +867,7 @@ export const useStore = create<AppState>()(
                 description: `PHT PREMIUM ${state.currentUser.id}`,
                 cancelUrl: window.location.origin + '/teacher',
                 returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`
-              },
-              payosClientId: state.config.payosClientId,
-              payosApiKey: state.config.payosApiKey,
-              payosChecksumKey: state.config.payosChecksumKey
+              }
             })
           });
 
@@ -937,9 +944,6 @@ export const useStore = create<AppState>()(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               orderCode: orderCode,
-              payosClientId: state.config.payosClientId,
-              payosApiKey: state.config.payosApiKey,
-              payosChecksumKey: state.config.payosChecksumKey,
               emailPayload: targetEmail ? {
                 customerName: state.currentUser.name || 'Giáo viên',
                 customerEmail: targetEmail,

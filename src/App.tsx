@@ -5,6 +5,7 @@ import { useStore, db } from "./store";
 import LoginPage from "./pages/LoginPage";
 import TeacherPage from "./pages/TeacherPage";
 import AdminPage from "./pages/AdminPage";
+import StudentExamPage from "./pages/StudentExamPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 
@@ -122,6 +123,7 @@ function AppContent() {
         }
       />
 
+      <Route path="/student-exam" element={<StudentExamPage />} />
       <Route path="/" element={<HomePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

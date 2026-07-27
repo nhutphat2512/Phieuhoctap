@@ -3,9 +3,11 @@ import { useStore, Schedule, safeJsonStringify } from "../../store";
 import { 
   Calendar, Clock, Bell, BellOff, Trash2, Edit2, Plus, 
   MapPin, CheckCircle2, AlertTriangle, Laptop, Smartphone, Tablet, 
-  BookOpen, Volume2, Save, X, Sparkles, AlertCircle, Info, Check, Play, Star
+  BookOpen, Volume2, Save, X, Sparkles, AlertCircle, Info, Check, Play, Star,
+  Video, ExternalLink, RefreshCw, Link2, Globe
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { createGoogleCalendarEvent, deleteGoogleCalendarEvent } from "../../utils/googleCalendar";
 
 // Web Audio API helper to synthesize a professional high-quality warm chime sound
 export function playSyntheticChime() {
@@ -64,12 +66,18 @@ const REMINDER_AHEAD_OPTIONS = [
 ];
 
 export function ScheduleTab() {
-  const { schedules, students, currentUser, addSchedule, updateSchedule, deleteSchedule } = useStore();
+  const { 
+    schedules, students, currentUser, addSchedule, updateSchedule, deleteSchedule,
+    googleAccessToken, loginWithGoogle, updateUser
+  } = useStore();
   
   // 1. Notification Permission Status
   const [notificationPermission, setNotificationPermission] = useState<string>(
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default"
   );
+
+  // Google Calendar state
+  const [isSyncingCalendar, setIsSyncingCalendar] = useState(false);
 
   // 2. Active filter/view ('grid' | 'list')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -135,6 +143,168 @@ export function ScheduleTab() {
 
   // Filter teacher's schedules
   const mySchedules = (schedules || []).filter(s => s.teacherId === currentUser?.id);
+
+  // Google Calendar Integration Handlers
+  const handleConnectGoogleCalendar = async () => {
+    try {
+      showToast("Đang kết nối tài khoản Google...");
+      await loginWithGoogle();
+      showToast("Đã kết nối Google Calendar thành công! 📅");
+    } catch (err: any) {
+      alert("Không thể kết nối Google: " + (err.message || "Lỗi không xác định"));
+    }
+  };
+
+  const handleSyncSingleScheduleToGoogle = async (schedule: Schedule) => {
+    let token = googleAccessToken;
+    if (!token) {
+      const confirmConnect = confirm("Bạn cần kết nối tài khoản Google để tạo sự kiện trên Google Calendar và tự động tạo link Google Meet. Bạn có muốn kết nối ngay bây giờ không?");
+      if (confirmConnect) {
+        try {
+          await loginWithGoogle();
+          token = useStore.getState().googleAccessToken;
+        } catch {
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (!token) return;
+
+    try {
+      showToast(`Đang tạo sự kiện Google Calendar & Google Meet cho ${schedule.className}...`);
+      const result = await createGoogleCalendarEvent(token, {
+        summary: `Tiết dạy Lớp ${schedule.className}`,
+        description: `Lịch dạy tự động từ Phiếu Học Tập. ${schedule.notes ? 'Ghi chú: ' + schedule.notes : ''}`,
+        location: schedule.location || "Google Meet",
+        startTime: schedule.startTime,
+        endTime: schedule.endTime,
+        dayOfWeek: schedule.dayOfWeek,
+        createMeetLink: true
+      });
+
+      const updated: Schedule = {
+        ...schedule,
+        googleEventId: result.id,
+        googleMeetUrl: result.hangoutLink || result.htmlLink
+      };
+      updateSchedule(updated);
+
+      // Save Google Meet URL to user profile onlineClassUrls for OnlineClassTab integration
+      if (result.hangoutLink && currentUser) {
+        const existingUrls = currentUser.onlineClassUrls || {};
+        const updatedClassMeta = safeJsonStringify({
+          url: result.hangoutLink,
+          notes: `Tự động tạo từ Google Calendar (${schedule.startTime} - ${schedule.endTime})`
+        });
+        updateUser({
+          ...currentUser,
+          onlineClassUrls: {
+            ...existingUrls,
+            [schedule.className]: updatedClassMeta
+          }
+        });
+      }
+
+      showToast(`Đã tạo Google Calendar & Google Meet cho lớp ${schedule.className}! 🎉`);
+    } catch (err: any) {
+      console.error(err);
+      alert("Lỗi đồng bộ Google Calendar: " + (err.message || "Không thể truy cập Google Calendar API"));
+    }
+  };
+
+  const handleSyncAllSchedulesToGoogle = async () => {
+    let token = googleAccessToken;
+    if (!token) {
+      const confirmConnect = confirm("Bạn cần kết nối tài khoản Google để đồng bộ. Bạn có muốn kết nối ngay bây giờ?");
+      if (confirmConnect) {
+        try {
+          await loginWithGoogle();
+          token = useStore.getState().googleAccessToken;
+        } catch {
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (!token) return;
+
+    if (mySchedules.length === 0) {
+      alert("Chưa có lịch dạy nào trong thời khóa biểu để đồng bộ.");
+      return;
+    }
+
+    const confirmSync = confirm(`Bạn có chắc chắn muốn đồng bộ ${mySchedules.length} tiết dạy trong thời khóa biểu sang Google Calendar? Hệ thống sẽ tự động sinh link Google Meet cho mỗi ca dạy.`);
+    if (!confirmSync) return;
+
+    setIsSyncingCalendar(true);
+    let count = 0;
+    for (const schedule of mySchedules) {
+      try {
+        const result = await createGoogleCalendarEvent(token, {
+          summary: `Tiết dạy Lớp ${schedule.className}`,
+          description: `Lịch dạy tự động từ Phiếu Học Tập. ${schedule.notes ? 'Ghi chú: ' + schedule.notes : ''}`,
+          location: schedule.location || "Google Meet",
+          startTime: schedule.startTime,
+          endTime: schedule.endTime,
+          dayOfWeek: schedule.dayOfWeek,
+          createMeetLink: true
+        });
+
+        const updated: Schedule = {
+          ...schedule,
+          googleEventId: result.id,
+          googleMeetUrl: result.hangoutLink || result.htmlLink
+        };
+        updateSchedule(updated);
+
+        if (result.hangoutLink && currentUser) {
+          const existingUrls = currentUser.onlineClassUrls || {};
+          const updatedClassMeta = safeJsonStringify({
+            url: result.hangoutLink,
+            notes: `Google Meet tạo tự động từ Google Calendar`
+          });
+          updateUser({
+            ...currentUser,
+            onlineClassUrls: {
+              ...existingUrls,
+              [schedule.className]: updatedClassMeta
+            }
+          });
+        }
+        count++;
+      } catch (err) {
+        console.error(`Error syncing schedule ${schedule.id}:`, err);
+      }
+    }
+    setIsSyncingCalendar(false);
+    showToast(`Đã đồng bộ thành công ${count}/${mySchedules.length} lịch dạy lên Google Calendar! 🚀`);
+  };
+
+  const handleDeleteFromGoogleCalendar = async (schedule: Schedule) => {
+    if (!schedule.googleEventId || !googleAccessToken) return;
+
+    // MANDATORY confirmation dialog for Workspace API data deletion
+    const confirmed = confirm(`Bạn có chắc chắn muốn XÓA sự kiện "Tiết dạy Lớp ${schedule.className}" khỏi Google Calendar của bạn? Hành động này sẽ loại bỏ sự kiện trên lịch Google.`);
+    if (!confirmed) return;
+
+    try {
+      showToast("Đang xóa sự kiện trên Google Calendar...");
+      await deleteGoogleCalendarEvent(googleAccessToken, schedule.googleEventId);
+      updateSchedule({
+        ...schedule,
+        googleEventId: undefined,
+        googleMeetUrl: undefined
+      });
+      showToast("Đã xóa sự kiện khỏi Google Calendar thành công!");
+    } catch (err: any) {
+      alert("Lỗi khi xóa sự kiện trên Google Calendar: " + err.message);
+    }
+  };
 
   // Ask for notification permission
   const requestNotificationPermission = async () => {
@@ -403,6 +573,46 @@ export function ScheduleTab() {
         </div>
       )}
 
+      {/* Google Calendar & Meet Sync Bar */}
+      {slot.googleMeetUrl ? (
+        <div className="flex items-center justify-between gap-2 p-2.5 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-200/60 dark:border-blue-900/40 text-xs">
+          <div className="flex items-center gap-1.5 font-bold text-blue-700 dark:text-blue-300">
+            <Calendar className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+            <span className="truncate">Đồng bộ Google Calendar</span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <a
+              href={slot.googleMeetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-black px-2.5 py-1 rounded-lg transition-all shadow-xs"
+            >
+              <Video className="w-3 h-3" /> Google Meet <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+            <button
+              type="button"
+              onClick={() => handleDeleteFromGoogleCalendar(slot)}
+              className="p-1 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-500 rounded-md transition-colors"
+              title="Xóa sự kiện trên Google Calendar"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => handleSyncSingleScheduleToGoogle(slot)}
+          className="w-full flex items-center justify-between p-2 bg-blue-50/50 hover:bg-blue-100/70 dark:bg-blue-950/20 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-xl border border-blue-200/40 dark:border-blue-850 transition-all text-xs font-bold cursor-pointer"
+        >
+          <span className="flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            Đồng bộ Google Calendar & Tạo Link Meet
+          </span>
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      )}
+
       {/* Alarm indicator and Action button toolbar - NO Icons for Edit/Delete */}
       <div className="flex items-center justify-between pt-2.5 border-t border-slate-150/40 dark:border-slate-850/60 font-sans">
         {slot.isReminderActive ? (
@@ -482,6 +692,59 @@ export function ScheduleTab() {
           >
             <Plus className="w-4 h-4" /> THÊM LỊCH MỚI
           </button>
+        </div>
+      </div>
+
+      {/* Google Calendar & Meet Sync Console Banner */}
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white rounded-[28px] p-5 md:p-6 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative overflow-hidden">
+        <div className="flex items-start gap-3.5 max-w-2xl">
+          <div className="p-3 bg-white/10 rounded-2xl border border-white/20 shrink-0">
+            <Calendar className="w-6 h-6 text-blue-200" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="text-sm md:text-base font-black flex items-center gap-2">
+              <span>Kết Nối Google Calendar & Google Meet</span>
+              {googleAccessToken ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-500/20 text-emerald-200 text-[10px] font-black rounded-md uppercase tracking-wider border border-emerald-400/30">
+                  <CheckCircle2 className="w-3 h-3" /> Đã Kết Nối
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-500/20 text-amber-200 text-[10px] font-black rounded-md uppercase tracking-wider border border-amber-400/30">
+                  Chưa Kết Nối
+                </span>
+              )}
+            </h4>
+            <p className="text-xs text-blue-100/90 leading-relaxed">
+              Tự động tạo sự kiện trên Lịch Google cho từng tiết dạy và sinh link học trực tuyến Google Meet tức thì.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 w-full md:w-auto shrink-0 self-stretch md:self-center">
+          {!googleAccessToken ? (
+            <button
+              onClick={handleConnectGoogleCalendar}
+              className="flex-1 md:flex-none justify-center bg-white hover:bg-blue-50 text-blue-700 text-xs font-black px-5 py-3 rounded-2xl shadow-md cursor-pointer transition-all active:scale-97 flex items-center gap-2"
+            >
+              <Globe className="w-4 h-4 text-blue-600" /> Kết nối Google Calendar
+            </button>
+          ) : (
+            <button
+              onClick={handleSyncAllSchedulesToGoogle}
+              disabled={isSyncingCalendar}
+              className="flex-1 md:flex-none justify-center bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-black px-5 py-3 rounded-2xl shadow-md cursor-pointer transition-all active:scale-97 flex items-center gap-2"
+            >
+              {isSyncingCalendar ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" /> Đang đồng bộ...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4" /> Đồng bộ toàn bộ sang Google Calendar
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 

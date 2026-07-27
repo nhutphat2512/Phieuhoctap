@@ -16,11 +16,11 @@ async function startServer() {
 
   // API Route: Unified /api/create-payment used by useStore()
   app.post("/api/create-payment", async (req, res) => {
-    const { orderPayload, orderCode, payosClientId, payosApiKey, payosChecksumKey, emailPayload } = req.body;
+    const { orderPayload, orderCode, emailPayload } = req.body;
 
-    const clientId = payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa';
-    const apiKey = payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87';
-    const checksumKey = payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016';
+    const clientId = process.env.PAYOS_CLIENT_ID || req.body.payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa';
+    const apiKey = process.env.PAYOS_API_KEY || req.body.payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87';
+    const checksumKey = process.env.PAYOS_CHECKSUM_KEY || req.body.payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016';
 
     try {
       // 🚀 Luồng 1: TẠO ĐƠN THANH TOÁN
@@ -71,10 +71,10 @@ async function startServer() {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                service_id: 'service_5mu2gfm',       // Đã khớp chuẩn Service ID
-                template_id: 'template_ed7lam3',     // Giữ nguyên mã template theo code cũ
-                user_id: 'O8Ky1P7kGCTgJqN1X',         // Mã Public Key
-                accessToken: 'AwrxqFTHC7gv5ntpZ4L56', // Mã Private Key bí mật
+                service_id: process.env.EMAILJS_SERVICE_ID || 'service_5mu2gfm',
+                template_id: process.env.EMAILJS_TEMPLATE_ID || 'template_ed7lam3',
+                user_id: process.env.EMAILJS_PUBLIC_KEY || 'O8Ky1P7kGCTgJqN1X',
+                accessToken: process.env.EMAILJS_PRIVATE_KEY || 'AwrxqFTHC7gv5ntpZ4L56',
                 template_params: {
                   user_name: emailPayload.customerName,
                   to_name: emailPayload.customerName,
@@ -167,6 +167,251 @@ async function startServer() {
     } catch (error: any) {
       console.error("Error checking payment status on proxy:", error);
       res.status(500).json({ error: error.message || "Failed to fetch payment status" });
+    }
+  });
+
+  // =========================================================================
+  // ONLINE EXAM SYSTEM & ANTI-CHEAT ENGINE ENDPOINTS
+  // =========================================================================
+  const onlineExamSessionsStore: Record<string, {
+    examCode: string;
+    title: string;
+    subject: string;
+    grade: string;
+    durationMinutes: number;
+    antiCheat: {
+      lockTab: boolean;
+      maxViolations: number;
+      requireFullscreen: boolean;
+      blockCopyPaste: boolean;
+    };
+    createdAt: string;
+    secretQuestions: Array<{
+      id: string;
+      question: string;
+      type?: string;
+      options: string[];
+      correctAnswer?: number;
+      shortAnswerKey?: string;
+      tfAnswers?: boolean[];
+      explanation?: string;
+    }>;
+    submissions: Array<{
+      id: string;
+      studentName: string;
+      studentSbd: string;
+      studentClass?: string;
+      overallScore: number;
+      maxScore: number;
+      timeTakenSeconds: number;
+      violationCount: number;
+      submittedAt: string;
+      detailedGrading: any[];
+    }>;
+  }> = {};
+
+  // 1. Teacher Endpoint: Create/Publish Online Exam Session
+  app.post("/api/online-exam/create", (req, res) => {
+    try {
+      const { title, subject, grade, durationMinutes, antiCheat, questions, customCode } = req.body;
+
+      if (!questions || !Array.isArray(questions) || questions.length === 0) {
+        return res.status(400).json({ error: "Đề thi phải có ít nhất 1 câu hỏi." });
+      }
+
+      const examCode = (customCode || `THI-${Math.floor(100000 + Math.random() * 900000)}`).toUpperCase();
+
+      onlineExamSessionsStore[examCode] = {
+        examCode,
+        title: title || "Đề Thi Trực Tuyến",
+        subject: subject || "Chưa phân loại",
+        grade: grade || "Tự do",
+        durationMinutes: Number(durationMinutes) || 45,
+        antiCheat: {
+          lockTab: antiCheat?.lockTab !== false,
+          maxViolations: Number(antiCheat?.maxViolations) || 3,
+          requireFullscreen: antiCheat?.requireFullscreen !== false,
+          blockCopyPaste: antiCheat?.blockCopyPaste !== false
+        },
+        createdAt: new Date().toISOString(),
+        secretQuestions: questions,
+        submissions: []
+      };
+
+      res.json({
+        status: "ok",
+        examCode,
+        durationMinutes: Number(durationMinutes) || 45,
+        totalQuestions: questions.length,
+        message: "Đã khởi tạo phòng thi trực tuyến bảo mật thành công!"
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi tạo phòng thi trực tuyến" });
+    }
+  });
+
+  // 2. Student Endpoint: Fetch Sanitized Exam Payload (ANSWERS STRIPPED FOR SECURITY)
+  app.get("/api/online-exam/get-student-payload/:examCode", (req, res) => {
+    try {
+      const examCode = (req.params.examCode || "").toUpperCase();
+      const session = onlineExamSessionsStore[examCode];
+
+      if (!session) {
+        return res.status(404).json({ error: `Phòng thi có mã "${examCode}" không tồn tại hoặc đã bị khóa.` });
+      }
+
+      // SECURITY GUARANTEE: Remove all answer keys and explanations before sending to student
+      const sanitizedQuestions = session.secretQuestions.map((q, idx) => ({
+        id: q.id || `q_${idx}`,
+        question: q.question,
+        type: q.type || "mcq",
+        options: q.options || []
+      }));
+
+      res.json({
+        status: "ok",
+        examCode: session.examCode,
+        title: session.title,
+        subject: session.subject,
+        grade: session.grade,
+        durationMinutes: session.durationMinutes,
+        antiCheat: session.antiCheat,
+        totalQuestions: sanitizedQuestions.length,
+        questions: sanitizedQuestions
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi lấy dữ liệu đề thi" });
+    }
+  });
+
+  // 3. Student Endpoint: Submit Answers & Perform Server-Side Grading
+  app.post("/api/online-exam/submit", (req, res) => {
+    try {
+      const {
+        examCode,
+        studentName,
+        studentSbd,
+        studentClass,
+        studentMcqAnswers = {},
+        studentTfAnswers = {},
+        studentShortAnswers = {},
+        timeTakenSeconds = 0,
+        violationCount = 0
+      } = req.body;
+
+      const session = onlineExamSessionsStore[examCode?.toUpperCase()];
+      if (!session) {
+        return res.status(404).json({ error: "Phòng thi không tồn tại hoặc đã kết thúc." });
+      }
+
+      if (!studentName || !studentName.trim()) {
+        return res.status(400).json({ error: "Vui lòng nhập Họ và Tên học sinh." });
+      }
+
+      let totalEarnedPoints = 0;
+      const totalQuestions = session.secretQuestions.length;
+      const pointsPerQuestion = 10 / Math.max(1, totalQuestions);
+
+      const detailedGrading = session.secretQuestions.map((q, idx) => {
+        const qType = q.type || "mcq";
+        let isCorrect = false;
+        let studentAnsText = "";
+        let correctAnsText = "";
+
+        if (qType === "true_false") {
+          const userList = studentTfAnswers[idx] || [];
+          const correctList = q.tfAnswers || [true, false, true, false];
+          let correctSubCount = 0;
+          (q.options || []).forEach((_, optIdx) => {
+            if (userList[optIdx] === correctList[optIdx]) {
+              correctSubCount++;
+            }
+          });
+          const ratio = correctSubCount / Math.max(1, q.options.length);
+          if (ratio === 1) isCorrect = true;
+          totalEarnedPoints += pointsPerQuestion * ratio;
+          studentAnsText = `Đã chọn: ${userList.map((v: boolean) => (v ? "ĐÚNG" : "SAI")).join(", ")}`;
+          correctAnsText = `Đáp án chuẩn: ${correctList.map((v: boolean) => (v ? "ĐÚNG" : "SAI")).join(", ")}`;
+        } else if (qType === "short_answer") {
+          const userVal = String(studentShortAnswers[idx] || "").trim().toLowerCase();
+          const targetKey = String(q.shortAnswerKey || "").trim().toLowerCase();
+          isCorrect = userVal === targetKey && userVal !== "";
+          if (isCorrect) totalEarnedPoints += pointsPerQuestion;
+          studentAnsText = userVal || "(Bỏ trống)";
+          correctAnsText = targetKey || "(Không có)";
+        } else {
+          // Default MCQ
+          const selectedOptIdx = studentMcqAnswers[idx];
+          isCorrect = selectedOptIdx === q.correctAnswer;
+          if (isCorrect) totalEarnedPoints += pointsPerQuestion;
+
+          const letters = ["A", "B", "C", "D"];
+          studentAnsText = selectedOptIdx !== undefined ? `${letters[selectedOptIdx]}. ${q.options[selectedOptIdx] || ""}` : "(Bỏ trống)";
+          correctAnsText = q.correctAnswer !== undefined ? `${letters[q.correctAnswer]}. ${q.options[q.correctAnswer] || ""}` : "A";
+        }
+
+        return {
+          questionNo: `Câu ${idx + 1}`,
+          questionText: q.question,
+          studentAnswer: studentAnsText,
+          correctAnswer: correctAnsText,
+          isCorrect,
+          explanation: q.explanation || "Không có giải thích chi tiết."
+        };
+      });
+
+      const overallScore = Math.min(10, Math.max(0, Math.round(totalEarnedPoints * 10) / 10));
+
+      const submissionRecord = {
+        id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        studentName: studentName.trim(),
+        studentSbd: (studentSbd || "Chưa có").trim(),
+        studentClass: (studentClass || "").trim(),
+        overallScore,
+        maxScore: 10,
+        timeTakenSeconds: Number(timeTakenSeconds) || 0,
+        violationCount: Number(violationCount) || 0,
+        submittedAt: new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN"),
+        detailedGrading
+      };
+
+      session.submissions.unshift(submissionRecord);
+
+      res.json({
+        status: "ok",
+        studentName: submissionRecord.studentName,
+        overallScore,
+        maxScore: 10,
+        timeTakenSeconds: submissionRecord.timeTakenSeconds,
+        violationCount: submissionRecord.violationCount,
+        detailedGrading,
+        message: "Nộp bài thành công! Kết quả đã được ghi nhận."
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi khi xử lý nộp bài thi" });
+    }
+  });
+
+  // 4. Teacher Endpoint: Get Real-time Monitoring Data
+  app.get("/api/online-exam/monitoring/:examCode", (req, res) => {
+    try {
+      const examCode = (req.params.examCode || "").toUpperCase();
+      const session = onlineExamSessionsStore[examCode];
+
+      if (!session) {
+        return res.status(404).json({ error: "Phòng thi không tồn tại." });
+      }
+
+      res.json({
+        status: "ok",
+        examCode: session.examCode,
+        title: session.title,
+        durationMinutes: session.durationMinutes,
+        totalSubmissions: session.submissions.length,
+        submissions: session.submissions
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi lấy dữ liệu giám sát phòng thi" });
     }
   });
 
@@ -490,6 +735,281 @@ Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số
     } catch (error: any) {
       console.error("Lỗi khi sinh câu hỏi thi bằng AI:", error);
       res.status(500).json({ error: error.message || "Không thể tự động tạo câu hỏi thi." });
+    }
+  });
+
+  // API Route: AI Chấm Bài Trực Tiếp Trực Quan (OCR & Automatic Grading with Error Localization)
+  app.post("/api/grade-submission", async (req, res) => {
+    const { fileBase64, mimeType, rawText, answerKey, subject, grade, studentName, maxScore } = req.body;
+
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({
+          error: "Chức năng AI Chấm Bài yêu cầu cấu hình GEMINI_API_KEY trong mục Cài đặt hệ thống (Secrets)."
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      let contents: any[] = [];
+
+      const systemInstructionPrompt = `Bạn là Giám Khảo AI Chấm Bài Thông Minh & Giáo Viên Chuyên Nghiệp.
+Nhiệm vụ của bạn là đọc/phân tích bài làm của học sinh (được gửi dưới dạng ảnh chụp giấy viết tay/đánh máy, tệp PDF, tệp Word hoặc văn bản) và tiến hành chấm điểm bài làm đó một cách chính xác, tỉ mỉ và công bằng.
+
+Thang điểm tối đa: ${maxScore || 10}.
+Môn học: ${subject || "Tự do / Tất cả môn"}.
+Khối lớp: ${grade || "Tự do"}.
+Tên học sinh: ${studentName || "Học sinh"}.
+
+${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\n---\n${answerKey}\n---` : "Lưu ý: Nếu không có đáp án của giáo viên đi kèm, hãy dùng tri thức chuẩn xác của bạn đối với môn học để tự phân tích câu hỏi và đối chiếu bài làm."}
+
+YÊU CẦU CHẤM BÀI CHI TIẾT:
+1. Đọc kĩ từng câu, từng bước giải của học sinh trong bài làm.
+2. Xếp loại bài làm: 'Xuất sắc', 'Giỏi', 'Khá', 'Trung bình', hoặc 'Cần cố gắng'.
+3. Đối với từng câu hỏi / bài tập:
+   - Xác định rõ mã câu ("Câu 1", "Câu 2a", "Bài 3"...)
+   - Tóm tắt đề bài & ghi lại chính xác câu trả lời/bước giải của học sinh.
+   - Đánh giá trạng thái: 'correct' (Đúng hoàn toàn), 'incorrect' (Sai) hoặc 'partial' (Đúng một phần).
+   - Cho điểm đạt được (ví dụ "1.0/1.0", "0.5/1.0", "0/2.0").
+   - Đưa ra đáp án / lời giải chuẩn xác.
+   - CHỈ RÕ LỖI SAI (errorLocation): Chỉ chính xác vị trí/bước/dòng mà học sinh tính sai, viết sai từ vựng, nhầm công thức hay lập luận chưa chặt chẽ. (VD: "Sai ở bước 2: tính 4 x 7 = 26 thay vì 28" hoặc "Thiếu đơn vị cm2 ở kết quả cuối").
+   - Lời giải thích & hướng dẫn khắc phục cặn kẽ (explanation).
+4. Đánh giá ưu điểm (strengths) và những điểm cần cải thiện (areasToImprove).
+5. Viết nhận xét tổng quan ngắn gọn, mang tính động viên và định hướng học tập chân thành.`;
+
+      // Handling input files
+      if (fileBase64 && mimeType && mimeType.startsWith("image/")) {
+        contents.push({
+          inlineData: {
+            mimeType: mimeType,
+            data: fileBase64
+          }
+        });
+        contents.push({ text: systemInstructionPrompt });
+      } else if (fileBase64 && mimeType && mimeType === "application/pdf") {
+        contents.push({
+          inlineData: {
+            mimeType: "application/pdf",
+            data: fileBase64
+          }
+        });
+        contents.push({ text: systemInstructionPrompt });
+      } else if (fileBase64 && mimeType && mimeType.includes("officedocument.wordprocessingml")) {
+        try {
+          const buffer = Buffer.from(fileBase64, "base64");
+          const extractionResult = await mammoth.extractRawText({ buffer });
+          const extractedText = extractionResult.value;
+
+          if (!extractedText.trim()) {
+            return res.status(400).json({ error: "Không tìm thấy nội dung bài làm trong tệp Word này." });
+          }
+
+          contents.push({
+            text: `${systemInstructionPrompt}\n\nNỘI DUNG BÀI LÀM CỦA HỌC SINH TỪ TỆP WORD:\n---\n${extractedText}\n---`
+          });
+        } catch (docxErr: any) {
+          return res.status(500).json({ error: `Lỗi đọc tệp Word: ${docxErr.message || docxErr}` });
+        }
+      } else if (rawText) {
+        contents.push({
+          text: `${systemInstructionPrompt}\n\nNỘI DUNG BÀI LÀM CỦA HỌC SINH:\n---\n${rawText}\n---`
+        });
+      } else {
+        return res.status(400).json({ error: "Vui lòng tải lên ảnh bài làm, file PDF, tệp Word hoặc nhập nội dung bài làm." });
+      }
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.6-flash",
+        contents: contents,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              studentName: { type: Type.STRING },
+              subject: { type: Type.STRING },
+              overallScore: { type: Type.NUMBER, description: "Điểm tổng kết bài làm, ví dụ 8.5" },
+              maxScore: { type: Type.NUMBER, description: "Thang điểm tối đa, ví dụ 10" },
+              gradeLevel: { type: Type.STRING, description: "Xuất sắc / Giỏi / Khá / Trung bình / Cần cố gắng" },
+              summaryFeedback: { type: Type.STRING, description: "Lời nhận xét tổng quan gửi học sinh" },
+              strengths: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "Danh sách ưu điểm nổi bật"
+              },
+              areasToImprove: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "Danh sách điểm cần khắc phục"
+              },
+              gradedQuestions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    questionNo: { type: Type.STRING, description: "Tên câu hỏi, ví dụ 'Câu 1'" },
+                    questionText: { type: Type.STRING, description: "Nội dung/Tóm tắt câu hỏi" },
+                    studentAnswer: { type: Type.STRING, description: "Bài làm/câu trả lời của học sinh" },
+                    status: { type: Type.STRING, description: "correct, incorrect, hoặc partial" },
+                    scoreAchieved: { type: Type.STRING, description: "Điểm ví dụ 1.0/1.0 hoặc 0.5/1.0" },
+                    correctAnswer: { type: Type.STRING, description: "Đáp án / Lời giải chuẩn" },
+                    errorLocation: { type: Type.STRING, description: "Chỉ rõ vị trí / bước / lỗi sai cụ thể của học sinh" },
+                    explanation: { type: Type.STRING, description: "Giải thích cặn kẽ và hướng dẫn khắc phục" }
+                  },
+                  required: ["questionNo", "studentAnswer", "status", "scoreAchieved", "correctAnswer", "explanation"]
+                }
+              }
+            },
+            required: ["overallScore", "summaryFeedback", "gradedQuestions", "strengths", "areasToImprove"]
+          }
+        }
+      });
+
+      const parsedResult = JSON.parse(response.text || "{}");
+      res.json({ status: "success", data: parsedResult });
+
+    } catch (error: any) {
+      console.error("Lỗi khi AI chấm bài làm:", error);
+      res.status(500).json({ error: error.message || "Không thể thực hiện chấm bài tự động." });
+    }
+  });
+
+  // API Route: AI Chấm Bài Hàng Loạt (Batch 5-7 Học Sinh)
+  app.post("/api/grade-batch-submissions", async (req, res) => {
+    const { submissions, answerKey, subject, grade, maxScore } = req.body;
+
+    if (!Array.isArray(submissions) || submissions.length === 0) {
+      return res.status(400).json({ error: "Danh sách bài làm trống." });
+    }
+
+    if (submissions.length > 7) {
+      return res.status(400).json({ error: "Hệ thống hỗ trợ chấm tối đa 7 bài làm mỗi đợt để đảm bảo tốc độ và độ chính xác tốt nhất." });
+    }
+
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({
+          error: "Chức năng AI Chấm Bài yêu cầu cấu hình GEMINI_API_KEY trong mục Cài đặt hệ thống (Secrets)."
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      const results = await Promise.all(
+        submissions.map(async (item: any, index: number) => {
+          const studentName = item.studentName || `Học sinh ${index + 1}`;
+          let contents: any[] = [];
+
+          const systemInstructionPrompt = `Bạn là Giám Khảo AI Chấm Bài Thông Minh & Giáo Viên Chuyên Nghiệp.
+Nhiệm vụ của bạn là đọc/phân tích bài làm của học sinh (được gửi dưới dạng ảnh chụp, PDF, Word hoặc văn bản) và chấm điểm chính xác, tỉ mỉ, công bằng.
+
+Thang điểm tối đa: ${maxScore || 10}.
+Môn học: ${subject || "Tự do"}.
+Khối lớp: ${grade || "Tự do"}.
+Tên học sinh: ${studentName}.
+
+${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\n---\n${answerKey}\n---` : "Lưu ý: Nếu không có đáp án của giáo viên đi kèm, hãy dùng tri thức chuẩn xác của bạn đối với môn học để tự phân tích câu hỏi và đối chiếu bài làm."}
+
+YÊU CẦU CHẤM BÀI CHI TIẾT:
+1. Đọc kĩ từng câu, từng bước giải của học sinh trong bài làm.
+2. Xếp loại bài làm: 'Xuất sắc', 'Giỏi', 'Khá', 'Trung bình', hoặc 'Cần cố gắng'.
+3. Đối với từng câu hỏi / bài tập:
+   - Xác định rõ mã câu ("Câu 1", "Câu 2a"...)
+   - Tóm tắt đề bài & ghi lại chính xác câu trả lời/bước giải của học sinh.
+   - Đánh giá trạng thái: 'correct' (Đúng hoàn toàn), 'incorrect' (Sai) hoặc 'partial' (Đúng một phần).
+   - Cho điểm đạt được (ví dụ "1.0/1.0", "0.5/1.0", "0/2.0").
+   - Đưa ra đáp án / lời giải chuẩn xác.
+   - CHỈ RÕ LỖI SAI (errorLocation) nếu có.
+   - Lời giải thích & hướng dẫn khắc phục cặn kẽ (explanation).
+4. Đánh giá ưu điểm (strengths) và điểm cần cải thiện (areasToImprove).
+5. Viết nhận xét tổng quan mang tính động viên (summaryFeedback).`;
+
+          if (item.fileBase64 && item.mimeType && item.mimeType.startsWith("image/")) {
+            contents.push({ inlineData: { mimeType: item.mimeType, data: item.fileBase64 } });
+            contents.push({ text: systemInstructionPrompt });
+          } else if (item.fileBase64 && item.mimeType === "application/pdf") {
+            contents.push({ inlineData: { mimeType: "application/pdf", data: item.fileBase64 } });
+            contents.push({ text: systemInstructionPrompt });
+          } else if (item.fileBase64 && item.mimeType && item.mimeType.includes("officedocument.wordprocessingml")) {
+            try {
+              const buffer = Buffer.from(item.fileBase64, "base64");
+              const extractionResult = await mammoth.extractRawText({ buffer });
+              contents.push({ text: `${systemInstructionPrompt}\n\nNỘI DUNG BÀI LÀM CỦA HỌC SINH TỪ TỆP WORD:\n---\n${extractionResult.value}\n---` });
+            } catch (docxErr) {
+              contents.push({ text: `${systemInstructionPrompt}\n\n[Lỗi đọc tệp Word bài làm]` });
+            }
+          } else if (item.rawText) {
+            contents.push({ text: `${systemInstructionPrompt}\n\nNỘI DUNG BÀI LÀM CỦA HỌC SINH:\n---\n${item.rawText}\n---` });
+          } else {
+            contents.push({ text: systemInstructionPrompt });
+          }
+
+          const response = await ai.models.generateContent({
+            model: "gemini-3.6-flash",
+            contents: contents,
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  studentName: { type: Type.STRING },
+                  subject: { type: Type.STRING },
+                  overallScore: { type: Type.NUMBER },
+                  maxScore: { type: Type.NUMBER },
+                  gradeLevel: { type: Type.STRING },
+                  summaryFeedback: { type: Type.STRING },
+                  strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  areasToImprove: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  gradedQuestions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        questionNo: { type: Type.STRING },
+                        questionText: { type: Type.STRING },
+                        studentAnswer: { type: Type.STRING },
+                        status: { type: Type.STRING },
+                        scoreAchieved: { type: Type.STRING },
+                        correctAnswer: { type: Type.STRING },
+                        errorLocation: { type: Type.STRING },
+                        explanation: { type: Type.STRING }
+                      },
+                      required: ["questionNo", "studentAnswer", "status", "scoreAchieved", "correctAnswer", "explanation"]
+                    }
+                  }
+                },
+                required: ["overallScore", "summaryFeedback", "gradedQuestions", "strengths", "areasToImprove"]
+              }
+            }
+          });
+
+          const parsed = JSON.parse(response.text || "{}");
+          parsed.studentName = parsed.studentName || studentName;
+          return parsed;
+        })
+      );
+
+      res.json({ status: "success", data: results });
+
+    } catch (error: any) {
+      console.error("Lỗi khi AI chấm bài hàng loạt:", error);
+      res.status(500).json({ error: error.message || "Không thể thực hiện chấm bài hàng loạt." });
     }
   });
 

@@ -62,7 +62,12 @@ import {
   Video,
   Crown,
   Share2,
-  School
+  School,
+  Grid,
+  MoreHorizontal,
+  Bot,
+  Eye,
+  EyeOff
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -264,6 +269,14 @@ export default function TeacherPage() {
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam'>('workspace');
+  const [showMascot, setShowMascot] = useState<boolean>(() => {
+    return localStorage.getItem('show_mascot') !== 'false';
+  });
+
+  const toggleMascot = (show: boolean) => {
+    setShowMascot(show);
+    localStorage.setItem('show_mascot', show ? 'true' : 'false');
+  };
   const [isLoading, setIsLoading] = useState(true);
   const [isStudentLoading, setIsStudentLoading] = useState(false);
 
@@ -816,333 +829,413 @@ export default function TeacherPage() {
           </button>
         </div>
 
-        <div className="flex-1 px-3 py-4 space-y-2 overflow-y-auto scrollbar-none">
+        <div className="flex-1 px-2.5 py-2.5 space-y-3 overflow-y-auto scrollbar-none">
           
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('workspace');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer ${
-              activeTab === 'workspace'
-                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/10 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Cấu Hình Lớp & In Phiếu"
-          >
-            <Calendar className="w-5 h-5 shrink-0" />
-            <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
+          {/* Group 1: GIẢNG DẠY */}
+          <div>
+            <div className={`px-2 pb-1.5 transition-all duration-200 ${
+              isSidebarCollapsed && !isMobileSidebarOpen ? "hidden" : "block"
             }`}>
-              Cấu Hình Lớp & In Phiếu
-            </span>
-          </button>
-
-          <button
-            id="school-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('school');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'school'
-                ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Giảng Dạy Trường Học: Sổ điểm TT22/27, Giáo án 5512, Sổ đầu bài"
-          >
-            <School className="w-5 h-5 shrink-0 text-blue-400" />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Giảng Dạy Ở Trường
-            </span>
-            <span className={`absolute ${
-              isSidebarCollapsed && !isMobileSidebarOpen 
-                ? "top-1.5 right-1.5" 
-                : "top-1/2 -translate-y-1/2 right-4.5"
-            } flex h-2 w-2`}>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500 animate-pulse"></span>
-            </span>
-          </button>
-
-          <button
-            id="qr-scanner-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('qr');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'qr'
-                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/10 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Bàn Điểm Danh Học Viên QR"
-          >
-            <QrCode className="w-5 h-5 shrink-0" />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Bàn Điểm Danh QR
-            </span>
-            
-            {!isUserPremium(currentUser) ? (
-              <span className={`absolute ${
-                isSidebarCollapsed && !isMobileSidebarOpen 
-                  ? "top-1.5 right-1.5" 
-                  : "top-1/2 -translate-y-1/2 right-4.5"
-              } flex items-center shrink-0`}>
-                <Lock className="w-3.5 h-3.5 text-amber-500 fill-amber-500/10" strokeWidth={2.5} />
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Giảng Dạy & Lớp Học
               </span>
-            ) : (
-              activeTab !== 'qr' && (
+            </div>
+            <div className="space-y-1">
+              {/* Workspace Tab */}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('workspace');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
+                  activeTab === 'workspace'
+                    ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Cấu Hình Lớp & In Phiếu"
+              >
+                <Calendar className="w-4 h-4 shrink-0" />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Cấu Hình Lớp & In Phiếu
+                </span>
+              </button>
+
+              {/* School Tab */}
+              <button
+                id="school-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('school');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'school'
+                    ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Giảng Dạy Trường Học: Sổ điểm TT22/27, Giáo án 5512, Sổ đầu bài"
+              >
+                <School className={`w-4 h-4 shrink-0 ${activeTab === 'school' ? 'text-white' : 'text-blue-500'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Giảng Dạy Ở Trường
+                </span>
                 <span className={`absolute ${
                   isSidebarCollapsed && !isMobileSidebarOpen 
                     ? "top-1.5 right-1.5" 
-                    : "top-1/2 -translate-y-1/2 right-4.5"
-                } flex h-2 w-2 transition-all duration-300`}>
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500 animate-pulse"></span>
                 </span>
-              )
-            )}
-          </button>
+              </button>
 
-          <button
-            id="schedule-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('schedule');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'schedule'
-                ? "bg-amber-600 text-white shadow-lg shadow-amber-600/10 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Lên lịch dạy & chuông nhắc nhở"
-          >
-            <Clock className="w-5 h-5 shrink-0" />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Thời Khóa Biểu
-            </span>
-            <span className={`absolute ${
-              isSidebarCollapsed && !isMobileSidebarOpen 
-                ? "top-1.5 right-1.5" 
-                : "top-1/2 -translate-y-1/2 right-4.5"
-            } flex h-2 w-2`}>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse"></span>
-            </span>
-          </button>
-
-          <button
-            id="exam-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('exam');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'exam'
-                ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Quét Làm - Soạn Đề & Trộn Đề Thi AI Siêu Tốc"
-          >
-            <Sparkles className="w-5 h-5 shrink-0 text-amber-400" />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Soạn & Trộn Đề AI
-            </span>
-            <span className={`absolute ${
-              isSidebarCollapsed && !isMobileSidebarOpen 
-                ? "top-1.5 right-1.5" 
-                : "top-1/2 -translate-y-1/2 right-4.5"
-            } flex h-2 w-2`}>
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-purple-500"></span>
-            </span>
-          </button>
-
-          <button
-            id="online-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('online');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'online'
-                ? "bg-sky-600 text-white shadow-lg shadow-sky-600/10 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Quản lý Lớp học trực tuyến (Google Meet / Zoom)"
-          >
-            <Video className="w-5 h-5 shrink-0" />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Lớp Học Online
-            </span>
-            <span className={`absolute ${
-              isSidebarCollapsed && !isMobileSidebarOpen 
-                ? "top-1.5 right-1.5" 
-                : "top-1/2 -translate-y-1/2 right-4.5"
-            } flex h-2 w-2`}>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500 animate-pulse"></span>
-            </span>
-          </button>
-
-          <button
-            id="dashboard-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('dashboard');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'dashboard'
-                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/10 active:scale-95"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-850/65 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Thống kê học phí & doanh thu"
-          >
-            <TrendingUp className="w-5 h-5 shrink-0" />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Thống Kê Học Phí
-            </span>
-          </button>
-
-          <button
-            id="premium-tab-trigger"
-            type="button"
-            onClick={() => {
-              setActiveTab('premium');
-              setIsMobileSidebarOpen(false);
-            }}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer relative ${
-              activeTab === 'premium'
-                ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/50 active:scale-95"
-                : "hover:bg-amber-500/5 hover:text-amber-650 dark:hover:bg-amber-950/10 text-slate-600 dark:text-slate-350"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Đăng ký & Quản lý Gói VIP"
-          >
-            <Crown className={`w-5 h-5 shrink-0 ${activeTab === 'premium' ? 'fill-slate-950 text-slate-950' : 'text-amber-500 fill-amber-500/10'}`} />
-            <span className={`truncate transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Đăng Ký Gói VIP
-            </span>
-            {activeTab !== 'premium' && (
-              <span className={`absolute ${
-                isSidebarCollapsed && !isMobileSidebarOpen 
-                  ? "top-1.5 right-1.5" 
-                  : "top-1/2 -translate-y-1/2 right-4.5"
-              } flex h-2 w-2`}>
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-              </span>
-            )}
-          </button>
-
-          {/* Tải App di động / máy tính */}
-          <button
-            type="button"
-            onClick={() => setIsInstallModalOpen(true)}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20 ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Tải App cài đặt máy tính hoặc thiết lập PWA"
-          >
-            <Download className="w-5 h-5 shrink-0 text-indigo-650 dark:text-indigo-400" />
-            <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[200px]"
-            }`}>
-              Tải App về máy
-            </span>
-          </button>
-
-          <a
-            href="https://www.facebook.com/phieuhoctaponline"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`w-full flex items-center rounded-2xl text-[13px] font-black transition-all duration-300 hover:bg-sky-50/40 dark:hover:bg-sky-950/10 text-sky-700 dark:text-sky-400 ${
-              isSidebarCollapsed && !isMobileSidebarOpen 
-                ? "justify-center p-3 gap-0 bg-transparent hover:bg-sky-50/20" 
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Liên hệ trang Fanpage Facebook hỗ trợ"
-          >
-            <MessageSquare className="w-5 h-5 shrink-0 text-sky-500" />
-            <div className={`flex flex-col items-start min-w-0 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[170px]"
-            }`}>
-              <span className="truncate text-slate-700 dark:text-slate-300 leading-tight">Liên hệ hỗ trợ</span>
-              <span className="text-[10px] text-sky-550 dark:text-sky-450 leading-none mt-0.5 truncate font-bold">Fanpage Facebook</span>
+              {/* Online Class Tab */}
+              <button
+                id="online-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('online');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'online'
+                    ? "bg-sky-600 text-white shadow-sm shadow-sky-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Quản lý Lớp học trực tuyến (Google Meet / Zoom)"
+              >
+                <Video className="w-4 h-4 shrink-0" />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Lớp Học Online
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500 animate-pulse"></span>
+                </span>
+              </button>
             </div>
-          </a>
+          </div>
+
+          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80 my-1" />
+
+          {/* Group 2: CÔNG CỤ HOẠT ĐỘNG */}
+          <div>
+            <div className={`px-2 pb-1.5 transition-all duration-200 ${
+              isSidebarCollapsed && !isMobileSidebarOpen ? "hidden" : "block"
+            }`}>
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Công Cụ & Lịch Dạy
+              </span>
+            </div>
+            <div className="space-y-1">
+              {/* Exam Builder Tab */}
+              <button
+                id="exam-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('exam');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'exam'
+                    ? "bg-purple-600 text-white shadow-sm shadow-purple-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Soạn Đề & Trộn Đề Thi AI Siêu Tốc"
+              >
+                <Sparkles className={`w-4 h-4 shrink-0 ${activeTab === 'exam' ? 'text-amber-300' : 'text-purple-500'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Soạn & Trộn Đề AI
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-purple-500"></span>
+                </span>
+              </button>
+
+              {/* Schedule Tab */}
+              <button
+                id="schedule-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('schedule');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'schedule'
+                    ? "bg-amber-600 text-white shadow-sm shadow-amber-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Lên lịch dạy & chuông nhắc nhở"
+              >
+                <Clock className="w-4 h-4 shrink-0" />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Thời Khóa Biểu
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse"></span>
+                </span>
+              </button>
+
+              {/* QR Scanner Tab */}
+              <button
+                id="qr-scanner-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('qr');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'qr'
+                    ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Bàn Điểm Danh Học Viên QR"
+              >
+                <QrCode className="w-4 h-4 shrink-0" />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Bàn Điểm Danh QR
+                </span>
+                
+                {!isUserPremium(currentUser) ? (
+                  <span className={`absolute ${
+                    isSidebarCollapsed && !isMobileSidebarOpen 
+                      ? "top-1.5 right-1.5" 
+                      : "top-1/2 -translate-y-1/2 right-2.5"
+                  } flex items-center shrink-0`}>
+                    <Lock className="w-3.5 h-3.5 text-amber-500 fill-amber-500/10" strokeWidth={2.5} />
+                  </span>
+                ) : (
+                  activeTab !== 'qr' && (
+                    <span className={`absolute ${
+                      isSidebarCollapsed && !isMobileSidebarOpen 
+                        ? "top-1.5 right-1.5" 
+                        : "top-1/2 -translate-y-1/2 right-2.5"
+                    } flex h-2 w-2 transition-all duration-200`}>
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                  )
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80 my-1" />
+
+          {/* Group 3: THỐNG KÊ & TÀI KHOẢN */}
+          <div>
+            <div className={`px-2 pb-1.5 transition-all duration-200 ${
+              isSidebarCollapsed && !isMobileSidebarOpen ? "hidden" : "block"
+            }`}>
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Thống Kê & Gói Cước
+              </span>
+            </div>
+            <div className="space-y-1">
+              {/* Dashboard Tab */}
+              <button
+                id="dashboard-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('dashboard');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'dashboard'
+                    ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Thống kê học phí & doanh thu"
+              >
+                <TrendingUp className="w-4 h-4 shrink-0" />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Thống Kê Học Phí
+                </span>
+              </button>
+
+              {/* Premium Tab */}
+              <button
+                id="premium-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('premium');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'premium'
+                    ? "bg-amber-500 text-slate-950 shadow-sm shadow-amber-500/30 active:scale-98"
+                    : "hover:bg-amber-500/10 hover:text-amber-700 dark:hover:bg-amber-950/20 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Đăng ký & Quản lý Gói VIP"
+              >
+                <Crown className={`w-4 h-4 shrink-0 ${activeTab === 'premium' ? 'fill-slate-950 text-slate-950' : 'text-amber-500 fill-amber-500/10'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Đăng Ký Gói VIP
+                </span>
+                {activeTab !== 'premium' && (
+                  <span className={`absolute ${
+                    isSidebarCollapsed && !isMobileSidebarOpen 
+                      ? "top-1.5 right-1.5" 
+                      : "top-1/2 -translate-y-1/2 right-2.5"
+                  } flex h-2 w-2`}>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80 my-1" />
+
+          {/* Quick links at bottom */}
+          <div className="space-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() => toggleMascot(!showMascot)}
+              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
+                showMascot 
+                  ? "text-amber-600 dark:text-amber-400 hover:bg-amber-50/60 dark:hover:bg-amber-950/30"
+                  : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+              } ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "justify-center p-2.5 gap-0"
+                  : "px-3 py-2 gap-2.5"
+              }`}
+              title={showMascot ? "Tắt trợ lý Mascot nổi" : "Bật trợ lý Mascot nổi"}
+            >
+              {showMascot ? (
+                <Bot className="w-4 h-4 shrink-0 text-amber-500" />
+              ) : (
+                <EyeOff className="w-4 h-4 shrink-0 text-slate-400" />
+              )}
+              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "opacity-0 max-w-0"
+                  : "opacity-100 max-w-[200px]"
+              }`}>
+                {showMascot ? "Mascot Trợ Lý: Đang Bật" : "Mascot Trợ Lý: Đã Tắt"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsInstallModalOpen(true)}
+              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "justify-center p-2.5 gap-0"
+                  : "px-3 py-2 gap-2.5"
+              }`}
+              title="Tải App cài đặt máy tính hoặc thiết lập PWA"
+            >
+              <Download className="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "opacity-0 max-w-0"
+                  : "opacity-100 max-w-[200px]"
+              }`}>
+                Tải App về máy
+              </span>
+            </button>
+
+            <a
+              href="https://www.facebook.com/phieuhoctaponline"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 hover:bg-sky-50/60 dark:hover:bg-sky-950/20 text-sky-700 dark:text-sky-400 ${
+                isSidebarCollapsed && !isMobileSidebarOpen 
+                  ? "justify-center p-2.5 gap-0 bg-transparent hover:bg-sky-50/20" 
+                  : "px-3 py-2 gap-2.5"
+              }`}
+              title="Liên hệ trang Fanpage Facebook hỗ trợ"
+            >
+              <MessageSquare className="w-4 h-4 shrink-0 text-sky-500" />
+              <div className={`flex flex-col items-start min-w-0 transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "opacity-0 max-w-0"
+                  : "opacity-100 max-w-[170px]"
+              }`}>
+                <span className="truncate text-slate-700 dark:text-slate-300 leading-tight">Liên hệ hỗ trợ</span>
+                <span className="text-[10px] text-sky-550 dark:text-sky-450 leading-none mt-0.5 truncate font-semibold">Fanpage Facebook</span>
+              </div>
+            </a>
+          </div>
 
           <div 
             onClick={() => setIsProfileModalOpen(true)}
@@ -1275,7 +1368,7 @@ export default function TeacherPage() {
         />
       )}
 
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-20 lg:pb-0 ${
         isSidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-72"
       }`}>
 
@@ -2138,136 +2231,155 @@ export default function TeacherPage() {
       {/* ========================================== */}
       {/* 🚀 FAB: FLOATING ACTION MENU FOR TEACHERS (INTEGRATED WITH MASCOT) */}
       {/* ========================================== */}
-      <div className="fixed bottom-6 right-6 z-45 flex flex-col items-end">
-        <AnimatePresence>
-          {isFabOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 15, scale: 0.85 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 15, scale: 0.85 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="flex flex-col items-end gap-3.5 mb-4 pr-1"
-            >
-              {/* Quick Action 1: Create New Worksheet */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFabOpen(false);
-                  setQuickSearchTerm("");
-                  setIsQuickWorksheetModalOpen(true);
-                }}
-                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+      {showMascot && (
+        <div className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-35 flex flex-col items-end">
+          <AnimatePresence>
+            {isFabOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 15, scale: 0.85 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 15, scale: 0.85 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="flex flex-col items-end gap-3.5 mb-4 pr-1"
               >
-                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
-                  Tạo Phiếu Nhận Xét
-                </span>
-                <div className="w-11 h-11 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
-                  <FileText className="w-5 h-5" />
-                </div>
-              </button>
+                {/* Quick Action 1: Create New Worksheet */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFabOpen(false);
+                    setQuickSearchTerm("");
+                    setIsQuickWorksheetModalOpen(true);
+                  }}
+                  className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+                >
+                  <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                    Tạo Phiếu Nhận Xét
+                  </span>
+                  <div className="w-11 h-11 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                </button>
 
-              {/* Quick Action 2: Take Attendance */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFabOpen(false);
-                  setActiveTab("qr");
-                  setTimeout(() => {
-                    document.getElementById("qr-attendance-tab")?.scrollIntoView({ behavior: "smooth" });
-                  }, 100);
-                }}
-                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
-              >
-                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
-                  Điểm Danh QR
-                </span>
-                <div className="w-11 h-11 bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
-                  <QrCode className="w-5 h-5" />
-                </div>
-              </button>
+                {/* Quick Action 2: Take Attendance */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFabOpen(false);
+                    setActiveTab("qr");
+                    setTimeout(() => {
+                      document.getElementById("qr-attendance-tab")?.scrollIntoView({ behavior: "smooth" });
+                    }, 100);
+                  }}
+                  className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+                >
+                  <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                    Điểm Danh QR
+                  </span>
+                  <div className="w-11 h-11 bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                </button>
 
-              {/* Quick Action 3: Log Payment */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFabOpen(false);
-                  setQuickSearchTerm("");
-                  setIsQuickPaymentModalOpen(true);
-                }}
-                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
-              >
-                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
-                  Ghi Nhận Học Phí
-                </span>
-                <div className="w-11 h-11 bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
-                  <Coins className="w-5 h-5" />
-                </div>
-              </button>
+                {/* Quick Action 3: Log Payment */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFabOpen(false);
+                    setQuickSearchTerm("");
+                    setIsQuickPaymentModalOpen(true);
+                  }}
+                  className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+                >
+                  <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                    Ghi Nhận Học Phí
+                  </span>
+                  <div className="w-11 h-11 bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                    <Coins className="w-5 h-5" />
+                  </div>
+                </button>
 
-              {/* Quick Action 4: Donate/VIP Upgrade */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFabOpen(false);
-                  setIsDonateModalOpen(true);
-                }}
-                className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
-              >
-                <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
-                  Nâng Cấp VIP Premium
-                </span>
-                <div className="w-11 h-11 bg-rose-600 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
-                  <Heart className="w-5 h-5 animate-pulse text-white" />
-                </div>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                {/* Quick Action 4: Donate/VIP Upgrade */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFabOpen(false);
+                    setIsDonateModalOpen(true);
+                  }}
+                  className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+                >
+                  <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                    Nâng Cấp VIP Premium
+                  </span>
+                  <div className="w-11 h-11 bg-rose-600 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                    <Heart className="w-5 h-5 animate-pulse text-white" />
+                  </div>
+                </button>
 
-        {/* Mascot Combined Trigger Button */}
-        <motion.button
-          animate={isFabOpen ? { scale: 1 } : { y: [0, -4, 0] }}
-          transition={isFabOpen ? {} : {
-            y: {
-              repeat: Infinity,
-              duration: 2.5,
-              ease: "easeInOut"
-            }
-          }}
-          type="button"
-          onClick={() => setIsFabOpen(!isFabOpen)}
-          className={`group relative flex items-center justify-center w-16 h-16 bg-transparent cursor-pointer focus:outline-none select-none transition-all duration-300 ${
-            isFabOpen ? "scale-105" : ""
-          }`}
-          title="Menu Tác Vụ Nhanh & VIP"
-        >
-          {/* Circular glow background or pulse */}
-          <div className={`absolute inset-0 rounded-full transition-all duration-300 blur-md ${
-            isFabOpen 
-              ? "bg-rose-500/25 dark:bg-rose-500/15 scale-110" 
-              : "bg-indigo-500/20 dark:bg-indigo-500/10 group-hover:scale-105"
-          }`} />
+                {/* Quick Action 5: Hide Mascot */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFabOpen(false);
+                    toggleMascot(false);
+                  }}
+                  className="flex items-center gap-3 group/item cursor-pointer focus:outline-none"
+                >
+                  <span className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-800 whitespace-nowrap select-none">
+                    Tắt Trợ Lý Mascot
+                  </span>
+                  <div className="w-11 h-11 bg-slate-600 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all">
+                    <EyeOff className="w-5 h-5" />
+                  </div>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {/* Mascot Image */}
-          <img
-            src="/mascot.png"
-            alt="Mascot"
-            className={`w-14 h-14 object-contain filter drop-shadow-[0_0_8px_rgba(245,158,11,0.85)] dark:drop-shadow-[0_0_10px_rgba(129,140,248,0.85)] group-hover:scale-110 transition-all duration-300 ${
-              isFabOpen ? "rotate-12 scale-105" : ""
-            }`}
-            onError={(e) => {
-              e.currentTarget.src = "/logo.png";
+          {/* Mascot Combined Trigger Button */}
+          <motion.button
+            animate={isFabOpen ? { scale: 1 } : { y: [0, -4, 0] }}
+            transition={isFabOpen ? {} : {
+              y: {
+                repeat: Infinity,
+                duration: 2.5,
+                ease: "easeInOut"
+              }
             }}
-          />
-          
-          {/* Tiny close 'X' badge if menu is open */}
-          {isFabOpen && (
-            <div className="absolute -bottom-1 -right-1 bg-rose-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shadow-md border-2 border-white dark:border-slate-900 animate-in zoom-in-50">
-              ✕
-            </div>
-          )}
-        </motion.button>
-      </div>
+            type="button"
+            onClick={() => setIsFabOpen(!isFabOpen)}
+            className={`group relative flex items-center justify-center w-16 h-16 bg-transparent cursor-pointer focus:outline-none select-none transition-all duration-300 ${
+              isFabOpen ? "scale-105" : ""
+            }`}
+            title="Menu Tác Vụ Nhanh & VIP"
+          >
+            {/* Circular glow background or pulse */}
+            <div className={`absolute inset-0 rounded-full transition-all duration-300 blur-md ${
+              isFabOpen 
+                ? "bg-rose-500/25 dark:bg-rose-500/15 scale-110" 
+                : "bg-indigo-500/20 dark:bg-indigo-500/10 group-hover:scale-105"
+            }`} />
+
+            {/* Mascot Image */}
+            <img
+              src="/mascot.png"
+              alt="Mascot"
+              className={`w-14 h-14 object-contain filter drop-shadow-[0_0_8px_rgba(245,158,11,0.85)] dark:drop-shadow-[0_0_10px_rgba(129,140,248,0.85)] group-hover:scale-110 transition-all duration-300 ${
+                isFabOpen ? "rotate-12 scale-105" : ""
+              }`}
+              onError={(e) => {
+                e.currentTarget.src = "/logo.png";
+              }}
+            />
+            
+            {/* Tiny close 'X' badge if menu is open */}
+            {isFabOpen && (
+              <div className="absolute -bottom-1 -right-1 bg-rose-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shadow-md border-2 border-white dark:border-slate-900 animate-in zoom-in-50">
+                ✕
+              </div>
+            )}
+          </motion.button>
+        </div>
+      )}
 
       {/* ========================================== */}
       {/* 🔮 MODAL 1: CREATE NEW WORKSHEET (QUICK) */}
@@ -2562,6 +2674,113 @@ export default function TeacherPage() {
           </div>
         </div>
       )}
+
+      {/* 📱 Mobile Bottom Navigation Bar */}
+      <nav aria-label="Điều hướng trang di động" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 px-1 py-1.5 flex items-center justify-around shadow-lg select-none">
+        {/* Tab 1: Lớp Học */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('workspace');
+            setIsMobileSidebarOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 ${
+            activeTab === 'workspace'
+              ? "text-indigo-600 dark:text-indigo-400 font-black"
+              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
+          }`}
+        >
+          <div className={`p-1.5 rounded-xl transition-all ${
+            activeTab === 'workspace' ? 'bg-indigo-50 dark:bg-indigo-950/70 shadow-xs' : ''
+          }`}>
+            <Calendar className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lớp Học</span>
+        </button>
+
+        {/* Tab 2: Trường Học */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('school');
+            setIsMobileSidebarOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+            activeTab === 'school'
+              ? "text-blue-600 dark:text-blue-400 font-black"
+              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
+          }`}
+        >
+          <div className={`p-1.5 rounded-xl transition-all ${
+            activeTab === 'school' ? 'bg-blue-50 dark:bg-blue-950/70 shadow-xs' : ''
+          }`}>
+            <School className={`w-5 h-5 ${activeTab === 'school' ? 'text-blue-600 dark:text-blue-400' : 'text-blue-500'}`} />
+          </div>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Trường Học</span>
+        </button>
+
+        {/* Tab 3: Đề AI */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('exam');
+            setIsMobileSidebarOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+            activeTab === 'exam'
+              ? "text-purple-600 dark:text-purple-400 font-black"
+              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
+          }`}
+        >
+          <div className={`p-1.5 rounded-xl transition-all ${
+            activeTab === 'exam' ? 'bg-purple-50 dark:bg-purple-950/70 shadow-xs' : ''
+          }`}>
+            <Sparkles className={`w-5 h-5 ${activeTab === 'exam' ? 'text-purple-600 dark:text-purple-400' : 'text-purple-500'}`} />
+          </div>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Đề AI</span>
+        </button>
+
+        {/* Tab 4: Lịch Dạy */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('schedule');
+            setIsMobileSidebarOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+            activeTab === 'schedule'
+              ? "text-amber-600 dark:text-amber-400 font-black"
+              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
+          }`}
+        >
+          <div className={`p-1.5 rounded-xl transition-all ${
+            activeTab === 'schedule' ? 'bg-amber-50 dark:bg-amber-950/70 shadow-xs' : ''
+          }`}>
+            <Clock className={`w-5 h-5 ${activeTab === 'schedule' ? 'text-amber-600 dark:text-amber-400' : 'text-amber-500'}`} />
+          </div>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lịch Dạy</span>
+        </button>
+
+        {/* Tab 5: Tất Cả / Menu */}
+        <button
+          type="button"
+          onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+            ['qr', 'online', 'dashboard', 'premium'].includes(activeTab) || isMobileSidebarOpen
+              ? "text-indigo-600 dark:text-indigo-400 font-black"
+              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
+          }`}
+        >
+          <div className={`p-1.5 rounded-xl transition-all ${
+            ['qr', 'online', 'dashboard', 'premium'].includes(activeTab) || isMobileSidebarOpen
+              ? 'bg-indigo-50 dark:bg-indigo-950/70 shadow-xs' 
+              : ''
+          }`}>
+            <Grid className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Tất Cả</span>
+        </button>
+      </nav>
 
       {/* App Download / Installation Modal (PWA & Native Guides) */}
       <AppInstallModal
