@@ -18,6 +18,8 @@ import { PaymentStatusModal } from "../components/Teacher/PaymentStatusModal";
 import { ScheduleTab, playSyntheticChime } from "../components/Teacher/ScheduleTab"; // 📅 NEW
 import { StudentModal } from "../components/StudentModal";
 import { AppInstallModal } from "../components/AppInstallModal";
+import { LogsConsole } from "../components/LogsConsole";
+import { addLog } from "../lib/logger";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
@@ -49,6 +51,8 @@ import {
   ChevronLeft,
   Lock,
   ShieldCheck,
+  ShieldAlert,
+  AlertCircle,
   Coffee,
   Gift,
   Smile,
@@ -109,6 +113,171 @@ export default function TeacherPage() {
   const [paymentModalStatus, setPaymentModalStatus] = useState<'idle' | 'verifying' | 'success' | 'failed'>('idle');
   const [paymentOrderCode, setPaymentOrderCode] = useState<string | null>(null);
   const [mobileImageModalUrl, setMobileImageModalUrl] = useState<string | null>(null);
+
+  // 🏛️ ROOM CREATION STATE & ROBUST FIRESTORE ERROR HANDLING
+  const [isCreatingRoom, setIsCreatingRoom] = useState<boolean>(false);
+  const [roomCreationStep, setRoomCreationStep] = useState<string>("");
+  const [roomErrorCode, setRoomErrorCode] = useState<string | null>(null);
+  const [roomErrorMessage, setRoomErrorMessage] = useState<string | null>(null);
+
+  /**
+   * createRoom - Robust Firestore write handler with explicit error capturing & state loading indicators.
+   * Captures exact Firestore error codes before triggering the Logs Console.
+   */
+  const createRoom = async (options: {
+    roomCode?: string;
+    title: string;
+    subject?: string;
+    grade?: string;
+    type?: "exam" | "class";
+    durationMinutes?: number;
+    antiCheat?: any;
+    questions?: any[];
+  }) => {
+    const code = options.roomCode?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || `ROOM-${Math.floor(100000 + Math.random() * 900000)}`;
+    const collectionName = options.type === "class" ? "online_classes" : "online_exams";
+
+    setIsCreatingRoom(true);
+    setRoomCreationStep(`Đang kiểm tra và khởi tạo phòng: ${code}...`);
+    setRoomErrorCode(null);
+    setRoomErrorMessage(null);
+
+    addLog("info", `[createRoom] Bắt đầu khởi tạo phòng (${options.type || "exam"}): ${code}`, `Tiêu đề: ${options.title}, Thời lượng: ${options.durationMinutes || 45} phút`);
+
+    const sessionBody = {
+      examCode: code,
+      roomCode: code,
+      title: options.title,
+      subject: options.subject || "Chung",
+      grade: options.grade || "Khác",
+      durationMinutes: options.durationMinutes || 45,
+      antiCheat: options.antiCheat || {
+        lockTab: true,
+        maxViolations: 3,
+        requireFullscreen: true,
+        blockCopyPaste: true
+      },
+      createdAt: new Date().toISOString(),
+      secretQuestions: options.questions || [],
+      submissions: []
+    };
+
+    let roomCreatedOk = false;
+    let detectedErrorCode: string | null = null;
+    let detectedErrorMsg: string | null = null;
+
+    // 1. Try Express Backend Server API with specific try-catch
+    try {
+      setRoomCreationStep("Gửi yêu cầu khởi tạo đến API Server (/api/online-exam/create)...");
+      const apiRes = await fetch("/api/online-exam/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customCode: code,
+          title: options.title,
+          subject: options.subject,
+          grade: options.grade,
+          durationMinutes: options.durationMinutes,
+          questions: options.questions || [],
+          antiCheat: sessionBody.antiCheat
+        })
+      });
+
+      if (apiRes.ok) {
+        const contentType = apiRes.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const resData = await apiRes.json();
+          if (resData.status === "ok" || resData.examCode) {
+            roomCreatedOk = true;
+            addLog("success", `[createRoom] Khởi tạo phòng thi thành công qua API Backend!`, `Mã phòng: ${code}`);
+          }
+        }
+      } else {
+        const errText = await apiRes.text().catch(() => "");
+        detectedErrorCode = `FUNCTION_INVOCATION_FAILED_${apiRes.status}`;
+        detectedErrorMsg = errText.slice(0, 300) || `API Server trả về HTTP status ${apiRes.status}`;
+        addLog("warn", `[createRoom] Server API trả về lỗi [${detectedErrorCode}]`, detectedErrorMsg);
+      }
+    } catch (apiErr: any) {
+      detectedErrorCode = "FUNCTION_INVOCATION_FAILED";
+      detectedErrorMsg = apiErr?.message || "Lỗi kết nối Server API Backend";
+      addLog("warn", `[createRoom] Lỗi kết nối Server API [${detectedErrorCode}]`, detectedErrorMsg);
+    }
+
+    // 2. Direct Firestore REST API Write Operation with specific try-catch
+    if (!roomCreatedOk) {
+      setRoomCreationStep("Kích hoạt chế độ dự phòng: Ghi dữ liệu trực tiếp lên Firestore...");
+      const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+      const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionName}/${code}?key=${FIREBASE_API_KEY}`;
+
+      try {
+        const fsRes = await fetch(firestoreUrl, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fields: {
+              dataJson: { stringValue: JSON.stringify(sessionBody) }
+            }
+          })
+        });
+
+        if (fsRes.ok) {
+          roomCreatedOk = true;
+          addLog("success", `[createRoom] Ghi dữ liệu trực tiếp lên Firestore thành công!`, `Document: ${collectionName}/${code}`);
+        } else {
+          let fsCode = `FIRESTORE_HTTP_${fsRes.status}`;
+          let fsMsg = `Ghi Firestore thất bại với mã HTTP ${fsRes.status}`;
+          try {
+            const fsErrJson = await fsRes.json();
+            if (fsErrJson?.error) {
+              fsCode = fsErrJson.error.status || fsErrJson.error.code || fsCode;
+              fsMsg = fsErrJson.error.message || fsMsg;
+            }
+          } catch {
+            const txt = await fsRes.text().catch(() => "");
+            if (txt) fsMsg = txt.slice(0, 300);
+          }
+
+          detectedErrorCode = fsCode;
+          detectedErrorMsg = fsMsg;
+          setRoomErrorCode(fsCode);
+          setRoomErrorMessage(fsMsg);
+
+          // Trigger Logs Console Error
+          addLog(
+            "error",
+            `[createRoom] Lỗi khi ghi Firestore Direct [Mã lỗi: ${fsCode}]`,
+            `Chi tiết Firestore: ${fsMsg}`
+          );
+        }
+      } catch (fsErr: any) {
+        const fsNetCode = "FIRESTORE_WRITE_NETWORK_ERROR";
+        const fsNetMsg = fsErr?.message || "Lỗi kết nối mạng khi ghi Firestore";
+        detectedErrorCode = fsNetCode;
+        detectedErrorMsg = fsNetMsg;
+        setRoomErrorCode(fsNetCode);
+        setRoomErrorMessage(fsNetMsg);
+
+        // Trigger Logs Console Error
+        addLog("error", `[createRoom] Lỗi kết nối Firestore [Mã lỗi: ${fsNetCode}]`, fsNetMsg);
+      }
+    }
+
+    // Backup to LocalStorage
+    try {
+      localStorage.setItem(`online_exam_${code}`, JSON.stringify(sessionBody));
+      addLog("info", `[createRoom] Đã lưu bản sao phòng vào LocalStorage`, `Mã phòng: ${code}`);
+    } catch (e) {}
+
+    setIsCreatingRoom(false);
+
+    if (!roomCreatedOk) {
+      throw new Error(`[${detectedErrorCode || "CREATE_ROOM_FAILED"}]: ${detectedErrorMsg || "Khởi tạo phòng thi không thành công"}`);
+    }
+
+    return { success: true, roomCode: code, shareUrl: `${window.location.origin}/eos?code=${code}` };
+  };
 
   // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web (State-based Modal & Toast)
   useEffect(() => {
@@ -1501,7 +1670,7 @@ export default function TeacherPage() {
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
-            <ExamBuilderTab />
+            <ExamBuilderTab createRoom={createRoom} />
           </motion.main>
         ) : activeTab === 'online' ? (
           <motion.main
@@ -2794,6 +2963,65 @@ export default function TeacherPage() {
         isInstallable={isInstallable}
         triggerPwaInstall={triggerPwaInstall}
       />
+
+      {/* State-Based Room Creation Loading & Error Indicator Banner */}
+      <AnimatePresence>
+        {(isCreatingRoom || roomErrorCode) && (
+          <div className="fixed top-20 right-4 sm:right-6 z-[90] max-w-md w-full px-2">
+            <motion.div
+              initial={{ opacity: 0, y: -20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              className={`p-4 rounded-2xl shadow-2xl border backdrop-blur-xl ${
+                roomErrorCode
+                  ? "bg-red-950/95 border-red-700 text-red-100 shadow-red-950/50"
+                  : "bg-slate-900/95 border-emerald-500/50 text-slate-100 shadow-emerald-950/50"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 font-bold text-xs uppercase tracking-wider">
+                  {isCreatingRoom ? (
+                    <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                  ) : (
+                    <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 animate-bounce" />
+                  )}
+                  <span>
+                    {isCreatingRoom ? "Đang Khởi Tạo Phòng Thi..." : `Mã Lỗi Firestore: [${roomErrorCode}]`}
+                  </span>
+                </div>
+                {roomErrorCode && (
+                  <button
+                    type="button"
+                    onClick={() => { setRoomErrorCode(null); setRoomErrorMessage(null); }}
+                    className="p-1 hover:bg-red-900/50 rounded-lg transition text-red-300 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-2 text-xs font-mono space-y-1.5">
+                {isCreatingRoom && (
+                  <p className="text-emerald-300 font-sans font-medium">{roomCreationStep}</p>
+                )}
+                {roomErrorCode && (
+                  <>
+                    <p className="text-red-200 font-mono text-[11px] bg-red-900/50 p-2.5 rounded-xl border border-red-800/80 leading-relaxed break-words">
+                      {roomErrorMessage}
+                    </p>
+                    <p className="text-[10px] text-red-300/80 mt-1 font-sans italic">
+                      💡 Mở <strong>"Nhật ký Hệ thống (Logs Console)"</strong> ở góc dưới bên phải màn hình để xem đầy đủ chi tiết mã lỗi.
+                    </p>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Real-time System Logs Console for Field Debugging */}
+      <LogsConsole />
     </div>
   );
 }

@@ -1,17 +1,13 @@
-import { getExamSession, saveExamSession } from "../_store";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { getExamSession, saveExamSession } from "../_store.js";
 
-export default async function handler(req: any, res: any) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
-  );
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
   if (req.method === "OPTIONS") {
-    res.status(200).end();
-    return;
+    return res.status(200).end();
   }
 
   if (req.method !== "POST") {
@@ -19,6 +15,11 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
+    let body = req.body;
+    if (typeof body === "string") {
+      try { body = JSON.parse(body); } catch (e) {}
+    }
+
     const {
       examCode,
       studentName,
@@ -29,99 +30,111 @@ export default async function handler(req: any, res: any) {
       studentShortAnswers = {},
       timeTakenSeconds = 0,
       violationCount = 0
-    } = req.body || {};
+    } = body || {};
 
     const session = await getExamSession(examCode);
     if (!session) {
-      return res.status(404).json({ error: "Phòng thi không tồn tại hoặc đã kết thúc." });
+      return res.status(404).json({ error: "Phòng thi không tồn tại hoặc đã bị hủy." });
     }
 
-    if (!studentName || !studentName.trim()) {
-      return res.status(400).json({ error: "Vui lòng nhập Họ và Tên học sinh." });
-    }
+    let overallScore = 0;
+    let maxScore = 0;
+    const detailedGrading: any[] = [];
 
-    let totalEarnedPoints = 0;
-    const totalQuestions = session.secretQuestions.length;
-    const pointsPerQuestion = 10 / Math.max(1, totalQuestions);
+    (session.secretQuestions || []).forEach((q, idx) => {
+      const qNum = idx + 1;
+      const qType = q.type || (q.tfAnswers ? "tf" : q.shortAnswerKey ? "short" : "mcq");
 
-    const detailedGrading = session.secretQuestions.map((q, idx) => {
-      const qType = q.type || "mcq";
-      let isCorrect = false;
-      let studentAnsText = "";
-      let correctAnsText = "";
+      if (qType === "mcq") {
+        maxScore += 0.25;
+        const selected = studentMcqAnswers[q.id];
+        const isCorrect = selected !== undefined && selected === q.correctAnswer;
+        if (isCorrect) overallScore += 0.25;
 
-      if (qType === "true_false") {
-        const userList = studentTfAnswers[idx] || [];
-        const correctList = q.tfAnswers || [true, false, true, false];
-        let correctSubCount = 0;
-        (q.options || []).forEach((_, optIdx) => {
-          if (userList[optIdx] === correctList[optIdx]) {
-            correctSubCount++;
-          }
+        detailedGrading.push({
+          questionId: q.id,
+          qNum,
+          type: "mcq",
+          isCorrect,
+          earnedScore: isCorrect ? 0.25 : 0,
+          studentAns: selected !== undefined ? q.options[selected] || "Chưa chọn" : "Bỏ trống",
+          correctAns: q.correctAnswer !== undefined ? q.options[q.correctAnswer] : "Chưa có đáp án"
         });
-        const ratio = correctSubCount / Math.max(1, q.options.length);
-        if (ratio === 1) isCorrect = true;
-        totalEarnedPoints += pointsPerQuestion * ratio;
-        studentAnsText = `Đã chọn: ${userList.map((v: boolean) => (v ? "ĐÚNG" : "SAI")).join(", ")}`;
-        correctAnsText = `Đáp án chuẩn: ${correctList.map((v: boolean) => (v ? "ĐÚNG" : "SAI")).join(", ")}`;
-      } else if (qType === "short_answer") {
-        const userVal = String(studentShortAnswers[idx] || "").trim().toLowerCase();
-        const targetKey = String(q.shortAnswerKey || "").trim().toLowerCase();
-        isCorrect = userVal === targetKey && userVal !== "";
-        if (isCorrect) totalEarnedPoints += pointsPerQuestion;
-        studentAnsText = userVal || "(Bỏ trống)";
-        correctAnsText = targetKey || "(Không có)";
-      } else {
-        // MCQ
-        const selectedOptIdx = studentMcqAnswers[idx];
-        isCorrect = selectedOptIdx === q.correctAnswer;
-        if (isCorrect) totalEarnedPoints += pointsPerQuestion;
+      } else if (qType === "tf") {
+        maxScore += 1.0;
+        const studentAnswers = studentTfAnswers[q.id] || [];
+        const correctAnswers = q.tfAnswers || [];
 
-        const letters = ["A", "B", "C", "D"];
-        studentAnsText = selectedOptIdx !== undefined ? `${letters[selectedOptIdx]}. ${q.options[selectedOptIdx] || ""}` : "(Bỏ trống)";
-        correctAnsText = q.correctAnswer !== undefined ? `${letters[q.correctAnswer]}. ${q.options[q.correctAnswer] || ""}` : "A";
+        let correctCount = 0;
+        for (let i = 0; i < 4; i++) {
+          if (studentAnswers[i] !== undefined && studentAnswers[i] === correctAnswers[i]) {
+            correctCount++;
+          }
+        }
+
+        let earned = 0;
+        if (correctCount === 1) earned = 0.1;
+        else if (correctCount === 2) earned = 0.25;
+        else if (correctCount === 3) earned = 0.5;
+        else if (correctCount === 4) earned = 1.0;
+
+        overallScore += earned;
+
+        detailedGrading.push({
+          questionId: q.id,
+          qNum,
+          type: "tf",
+          correctCount,
+          earnedScore: earned,
+          studentAns: studentAnswers.map((a: boolean) => (a === true ? "Đúng" : a === false ? "Sai" : "-")),
+          correctAns: correctAnswers.map((a: boolean) => (a === true ? "Đúng" : "Sai"))
+        });
+      } else if (qType === "short") {
+        maxScore += 0.25;
+        const studentAns = (studentShortAnswers[q.id] || "").trim().toLowerCase();
+        const expectedAns = (q.shortAnswerKey || "").trim().toLowerCase();
+
+        const isCorrect = studentAns !== "" && studentAns === expectedAns;
+        if (isCorrect) overallScore += 0.25;
+
+        detailedGrading.push({
+          questionId: q.id,
+          qNum,
+          type: "short",
+          isCorrect,
+          earnedScore: isCorrect ? 0.25 : 0,
+          studentAns: studentAns || "Bỏ trống",
+          correctAns: expectedAns
+        });
       }
-
-      return {
-        questionNo: `Câu ${idx + 1}`,
-        questionText: q.question,
-        studentAnswer: studentAnsText,
-        correctAnswer: correctAnsText,
-        isCorrect,
-        explanation: q.explanation || "Không có giải thích chi tiết."
-      };
     });
 
-    const overallScore = Math.min(10, Math.max(0, Math.round(totalEarnedPoints * 10) / 10));
+    overallScore = Math.round(overallScore * 100) / 100;
 
-    const submissionRecord = {
-      id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      studentName: studentName.trim(),
-      studentSbd: (studentSbd || "Chưa có").trim(),
-      studentClass: (studentClass || "").trim(),
+    const submission = {
+      id: "sub_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      studentName: studentName || "Thí sinh ẩn danh",
+      studentSbd: studentSbd || "SBD000",
+      studentClass: studentClass || "Tự do",
       overallScore,
-      maxScore: 10,
-      timeTakenSeconds: Number(timeTakenSeconds) || 0,
-      violationCount: Number(violationCount) || 0,
-      submittedAt: new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN"),
+      maxScore,
+      timeTakenSeconds,
+      violationCount,
+      submittedAt: new Date().toISOString(),
       detailedGrading
     };
 
-    session.submissions.unshift(submissionRecord);
+    if (!session.submissions) session.submissions = [];
+    session.submissions.unshift(submission);
+
     await saveExamSession(session);
 
     return res.status(200).json({
       status: "ok",
-      studentName: submissionRecord.studentName,
-      overallScore,
-      maxScore: 10,
-      timeTakenSeconds: submissionRecord.timeTakenSeconds,
-      violationCount: submissionRecord.violationCount,
-      detailedGrading,
-      message: "Nộp bài thành công! Kết quả đã được ghi nhận."
+      submission
     });
   } catch (err: any) {
-    console.error("Error submitting online exam on Vercel handler:", err);
-    return res.status(500).json({ error: err.message || "Lỗi khi xử lý nộp bài thi" });
+    console.error("Error submitting exam:", err);
+    return res.status(500).json({ error: err?.message || "Lỗi máy chủ khi nộp bài thi." });
   }
 }

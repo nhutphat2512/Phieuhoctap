@@ -1,40 +1,35 @@
-import { getExamSession } from "../../_store";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { getExamSession } from "../../_store.js";
 
-export default async function handler(req: any, res: any) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
-  );
 
   if (req.method === "OPTIONS") {
-    res.status(200).end();
-    return;
+    return res.status(200).end();
   }
 
   try {
-    let examCode = (req.query.examCode || req.query.code || "").toString().toUpperCase();
+    const { examCode } = req.query;
+    const codeStr = Array.isArray(examCode) ? examCode[0] : examCode;
 
-    if (!examCode && req.url) {
-      const parts = req.url.split("?")[0].split("/");
-      examCode = parts[parts.length - 1].toUpperCase();
+    if (!codeStr) {
+      return res.status(400).json({ error: "Mã phòng thi không hợp lệ." });
     }
 
-    const session = await getExamSession(examCode);
-
+    const session = await getExamSession(codeStr);
     if (!session) {
-      return res.status(404).json({ error: `Phòng thi có mã "${examCode}" không tồn tại hoặc đã bị khóa.` });
+      return res.status(404).json({ error: `Không tìm thấy phòng thi với mã: ${codeStr}` });
     }
 
-    // SECURITY GUARANTEE: Strip correct answers and explanations before returning to student browser
-    const sanitizedQuestions = session.secretQuestions.map((q, idx) => ({
-      id: q.id || `q_${idx}`,
-      question: q.question,
-      type: q.type || "mcq",
-      options: q.options || []
-    }));
+    const studentQuestions = (session.secretQuestions || []).map((q, idx) => {
+      const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
+      return {
+        ...publicQ,
+        id: q.id || `q_${idx}`,
+        options: q.options || []
+      };
+    });
 
     return res.status(200).json({
       status: "ok",
@@ -44,11 +39,11 @@ export default async function handler(req: any, res: any) {
       grade: session.grade,
       durationMinutes: session.durationMinutes,
       antiCheat: session.antiCheat,
-      totalQuestions: sanitizedQuestions.length,
-      questions: sanitizedQuestions
+      totalQuestions: studentQuestions.length,
+      questions: studentQuestions
     });
   } catch (err: any) {
-    console.error("Error getting student payload on Vercel handler:", err);
-    return res.status(500).json({ error: err.message || "Lỗi lấy dữ liệu đề thi" });
+    console.error("Error fetching student payload:", err);
+    return res.status(500).json({ error: err?.message || "Lỗi máy chủ khi lấy đề thi." });
   }
 }

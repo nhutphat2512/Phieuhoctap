@@ -123,7 +123,11 @@ function AppContent() {
         }
       />
 
+      {/* Online Exam Portal (EOS - Exam Online System) */}
+      <Route path="/eos" element={<StudentExamPage />} />
+      <Route path="/eos/:code" element={<StudentExamPage />} />
       <Route path="/student-exam" element={<StudentExamPage />} />
+      <Route path="/student-exam/:code" element={<StudentExamPage />} />
       <Route path="/" element={<HomePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

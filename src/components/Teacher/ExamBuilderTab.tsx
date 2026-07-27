@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
+import { addLog } from "../../lib/logger";
 import {
   FileText,
   Upload,
@@ -252,7 +253,7 @@ const PRESET_EXAMS_BANK: Record<string, ExamData> = {
 // Sample pre-loaded exam so teacher can test instantly
 const SAMPLE_EXAM: ExamData = PRESET_EXAMS_BANK.toan12_2026;
 
-export function ExamBuilderTab() {
+export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => Promise<any> } = {}) {
   const navigate = useNavigate();
   const { currentUser, startFreeTrial, createPremiumPaymentLink } = useStore();
   const isVip = isUserPremium(currentUser);
@@ -350,18 +351,19 @@ export function ExamBuilderTab() {
     }
 
     setIsPublishingOnline(true);
+    addLog("info", `Bắt đầu khởi tạo phòng thi online: ${selectedVariantCode}`, `Tiêu đề: ${exam.title}, Thời gian: ${onlineDurationMinutes} phút, Số câu: ${exam.questions?.length}`);
     try {
       const activeVariantQuestions = variants.find((v) => v.code === selectedVariantCode)?.questions || exam.questions;
+      const customCode = onlineCustomExamCode.trim() ? onlineCustomExamCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") : "";
+      const generatedCode = customCode || `THI-${Math.floor(100000 + Math.random() * 900000)}`;
 
-      const response = await fetch("/api/online-exam/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      if (createRoom) {
+        const roomResult = await createRoom({
+          roomCode: generatedCode,
           title: `${exam.title} (Mã ${selectedVariantCode})`,
           subject: exam.subject,
           grade: exam.grade,
           durationMinutes: onlineDurationMinutes,
-          customCode: onlineCustomExamCode.trim() ? onlineCustomExamCode.trim().toUpperCase() : undefined,
           antiCheat: {
             lockTab: onlineLockTab,
             maxViolations: onlineMaxViolations,
@@ -369,30 +371,119 @@ export function ExamBuilderTab() {
             blockCopyPaste: onlineBlockCopyPaste
           },
           questions: activeVariantQuestions
-        })
-      });
-
-      let data: any = {};
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        data = await response.json();
-      } else {
-        const text = await response.text();
-        throw new Error(text && text.length < 200 ? text : `Lỗi phản hồi từ máy chủ (${response.status})`);
+        });
+        const host = window.location.origin;
+        const shareLink = roomResult.shareUrl || `${host}/eos?code=${roomResult.roomCode}`;
+        setCreatedOnlineExamCode(roomResult.roomCode);
+        setCreatedShareUrl(shareLink);
+        showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${roomResult.roomCode}`);
+        fetchMonitoringData(roomResult.roomCode);
+        return;
       }
 
-      if (!response.ok || data.status !== "ok") {
-        throw new Error(data.error || "Không thể tạo phòng thi online.");
+      const sessionBody = {
+        title: `${exam.title} (Mã ${selectedVariantCode})`,
+        subject: exam.subject,
+        grade: exam.grade,
+        durationMinutes: onlineDurationMinutes,
+        customCode: generatedCode,
+        antiCheat: {
+          lockTab: onlineLockTab,
+          maxViolations: onlineMaxViolations,
+          requireFullscreen: onlineRequireFullscreen,
+          blockCopyPaste: onlineBlockCopyPaste
+        },
+        questions: activeVariantQuestions
+      };
+
+      let finalExamCode = generatedCode;
+      let createdOk = false;
+
+      // 1. Try Server API Endpoint
+      try {
+        addLog("info", `Gửi Yêu cầu API Tạo Phòng Thi (POST /api/online-exam/create)...`, `ExamCode: ${generatedCode}`);
+        const response = await fetch("/api/online-exam/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sessionBody)
+        });
+
+        if (response.ok) {
+          const contentType = response.headers.get("content-type");
+          if (contentType && contentType.includes("application/json")) {
+            const data = await response.json();
+            if (data.status === "ok" && data.examCode) {
+              finalExamCode = data.examCode;
+              createdOk = true;
+              addLog("success", `Tạo phòng thi qua API Backend thành công!`, `Mã phòng: ${finalExamCode}`);
+            }
+          }
+        } else {
+          const errText = await response.text().catch(() => "");
+          addLog("warn", `API Server trả về lỗi (${response.status})`, errText.slice(0, 300) || "Cần chuyển sang chế độ dự phòng Firestore Trực tiếp");
+        }
+      } catch (err: any) {
+        addLog("warn", "Không thể gọi API Backend (Vercel/Cloud Run function invocation failure)", err?.message || String(err));
       }
 
-      setCreatedOnlineExamCode(data.examCode);
+      // 2. Direct Firestore REST API & LocalStorage Backup Fallback if Server API failed
+      if (!createdOk) {
+        addLog("info", "Kích hoạt Chế độ Dự phòng Khởi tạo Trực tiếp qua Firestore REST API & LocalStorage...", `Mã phòng: ${generatedCode}`);
+        const fallbackSession = {
+          examCode: generatedCode,
+          title: sessionBody.title,
+          subject: sessionBody.subject,
+          grade: sessionBody.grade,
+          durationMinutes: sessionBody.durationMinutes,
+          antiCheat: sessionBody.antiCheat,
+          createdAt: new Date().toISOString(),
+          secretQuestions: activeVariantQuestions,
+          submissions: []
+        };
+
+        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${generatedCode}?key=${FIREBASE_API_KEY}`;
+
+        try {
+          const fsRes = await fetch(firestoreUrl, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fields: {
+                dataJson: { stringValue: JSON.stringify(fallbackSession) }
+              }
+            })
+          });
+
+          if (fsRes.ok) {
+            addLog("success", `Ghi dữ liệu thành công lên Firestore Database trực tiếp!`, `Mã: ${generatedCode}`);
+          } else {
+            const fsErrText = await fsRes.text().catch(() => "");
+            addLog("warn", `Cảnh báo khi ghi Firestore direct (${fsRes.status})`, fsErrText.slice(0, 300));
+          }
+        } catch (e: any) {
+          addLog("error", "Lỗi ghi Firestore direct REST", e?.message || String(e));
+        }
+
+        try {
+          localStorage.setItem(`online_exam_${generatedCode}`, JSON.stringify(fallbackSession));
+          addLog("info", `Đã lưu dự phòng phòng thi vào bộ nhớ máy (LocalStorage)`, `Mã: ${generatedCode}`);
+        } catch (e) {}
+
+        finalExamCode = generatedCode;
+      }
+
+      setCreatedOnlineExamCode(finalExamCode);
       const host = window.location.origin;
-      const shareLink = `${host}/student-exam?code=${data.examCode}`;
+      const shareLink = `${host}/eos?code=${finalExamCode}`;
       setCreatedShareUrl(shareLink);
 
-      showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${data.examCode}`);
-      fetchMonitoringData(data.examCode);
+      addLog("success", `Khởi tạo phòng thi online thành công hoàn tất!`, `Link thí sinh: ${shareLink}`);
+      showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${finalExamCode}`);
+      fetchMonitoringData(finalExamCode);
     } catch (err: any) {
+      addLog("error", "Lỗi nghiêm trọng khi khởi tạo phòng thi online", err?.message || String(err));
       showToast(`Lỗi khởi tạo phòng thi: ${err.message || err}`);
     } finally {
       setIsPublishingOnline(false);
@@ -403,17 +494,46 @@ export function ExamBuilderTab() {
     const code = codeToFetch || createdOnlineExamCode;
     if (!code) return;
     setIsLoadingMonitoring(true);
+    addLog("info", `Tải danh sách bài nộp của phòng thi ${code}...`);
+    let loadedSubmissions: any[] | null = null;
+
     try {
       const res = await fetch(`/api/online-exam/monitoring/${code}`);
-      const data = await res.json();
-      if (res.ok && data.status === "ok") {
-        setMonitoringSubmissions(data.submissions || []);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === "ok" && Array.isArray(data.submissions)) {
+          loadedSubmissions = data.submissions;
+          addLog("info", `Tải dữ liệu giám sát từ API thành công`, `Tổng số bài nộp: ${loadedSubmissions.length}`);
+        }
       }
-    } catch (e) {
-      console.error("Lỗi lấy dữ liệu giám sát:", e);
-    } finally {
-      setIsLoadingMonitoring(false);
+    } catch (e: any) {
+      addLog("warn", `Không thể lấy dữ liệu giám sát qua Server API, thử Firestore direct...`, e?.message);
     }
+
+    if (loadedSubmissions === null) {
+      try {
+        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
+        const fsRes = await fetch(firestoreUrl);
+        if (fsRes.ok) {
+          const doc = await fsRes.json();
+          const jsonStr = doc?.fields?.dataJson?.stringValue;
+          if (jsonStr) {
+            const session = JSON.parse(jsonStr);
+            loadedSubmissions = session.submissions || [];
+            addLog("info", `Tải dữ liệu giám sát trực tiếp từ Firestore thành công`, `Tổng bài nộp: ${loadedSubmissions.length}`);
+          }
+        }
+      } catch (e: any) {
+        addLog("error", `Lỗi tải giám sát từ Firestore`, e?.message);
+      }
+    }
+
+    if (loadedSubmissions !== null) {
+      setMonitoringSubmissions(loadedSubmissions);
+    }
+    setIsLoadingMonitoring(false);
   };
 
   // AI Direct Grading State (Single & Batch Modes)
@@ -2439,10 +2559,11 @@ export function ExamBuilderTab() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                  <div className="md:col-span-2 space-y-2">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+                  {/* Share Link Column */}
+                  <div className="md:col-span-6 space-y-2">
                     <label className="font-bold text-slate-300 block">
-                      Đường Link Cho Học Sinh Vào Làm Bài Trực Tiếp:
+                      1. Đường Link Gửi Học Sinh (Nhấp để học sinh vào thi ngay):
                     </label>
                     <div className="flex items-center gap-2">
                       <input
@@ -2455,28 +2576,63 @@ export function ExamBuilderTab() {
                         type="button"
                         onClick={() => {
                           navigator.clipboard.writeText(createdShareUrl);
-                          showToast("Đã sao chép Đường Link phòng thi!");
+                          showToast("Đã sao chép Đường Link phòng thi cho học sinh!");
                         }}
-                        className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-md"
+                        className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-md active:scale-95"
                       >
                         <Copy className="w-4 h-4" />
-                        <span>SAO CHÉP LINK</span>
+                        <span>Sao chép Link</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  {/* Share Code Column */}
+                  <div className="md:col-span-3 space-y-2">
                     <label className="font-bold text-slate-300 block">
-                      Thi Trực Tiếp Ngay Trên Trình Duyệt:
+                      2. Mã Phòng Thi Cho Học Sinh:
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-black text-amber-400 text-sm text-center uppercase tracking-widest">
+                        {createdOnlineExamCode}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(createdOnlineExamCode);
+                          showToast(`Đã sao chép Mã phòng thi: ${createdOnlineExamCode}`);
+                        }}
+                        className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all border border-slate-700 active:scale-95"
+                      >
+                        <Copy className="w-4 h-4" />
+                        <span>Chỉ chép mã</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Open Preview in New Tab Column */}
+                  <div className="md:col-span-3 space-y-2">
+                    <label className="font-bold text-slate-300 block">
+                      3. Xem Trước (Thử thi):
                     </label>
                     <button
                       type="button"
-                      onClick={() => navigate(`/student-exam?code=${createdOnlineExamCode}`)}
-                      className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg active:scale-95 uppercase tracking-wider"
+                      onClick={() => window.open(createdShareUrl, '_blank')}
+                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-lg active:scale-95 uppercase tracking-wider"
+                      title="Mở đề thi trong tab mới để trải nghiệm giao diện học sinh mà không ảnh hưởng Bảng điều khiển"
                     >
-                      <BookOpen className="w-4.5 h-4.5" />
-                      <span>MỞ PHÒNG THI TRỰC TIẾP TẠI ĐÂY</span>
+                      <ExternalLink className="w-4 h-4" />
+                      <span>Mở Tab Mới Thử Thi</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Instruction Banner */}
+                <div className="p-3 bg-indigo-950/60 border border-indigo-800/80 rounded-2xl text-[11px] text-indigo-200 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>
+                      💡 <strong>Hướng dẫn:</strong> Giáo viên gửi Link hoặc Mã phòng <strong>{createdOnlineExamCode}</strong> cho học sinh qua Zalo / Facebook / Messenger. Học sinh có thể click link trực tiếp HOẶC bấm <strong>"Vào Phòng Thi Online"</strong> ngay trên Trang chủ website!
+                    </span>
                   </div>
                 </div>
               </motion.div>

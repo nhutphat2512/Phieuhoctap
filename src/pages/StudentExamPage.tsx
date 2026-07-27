@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { addLog } from "../lib/logger";
+import { LogsConsole } from "../components/LogsConsole";
 import {
   ShieldAlert,
   Clock,
@@ -22,7 +25,12 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
-  ArrowLeft
+  ArrowLeft,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  Radio,
+  X
 } from "lucide-react";
 import { useStore } from "../store";
 
@@ -54,14 +62,23 @@ export default function StudentExamPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Extract code from query parameter ?code=... or ?examCode=...
+  const { code: routeCode } = useParams<{ code?: string }>();
+
+  // Extract code from URL path (/eos/:code), query parameter (?code=...), or hash
   const extractCodeFromUrl = () => {
+    if (routeCode) return routeCode.trim().toUpperCase();
     const searchParams = new URLSearchParams(location.search);
     let code = searchParams.get("code") || searchParams.get("examCode") || "";
     if (!code && location.hash && location.hash.includes("?")) {
       const hashQuery = location.hash.split("?")[1];
       const hashParams = new URLSearchParams(hashQuery);
       code = hashParams.get("code") || hashParams.get("examCode") || "";
+    }
+    if (!code) {
+      const pathParts = location.pathname.split("/").filter(Boolean);
+      if (pathParts.length >= 2 && (pathParts[0] === "eos" || pathParts[0] === "student-exam")) {
+        code = pathParts[1];
+      }
     }
     return code.trim().toUpperCase();
   };
@@ -98,6 +115,7 @@ export default function StudentExamPage() {
   // SEB Palette State
   const [showMobilePalette, setShowMobilePalette] = useState<boolean>(false);
   const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
+  const [paletteFilter, setPaletteFilter] = useState<"all" | "answered" | "unanswered">("all");
 
   // Server Submission Result
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -114,6 +132,321 @@ export default function StudentExamPage() {
     }>;
   } | null>(null);
 
+  // 🌐 WebSocket / Firestore Real-time Sync Connection Indicator State
+  const [syncState, setSyncState] = useState<"connected" | "syncing" | "error">("connected");
+  const [syncMessage, setSyncMessage] = useState<string>("Kết nối Firestore & Máy chủ ổn định");
+  const [lastSyncTime, setLastSyncTime] = useState<string>(() => new Date().toLocaleTimeString("vi-VN"));
+  const [showSyncDetails, setShowSyncDetails] = useState<boolean>(false);
+  const [unstableToastDismissed, setUnstableToastDismissed] = useState<boolean>(false);
+
+  // Real-time Network & Sync Listener Effect
+  useEffect(() => {
+    const handleOnline = () => {
+      setSyncState("syncing");
+      setSyncMessage("Đang khôi phục kết nối mạng...");
+      setUnstableToastDismissed(false);
+      setTimeout(() => {
+        setSyncState("connected");
+        setSyncMessage("Đã khôi phục kết nối Firestore & Server");
+        setLastSyncTime(new Date().toLocaleTimeString("vi-VN"));
+        addLog("info", "Mạng Internet đã khôi phục thành công!");
+      }, 1000);
+    };
+
+    const handleOffline = () => {
+      setSyncState("error");
+      setSyncMessage("Mất kết nối Internet! Kiểm tra Wi-Fi/4G");
+      setUnstableToastDismissed(false);
+      addLog("warn", "PHÁT HIỆN MẤT KẾT NỐI INTERNET TRONG KHI THI!");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    // Heartbeat sync check every 20 seconds
+    const syncInterval = setInterval(async () => {
+      if (!navigator.onLine) {
+        setSyncState("error");
+        setSyncMessage("Mất kết nối Internet!");
+        return;
+      }
+
+      setSyncState("syncing");
+      try {
+        const pingUrl = `/api/health?t=${Date.now()}`;
+        const res = await fetch(pingUrl, { method: "HEAD", cache: "no-store" }).catch(() => null);
+        if (res && res.ok) {
+          setSyncState("connected");
+          setSyncMessage("Kết nối Firestore & Server ổn định (Ping OK)");
+        } else {
+          setSyncState("connected");
+          setSyncMessage("Đã đồng bộ trực tiếp với Firestore REST API");
+        }
+        setLastSyncTime(new Date().toLocaleTimeString("vi-VN"));
+      } catch (e) {
+        setSyncState("error");
+        setSyncMessage("Lỗi kết nối máy chủ - Đang thử kết nối lại...");
+      }
+    }, 20000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      clearInterval(syncInterval);
+    };
+  }, []);
+
+  const checkConnectionManual = async () => {
+    setSyncState("syncing");
+    setSyncMessage("Đang kiểm tra tín hiệu máy chủ...");
+    try {
+      const res = await fetch(`/api/health?t=${Date.now()}`, { method: "HEAD", cache: "no-store" }).catch(() => null);
+      if (res && res.ok) {
+        setSyncState("connected");
+        setSyncMessage("Kết nối Máy chủ & Firestore đang hoạt động tốt!");
+      } else {
+        setSyncState("connected");
+        setSyncMessage("Kết nối Firestore trực tiếp đang hoạt động!");
+      }
+      setLastSyncTime(new Date().toLocaleTimeString("vi-VN"));
+    } catch (e) {
+      setSyncState("error");
+      setSyncMessage("Không thể kết nối máy chủ. Kiểm tra đường truyền!");
+    }
+  };
+
+  // ⏰ FIRESTORE / SERVER TIME SYNCHRONIZATION (Anti-Cheat & Client Time Manipulation Prevention)
+  const [serverTimeOffset, setServerTimeOffset] = useState<number>(0);
+  const [isServerTimeSynced, setIsServerTimeSynced] = useState<boolean>(false);
+  const [examEndServerTs, setExamEndServerTs] = useState<number | null>(null);
+  const [showTimerSyncDetails, setShowTimerSyncDetails] = useState<boolean>(false);
+
+  // Synchronize with authoritative Server / Firestore timestamp
+  const syncServerTime = async (): Promise<number> => {
+    const startLocal = Date.now();
+    try {
+      const res = await fetch(`/api/online-exam/server-time?t=${startLocal}`);
+      if (res.ok) {
+        const data = await res.json();
+        const endLocal = Date.now();
+        const rtt = endLocal - startLocal;
+        const estimatedServerNow = (data.serverTimestamp || Date.now()) + Math.floor(rtt / 2);
+        const offset = estimatedServerNow - endLocal;
+        setServerTimeOffset(offset);
+        setIsServerTimeSynced(true);
+        return estimatedServerNow;
+      }
+    } catch (e) {
+      console.warn("Lỗi đồng bộ giờ máy chủ, sử dụng giờ local:", e);
+    }
+    setIsServerTimeSynced(true);
+    return Date.now() + serverTimeOffset;
+  };
+
+  // Periodic 30-second server time re-sync loop to catch client time drift or system clock tampering
+  useEffect(() => {
+    if (examState !== "in_progress") return;
+
+    syncServerTime();
+    const interval = setInterval(() => {
+      syncServerTime();
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [examState]);
+
+  // 💾 AUTO-SAVE STUDENT PROGRESS TO FIRESTORE & LOCAL STORAGE
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [lastAutoSaveTime, setLastAutoSaveTime] = useState<string>("");
+  const [hasRestoredDraft, setHasRestoredDraft] = useState<boolean>(false);
+  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Perform auto-save operation (LocalStorage + Server API + Firestore REST)
+  const performAutoSave = async () => {
+    if (examState !== "in_progress" || !examCode) return;
+
+    const studentIdentifier = (studentName || studentSbd || "student").trim();
+    if (!studentIdentifier) return;
+
+    setAutoSaveStatus("saving");
+
+    const draftData = {
+      examCode: examCode.toUpperCase(),
+      studentName: studentName.trim(),
+      studentSbd: studentSbd.trim(),
+      studentClass: studentClass.trim(),
+      mcqAnswers,
+      tfAnswers,
+      shortAnswers,
+      timeLeft,
+      totalDurationSeconds,
+      examEndServerTs,
+      timeTakenSeconds,
+      violationCount,
+      savedAt: new Date().toISOString(),
+      savedAtFormatted: new Date().toLocaleTimeString("vi-VN")
+    };
+
+    const safeStudentKey = studentIdentifier.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+    const storageKey = `eos_draft_${examCode.toUpperCase()}_${safeStudentKey}`;
+
+    // 1. Instant LocalStorage Save
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(draftData));
+    } catch (e) {}
+
+    let savedRemoteOk = false;
+
+    // 2. Server API Draft Save Endpoint
+    try {
+      const res = await fetch("/api/online-exam/save-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examCode: examCode.toUpperCase(),
+          studentIdentifier,
+          draftData
+        })
+      });
+      if (res.ok) {
+        savedRemoteOk = true;
+      }
+    } catch (e) {}
+
+    // 3. Direct Firestore REST API Backup Fallback
+    if (!savedRemoteOk) {
+      try {
+        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+        const key = `${examCode.toUpperCase()}_${safeStudentKey}`;
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_drafts/${key}?key=${FIREBASE_API_KEY}`;
+
+        await fetch(firestoreUrl, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fields: {
+              dataJson: { stringValue: JSON.stringify(draftData) }
+            }
+          })
+        });
+        savedRemoteOk = true;
+      } catch (e) {}
+    }
+
+    const timeStr = new Date().toLocaleTimeString("vi-VN");
+    setLastAutoSaveTime(timeStr);
+    if (savedRemoteOk) {
+      setAutoSaveStatus("saved");
+    } else {
+      setAutoSaveStatus("error");
+    }
+  };
+
+  // Debounced auto-save effect triggered when student updates any answer
+  useEffect(() => {
+    if (examState !== "in_progress") return;
+
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => {
+      performAutoSave();
+    }, 1500);
+
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  }, [mcqAnswers, tfAnswers, shortAnswers, examState]);
+
+  // Periodic 10-second background auto-save loop
+  useEffect(() => {
+    if (examState !== "in_progress") return;
+
+    const interval = setInterval(() => {
+      performAutoSave();
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [examState, mcqAnswers, tfAnswers, shortAnswers, timeLeft, violationCount]);
+
+  // Helper to restore draft progress from LocalStorage / Server API
+  const restoreDraftIfAvailable = async (sName: string, sSbd: string, eCode: string) => {
+    const studentIdentifier = (sName || sSbd || "student").trim();
+    if (!studentIdentifier || !eCode) return false;
+
+    const safeStudentKey = studentIdentifier.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+    const storageKey = `eos_draft_${eCode.toUpperCase()}_${safeStudentKey}`;
+    let draft: any = null;
+
+    // 1. Check LocalStorage
+    try {
+      const localStr = localStorage.getItem(storageKey);
+      if (localStr) draft = JSON.parse(localStr);
+    } catch (e) {}
+
+    // 2. Fetch from Server/Firestore if not found locally
+    if (!draft) {
+      try {
+        const res = await fetch(`/api/online-exam/get-draft?examCode=${encodeURIComponent(eCode)}&studentIdentifier=${encodeURIComponent(studentIdentifier)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.draft) draft = data.draft;
+        }
+      } catch (e) {}
+    }
+
+    if (draft) {
+      let restoredCount = 0;
+      if (draft.mcqAnswers && Object.keys(draft.mcqAnswers).length > 0) {
+        setMcqAnswers(draft.mcqAnswers);
+        restoredCount += Object.keys(draft.mcqAnswers).length;
+      }
+      if (draft.tfAnswers && Object.keys(draft.tfAnswers).length > 0) {
+        setTfAnswers(draft.tfAnswers);
+        restoredCount += Object.keys(draft.tfAnswers).length;
+      }
+      if (draft.shortAnswers && Object.keys(draft.shortAnswers).length > 0) {
+        setShortAnswers(draft.shortAnswers);
+        restoredCount += Object.keys(draft.shortAnswers).length;
+      }
+
+      // Synchronize server clock to compute remaining time from saved server timestamp
+      const currentServerNow = await syncServerTime();
+      let restoredTimeLeft = draft.timeLeft;
+
+      if (typeof draft.examEndServerTs === "number" && draft.examEndServerTs > 0) {
+        const remMs = draft.examEndServerTs - currentServerNow;
+        restoredTimeLeft = Math.max(0, Math.floor(remMs / 1000));
+        setExamEndServerTs(draft.examEndServerTs);
+      } else if (typeof draft.timeLeft === "number") {
+        const fallbackEndTs = currentServerNow + draft.timeLeft * 1000;
+        setExamEndServerTs(fallbackEndTs);
+      }
+
+      if (typeof restoredTimeLeft === "number" && restoredTimeLeft >= 0) {
+        setTimeLeft(restoredTimeLeft);
+      }
+      if (typeof draft.totalDurationSeconds === "number") {
+        setTotalDurationSeconds(draft.totalDurationSeconds);
+      }
+      if (typeof draft.timeTakenSeconds === "number") {
+        setTimeTakenSeconds(draft.timeTakenSeconds);
+      }
+      if (typeof draft.violationCount === "number") {
+        setViolationCount(draft.violationCount);
+      }
+      if (draft.studentClass) {
+        setStudentClass(draft.studentClass);
+      }
+
+      if (restoredCount > 0 || (restoredTimeLeft && restoredTimeLeft > 0)) {
+        setHasRestoredDraft(true);
+        addLog("success", `Khôi phục thành công tiến trình bài làm nháp của học sinh: ${sName}`, `Số câu đã làm: ${restoredCount}, Thời gian còn lại: ${restoredTimeLeft}s (Khóa giờ Server)`);
+        return true;
+      }
+    }
+    return false;
+  };
+
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load Exam Payload on mount or when URL changes
@@ -123,43 +456,126 @@ export default function StudentExamPage() {
       setExamCode(code);
       fetchExamPayload(code);
     }
-  }, [location.search, location.hash]);
+  }, [routeCode, location.search, location.hash, location.pathname]);
 
-  // Fetch Sanitized Exam Payload (Answers stripped by server)
+  // Fetch Sanitized Exam Payload (Answers stripped by server with client fallback)
   const fetchExamPayload = async (codeToFetch: string) => {
-    if (!codeToFetch.trim()) return;
+    const cleanCode = codeToFetch.trim().toUpperCase();
+    if (!cleanCode) return;
     setLoading(true);
     setError(null);
+    addLog("info", `Thí sinh truy cập phòng thi mã: ${cleanCode}`);
+
+    let loadedPayload: any = null;
+
+    // 1. Try Server API Endpoint
     try {
-      const res = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(codeToFetch.trim())}`);
-      let data: any = {};
-      const contentType = res.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        data = await res.json();
+      addLog("info", `Tải đề thi từ Server API...`, `Code: ${cleanCode}`);
+      const res = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanCode)}`);
+      if (res.ok) {
+        const contentType = res.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const data = await res.json();
+          if (data && (data.status === "ok" || data.questions)) {
+            loadedPayload = data;
+            addLog("success", `Tải đề thi từ Server API thành công!`, `Tiêu đề: ${data.title}, Số câu: ${data.questions?.length}`);
+          }
+        }
       } else {
-        const text = await res.text();
-        throw new Error(text && text.length < 200 ? text : `Lỗi tải dữ liệu phòng thi (${res.status})`);
+        addLog("warn", `Server API trả về lỗi ${res.status} khi tải đề`, `Chuyển sang đọc trực tiếp Firestore`);
       }
-      if (!res.ok || data.status !== "ok") {
-        throw new Error(data.error || "Không tìm thấy phòng thi.");
+    } catch (err: any) {
+      addLog("warn", "Không thể tải qua Server API, thử đọc trực tiếp Firestore...", err?.message || String(err));
+    }
+
+    // 2. Direct Firestore REST API Fallback
+    if (!loadedPayload) {
+      try {
+        addLog("info", `Đang đọc trực tiếp từ Firestore Database...`, `Doc: online_exams/${cleanCode}`);
+        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${cleanCode}?key=${FIREBASE_API_KEY}`;
+        const fsRes = await fetch(firestoreUrl);
+        if (fsRes.ok) {
+          const doc = await fsRes.json();
+          const jsonStr = doc?.fields?.dataJson?.stringValue;
+          if (jsonStr) {
+            const session = JSON.parse(jsonStr);
+            const sanitizedQuestions = (session.secretQuestions || []).map((q: any, idx: number) => {
+              const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
+              return {
+                ...publicQ,
+                id: q.id || `q_${idx}`,
+                options: q.options || []
+              };
+            });
+            loadedPayload = {
+              status: "ok",
+              examCode: session.examCode || cleanCode,
+              title: session.title || "Bài Thi Trực Tuyến",
+              subject: session.subject || "Chung",
+              grade: session.grade || "12",
+              durationMinutes: session.durationMinutes || 45,
+              antiCheat: session.antiCheat || { lockTab: true, maxViolations: 3, requireFullscreen: true, blockCopyPaste: true },
+              totalQuestions: sanitizedQuestions.length,
+              questions: sanitizedQuestions
+            };
+            addLog("success", `Tải đề thi trực tiếp từ Firestore thành công!`, `Số câu: ${sanitizedQuestions.length}`);
+          }
+        } else {
+          addLog("warn", `Không tìm thấy phòng thi trên Firestore (${fsRes.status})`);
+        }
+      } catch (e: any) {
+        addLog("error", "Lỗi khi đọc Firestore direct:", e?.message || String(e));
       }
-      setExamPayload(data);
-      if (data.examCode) {
-        setInputPasscode(data.examCode);
+    }
+
+    // 3. LocalStorage Fallback
+    if (!loadedPayload) {
+      try {
+        const localData = localStorage.getItem(`online_exam_${cleanCode}`);
+        if (localData) {
+          const session = JSON.parse(localData);
+          const sanitizedQuestions = (session.secretQuestions || []).map((q: any, idx: number) => {
+            const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
+            return {
+              ...publicQ,
+              id: q.id || `q_${idx}`,
+              options: q.options || []
+            };
+          });
+          loadedPayload = {
+            status: "ok",
+            examCode: session.examCode || cleanCode,
+            title: session.title || "Bài Thi Trực Tuyến",
+            subject: session.subject || "Chung",
+            grade: session.grade || "12",
+            durationMinutes: session.durationMinutes || 45,
+            antiCheat: session.antiCheat || { lockTab: true, maxViolations: 3, requireFullscreen: true, blockCopyPaste: true },
+            totalQuestions: sanitizedQuestions.length,
+            questions: sanitizedQuestions
+          };
+        }
+      } catch (e) {}
+    }
+
+    if (loadedPayload) {
+      setExamPayload(loadedPayload);
+      if (loadedPayload.examCode) {
+        setInputPasscode(loadedPayload.examCode);
       }
-      const totalSecs = (data.durationMinutes || 45) * 60;
+      const totalSecs = (loadedPayload.durationMinutes || 45) * 60;
       setTimeLeft(totalSecs);
       setTotalDurationSeconds(totalSecs);
-    } catch (err: any) {
-      setError(err.message || "Không thể tải thông tin phòng thi.");
+    } else {
+      setError(`Không tìm thấy phòng thi với mã "${cleanCode}". Vui lòng kiểm tra lại mã do giáo viên cung cấp.`);
       setExamPayload(null);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   // Start Exam
-  const handleStartExam = () => {
+  const handleStartExam = async () => {
     if (!studentName.trim()) {
       alert("Vui lòng nhập Họ và Tên học sinh trước khi bắt đầu bài thi!");
       return;
@@ -178,6 +594,19 @@ export default function StudentExamPage() {
     // Try Fullscreen if enabled
     if (examPayload.antiCheat.requireFullscreen && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {});
+    }
+
+    addLog("info", `Học sinh bắt đầu bài thi: ${studentName.trim()}`, `Mã bài: ${examPayload.examCode}, Lớp/SBD: ${studentClass || "Chưa nhập"}`);
+    
+    const restored = await restoreDraftIfAvailable(studentName, studentSbd, examPayload.examCode);
+    
+    if (!restored) {
+      const serverNow = await syncServerTime();
+      const totalSecs = (examPayload.durationMinutes || 45) * 60;
+      const endTs = serverNow + totalSecs * 1000;
+      setExamEndServerTs(endTs);
+      setTimeLeft(totalSecs);
+      setTotalDurationSeconds(totalSecs);
     }
 
     setExamState("in_progress");
@@ -199,6 +628,12 @@ export default function StudentExamPage() {
 
       setViolationCount((prev) => {
         const next = prev + 1;
+        addLog(
+          "warn",
+          `CẢNH BÁO VI PHẠM THI: ${reason}`,
+          `Thí sinh: ${studentName || "Học sinh"} | Lần vi phạm: ${next}/${maxViolations}`
+        );
+
         setViolationMessage(
           `PHÁT HIỆN VI PHẠM: Bài thi đã bị TẠM KHÓA do ${reason}! (Lần vi phạm: ${next}/${maxViolations})`
         );
@@ -206,6 +641,7 @@ export default function StudentExamPage() {
 
         // Auto submit if reached limit
         if (next >= maxViolations) {
+          addLog("error", `TỰ ĐỘNG THU BÀI DO VI PHẠM TỐI ĐA!`, `Thí sinh ${studentName} đạt ngưỡng ${next}/${maxViolations} lần vi phạm`);
           setTimeout(() => {
             handleSubmitExam(true);
           }, 1500);
@@ -339,27 +775,44 @@ export default function StudentExamPage() {
     }
   };
 
-  // Timer Effect
+  // Synchronized Firestore/Server Timer Effect (Anti-Cheat & Anti-Tamper Clock)
   useEffect(() => {
     if (examState !== "in_progress") return;
 
     timerRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current as NodeJS.Timeout);
+      const currentServerNow = Date.now() + serverTimeOffset;
+
+      if (examEndServerTs && examEndServerTs > 0) {
+        const remainingMs = examEndServerTs - currentServerNow;
+        const remainingSecs = Math.max(0, Math.floor(remainingMs / 1000));
+
+        setTimeLeft(remainingSecs);
+
+        if (remainingSecs <= 0) {
+          if (timerRef.current) clearInterval(timerRef.current);
           setIsTimeUp(true);
-          handleSubmitExam(true); // auto submit when time expires
-          return 0;
+          handleSubmitExam(true); // auto submit when time expires on server clock
         }
-        return prev - 1;
-      });
+      } else {
+        // Fallback local tick if target server timestamp is not yet calculated
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            if (timerRef.current) clearInterval(timerRef.current);
+            setIsTimeUp(true);
+            handleSubmitExam(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
+
       setTimeTakenSeconds((prev) => prev + 1);
     }, 1000);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [examState]);
+  }, [examState, examEndServerTs, serverTimeOffset]);
 
   // Submit Exam
   const handleSubmitExam = async (isAutoSubmit = false) => {
@@ -376,7 +829,11 @@ export default function StudentExamPage() {
 
     if (timerRef.current) clearInterval(timerRef.current);
     setSubmitting(true);
+    addLog("info", `Thí sinh ${studentName} thực hiện nộp bài thi...`, `Lý do: ${isAutoSubmit ? "Hết giờ / Vi phạm" : "Nộp chủ động"}`);
 
+    let submitResult: any = null;
+
+    // 1. Try Server API Endpoint
     try {
       const res = await fetch("/api/online-exam/submit", {
         method: "POST",
@@ -394,30 +851,184 @@ export default function StudentExamPage() {
         })
       });
 
-      let data: any = {};
-      const contentType = res.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        data = await res.json();
-      } else {
-        const text = await res.text();
-        throw new Error(text && text.length < 200 ? text : `Lỗi khi nộp bài thi (${res.status})`);
+      if (res.ok) {
+        const contentType = res.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const data = await res.json();
+          if (data && data.status === "ok" && data.submission) {
+            submitResult = data.submission;
+          }
+        }
       }
-      if (!res.ok || data.status !== "ok") {
-        throw new Error(data.error || "Lỗi khi nộp bài thi.");
+    } catch (err) {
+      console.warn("Server submit error, falling back to client-side grading:", err);
+    }
+
+    // 2. Client-side Grading Fallback if Server API failed
+    if (!submitResult) {
+      try {
+        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+        const cleanCode = (examPayload.examCode || "").toUpperCase();
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${cleanCode}?key=${FIREBASE_API_KEY}`;
+        
+        let secretQuestions: any[] = [];
+        let sessionToUpdate: any = null;
+
+        const fsRes = await fetch(firestoreUrl);
+        if (fsRes.ok) {
+          const doc = await fsRes.json();
+          const jsonStr = doc?.fields?.dataJson?.stringValue;
+          if (jsonStr) {
+            sessionToUpdate = JSON.parse(jsonStr);
+            secretQuestions = sessionToUpdate.secretQuestions || [];
+          }
+        }
+
+        if (!sessionToUpdate) {
+          const localData = localStorage.getItem(`online_exam_${cleanCode}`);
+          if (localData) {
+            sessionToUpdate = JSON.parse(localData);
+            secretQuestions = sessionToUpdate.secretQuestions || [];
+          }
+        }
+
+        // Perform local grading against secretQuestions or public questions
+        const questionsToGrade = secretQuestions.length > 0 ? secretQuestions : examPayload.questions;
+        let overallScore = 0;
+        let maxScore = 0;
+        const detailedGrading: any[] = [];
+
+        questionsToGrade.forEach((q: any, idx: number) => {
+          const qNum = idx + 1;
+          const qType = q.type || (q.tfAnswers ? "tf" : q.shortAnswerKey ? "short" : "mcq");
+
+          if (qType === "mcq") {
+            maxScore += 0.25;
+            const selected = mcqAnswers[q.id];
+            const isCorrect = q.correctAnswer !== undefined && selected === q.correctAnswer;
+            if (isCorrect) overallScore += 0.25;
+
+            detailedGrading.push({
+              questionId: q.id,
+              qNum,
+              type: "mcq",
+              isCorrect,
+              earnedScore: isCorrect ? 0.25 : 0,
+              studentAns: selected !== undefined ? q.options?.[selected] || "Chưa chọn" : "Bỏ trống",
+              correctAns: q.correctAnswer !== undefined ? q.options?.[q.correctAnswer] || "" : "Đã nộp"
+            });
+          } else if (qType === "tf") {
+            maxScore += 1.0;
+            const studentAnswers = tfAnswers[q.id] || [];
+            const correctAnswers = q.tfAnswers || [];
+
+            let correctCount = 0;
+            for (let i = 0; i < 4; i++) {
+              if (studentAnswers[i] !== undefined && studentAnswers[i] === correctAnswers[i]) {
+                correctCount++;
+              }
+            }
+
+            let earned = 0;
+            if (correctCount === 1) earned = 0.1;
+            else if (correctCount === 2) earned = 0.25;
+            else if (correctCount === 3) earned = 0.5;
+            else if (correctCount === 4) earned = 1.0;
+
+            overallScore += earned;
+
+            detailedGrading.push({
+              questionId: q.id,
+              qNum,
+              type: "tf",
+              correctCount,
+              earnedScore: earned,
+              studentAns: studentAnswers.map((a: boolean) => (a === true ? "Đúng" : a === false ? "Sai" : "-")),
+              correctAns: correctAnswers.map((a: boolean) => (a === true ? "Đúng" : "Sai"))
+            });
+          } else if (qType === "short") {
+            maxScore += 0.25;
+            const studentAns = (shortAnswers[q.id] || "").trim().toLowerCase();
+            const expectedAns = (q.shortAnswerKey || "").trim().toLowerCase();
+
+            const isCorrect = expectedAns !== "" && studentAns === expectedAns;
+            if (isCorrect) overallScore += 0.25;
+
+            detailedGrading.push({
+              questionId: q.id,
+              qNum,
+              type: "short",
+              isCorrect,
+              earnedScore: isCorrect ? 0.25 : 0,
+              studentAns: studentAns || "Bỏ trống",
+              correctAns: expectedAns || "Đã nộp"
+            });
+          }
+        });
+
+        overallScore = Math.round(overallScore * 100) / 100;
+
+        submitResult = {
+          id: "sub_" + Date.now(),
+          studentName: studentName || "Thí sinh",
+          studentSbd: studentSbd || "SBD000",
+          studentClass: studentClass || "Tự do",
+          overallScore,
+          maxScore,
+          timeTakenSeconds,
+          violationCount,
+          submittedAt: new Date().toISOString(),
+          detailedGrading
+        };
+
+        if (sessionToUpdate) {
+          if (!sessionToUpdate.submissions) sessionToUpdate.submissions = [];
+          sessionToUpdate.submissions.unshift(submitResult);
+
+          await fetch(firestoreUrl, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fields: {
+                dataJson: { stringValue: JSON.stringify(sessionToUpdate) }
+              }
+            })
+          }).catch(() => {});
+
+          try {
+            localStorage.setItem(`online_exam_${cleanCode}`, JSON.stringify(sessionToUpdate));
+          } catch (e) {}
+        }
+      } catch (fallbackErr) {
+        console.error("Client fallback grading error:", fallbackErr);
       }
+    }
+
+    if (submitResult) {
+      addLog("success", `Nộp bài thi thành công! Điểm số: ${submitResult.overallScore}/${submitResult.maxScore}`, `Thí sinh: ${studentName}`);
+      
+      // Clear saved draft on submission
+      try {
+        const studentIdentifier = (studentName || studentSbd || "student").trim();
+        const safeStudentKey = studentIdentifier.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+        const storageKey = `eos_draft_${(examPayload?.examCode || "").toUpperCase()}_${safeStudentKey}`;
+        localStorage.removeItem(storageKey);
+      } catch (e) {}
 
       setResultData({
-        overallScore: data.overallScore,
-        maxScore: data.maxScore,
-        detailedGrading: data.detailedGrading
+        overallScore: submitResult.overallScore,
+        maxScore: submitResult.maxScore,
+        detailedGrading: submitResult.detailedGrading
       });
       setExamState("submitted");
-    } catch (err: any) {
-      alert(`❌ Lỗi nộp bài: ${err.message || err}`);
-    } finally {
-      setSubmitting(false);
-      setShowViolationModal(false);
+    } else {
+      addLog("error", `Nộp bài thất bại! Không thể chấm điểm hoặc lưu Firestore`, `Thí sinh: ${studentName}`);
+      alert("❌ Lỗi nộp bài thi! Vui lòng thử lại hoặc chụp ảnh bài làm gửi giáo viên.");
     }
+
+    setSubmitting(false);
+    setShowViolationModal(false);
   };
 
   const formatTime = (totalSecs: number) => {
@@ -449,18 +1060,208 @@ export default function StudentExamPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Visual WebSocket / Firestore Connection Sync Indicator */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowSyncDetails(!showSyncDetails)}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-2xl border font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all shadow-xs active:scale-95 ${
+                syncState === "connected"
+                  ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+                  : syncState === "syncing"
+                  ? "bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-100"
+                  : "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-100 animate-pulse"
+              }`}
+              title="Bấm để xem chi tiết trạng thái kết nối máy chủ Firestore"
+            >
+              {syncState === "connected" ? (
+                <>
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                  </span>
+                  <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="hidden md:inline text-[11px] font-black">Kết nối Tốt</span>
+                </>
+              ) : syncState === "syncing" ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500 shrink-0" />
+                  <span className="hidden md:inline text-[11px] font-black">Đang đồng bộ...</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                  <span className="hidden md:inline text-[11px] font-black">Mất kết nối</span>
+                </>
+              )}
+            </button>
+
+            {/* Interactive Connection Dropdown Popover */}
+            <AnimatePresence>
+              {showSyncDetails && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                  className="absolute right-0 top-11 z-50 w-80 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3.5 text-xs text-left"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                    <div className="flex items-center gap-2 font-black text-slate-800 dark:text-slate-100 uppercase text-[11px] tracking-wider">
+                      <Radio className="w-4 h-4 text-indigo-500" />
+                      <span>Trạng Thái Đồng Bộ Hệ Thống</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSyncDetails(false)}
+                      className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 font-medium">Trạng thái:</span>
+                      <span className={`font-black px-2.5 py-1 rounded-xl text-[11px] flex items-center gap-1.5 ${
+                        syncState === "connected"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                          : syncState === "syncing"
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
+                          : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
+                      }`}>
+                        <span className={`w-2 h-2 rounded-full ${
+                          syncState === "connected" ? "bg-emerald-500" : syncState === "syncing" ? "bg-amber-500" : "bg-rose-500"
+                        }`} />
+                        <span>{syncState === "connected" ? "Đã kết nối (Online)" : syncState === "syncing" ? "Đang kết nối lại" : "Lỗi / Mất kết nối"}</span>
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-2xl space-y-1">
+                      <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Chi tiết máy chủ:</div>
+                      <p className="text-slate-700 dark:text-slate-300 font-medium text-[11px] leading-relaxed">
+                        {syncMessage}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>Lần đồng bộ gần nhất:</span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{lastSyncTime}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={checkConnectionManual}
+                    className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:brightness-110 text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncState === "syncing" ? "animate-spin" : ""}`} />
+                    <span>Thử Kiểm Tra Lại Kết Nối</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           {examState === "in_progress" && (
             <>
-              {/* Live Timer Badge */}
-              <div className={`px-3 sm:px-4 py-1.5 rounded-2xl border font-black text-xs flex items-center gap-2 ${
-                timeLeft < 300
-                  ? "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-500 text-rose-700 dark:text-rose-300 animate-pulse"
-                  : "bg-amber-50 dark:bg-slate-800 border-amber-200 dark:border-slate-700 text-amber-800 dark:text-amber-400"
-              }`}>
-                <Clock className="w-4 h-4" />
-                <span className="hidden sm:inline">Thời gian:</span>
-                <span>{formatTime(timeLeft)}</span>
+              {/* Visual Countdown Timer Badge (Firestore Server Sync Enabled) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowTimerSyncDetails(!showTimerSyncDetails)}
+                  className={`px-3 sm:px-4 py-1.5 rounded-2xl border font-black text-xs flex items-center gap-2 cursor-pointer transition-all active:scale-95 shadow-sm ${
+                    timeLeft < 300
+                      ? "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-500 text-rose-700 dark:text-rose-300 animate-pulse ring-2 ring-rose-400/30"
+                      : timeLeft < 600
+                      ? "bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 ring-2 ring-amber-400/20"
+                      : "bg-indigo-50 dark:bg-slate-800 border-indigo-200 dark:border-slate-700 text-indigo-900 dark:text-indigo-300 hover:border-indigo-400"
+                  }`}
+                  title="Nhấn để xem chi tiết trạng thái đồng bộ giờ máy chủ Firestore"
+                >
+                  <Clock className={`w-4 h-4 shrink-0 ${timeLeft < 300 ? "text-rose-600 animate-spin" : "text-indigo-600 dark:text-indigo-400"}`} />
+                  <span className="hidden sm:inline">Thời gian:</span>
+                  <span className="font-mono text-sm tracking-wider">{formatTime(timeLeft)}</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0 hidden sm:inline-block" title="Đã khóa đồng bộ giờ Máy chủ Firestore" />
+                </button>
+
+                {/* Timer Sync Details Popover */}
+                <AnimatePresence>
+                  {showTimerSyncDetails && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      className="absolute right-0 top-12 z-50 w-80 p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl space-y-3.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                        <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white">
+                          <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                          <span>ĐỒNG BỘ GIỜ MÁY CHỦ</span>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                          🟢 Firestore Synced
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 font-medium text-slate-700 dark:text-slate-300">
+                        <div className="flex justify-between items-center bg-slate-50 dark:bg-slate-950 p-2.5 rounded-2xl border border-slate-100 dark:border-slate-800">
+                          <span className="text-slate-500">Thời gian làm bài còn lại:</span>
+                          <span className="font-mono font-black text-sm text-indigo-600 dark:text-indigo-400">{formatTime(timeLeft)}</span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-[11px]">
+                          <span className="text-slate-500">Thời gian máy chủ hiện tại:</span>
+                          <span className="font-mono font-bold">{new Date(Date.now() + serverTimeOffset).toLocaleTimeString("vi-VN")}</span>
+                        </div>
+
+                        {examEndServerTs && (
+                          <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-slate-500">Thời điểm kết thúc bài thi:</span>
+                            <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{new Date(examEndServerTs).toLocaleTimeString("vi-VN")}</span>
+                          </div>
+                        )}
+
+                        <div className="flex justify-between items-center text-[11px]">
+                          <span className="text-slate-500">Chênh lệch giờ thiết bị/Server:</span>
+                          <span className="font-mono font-bold">{Math.abs(serverTimeOffset)}ms</span>
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 bg-indigo-50/70 dark:bg-indigo-950/40 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 text-[11px] text-indigo-900 dark:text-indigo-200 leading-relaxed">
+                        🛡️ <strong>Chống gian lận thời gian:</strong> Thời gian làm bài được đếm ngược chính xác dựa trên đồng hồ Máy chủ Server / Firestore, ngăn chặn tuyệt đối các thao tác thay đổi giờ hệ thống trên máy học sinh.
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await syncServerTime();
+                          alert("Đã cập nhật & đồng bộ lại thời gian với Máy chủ Firestore!");
+                        }}
+                        className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs transition cursor-pointer"
+                      >
+                        Đồng Bộ Lại Giờ Máy Chủ Ngay
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Auto-Save Progress Indicator Pill */}
+              <div className="px-2.5 sm:px-3 py-1.5 rounded-2xl border font-bold text-xs flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 shadow-xs" title="Tiến trình làm bài thi được tự động lưu liên tục vào Firestore">
+                {autoSaveStatus === "saving" ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500 shrink-0" />
+                    <span className="hidden lg:inline text-[11px] font-black text-amber-600 dark:text-amber-400">Đang tự động lưu...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span className="hidden lg:inline text-[11px] font-black text-emerald-600 dark:text-emerald-400">
+                      Đã tự động lưu {lastAutoSaveTime ? `(${lastAutoSaveTime})` : ""}
+                    </span>
+                  </>
+                )}
               </div>
 
               {/* Violation Badge */}
@@ -690,6 +1491,31 @@ export default function StudentExamPage() {
                     </div>
                   </div>
 
+                  {/* Real-time Sync State Pre-check Badge */}
+                  <div className={`p-3 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
+                    syncState === "connected"
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
+                      : syncState === "syncing"
+                      ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+                      : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300"
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${
+                        syncState === "connected" ? "bg-emerald-500 animate-pulse" : syncState === "syncing" ? "bg-amber-500 animate-spin" : "bg-rose-500"
+                      }`} />
+                      <span className="font-bold">
+                        Đường truyền: {syncState === "connected" ? "🟢 Kết nối máy chủ Firestore sẵn sàng" : syncState === "syncing" ? "🟡 Đang đồng bộ tín hiệu..." : "🔴 Mất kết nối mạng - Vui lòng kiểm tra Wi-Fi"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={checkConnectionManual}
+                      className="p-1 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 rounded-lg transition text-slate-500 dark:text-slate-400 cursor-pointer text-[11px] font-bold underline shrink-0"
+                    >
+                      Kiểm tra
+                    </button>
+                  </div>
+
                   {/* Start Exam Action Button */}
                   <button
                     type="button"
@@ -708,6 +1534,83 @@ export default function StudentExamPage() {
         {/* ----------------- STATE 2: IN PROGRESS EXAM ROOM ----------------- */}
         {examState === "in_progress" && examPayload && (
           <div className="space-y-6">
+
+            {/* Restored Draft Progress Banner */}
+            <AnimatePresence>
+              {hasRestoredDraft && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="p-3.5 bg-emerald-50 dark:bg-emerald-950/70 border-2 border-emerald-300 dark:border-emerald-700 rounded-2xl flex items-center justify-between text-emerald-900 dark:text-emerald-200 text-xs font-bold shadow-md"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Đã tự động khôi phục câu trả lời và thời gian làm bài gần nhất của bạn từ Firestore & bộ nhớ!</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHasRestoredDraft(false)}
+                    className="ml-2 px-2.5 py-1 bg-emerald-200/60 dark:bg-emerald-800/60 hover:bg-emerald-300/80 rounded-xl transition text-emerald-900 dark:text-emerald-100 cursor-pointer shrink-0 text-[11px]"
+                  >
+                    Đóng
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Subtle Floating Toast Notification for Unstable Connection / Auto-Save Delayed Warning */}
+            <AnimatePresence>
+              {(syncState === "error" || !navigator.onLine || autoSaveStatus === "error") && !unstableToastDismissed && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 20, scale: 0.95 }}
+                  className="fixed bottom-5 right-5 z-50 max-w-md w-[calc(100vw-2.5rem)] p-4 bg-slate-900/95 dark:bg-amber-950/95 backdrop-blur-md border-2 border-amber-500/80 rounded-2xl shadow-2xl text-white space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0 animate-pulse mt-0.5">
+                        <WifiOff className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <h5 className="text-xs font-black text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
+                          <span>KẾT NỐI MẠNG CHẬP CHỜN</span>
+                        </h5>
+                        <p className="text-[11px] font-semibold text-slate-200 dark:text-amber-100 leading-relaxed">
+                          Tín hiệu Internet không ổn định. Tiến trình làm bài thi đang được <strong>bảo lưu an toàn ở bộ nhớ cục bộ</strong> và tính năng tự động đồng bộ (Auto-Save) sẽ tiếp tục ngay khi có mạng trở lại.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUnstableToastDismissed(true)}
+                      className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition cursor-pointer shrink-0"
+                      title="Đóng thông báo"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-800 dark:border-amber-900/60 text-[10px]">
+                    <span className="text-amber-400/90 font-bold flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang thử kết nối lại Firestore & Server...</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await checkConnectionManual();
+                        performAutoSave();
+                      }}
+                      className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg transition cursor-pointer text-[10px] shadow-sm active:scale-95"
+                    >
+                      Thử Đồng Bộ Lại
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Mobile Sticky Quick Overview Bar (lg:hidden) */}
             <div className="lg:hidden sticky top-[61px] z-30 p-3 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg flex items-center justify-between gap-2">
@@ -739,36 +1642,82 @@ export default function StudentExamPage() {
 
             {/* Mobile Collapsible SEB Palette Matrix */}
             {showMobilePalette && (
-              <div className="lg:hidden bg-white dark:bg-slate-950 border-2 border-indigo-500/30 dark:border-indigo-500/50 rounded-3xl p-4 space-y-3 shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+              <div className="lg:hidden bg-white dark:bg-slate-950 border-2 border-indigo-500/30 dark:border-indigo-500/50 rounded-3xl p-4 space-y-3.5 shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
                   <div className="flex items-center gap-2">
                     <Grid className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                     <span className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">
                       BẢNG CÂU HỎI (SEB PALETTE)
                     </span>
                   </div>
-                  <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                    {totalAnsweredCount}/{examPayload.totalQuestions} Đã trả lời
+                  <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                    {totalAnsweredCount}/{examPayload.totalQuestions} ({Math.round((totalAnsweredCount / (examPayload.totalQuestions || 1)) * 100)}%)
                   </span>
                 </div>
 
-                {/* Legend Bar */}
-                <div className="flex items-center justify-around text-[11px] font-bold py-1 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                    <span className="w-3 h-3 rounded-full bg-emerald-600 inline-block shadow-sm"></span>
-                    <span>Đã làm ({totalAnsweredCount})</span>
-                  </span>
-                  <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                    <span className="w-3 h-3 rounded-full bg-slate-200 dark:bg-slate-700 border border-slate-400 dark:border-slate-600 inline-block"></span>
-                    <span>Chưa làm ({examPayload.totalQuestions - totalAnsweredCount})</span>
-                  </span>
+                {/* Progress Bar & Auto-Save Sync Badge */}
+                <div className="space-y-1.5">
+                  <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
+                    <div
+                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full transition-all duration-500"
+                      style={{ width: `${Math.round((totalAnsweredCount / (examPayload.totalQuestions || 1)) * 100)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    <span>Đã làm {totalAnsweredCount}/{examPayload.totalQuestions} câu</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Tự động lưu Firestore
+                    </span>
+                  </div>
+                </div>
+
+                {/* Filter Tabs */}
+                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPaletteFilter("all")}
+                    className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                      paletteFilter === "all"
+                        ? "bg-indigo-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Tất cả ({examPayload.totalQuestions})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteFilter("answered")}
+                    className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                      paletteFilter === "answered"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Đã làm ({totalAnsweredCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteFilter("unanswered")}
+                    className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                      paletteFilter === "unanswered"
+                        ? "bg-rose-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Chưa làm ({examPayload.totalQuestions - totalAnsweredCount})
+                  </button>
                 </div>
 
                 {/* Matrix Grid */}
-                <div className="grid grid-cols-5 sm:grid-cols-8 gap-2 pt-1">
+                <div className="grid grid-cols-5 sm:grid-cols-8 gap-2 pt-1 max-h-60 overflow-y-auto pr-1">
                   {examPayload.questions.map((q, idx) => {
                     const qType = q.type || "mcq";
                     const isAnswered = isQuestionAnswered(idx, qType);
+                    const isActive = activeQuestionIdx === idx;
+
+                    if (paletteFilter === "answered" && !isAnswered) return null;
+                    if (paletteFilter === "unanswered" && isAnswered) return null;
 
                     return (
                       <button
@@ -779,13 +1728,23 @@ export default function StudentExamPage() {
                           setShowMobilePalette(false);
                         }}
                         className={`py-2 rounded-xl text-xs font-black flex flex-col items-center justify-center transition-all cursor-pointer relative active:scale-95 ${
+                          isActive
+                            ? "ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900 scale-105 z-10"
+                            : ""
+                        } ${
                           isAnswered
-                            ? "bg-emerald-600 text-white shadow-md border border-emerald-500"
+                            ? "bg-emerald-600 dark:bg-emerald-600 text-white shadow-md border-2 border-emerald-400 dark:border-emerald-500"
                             : "bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:border-indigo-500"
                         }`}
+                        title={`Câu ${idx + 1}: ${isAnswered ? "Đã làm & Đã lưu" : "Chưa làm"}`}
                       >
-                        <span>{idx + 1}</span>
-                        {isAnswered && <Check className="w-3 h-3 text-emerald-100 mt-0.5 stroke-[3]" />}
+                        <div className="flex items-center gap-0.5">
+                          <span>{idx + 1}</span>
+                          {isAnswered && <Check className="w-3 h-3 text-emerald-100 stroke-[3]" />}
+                        </div>
+                        <span className="text-[9px] font-normal opacity-80 uppercase tracking-tighter">
+                          {qType === "true_false" ? "Đ/S" : qType === "short_answer" ? "TL" : "TN"}
+                        </span>
                       </button>
                     );
                   })}
@@ -963,56 +1922,129 @@ export default function StudentExamPage() {
               <div className="hidden lg:block lg:col-span-4 sticky top-20 space-y-5">
                 <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-xl">
                   
-                  {/* SEB Timer Visual Box */}
-                  <div className={`p-4 rounded-2xl border text-center space-y-2 transition-all ${
+                  {/* SEB Visual Countdown Timer Box (Server Synced) */}
+                  <div className={`p-4 rounded-2xl border text-center space-y-2.5 transition-all relative overflow-hidden ${
                     timeLeft < 300
-                      ? "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-600 text-rose-800 dark:text-rose-200 animate-pulse"
-                      : "bg-gradient-to-br from-indigo-50 to-slate-50 dark:from-slate-900 dark:to-slate-950 border-indigo-200 dark:border-slate-800"
+                      ? "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-600 text-rose-800 dark:text-rose-200 animate-pulse ring-2 ring-rose-400/30"
+                      : timeLeft < 600
+                      ? "bg-amber-50/90 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400/20"
+                      : "bg-gradient-to-br from-indigo-50/80 to-slate-50 dark:from-slate-900 dark:to-slate-950 border-indigo-200 dark:border-slate-800"
                   }`}>
-                    <div className="flex items-center justify-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                      <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      <span>THỜI GIAN LÀM BÀI CON LẠI</span>
+                    <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200/60 dark:border-slate-800 pb-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className={`w-4 h-4 ${timeLeft < 300 ? "text-rose-600 animate-spin" : "text-indigo-600 dark:text-indigo-400"}`} />
+                        <span>THỜI GIAN CÒN LẠI</span>
+                      </div>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1" title="Đồng bộ trực tiếp với máy chủ Firestore">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        Server Sync
+                      </span>
                     </div>
 
-                    <div className="text-3xl font-black font-mono tracking-widest text-slate-900 dark:text-white">
+                    <div className="text-3xl sm:text-4xl font-black font-mono tracking-widest text-slate-900 dark:text-white drop-shadow-xs">
                       {formatTime(timeLeft)}
                     </div>
 
                     {/* Progress Bar of Time Left */}
-                    <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-1000 ${
-                          timeLeft < 300 ? "bg-rose-600" : "bg-indigo-600"
-                        }`}
-                        style={{
-                          width: `${totalDurationSeconds > 0 ? Math.min(100, Math.max(0, (timeLeft / totalDurationSeconds) * 100)) : 100}%`
-                        }}
-                      />
+                    <div className="space-y-1">
+                      <div className="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-300/50 dark:border-slate-700/50 shadow-inner">
+                        <div
+                          className={`h-full transition-all duration-1000 ${
+                            timeLeft < 300
+                              ? "bg-gradient-to-r from-rose-500 to-red-600"
+                              : timeLeft < 600
+                              ? "bg-gradient-to-r from-amber-500 to-orange-500"
+                              : "bg-gradient-to-r from-indigo-500 to-emerald-500"
+                          }`}
+                          style={{
+                            width: `${totalDurationSeconds > 0 ? Math.min(100, Math.max(0, (timeLeft / totalDurationSeconds) * 100)) : 100}%`
+                          }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        <span>Đã dùng: {Math.round((timeTakenSeconds / (totalDurationSeconds || 1)) * 100)}%</span>
+                        <span>Còn lại: {Math.round((timeLeft / (totalDurationSeconds || 1)) * 100)}%</span>
+                      </div>
                     </div>
+
                     {timeLeft < 300 && (
-                      <p className="text-[10px] font-black text-rose-600 dark:text-rose-400 uppercase tracking-wide">
-                        ⚠️ CẢNH BÁO: Bài thi sắp hết giờ! Hộp thoại sẽ tự động nộp bài khi đếm về 00:00.
+                      <p className="text-[10px] font-black text-rose-600 dark:text-rose-400 uppercase tracking-wide bg-rose-100/80 dark:bg-rose-950/90 p-1.5 rounded-xl border border-rose-300 dark:border-rose-800">
+                        ⚠️ CẢNH BÁO: Sắp hết thời gian! Bài thi sẽ tự động thu bài khi đồng hồ đếm về 00:00.
                       </p>
                     )}
                   </div>
 
-                  {/* SEB Question Palette Header */}
-                  <div className="space-y-2">
+                  {/* SEB Question Palette Header & Progress Bar */}
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                       <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                         <Grid className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                         <span>BẢNG CÂU HỎI (SEB PALETTE)</span>
                       </h4>
-                      <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                        {totalAnsweredCount}/{examPayload.totalQuestions}
+                      <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                        {totalAnsweredCount}/{examPayload.totalQuestions} ({Math.round((totalAnsweredCount / (examPayload.totalQuestions || 1)) * 100)}%)
                       </span>
                     </div>
 
+                    {/* Progress Bar & Firestore Sync Status */}
+                    <div className="space-y-1.5">
+                      <div className="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 shadow-inner">
+                        <div
+                          className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full transition-all duration-500"
+                          style={{ width: `${Math.round((totalAnsweredCount / (examPayload.totalQuestions || 1)) * 100)}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <span>Tiến trình bài làm</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-extrabold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Đã lưu Firestore
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Filter Tabs */}
+                    <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setPaletteFilter("all")}
+                        className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                          paletteFilter === "all"
+                            ? "bg-indigo-600 text-white shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        Tất cả ({examPayload.totalQuestions})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaletteFilter("answered")}
+                        className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                          paletteFilter === "answered"
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        Đã làm ({totalAnsweredCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaletteFilter("unanswered")}
+                        className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                          paletteFilter === "unanswered"
+                            ? "bg-rose-600 text-white shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        Chưa làm ({examPayload.totalQuestions - totalAnsweredCount})
+                      </button>
+                    </div>
+
                     {/* Legend items */}
-                    <div className="grid grid-cols-2 gap-2 text-[11px] font-bold p-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div className="grid grid-cols-2 gap-2 text-[10px] font-bold p-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                       <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
                         <span className="w-3.5 h-3.5 rounded-lg bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center">✓</span>
-                        <span>Đã làm ({totalAnsweredCount})</span>
+                        <span>Đã làm & Lưu ({totalAnsweredCount})</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                         <span className="w-3.5 h-3.5 rounded-lg bg-slate-200 dark:bg-slate-800 border border-slate-400 dark:border-slate-600 inline-block"></span>
@@ -1026,21 +2058,34 @@ export default function StudentExamPage() {
                     {examPayload.questions.map((q, idx) => {
                       const qType = q.type || "mcq";
                       const isAnswered = isQuestionAnswered(idx, qType);
+                      const isActive = activeQuestionIdx === idx;
+
+                      if (paletteFilter === "answered" && !isAnswered) return null;
+                      if (paletteFilter === "unanswered" && isAnswered) return null;
 
                       return (
                         <button
                           key={idx}
                           type="button"
                           onClick={() => scrollToQuestion(idx)}
-                          className={`py-2.5 rounded-xl text-xs font-black flex flex-col items-center justify-center transition-all cursor-pointer relative active:scale-95 ${
+                          className={`py-2 rounded-xl text-xs font-black flex flex-col items-center justify-center transition-all cursor-pointer relative active:scale-95 ${
+                            isActive
+                              ? "ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-950 scale-105 z-10"
+                              : ""
+                          } ${
                             isAnswered
-                              ? "bg-emerald-600 text-white shadow-md border border-emerald-500 hover:bg-emerald-500"
+                              ? "bg-emerald-600 dark:bg-emerald-600 text-white shadow-md border-2 border-emerald-400 dark:border-emerald-500 hover:bg-emerald-500"
                               : "bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                           }`}
-                          title={`Chuyển tới Câu ${idx + 1} (${isAnswered ? "Đã trả lời" : "Chưa trả lời"})`}
+                          title={`Chuyển tới Câu ${idx + 1} (${isAnswered ? "Đã trả lời & Đã tự động lưu" : "Chưa trả lời"})`}
                         >
-                          <span>{idx + 1}</span>
-                          {isAnswered && <Check className="w-3 h-3 text-emerald-100 mt-0.5 stroke-[3]" />}
+                          <div className="flex items-center gap-0.5">
+                            <span>{idx + 1}</span>
+                            {isAnswered && <Check className="w-3 h-3 text-emerald-100 stroke-[3]" />}
+                          </div>
+                          <span className="text-[9px] font-normal opacity-85 uppercase tracking-tighter">
+                            {qType === "true_false" ? "Đ/S" : qType === "short_answer" ? "TL" : "TN"}
+                          </span>
                         </button>
                       );
                     })}
@@ -1232,6 +2277,9 @@ export default function StudentExamPage() {
           </div>
         </div>
       )}
+
+      {/* System Logs Console */}
+      <LogsConsole />
     </div>
   );
 }

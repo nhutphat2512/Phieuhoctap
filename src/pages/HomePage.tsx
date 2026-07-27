@@ -48,6 +48,21 @@ export default function HomePage() {
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
+  // Student Exam Join Portal state
+  const [isStudentExamModalOpen, setIsStudentExamModalOpen] = useState(false);
+  const [studentExamCodeInput, setStudentExamCodeInput] = useState("");
+
+  const handleJoinExamByCode = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const clean = studentExamCodeInput.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!clean) {
+      alert("Vui lòng nhập Mã phòng thi hợp lệ (ví dụ: TOAN12A1)!");
+      return;
+    }
+    setIsStudentExamModalOpen(false);
+    navigate(`/eos?code=${encodeURIComponent(clean)}`);
+  };
+
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     setCopiedText(label);
@@ -378,6 +393,17 @@ export default function HomePage() {
 
           {/* Action Header Nav Items */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Student Exam Join Portal Button */}
+            <button
+              type="button"
+              onClick={() => setIsStudentExamModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-xs rounded-xl shadow-md cursor-pointer transition-all active:scale-95 animate-pulse"
+              title="Nhập mã phòng thi để làm bài trực tuyến"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Vào Phòng Thi Online</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsInstallModalOpen(true)}
@@ -484,6 +510,15 @@ export default function HomePage() {
                 <span>Dùng Thử Nhanh Demo</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setIsStudentExamModalOpen(true)}
+              className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-emerald-600/20"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Vào Phòng Thi Online (Học Sinh)</span>
+            </button>
 
             <button
               type="button"
@@ -1039,6 +1074,100 @@ export default function HomePage() {
                   Đóng
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* STUDENT ONLINE EXAM JOIN MODAL */}
+      <AnimatePresence>
+        {isStudentExamModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsStudentExamModalOpen(false)}
+              className="absolute inset-0 bg-slate-900/80 backdrop-blur-md"
+            />
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="relative bg-white dark:bg-slate-900 border-2 border-emerald-500/40 rounded-3xl p-6 sm:p-8 w-full max-w-lg shadow-2xl space-y-5 text-left overflow-hidden"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-md">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                      Cổng Thi Trực Tuyến Học Sinh
+                    </h3>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Nhập Mã phòng thi do Giáo viên cung cấp để làm bài
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsStudentExamModalOpen(false)}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Form Input */}
+              <form onSubmit={handleJoinExamByCode} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                    Mã Phòng Thi / Mã Đề Thi (Exam Code):
+                  </label>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={studentExamCodeInput}
+                    onChange={(e) => setStudentExamCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                    placeholder="Ví dụ: TOAN12A1, KIEMTRA15P, THI-123456..."
+                    className="w-full bg-slate-50 dark:bg-slate-950 border-2 border-emerald-300 dark:border-emerald-800/80 rounded-2xl px-4 py-3.5 text-base font-black text-emerald-600 dark:text-emerald-400 placeholder:font-normal placeholder:text-slate-400 uppercase tracking-wider text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-inner"
+                  />
+                  <p className="text-[11px] text-slate-500 text-center">
+                    Gợi ý: Mã do Giáo viên tạo ra và gửi qua Zalo / Facebook / Lớp học.
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400 uppercase text-[10px]">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Lưu ý quan trọng cho học sinh trước khi thi:</span>
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    <li>Đảm bảo kết nối Internet ổn định trong suốt quá trình làm bài.</li>
+                    <li>Không chuyển tab hoặc thoát màn hình quá số lần cho phép (Hệ thống tự động nộp bài nếu vi phạm).</li>
+                    <li>Nộp bài đúng giờ để hệ thống chấm điểm và gửi kết quả về Giáo viên.</li>
+                  </ul>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="submit"
+                    className="flex-1 py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 hover:brightness-110 text-white font-black text-xs sm:text-sm rounded-2xl shadow-xl flex items-center justify-center gap-2 cursor-pointer transition-all uppercase tracking-wider active:scale-95"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>XÁC NHẬN VÀO THI NGAY</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsStudentExamModalOpen(false)}
+                    className="px-4 py-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-2xl transition cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}

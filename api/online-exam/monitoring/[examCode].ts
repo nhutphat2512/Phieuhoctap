@@ -1,43 +1,36 @@
-import { getExamSession } from "../../_store";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { getExamSession } from "../../_store.js";
 
-export default async function handler(req: any, res: any) {
-  res.setHeader("Access-Control-Allow-Credentials", "true");
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
-  );
 
   if (req.method === "OPTIONS") {
-    res.status(200).end();
-    return;
+    return res.status(200).end();
   }
 
   try {
-    let examCode = (req.query.examCode || req.query.code || "").toString().toUpperCase();
+    const { examCode } = req.query;
+    const codeStr = Array.isArray(examCode) ? examCode[0] : examCode;
 
-    if (!examCode && req.url) {
-      const parts = req.url.split("?")[0].split("/");
-      examCode = parts[parts.length - 1].toUpperCase();
+    if (!codeStr) {
+      return res.status(400).json({ error: "Mã phòng thi không hợp lệ." });
     }
 
-    const session = await getExamSession(examCode);
-
+    const session = await getExamSession(codeStr);
     if (!session) {
-      return res.status(404).json({ error: "Phòng thi không tồn tại." });
+      return res.status(404).json({ error: `Không tìm thấy phòng thi với mã: ${codeStr}` });
     }
 
     return res.status(200).json({
       status: "ok",
       examCode: session.examCode,
       title: session.title,
-      durationMinutes: session.durationMinutes,
-      totalSubmissions: session.submissions.length,
-      submissions: session.submissions
+      totalSubmissions: session.submissions ? session.submissions.length : 0,
+      submissions: session.submissions || []
     });
   } catch (err: any) {
-    console.error("Error fetching monitoring data on Vercel handler:", err);
-    return res.status(500).json({ error: err.message || "Lỗi lấy dữ liệu giám sát" });
+    console.error("Error fetching monitoring data:", err);
+    return res.status(500).json({ error: err?.message || "Lỗi máy chủ khi lấy dữ liệu giám sát." });
   }
 }

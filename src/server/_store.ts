@@ -76,6 +76,66 @@ function saveSessionToTmp(code: string, session: OnlineExamSession) {
 const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
 const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
 
+export async function saveStudentDraft(examCode: string, studentIdentifier: string, draft: any): Promise<void> {
+  const code = (examCode || "").toUpperCase().trim();
+  const safeStudent = (studentIdentifier || "anonymous").replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase();
+  if (!code || !safeStudent) return;
+
+  const key = `${code}_${safeStudent}`;
+  const tmpPath = path.join("/tmp", `draft_${key}.json`);
+
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(draft), "utf-8");
+  } catch (e) {
+    console.error("Error saving draft to tmp:", e);
+  }
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_drafts/${key}?key=${FIREBASE_API_KEY}`;
+    await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fields: {
+          dataJson: { stringValue: JSON.stringify(draft) }
+        }
+      })
+    }).catch(err => console.error("Firestore draft patch catch:", err));
+  } catch (e) {
+    console.error("Firestore draft sync error:", e);
+  }
+}
+
+export async function getStudentDraft(examCode: string, studentIdentifier: string): Promise<any | null> {
+  const code = (examCode || "").toUpperCase().trim();
+  const safeStudent = (studentIdentifier || "anonymous").replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase();
+  if (!code || !safeStudent) return null;
+
+  const key = `${code}_${safeStudent}`;
+  const tmpPath = path.join("/tmp", `draft_${key}.json`);
+
+  try {
+    if (fs.existsSync(tmpPath)) {
+      const data = fs.readFileSync(tmpPath, "utf-8");
+      if (data) return JSON.parse(data);
+    }
+  } catch (e) {}
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_drafts/${key}?key=${FIREBASE_API_KEY}`;
+    const res = await fetch(url).catch(() => null);
+    if (res && res.ok) {
+      const doc = await res.json().catch(() => null);
+      const jsonStr = doc?.fields?.dataJson?.stringValue;
+      if (jsonStr) {
+        return JSON.parse(jsonStr);
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 export async function saveExamSession(session: OnlineExamSession): Promise<void> {
   const code = (session.examCode || "").toUpperCase().trim();
   if (!code) return;

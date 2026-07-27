@@ -26,6 +26,11 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 🔒 5. Phòng thi Online
+    match /online_exams/{examId} {
+      allow read, write: if true;
+    }
+
     // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng
     match /{document=**} {
       allow read, write: if false;

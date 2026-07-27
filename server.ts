@@ -5,7 +5,7 @@ import { PayOS } from "@payos/node";
 import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
-import { saveExamSession, getExamSession } from "./src/server/_store";
+import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store";
 
 async function startServer() {
   const app = express();
@@ -354,6 +354,50 @@ async function startServer() {
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Lỗi khi xử lý nộp bài thi" });
+    }
+  });
+
+  // Get Authoritative Server Timestamp for Anti-Cheat Timer Synchronization
+  app.get("/api/online-exam/server-time", (_req, res) => {
+    res.json({
+      status: "ok",
+      serverTimestamp: Date.now(),
+      iso: new Date().toISOString()
+    });
+  });
+
+  // Auto-Save Draft Progress Endpoint
+  app.post("/api/online-exam/save-draft", async (req, res) => {
+    try {
+      const { examCode, studentIdentifier, draftData } = req.body;
+      if (!examCode || !studentIdentifier || !draftData) {
+        return res.status(400).json({ error: "Thiếu dữ liệu tự động lưu (examCode, studentIdentifier, draftData)." });
+      }
+
+      await saveStudentDraft(examCode, studentIdentifier, draftData);
+      res.json({ status: "ok", savedAt: new Date().toISOString() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi lưu bản nháp bài thi" });
+    }
+  });
+
+  // Get Saved Draft Progress Endpoint
+  app.get("/api/online-exam/get-draft", async (req, res) => {
+    try {
+      const examCode = String(req.query.examCode || "").toUpperCase();
+      const studentIdentifier = String(req.query.studentIdentifier || "");
+      if (!examCode || !studentIdentifier) {
+        return res.status(400).json({ error: "Thiếu tham số mã bài thi hoặc ID học sinh." });
+      }
+
+      const draft = await getStudentDraft(examCode, studentIdentifier);
+      if (!draft) {
+        return res.status(404).json({ error: "Không tìm thấy bản nháp." });
+      }
+
+      res.json({ status: "ok", draft });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi tải bản nháp bài thi" });
     }
   });
 
