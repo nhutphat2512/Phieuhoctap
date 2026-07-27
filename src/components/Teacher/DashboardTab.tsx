@@ -7,9 +7,10 @@ import {
 import { 
   Coins, TrendingUp, CheckCircle, AlertCircle, FileText, 
   Calendar, Sparkles, Filter, Percent, Crown, Clock, CreditCard, 
-  Zap, Check, AlertTriangle, HelpCircle, ShieldCheck
+  Zap, Check, AlertTriangle, HelpCircle, ShieldCheck, Users
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { CombinedReceiptModal } from './CombinedReceiptModal';
 
 interface DashboardTabProps {
   onSwitchToPremiumTab?: () => void;
@@ -17,6 +18,7 @@ interface DashboardTabProps {
 
 export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
   const { certificates, drafts, students, users, currentUser, startFreeTrial, createPremiumPaymentLink, config } = useStore();
+  const [isCombinedModalOpen, setIsCombinedModalOpen] = useState(false);
 
   const isPremiumActive = !!(currentUser && isUserPremium(currentUser));
 
@@ -258,18 +260,31 @@ export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
           </div>
           <div className="space-y-1">
             <h3 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-              💡 Hướng Dẫn Đánh Dấu Trạng Thái Học Phí (Đã Thu / Còn Thiếu)
+              💡 Hướng Dẫn Đánh Dấu Trạng Thái Học Phí & Tính Gộp Gia Đình
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
               Biểu đồ doanh thu tự động phân loại theo trạng thái đóng tiền của học sinh:
               <br />
               • <strong>Cách 1 (Nhanh nhất):</strong> Tại màn <strong>Quản Lý Lớp Học</strong> 👉 Bấm trực tiếp nút <strong>[🟢 Đã thu]</strong> hoặc <strong>[🔴 Còn thiếu]</strong> trên từng học sinh.
               <br />
-              • <strong>Cách 2:</strong> Vào <strong>Lập Phiếu & Nhận Xét</strong> 👉 Chọn <strong>[🟢 ĐÃ THU HỌC PHÍ]</strong> hoặc <strong>[🔴 CHƯA THU / CÒN THIẾU]</strong> rồi bấm Lưu phiếu.
+              • <strong>Phụ huynh có 2+ con theo học?</strong> Bấm nút <strong>Tính Phiếu Học Phí Gộp</strong> bên phải để gộp tiền học các bé vào 1 phiếu thu VietQR duy nhất.
             </p>
           </div>
         </div>
+
+        <button
+          onClick={() => setIsCombinedModalOpen(true)}
+          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-2xl flex items-center gap-2 shadow-md hover:shadow-indigo-500/20 active:scale-95 transition-all shrink-0 cursor-pointer"
+        >
+          <Users className="w-4 h-4" />
+          <span>Tính Phiếu Gộp Gia Đình</span>
+        </button>
       </div>
+
+      <CombinedReceiptModal
+        isOpen={isCombinedModalOpen}
+        onClose={() => setIsCombinedModalOpen(false)}
+      />
 
 
       {/* STATS OVERVIEW CARDS */}

@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { getDaysInMonth } from "date-fns";
-import { Save, X, Download, Share2, CheckCircle2, XCircle } from "lucide-react";
+import { Save, X, Download, Share2, CheckCircle2, XCircle, Users } from "lucide-react";
 import { saveAs } from "file-saver";
 import html2canvas from "html2canvas";
+import { CombinedReceiptModal } from "./CombinedReceiptModal";
 
 import {
   useStore,
@@ -29,6 +30,7 @@ export function CertificateForm({
   const [searchTerm] = useState("");
   const [isConfirmingClearComments, setIsConfirmingClearComments] = useState(false);
   const [mobileImageModalUrl, setMobileImageModalUrl] = useState<string | null>(null);
+  const [isCombinedModalOpen, setIsCombinedModalOpen] = useState(false);
 
   const filteredStudents = useMemo(() => {
     if (!searchTerm.trim()) return students;
@@ -605,10 +607,28 @@ export function CertificateForm({
                   <span>🔴 CHƯA THU / CÒN THIẾU</span>
                 </button>
               </div>
+
+              {/* Combined Receipt Link */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCombinedModalOpen(true)}
+                  className="w-full py-2.5 px-3 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
+                >
+                  <Users className="w-4 h-4 text-indigo-500" />
+                  <span>Phụ huynh có 2+ con theo học? Bấm để Tính Gộp Phiếu Học Phí</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      <CombinedReceiptModal
+        isOpen={isCombinedModalOpen}
+        onClose={() => setIsCombinedModalOpen(false)}
+        preSelectedStudentIds={draft.studentId ? [draft.studentId] : []}
+      />
       {/* Mobile Image Download & Long Press Save Modal */}
       {mobileImageModalUrl && (
         <div className="fixed inset-0 bg-black/85 z-[9999] flex flex-col items-center justify-center p-4 backdrop-blur-md animate-fadeIn font-sans">

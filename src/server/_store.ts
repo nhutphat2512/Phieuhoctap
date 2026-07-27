@@ -73,8 +73,8 @@ function saveSessionToTmp(code: string, session: OnlineExamSession) {
   }
 }
 
-const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+const FIREBASE_PROJECT_ID = "phieu-hoc-tap";
+const FIREBASE_API_KEY = "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU";
 
 export async function saveStudentDraft(examCode: string, studentIdentifier: string, draft: any): Promise<void> {
   const code = (examCode || "").toUpperCase().trim();
@@ -174,8 +174,12 @@ export async function getExamSession(examCode: string): Promise<OnlineExamSessio
   }
 
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
-    const res = await fetch(url).catch(() => null);
+    let url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
+    let res = await fetch(url).catch(() => null);
+    if (!res || !res.ok) {
+      url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_classes/${code}?key=${FIREBASE_API_KEY}`;
+      res = await fetch(url).catch(() => null);
+    }
     if (res && res.ok) {
       const doc = await res.json().catch(() => null);
       const jsonStr = doc?.fields?.dataJson?.stringValue;

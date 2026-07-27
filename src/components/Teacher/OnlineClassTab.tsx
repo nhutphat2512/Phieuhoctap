@@ -302,7 +302,7 @@ export function OnlineClassTab() {
               <Laptop className="w-3 h-3 text-indigo-400" /> Chế độ dạy học tích hợp
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-white">
-              Trung Tâm Lớp Học Trực Tuyến
+              Trung Tâm Lớp Học
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl font-medium leading-relaxed">
               Thiết lập phòng học trực quan, chia sẻ nhanh thư mời qua Zalo / Facebook và điều phối tiết học trực tuyến của bạn thông qua một màn hình đơn giản.
@@ -335,7 +335,7 @@ export function OnlineClassTab() {
         <form onSubmit={handleAddCustomRoom} className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">Tạo Lớp Học Trực Tuyến Mới</h3>
+              <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">Tạo Lớp Học Mới</h3>
               <p className="text-[10px] text-slate-400">Lớp này độc lập với danh sách học sinh hiện có của bạn</p>
             </div>
             <button 

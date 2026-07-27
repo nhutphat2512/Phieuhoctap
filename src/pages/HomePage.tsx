@@ -385,7 +385,7 @@ export default function HomePage() {
             </div>
             <div>
               <span className="font-black text-base sm:text-lg text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                Phiếu Học Tập <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">Online</span>
+                Phiếu Học Tập
               </span>
               <p className="text-[10px] text-slate-400 font-semibold mt-0.5 hidden sm:block">Quản lý lớp học & Báo cáo học tập</p>
             </div>
@@ -401,7 +401,7 @@ export default function HomePage() {
               title="Nhập mã phòng thi để làm bài trực tuyến"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Vào Phòng Thi Online</span>
+              <span>Vào Phòng Thi</span>
             </button>
 
             <button
@@ -517,7 +517,7 @@ export default function HomePage() {
               className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-emerald-600/20"
             >
               <BookOpen className="w-4 h-4" />
-              <span>Vào Phòng Thi Online (Học Sinh)</span>
+              <span>Vào Phòng Thi (Học Sinh)</span>
             </button>
 
             <button
@@ -880,7 +880,7 @@ export default function HomePage() {
           </div>
 
           <div className="text-[11px] font-extrabold text-slate-400">
-            Phiếu Học Tập Online © 2026
+            Phiếu Học Tập © 2026
           </div>
         </div>
       </footer>
@@ -920,7 +920,7 @@ export default function HomePage() {
 
               <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
                 <p>
-                  <strong>1. Cam kết bảo mật dữ liệu giáo viên & học sinh:</strong> Tất cả thông tin học sinh, điểm số, lịch sử học tập và học phí đều được lưu trữ an toàn mã hóa trên nền tảng cơ sở dữ liệu Firebase Firestore của Google Cloud Platform.
+                  <strong>1. Cam kết bảo mật dữ liệu giáo viên & học sinh:</strong> Tất cả thông tin học sinh, điểm số, lịch sử học tập và học phí đều được lưu trữ an toàn mã hóa trên nền tảng cơ sở dữ liệu điện toán đám mây an toàn, bảo mật.
                 </p>
                 <p>
                   <strong>2. Tính riêng tư thông tin:</strong> Hệ thống tuyệt đối không chia sẻ, mua bán hoặc tiết lộ thông tin danh tính hay số điện thoại phụ huynh/học sinh cho bất kỳ bên thứ ba nào khác.
@@ -1010,7 +1010,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 font-bold block">Fanpage Facebook:</span>
-                      <span className="text-xs font-black text-slate-800 dark:text-slate-100">Phiếu Học Tập Online</span>
+                      <span className="text-xs font-black text-slate-800 dark:text-slate-100">Phiếu Học Tập</span>
                     </div>
                   </div>
                   <ExternalLink className="w-4 h-4 text-slate-400" />

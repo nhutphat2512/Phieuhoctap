@@ -183,6 +183,7 @@ export interface Student {
   teacherId?: string;
   name: string;
   phone?: string;
+  parentName?: string;
   className: string;
   paymentMethod: PaymentMethod;
   pricePerSession: number;

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useStore, Student } from '../store';
-import { X, Check, UploadCloud, FileText, Loader2, AlertCircle, FileCheck } from 'lucide-react';
+import { X, Check, UploadCloud, FileText, Loader2, AlertCircle, FileCheck, Users } from 'lucide-react';
 
 export function StudentModal({ isOpen, onClose, studentId, defaultClassName, forceTeacherId, onSaved }: { isOpen: boolean; onClose: () => void; studentId?: string; defaultClassName?: string; forceTeacherId?: string; onSaved?: (id: string) => void }) {
   const { students, addStudent, updateStudent, users, currentUser } = useStore();
@@ -24,8 +24,28 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
     return Array.from(classes);
   }, [students, forceTeacherId]);
 
+  const existingParents = React.useMemo(() => {
+    if (!students) return [];
+    const map = new Map<string, { parentName: string; phone?: string; childrenNames: string[] }>();
+    for (const s of students) {
+      if (s.parentName && s.parentName.trim().length >= 2) {
+        const trimmed = s.parentName.trim();
+        const key = trimmed.toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, { parentName: trimmed, phone: s.phone || '', childrenNames: [s.name] });
+        } else {
+          const item = map.get(key)!;
+          if (s.phone && !item.phone) item.phone = s.phone;
+          if (s.name && !item.childrenNames.includes(s.name)) item.childrenNames.push(s.name);
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [students]);
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [parentName, setParentName] = useState('');
   const [className, setClassName] = useState(defaultClassName || '');
   const [paymentMethod, setPaymentMethod] = useState<'monthly' | 'package'>('monthly');
   const [pricePerSession, setPricePerSession] = useState(100000);
@@ -34,6 +54,14 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
   const [hasInitialized, setHasInitialized] = useState(false);
   const [importMode, setImportMode] = useState<'single' | 'bulk'>('single');
   const [bulkNamesText, setBulkNamesText] = useState('');
+
+  const [showParentSuggestions, setShowParentSuggestions] = useState(false);
+
+  const filteredParentSuggestions = React.useMemo(() => {
+    if (!parentName.trim()) return existingParents.slice(0, 5);
+    const q = parentName.trim().toLowerCase();
+    return existingParents.filter(p => p.parentName.toLowerCase().includes(q) || (p.phone && p.phone.includes(q)));
+  }, [parentName, existingParents]);
 
   const [isDragActive, setIsDragActive] = useState(false);
   const [isParsingFile, setIsParsingFile] = useState(false);
@@ -174,6 +202,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
         if (s) {
           setName(s.name);
           setPhone(s.phone || '');
+          setParentName(s.parentName || '');
           setClassName(s.className);
           setPaymentMethod(s.paymentMethod);
           setSelectedTeacherId(s.teacherId || '');
@@ -188,6 +217,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
         const initialClass = defaultClassName || (existingClasses.length > 0 ? existingClasses[existingClasses.length - 1] : '');
         setName('');
         setPhone('');
+        setParentName('');
         setClassName(initialClass);
         setSelectedTeacherId(forceTeacherId || (teachers.length > 0 ? teachers[0].id : ''));
         
@@ -298,6 +328,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
             ...existing,
             name,
             phone,
+            parentName,
             className: className || 'Lớp chưa đặt tên',
             paymentMethod,
             pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
@@ -313,6 +344,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
           teacherId: resolvedTeacherId,
           name: name.trim(),
           phone,
+          parentName,
           className: className || 'Lớp chưa đặt tên',
           paymentMethod,
           pricePerSession: paymentMethod === 'monthly' ? pricePerSession : 0,
@@ -413,6 +445,67 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
                     className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
                     placeholder="VD: 0912345678"
                   />
+                </div>
+
+                <div className="relative">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 ml-1 flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <span>Tên Phụ Huynh / Đại Diện Gia Đình</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 lowercase normal-case italic font-normal">(để gộp phiếu)</span>
+                    </div>
+                    {existingParents.length > 0 && (
+                      <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold">
+                        {existingParents.length} phụ huynh đã lưu
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={parentName}
+                    onChange={(e) => {
+                      setParentName(e.target.value);
+                      setShowParentSuggestions(true);
+                    }}
+                    onFocus={() => setShowParentSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowParentSuggestions(false), 250)}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm"
+                    placeholder="VD: Chị Lan, Anh Hùng... (gõ để chọn nhanh)"
+                  />
+
+                  {/* Smart Parent Suggestions Dropdown */}
+                  {showParentSuggestions && filteredParentSuggestions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 rounded-2xl shadow-2xl z-50 max-h-52 overflow-y-auto p-1.5 space-y-1">
+                      <div className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 uppercase tracking-wider flex items-center gap-1 border-b border-slate-100 dark:border-slate-700">
+                        <Users className="w-3 h-3" />
+                        <span>Đề xuất Phụ Huynh Đã Có (Bấm chọn điền nhanh):</span>
+                      </div>
+                      {filteredParentSuggestions.map((item, i) => (
+                        <div
+                          key={i}
+                          onMouseDown={() => {
+                            setParentName(item.parentName);
+                            if (!phone && item.phone) setPhone(item.phone);
+                            setShowParentSuggestions(false);
+                          }}
+                          className="px-3 py-2 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 rounded-xl cursor-pointer transition-colors flex items-center justify-between text-xs group"
+                        >
+                          <div>
+                            <span className="font-extrabold text-slate-900 dark:text-slate-100 block group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                              {item.parentName}
+                            </span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Đang có bé: <strong>{item.childrenNames.join(', ')}</strong>
+                            </span>
+                          </div>
+                          {item.phone && (
+                            <span className="text-[10px] font-mono font-extrabold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-md">
+                              {item.phone}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </>
             ) : (

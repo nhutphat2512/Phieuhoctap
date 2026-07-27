@@ -276,7 +276,7 @@ export default function LoginPage() {
                              (err.message && err.message.includes('unauthorized-domain'));
                              
       if (isUnauthDomain) {
-        setError(`Để sử dụng Google Login, hãy thêm tên miền "${window.location.hostname}" vào danh sách "Authorized Domains" tại Firebase Console > Auth > Settings.`);
+        setError(`Để sử dụng đăng nhập Google, hãy thêm tên miền "${window.location.hostname}" vào danh sách tên miền được cấp phép trong hệ thống.`);
       } else if (err.code === 'auth/popup-blocked') {
         setError('Trình duyệt đã chặn popup. Vui lòng cho phép hiện cửa sổ bật lên để đăng nhập bằng Gmail.');
       } else if (err.code === 'auth/popup-closed-by-user') {

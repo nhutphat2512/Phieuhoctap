@@ -28,6 +28,7 @@ import {
   Sparkles,
   Printer,
   User,
+  Users,
   Clock,
   ArrowRight,
   Cloud,
@@ -46,6 +47,7 @@ import { saveAs } from "file-saver";
 import html2canvas from "html2canvas";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
+import { CombinedReceiptModal } from "./CombinedReceiptModal";
 
 interface Props {
   students: Student[];
@@ -558,6 +560,7 @@ export function ClassManager({
   };
 
   // --- QR SCANNERS & CARDS FUNCTIONAL DESIGN SECTIONS ---
+  const [isCombinedModalOpen, setIsCombinedModalOpen] = useState(false);
   const [selectedStudentForCard, setSelectedStudentForCard] = useState<Student | null>(null);
   const [studentCardQr, setStudentCardQr] = useState<string>("");
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
@@ -1921,6 +1924,13 @@ export function ClassManager({
       {/* Footer controls */}
       <div className="pt-2 flex flex-col sm:flex-row gap-3 w-full">
         <button
+          onClick={() => setIsCombinedModalOpen(true)}
+          className="flex-1 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 px-4 rounded-xl transition-all active:scale-95 text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md"
+        >
+          <Users className="w-4 h-4" /> Tính Gộp Phiếu Học Phí Gia Đình (Nhiều Con)
+        </button>
+
+        <button
           onClick={handleBatchDownload}
           disabled={filteredStudents.length === 0}
           className="flex-1 w-full bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 disabled:bg-slate-400 font-medium py-3 px-4 rounded-xl transition-all active:scale-95 text-sm flex items-center justify-center gap-2 cursor-pointer"
@@ -1928,6 +1938,12 @@ export function ClassManager({
           <Download className="w-4 h-4" /> Xuất ZIP Nhóm / Lớp hiện tại
         </button>
       </div>
+
+      {/* Combined Family Receipt Modal */}
+      <CombinedReceiptModal
+        isOpen={isCombinedModalOpen}
+        onClose={() => setIsCombinedModalOpen(false)}
+      />
 
       {/* --- MODAL 1: STUDENT QR CARD --- */}
       {selectedStudentForCard && (

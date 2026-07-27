@@ -393,7 +393,7 @@ export default function AdminPage() {
       // 2. Dọn sạch đệm máy tính để giải phóng bộ nhớ hoàn toàn
       localStorage.clear();
       
-      alert("Đã dọn sạch hoàn toàn database trên mây Firebase và hệ thống máy chủ!");
+      alert("Đã dọn sạch hoàn toàn dữ liệu trên mây và hệ thống máy chủ!");
       window.location.reload(); 
     } catch (e) {
       console.error("Lỗi khi dọn dẹp hệ thống:", e);

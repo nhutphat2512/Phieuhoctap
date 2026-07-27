@@ -32,7 +32,8 @@ import {
   Radio,
   X
 } from "lucide-react";
-import { useStore } from "../store";
+import { useStore, db } from "../store";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 interface SanitizedQuestion {
   id: string;
@@ -468,9 +469,9 @@ export default function StudentExamPage() {
 
     let loadedPayload: any = null;
 
-    // 1. Try Server API Endpoint
+    // 1. Try Server Endpoint
     try {
-      addLog("info", `Tải đề thi từ Server API...`, `Code: ${cleanCode}`);
+      addLog("info", `Tải đề thi từ máy chủ...`, `Code: ${cleanCode}`);
       const res = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanCode)}`);
       if (res.ok) {
         const contentType = res.headers.get("content-type");
@@ -478,55 +479,62 @@ export default function StudentExamPage() {
           const data = await res.json();
           if (data && (data.status === "ok" || data.questions)) {
             loadedPayload = data;
-            addLog("success", `Tải đề thi từ Server API thành công!`, `Tiêu đề: ${data.title}, Số câu: ${data.questions?.length}`);
+            addLog("success", `Tải đề thi từ máy chủ thành công!`, `Tiêu đề: ${data.title}, Số câu: ${data.questions?.length}`);
           }
         }
       } else {
-        addLog("warn", `Server API trả về lỗi ${res.status} khi tải đề`, `Chuyển sang đọc trực tiếp Firestore`);
+        addLog("warn", `Máy chủ trả về lỗi ${res.status} khi tải đề`, `Chuyển sang đọc trực tiếp csdl mây`);
       }
     } catch (err: any) {
-      addLog("warn", "Không thể tải qua Server API, thử đọc trực tiếp Firestore...", err?.message || String(err));
+      addLog("warn", "Không thể tải qua máy chủ, thử đọc trực tiếp csdl mây...", err?.message || String(err));
     }
 
-    // 2. Direct Firestore REST API Fallback
+    // 2. Direct Cloud Database Fallback
     if (!loadedPayload) {
       try {
-        addLog("info", `Đang đọc trực tiếp từ Firestore Database...`, `Doc: online_exams/${cleanCode}`);
-        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${cleanCode}?key=${FIREBASE_API_KEY}`;
-        const fsRes = await fetch(firestoreUrl);
-        if (fsRes.ok) {
-          const doc = await fsRes.json();
-          const jsonStr = doc?.fields?.dataJson?.stringValue;
+        addLog("info", `Đang đọc trực tiếp từ hệ thống mây...`, `Doc: ${cleanCode}`);
+        let session: any = null;
+        let docSnap = await getDoc(doc(db, "online_exams", cleanCode));
+        if (!docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "online_classes", cleanCode));
+        }
+
+        if (docSnap.exists()) {
+          const rawData = docSnap.data();
+          const jsonStr = rawData?.dataJson;
           if (jsonStr) {
-            const session = JSON.parse(jsonStr);
-            const sanitizedQuestions = (session.secretQuestions || []).map((q: any, idx: number) => {
-              const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
-              return {
-                ...publicQ,
-                id: q.id || `q_${idx}`,
-                options: q.options || []
-              };
-            });
-            loadedPayload = {
-              status: "ok",
-              examCode: session.examCode || cleanCode,
-              title: session.title || "Bài Thi Trực Tuyến",
-              subject: session.subject || "Chung",
-              grade: session.grade || "12",
-              durationMinutes: session.durationMinutes || 45,
-              antiCheat: session.antiCheat || { lockTab: true, maxViolations: 3, requireFullscreen: true, blockCopyPaste: true },
-              totalQuestions: sanitizedQuestions.length,
-              questions: sanitizedQuestions
-            };
-            addLog("success", `Tải đề thi trực tiếp từ Firestore thành công!`, `Số câu: ${sanitizedQuestions.length}`);
+            session = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
+          } else {
+            session = rawData;
           }
+        }
+
+        if (session) {
+          const sanitizedQuestions = (session.secretQuestions || session.questions || []).map((q: any, idx: number) => {
+            const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
+            return {
+              ...publicQ,
+              id: q.id || `q_${idx}`,
+              options: q.options || []
+            };
+          });
+          loadedPayload = {
+            status: "ok",
+            examCode: session.examCode || cleanCode,
+            title: session.title || "Bài Thi Trực Tuyến",
+            subject: session.subject || "Chung",
+            grade: session.grade || "12",
+            durationMinutes: session.durationMinutes || 45,
+            antiCheat: session.antiCheat || { lockTab: true, maxViolations: 3, requireFullscreen: true, blockCopyPaste: true },
+            totalQuestions: sanitizedQuestions.length,
+            questions: sanitizedQuestions
+          };
+          addLog("success", `Tải đề thi trực tiếp từ csdl mây thành công!`, `Số câu: ${sanitizedQuestions.length}`);
         } else {
-          addLog("warn", `Không tìm thấy phòng thi trên Firestore (${fsRes.status})`);
+          addLog("warn", `Không tìm thấy phòng thi trên csdl mây`);
         }
       } catch (e: any) {
-        addLog("error", "Lỗi khi đọc Firestore direct:", e?.message || String(e));
+        addLog("error", "Lỗi khi đọc csdl mây:", e?.message || String(e));
       }
     }
 
@@ -867,20 +875,23 @@ export default function StudentExamPage() {
     // 2. Client-side Grading Fallback if Server API failed
     if (!submitResult) {
       try {
-        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
         const cleanCode = (examPayload.examCode || "").toUpperCase();
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${cleanCode}?key=${FIREBASE_API_KEY}`;
-        
         let secretQuestions: any[] = [];
         let sessionToUpdate: any = null;
 
-        const fsRes = await fetch(firestoreUrl);
-        if (fsRes.ok) {
-          const doc = await fsRes.json();
-          const jsonStr = doc?.fields?.dataJson?.stringValue;
+        let docSnap = await getDoc(doc(db, "online_exams", cleanCode));
+        if (!docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "online_classes", cleanCode));
+        }
+
+        if (docSnap.exists()) {
+          const rawData = docSnap.data();
+          const jsonStr = rawData?.dataJson;
           if (jsonStr) {
-            sessionToUpdate = JSON.parse(jsonStr);
+            sessionToUpdate = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
+            secretQuestions = sessionToUpdate.secretQuestions || [];
+          } else if (rawData) {
+            sessionToUpdate = rawData;
             secretQuestions = sessionToUpdate.secretQuestions || [];
           }
         }
@@ -985,6 +996,11 @@ export default function StudentExamPage() {
         if (sessionToUpdate) {
           if (!sessionToUpdate.submissions) sessionToUpdate.submissions = [];
           sessionToUpdate.submissions.unshift(submitResult);
+
+          const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
+          const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+          const targetRoomCode = (examPayload?.examCode || examCode || "").toUpperCase();
+          const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_sessions/${targetRoomCode}?key=${FIREBASE_API_KEY}`;
 
           await fetch(firestoreUrl, {
             method: "PATCH",

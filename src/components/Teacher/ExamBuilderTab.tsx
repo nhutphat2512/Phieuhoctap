@@ -46,7 +46,8 @@ import {
   ShieldAlert,
   ExternalLink
 } from "lucide-react";
-import { isUserPremium, useStore } from "../../store";
+import { isUserPremium, useStore, db } from "../../store";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 export interface GradedQuestion {
   questionNo: string;
@@ -399,9 +400,9 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       let finalExamCode = generatedCode;
       let createdOk = false;
 
-      // 1. Try Server API Endpoint
+      // 1. Try Server Endpoint
       try {
-        addLog("info", `Gửi Yêu cầu API Tạo Phòng Thi (POST /api/online-exam/create)...`, `ExamCode: ${generatedCode}`);
+        addLog("info", `Gửi Yêu cầu Tạo Phòng Thi...`, `ExamCode: ${generatedCode}`);
         const response = await fetch("/api/online-exam/create", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -415,64 +416,48 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
             if (data.status === "ok" && data.examCode) {
               finalExamCode = data.examCode;
               createdOk = true;
-              addLog("success", `Tạo phòng thi qua API Backend thành công!`, `Mã phòng: ${finalExamCode}`);
+              addLog("success", `Tạo phòng thi qua máy chủ thành công!`, `Mã phòng: ${finalExamCode}`);
             }
           }
         } else {
           const errText = await response.text().catch(() => "");
-          addLog("warn", `API Server trả về lỗi (${response.status})`, errText.slice(0, 300) || "Cần chuyển sang chế độ dự phòng Firestore Trực tiếp");
+          addLog("warn", `Máy chủ trả về lỗi (${response.status})`, errText.slice(0, 300) || "Cần chuyển sang chế độ dự phòng csdl mây");
         }
       } catch (err: any) {
-        addLog("warn", "Không thể gọi API Backend (Vercel/Cloud Run function invocation failure)", err?.message || String(err));
+        addLog("warn", "Không thể kết nối máy chủ", err?.message || String(err));
       }
 
-      // 2. Direct Firestore REST API & LocalStorage Backup Fallback if Server API failed
-      if (!createdOk) {
-        addLog("info", "Kích hoạt Chế độ Dự phòng Khởi tạo Trực tiếp qua Firestore REST API & LocalStorage...", `Mã phòng: ${generatedCode}`);
-        const fallbackSession = {
-          examCode: generatedCode,
-          title: sessionBody.title,
-          subject: sessionBody.subject,
-          grade: sessionBody.grade,
-          durationMinutes: sessionBody.durationMinutes,
-          antiCheat: sessionBody.antiCheat,
-          createdAt: new Date().toISOString(),
-          secretQuestions: activeVariantQuestions,
-          submissions: []
-        };
+      // 2. Always guarantee Cloud Database write
+      const fallbackSession = {
+        examCode: generatedCode,
+        title: sessionBody.title,
+        subject: sessionBody.subject,
+        grade: sessionBody.grade,
+        durationMinutes: sessionBody.durationMinutes,
+        antiCheat: sessionBody.antiCheat,
+        createdAt: new Date().toISOString(),
+        secretQuestions: activeVariantQuestions,
+        submissions: []
+      };
 
-        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${generatedCode}?key=${FIREBASE_API_KEY}`;
-
-        try {
-          const fsRes = await fetch(firestoreUrl, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              fields: {
-                dataJson: { stringValue: JSON.stringify(fallbackSession) }
-              }
-            })
-          });
-
-          if (fsRes.ok) {
-            addLog("success", `Ghi dữ liệu thành công lên Firestore Database trực tiếp!`, `Mã: ${generatedCode}`);
-          } else {
-            const fsErrText = await fsRes.text().catch(() => "");
-            addLog("warn", `Cảnh báo khi ghi Firestore direct (${fsRes.status})`, fsErrText.slice(0, 300));
-          }
-        } catch (e: any) {
-          addLog("error", "Lỗi ghi Firestore direct REST", e?.message || String(e));
-        }
-
-        try {
-          localStorage.setItem(`online_exam_${generatedCode}`, JSON.stringify(fallbackSession));
-          addLog("info", `Đã lưu dự phòng phòng thi vào bộ nhớ máy (LocalStorage)`, `Mã: ${generatedCode}`);
-        } catch (e) {}
-
-        finalExamCode = generatedCode;
+      try {
+        await setDoc(doc(db, "online_exams", generatedCode), {
+          dataJson: JSON.stringify(fallbackSession)
+        });
+        await setDoc(doc(db, "online_classes", generatedCode), {
+          dataJson: JSON.stringify(fallbackSession)
+        });
+        addLog("success", `Ghi dữ liệu thành công lên csdl mây!`, `Mã: ${generatedCode}`);
+      } catch (e: any) {
+        addLog("error", "Lỗi ghi csdl mây", e?.message || String(e));
       }
+
+      try {
+        localStorage.setItem(`online_exam_${generatedCode}`, JSON.stringify(fallbackSession));
+        addLog("info", `Đã lưu dự phòng phòng thi vào bộ nhớ máy`, `Mã: ${generatedCode}`);
+      } catch (e) {}
+
+      finalExamCode = generatedCode;
 
       setCreatedOnlineExamCode(finalExamCode);
       const host = window.location.origin;
@@ -503,30 +488,26 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         const data = await res.json();
         if (data.status === "ok" && Array.isArray(data.submissions)) {
           loadedSubmissions = data.submissions;
-          addLog("info", `Tải dữ liệu giám sát từ API thành công`, `Tổng số bài nộp: ${loadedSubmissions.length}`);
+          addLog("info", `Tải dữ liệu giám sát từ máy chủ thành công`, `Tổng số bài nộp: ${loadedSubmissions.length}`);
         }
       }
     } catch (e: any) {
-      addLog("warn", `Không thể lấy dữ liệu giám sát qua Server API, thử Firestore direct...`, e?.message);
+      addLog("warn", `Không thể lấy dữ liệu giám sát qua máy chủ, thử kết nối csdl mây...`, e?.message);
     }
 
     if (loadedSubmissions === null) {
       try {
-        const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-        const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
-        const fsRes = await fetch(firestoreUrl);
-        if (fsRes.ok) {
-          const doc = await fsRes.json();
-          const jsonStr = doc?.fields?.dataJson?.stringValue;
+        const docSnap = await getDoc(doc(db, "online_exams", code));
+        if (docSnap.exists()) {
+          const jsonStr = docSnap.data()?.dataJson;
           if (jsonStr) {
             const session = JSON.parse(jsonStr);
             loadedSubmissions = session.submissions || [];
-            addLog("info", `Tải dữ liệu giám sát trực tiếp từ Firestore thành công`, `Tổng bài nộp: ${loadedSubmissions.length}`);
+            addLog("info", `Tải dữ liệu giám sát trực tiếp từ csdl mây thành công`, `Tổng bài nộp: ${loadedSubmissions.length}`);
           }
         }
       } catch (e: any) {
-        addLog("error", `Lỗi tải giám sát từ Firestore`, e?.message);
+        addLog("error", `Lỗi tải giám sát từ csdl mây`, e?.message);
       }
     }
 
@@ -1439,7 +1420,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
               }`}
             >
               <BookOpen className={`w-4 h-4 shrink-0 ${activeSubTab === "student-online" ? "text-slate-950" : "text-emerald-300"}`} />
-              <span className="truncate">5. Làm Đề Online</span>
+              <span className="truncate">5. Cho Làm Bài</span>
             </button>
 
             <button
@@ -2084,7 +2065,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                     }}
                     className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl cursor-pointer"
                   >
-                    Mở Chế Độ Làm Online
+                    Mở Chế Độ Làm Bài
                   </button>
                 </div>
               </div>
@@ -2346,7 +2327,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
               <div>
                 <h3 className="font-black text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
                   <Lock className="w-5 h-5 text-indigo-500" />
-                  <span>Hệ Thống Đề Thi Online Chống Gian Lận (Anti-Cheat Engine)</span>
+                  <span>Hệ Thống Đề Thi Chống Gian Lận (Anti-Cheat Engine)</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Cấu hình thời gian, khóa không cho thoát tab, bảo mật đáp án tuyệt đối & lấy Link gửi học sinh
@@ -2536,7 +2517,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                 className="w-full py-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 hover:brightness-110 disabled:opacity-50 text-white font-black text-sm rounded-2xl shadow-xl flex items-center justify-center gap-2 cursor-pointer transition-all uppercase tracking-wider active:scale-98"
               >
                 <Sparkles className="w-5 h-5" />
-                <span>{isPublishingOnline ? "Đang khởi tạo phòng thi..." : "KHỞI TẠO PHÒNG THI ONLINE & LẤY LINK SHARE HỌC SINH"}</span>
+                <span>{isPublishingOnline ? "Đang khởi tạo phòng thi..." : "KHỞI TẠO PHÒNG THI & LẤY LINK SHARE HỌC SINH"}</span>
               </button>
             </div>
 
@@ -2631,7 +2612,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
                     <span>
-                      💡 <strong>Hướng dẫn:</strong> Giáo viên gửi Link hoặc Mã phòng <strong>{createdOnlineExamCode}</strong> cho học sinh qua Zalo / Facebook / Messenger. Học sinh có thể click link trực tiếp HOẶC bấm <strong>"Vào Phòng Thi Online"</strong> ngay trên Trang chủ website!
+                      💡 <strong>Hướng dẫn:</strong> Giáo viên gửi Link hoặc Mã phòng <strong>{createdOnlineExamCode}</strong> cho học sinh qua Zalo / Facebook / Messenger. Học sinh có thể click link trực tiếp HOẶC bấm <strong>"Vào Phòng Thi"</strong> ngay trên Trang chủ website!
                     </span>
                   </div>
                 </div>

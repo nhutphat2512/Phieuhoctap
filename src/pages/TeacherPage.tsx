@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { useStore, Student, Certificate, isUserPremium } from "../store";
+import { useStore, Student, Certificate, isUserPremium, db } from "../store";
+import { doc, setDoc } from "firebase/firestore";
 import { ClassManager } from "../components/Teacher/ClassManager";
 import { CertificateForm } from "../components/Teacher/CertificateForm";
 import { QrAttendanceTab } from "../components/Teacher/QrAttendanceTab";
@@ -17,8 +18,8 @@ import { TeacherProfileModal } from "../components/Teacher/TeacherProfileModal";
 import { PaymentStatusModal } from "../components/Teacher/PaymentStatusModal";
 import { ScheduleTab, playSyntheticChime } from "../components/Teacher/ScheduleTab"; // 📅 NEW
 import { StudentModal } from "../components/StudentModal";
+import { CombinedReceiptModal } from "../components/Teacher/CombinedReceiptModal";
 import { AppInstallModal } from "../components/AppInstallModal";
-import { LogsConsole } from "../components/LogsConsole";
 import { addLog } from "../lib/logger";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import html2canvas from "html2canvas";
@@ -166,9 +167,25 @@ export default function TeacherPage() {
     let detectedErrorCode: string | null = null;
     let detectedErrorMsg: string | null = null;
 
-    // 1. Try Express Backend Server API with specific try-catch
+    // 1. Write to Firestore via Client SDK (guarantees cross-device persistence on phieu-hoc-tap)
     try {
-      setRoomCreationStep("Gửi yêu cầu khởi tạo đến API Server (/api/online-exam/create)...");
+      setRoomCreationStep("Đang lưu phòng thi lên Firestore Cloud Database...");
+      await setDoc(doc(db, "online_exams", code), {
+        dataJson: JSON.stringify(sessionBody)
+      });
+      // Also save to online_classes for fallback compatibility
+      await setDoc(doc(db, "online_classes", code), {
+        dataJson: JSON.stringify(sessionBody)
+      });
+      roomCreatedOk = true;
+      addLog("success", `[createRoom] Đã lưu phòng thi lên cơ sở dữ liệu mây!`, `Mã phòng: ${code}`);
+    } catch (fsErr: any) {
+      addLog("warn", `[createRoom] Cảnh báo lưu dữ liệu mây: ${fsErr?.message || fsErr}`, "Thử lưu qua máy chủ...");
+    }
+
+    // 2. Call Server API Backend (for server-side memory & /tmp storage)
+    try {
+      setRoomCreationStep("Đang đồng bộ phòng thi với máy chủ...");
       const apiRes = await fetch("/api/online-exam/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -184,96 +201,23 @@ export default function TeacherPage() {
       });
 
       if (apiRes.ok) {
-        const contentType = apiRes.headers.get("content-type");
-        if (contentType && contentType.includes("application/json")) {
-          const resData = await apiRes.json();
-          if (resData.status === "ok" || resData.examCode) {
-            roomCreatedOk = true;
-            addLog("success", `[createRoom] Khởi tạo phòng thi thành công qua API Backend!`, `Mã phòng: ${code}`);
-          }
-        }
-      } else {
-        const errText = await apiRes.text().catch(() => "");
-        detectedErrorCode = `FUNCTION_INVOCATION_FAILED_${apiRes.status}`;
-        detectedErrorMsg = errText.slice(0, 300) || `API Server trả về HTTP status ${apiRes.status}`;
-        addLog("warn", `[createRoom] Server API trả về lỗi [${detectedErrorCode}]`, detectedErrorMsg);
+        roomCreatedOk = true;
+        addLog("success", `[createRoom] Đồng bộ máy chủ thành công!`, `Mã phòng: ${code}`);
       }
     } catch (apiErr: any) {
-      detectedErrorCode = "FUNCTION_INVOCATION_FAILED";
-      detectedErrorMsg = apiErr?.message || "Lỗi kết nối Server API Backend";
-      addLog("warn", `[createRoom] Lỗi kết nối Server API [${detectedErrorCode}]`, detectedErrorMsg);
+      addLog("warn", `[createRoom] Cảnh báo đồng bộ máy chủ`, apiErr?.message || String(apiErr));
     }
 
-    // 2. Direct Firestore REST API Write Operation with specific try-catch
-    if (!roomCreatedOk) {
-      setRoomCreationStep("Kích hoạt chế độ dự phòng: Ghi dữ liệu trực tiếp lên Firestore...");
-      const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-      const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
-      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionName}/${code}?key=${FIREBASE_API_KEY}`;
-
-      try {
-        const fsRes = await fetch(firestoreUrl, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fields: {
-              dataJson: { stringValue: JSON.stringify(sessionBody) }
-            }
-          })
-        });
-
-        if (fsRes.ok) {
-          roomCreatedOk = true;
-          addLog("success", `[createRoom] Ghi dữ liệu trực tiếp lên Firestore thành công!`, `Document: ${collectionName}/${code}`);
-        } else {
-          let fsCode = `FIRESTORE_HTTP_${fsRes.status}`;
-          let fsMsg = `Ghi Firestore thất bại với mã HTTP ${fsRes.status}`;
-          try {
-            const fsErrJson = await fsRes.json();
-            if (fsErrJson?.error) {
-              fsCode = fsErrJson.error.status || fsErrJson.error.code || fsCode;
-              fsMsg = fsErrJson.error.message || fsMsg;
-            }
-          } catch {
-            const txt = await fsRes.text().catch(() => "");
-            if (txt) fsMsg = txt.slice(0, 300);
-          }
-
-          detectedErrorCode = fsCode;
-          detectedErrorMsg = fsMsg;
-          setRoomErrorCode(fsCode);
-          setRoomErrorMessage(fsMsg);
-
-          // Trigger Logs Console Error
-          addLog(
-            "error",
-            `[createRoom] Lỗi khi ghi Firestore Direct [Mã lỗi: ${fsCode}]`,
-            `Chi tiết Firestore: ${fsMsg}`
-          );
-        }
-      } catch (fsErr: any) {
-        const fsNetCode = "FIRESTORE_WRITE_NETWORK_ERROR";
-        const fsNetMsg = fsErr?.message || "Lỗi kết nối mạng khi ghi Firestore";
-        detectedErrorCode = fsNetCode;
-        detectedErrorMsg = fsNetMsg;
-        setRoomErrorCode(fsNetCode);
-        setRoomErrorMessage(fsNetMsg);
-
-        // Trigger Logs Console Error
-        addLog("error", `[createRoom] Lỗi kết nối Firestore [Mã lỗi: ${fsNetCode}]`, fsNetMsg);
-      }
-    }
-
-    // Backup to LocalStorage
+    // 3. Backup to local store
     try {
       localStorage.setItem(`online_exam_${code}`, JSON.stringify(sessionBody));
-      addLog("info", `[createRoom] Đã lưu bản sao phòng vào LocalStorage`, `Mã phòng: ${code}`);
+      addLog("info", `[createRoom] Đã lưu bản sao phòng vào bộ nhớ máy`, `Mã phòng: ${code}`);
     } catch (e) {}
 
     setIsCreatingRoom(false);
 
     if (!roomCreatedOk) {
-      throw new Error(`[${detectedErrorCode || "CREATE_ROOM_FAILED"}]: ${detectedErrorMsg || "Khởi tạo phòng thi không thành công"}`);
+      throw new Error(`[CREATE_ROOM_FAILED]: Khởi tạo phòng thi không thành công. Vui lòng thử lại.`);
     }
 
     return { success: true, roomCode: code, shareUrl: `${window.location.origin}/eos?code=${code}` };
@@ -556,6 +500,7 @@ export default function TeacherPage() {
   const [isFabOpen, setIsFabOpen] = useState(false);
   const [isQuickWorksheetModalOpen, setIsQuickWorksheetModalOpen] = useState(false);
   const [isQuickPaymentModalOpen, setIsQuickPaymentModalOpen] = useState(false);
+  const [isCombinedReceiptModalOpen, setIsCombinedReceiptModalOpen] = useState(false);
   const [quickSearchTerm, setQuickSearchTerm] = useState("");
 
   const previewRef = useRef<HTMLDivElement>(null);
@@ -1100,7 +1045,7 @@ export default function TeacherPage() {
                     ? "opacity-0 max-w-0"
                     : "opacity-100 max-w-[200px]"
                 }`}>
-                  Lớp Học Online
+                  Lớp Học
                 </span>
                 <span className={`absolute ${
                   isSidebarCollapsed && !isMobileSidebarOpen 
@@ -2702,6 +2647,24 @@ export default function TeacherPage() {
               )}
             </div>
 
+            <div className="bg-gradient-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 text-indigo-700 dark:text-indigo-300 p-3 rounded-2xl text-[10.5px] font-bold mb-3 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
+                <p>1 Phụ huynh có 2 con trở lên theo học? Thầy cô có thể <strong>Tính Gộp Phiếu Học Phí</strong> trong 1 thao tác!</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsQuickPaymentModalOpen(false);
+                  setIsCombinedReceiptModalOpen(true);
+                }}
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-xl flex items-center gap-1 shrink-0 cursor-pointer shadow-md transition-all active:scale-95"
+              >
+                <span>Tính Phiếu Gộp</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             <div className="bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 p-3 rounded-2xl text-[10.5px] font-bold mb-3 flex items-start gap-2 shrink-0">
               <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
               <p>Thầy cô có thể click trực tiếp vào nút trạng thái học phí của mỗi bé bên dưới để chuyển đổi qua lại nhanh giữa <strong className="text-emerald-600 dark:text-emerald-400">Đã đóng</strong> và <strong className="text-rose-500">Chưa đóng</strong> mà không cần tải lại trang!</p>
@@ -3005,23 +2968,20 @@ export default function TeacherPage() {
                   <p className="text-emerald-300 font-sans font-medium">{roomCreationStep}</p>
                 )}
                 {roomErrorCode && (
-                  <>
-                    <p className="text-red-200 font-mono text-[11px] bg-red-900/50 p-2.5 rounded-xl border border-red-800/80 leading-relaxed break-words">
-                      {roomErrorMessage}
-                    </p>
-                    <p className="text-[10px] text-red-300/80 mt-1 font-sans italic">
-                      💡 Mở <strong>"Nhật ký Hệ thống (Logs Console)"</strong> ở góc dưới bên phải màn hình để xem đầy đủ chi tiết mã lỗi.
-                    </p>
-                  </>
+                  <p className="text-red-200 font-mono text-[11px] bg-red-900/50 p-2.5 rounded-xl border border-red-800/80 leading-relaxed break-words">
+                    {roomErrorMessage}
+                  </p>
                 )}
               </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
-
-      {/* Real-time System Logs Console for Field Debugging */}
-      <LogsConsole />
+      {/* Combined Family Receipt Modal */}
+      <CombinedReceiptModal
+        isOpen={isCombinedReceiptModalOpen}
+        onClose={() => setIsCombinedReceiptModalOpen(false)}
+      />
     </div>
   );
 }
