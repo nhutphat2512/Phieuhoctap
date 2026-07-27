@@ -5,7 +5,7 @@ import { PayOS } from "@payos/node";
 import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
-import { saveExamSession, getExamSession } from "./api/_store.js";
+import { saveExamSession, getExamSession } from "./src/server/_store";
 
 async function startServer() {
   const app = express();
