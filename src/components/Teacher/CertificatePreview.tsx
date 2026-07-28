@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import QRCode from 'qrcode';
 import { Certificate, Student, SystemConfig } from '../../store';
 import { Award, Calendar, CheckCircle2, FileText, Landmark, User, Wallet, Sparkles } from 'lucide-react';
 
@@ -41,16 +42,51 @@ export default function CertificatePreview({
   // Tạo nội dung thông tin chuyển khoản mặc định
   const txInfo = `Hoc phi T${draft.month} ${draft.studentName}`;
 
-  // Tạo URL VietQR hoặc lấy custom QR (với fallback demo QRServer nếu không có)
-  let qrCodeUrl = "";
-  if (teacherBank.customQrUrl) {
-    qrCodeUrl = teacherBank.customQrUrl;
-  } else if (teacherBank.bankId && teacherBank.accountNo) {
-    const bankCode = teacherBank.bankId.toLowerCase().includes('mb') ? '970422' : teacherBank.bankId;
-    qrCodeUrl = `https://img.vietqr.io/image/${bankCode}-${teacherBank.accountNo}-compact2.jpg?accountName=${encodeURIComponent(teacherBank.accountName || '')}&amount=${draft.totalFee || 0}&addInfo=${encodeURIComponent(txInfo)}`;
-  } else {
-    qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('MBBank 0374527815 NGUYEN VAN A ' + txInfo)}`;
-  }
+  // State lưu Base64 Data URI cho QR Code để đảm bảo 100% không bị dính lỗi CORS khi xuất canvas
+  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+
+    if (teacherBank.customQrUrl) {
+      setQrCodeUrl(teacherBank.customQrUrl);
+      return;
+    }
+
+    const bankCode = (teacherBank.bankId || 'MB Bank').toLowerCase().includes('mb') ? '970422' : (teacherBank.bankId || '970415');
+    const accNo = teacherBank.accountNo || '0374527815';
+    const accName = teacherBank.accountName || 'NGUYEN VAN A';
+    const amount = draft.totalFee || 0;
+
+    const vietQrUrl = `https://img.vietqr.io/image/${bankCode}-${accNo}-compact2.jpg?accountName=${encodeURIComponent(accName)}&amount=${amount}&addInfo=${encodeURIComponent(txInfo)}`;
+
+    // Thử fetch ảnh VietQR và chuyển sang Base64 Data URI
+    fetch(vietQrUrl)
+      .then(res => {
+        if (!res.ok) throw new Error("CORS or network error");
+        return res.blob();
+      })
+      .then(blob => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (active && typeof reader.result === 'string') {
+            setQrCodeUrl(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch(() => {
+        // Fallback tạo QR bằng thư viện qrcode local thành Base64 Data URI
+        const payload = `STK: ${accNo} (${teacherBank.bankId || 'MBBank'}) - CTK: ${accName} - ND: ${txInfo}`;
+        QRCode.toDataURL(payload, { margin: 1, width: 200, color: { dark: '#0f172a', light: '#ffffff' } })
+          .then(dataUrl => {
+            if (active) setQrCodeUrl(dataUrl);
+          })
+          .catch(() => {});
+      });
+
+    return () => { active = false; };
+  }, [draft.month, draft.studentName, draft.totalFee, teacherBank.bankId, teacherBank.accountNo, teacherBank.accountName, teacherBank.customQrUrl, txInfo]);
 
   const attendedDays = draft.attendedDays || [];
   const presentDays = attendedDays.filter(d => !d.isAbsent);
