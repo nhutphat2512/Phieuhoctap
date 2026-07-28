@@ -1,8 +1,8 @@
 import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Copy, Check, Download, ExternalLink, Sparkles, Coffee } from "lucide-react";
-import html2canvas from "html2canvas";
 import { saveAs } from "file-saver";
+import { exportNodeToCanvas } from "../utils/styleExporter";
 
 export default function DonateButton() {
   const [isOpen, setIsOpen] = useState(false);
@@ -29,15 +29,7 @@ export default function DonateButton() {
       setIsDownloading(true);
       
       const element = cardRef.current;
-      
-      const canvas = await html2canvas(element, {
-        scale: 3,
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: null,
-        scrollX: 0,
-        scrollY: 0,
-      });
+      const canvas = await exportNodeToCanvas(element, "325px");
 
       canvas.toBlob((blob) => {
         if (blob) {

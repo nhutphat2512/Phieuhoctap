@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { getDaysInMonth } from "date-fns";
 import { Save, X, Download, Share2, CheckCircle2, XCircle, Users } from "lucide-react";
 import { saveAs } from "file-saver";
-import html2canvas from "html2canvas";
+import { exportNodeToCanvas } from "../../utils/styleExporter";
 import { CombinedReceiptModal } from "./CombinedReceiptModal";
 
 import {
@@ -115,60 +115,7 @@ export function CertificateForm({
       await document.fonts.ready;
       
       const rootCard = (targetElement.closest(".bg-\\[\\#ffffff\\]") || targetElement) as HTMLDivElement;
-
-      const hiddenContainer = document.createElement("div");
-      hiddenContainer.style.position = "fixed";
-      hiddenContainer.style.top = "-9999px";
-      hiddenContainer.style.left = "-9999px";
-      hiddenContainer.style.width = "1200px";
-      document.body.appendChild(hiddenContainer);
-
-      const clonedNode = rootCard.cloneNode(true) as HTMLDivElement;
-      clonedNode.style.transform = "none";
-      clonedNode.style.transformOrigin = "initial";
-      clonedNode.style.margin = "0";
-      clonedNode.style.width = "510px";
-      clonedNode.style.display = "block";
-      clonedNode.style.boxSizing = "border-box";
-      hiddenContainer.appendChild(clonedNode);
-
-      clonedNode.querySelectorAll("svg").forEach((svg) => {
-        if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
-          svg.setAttribute("width", "16");
-          svg.setAttribute("height", "16");
-        } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
-          svg.setAttribute("width", "14");
-          svg.setAttribute("height", "14");
-        } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
-          svg.setAttribute("width", "20");
-          svg.setAttribute("height", "20");
-        } else if (svg.classList.contains("w-14") || svg.classList.contains("h-14")) {
-          svg.setAttribute("width", "56");
-          svg.setAttribute("height", "56");
-        } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
-          svg.setAttribute("width", "72");
-          svg.setAttribute("height", "72");
-        } else if (svg.classList.contains("w-16") || svg.classList.contains("h-16")) {
-          svg.setAttribute("width", "64");
-          svg.setAttribute("height", "64");
-        }
-        svg.style.display = "inline-block";
-        svg.style.verticalAlign = "middle";
-        svg.style.position = "relative";
-        svg.style.top = "-1px";
-      });
-
-      await new Promise((r) => setTimeout(r, 100));
-
-      const canvas = await html2canvas(clonedNode, {
-        scale: 3,
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: "#ffffff",
-        logging: false,
-      });
-
-      document.body.removeChild(hiddenContainer);
+      const canvas = await exportNodeToCanvas(rootCard, "510px");
 
       const pngUrl = canvas.toDataURL("image/png", 1.0);
       canvas.toBlob((blob) => {

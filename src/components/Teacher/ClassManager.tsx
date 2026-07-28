@@ -44,7 +44,7 @@ import {
 } from "lucide-react";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
-import html2canvas from "html2canvas";
+import { exportNodeToCanvas } from "../../utils/styleExporter";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
 import { CombinedReceiptModal } from "./CombinedReceiptModal";
@@ -955,7 +955,7 @@ export function ClassManager({
     const cardEl = document.getElementById("student-card-render-area");
     if (!cardEl) return;
     try {
-      const canvas = await html2canvas(cardEl, { scale: 3, useCORS: true });
+      const canvas = await exportNodeToCanvas(cardEl, "400px");
       const imgData = canvas.toDataURL("image/png");
       const link = document.createElement("a");
       link.download = `The_Hoc_Vien_${studentName.replace(/\s+/g, "_")}.png`;
@@ -1221,49 +1221,7 @@ export function ClassManager({
         const element = previewRef.current;
         if (!element) continue;
 
-        const clonedEl = element.cloneNode(true) as HTMLDivElement;
-        clonedEl.style.transform = "none";
-        clonedEl.style.transformOrigin = "initial";
-        clonedEl.style.margin = "0";
-        clonedEl.style.width = "510px";
-        clonedEl.style.display = "block";
-        clonedEl.style.boxSizing = "border-box";
-
-        // 🌟 KHÔNG gọi hàm đệ quy getComputedStyle nữa để triệt tiêu tình trạng lag!
-        // Trực tiếp chuẩn hóa kích thước SVG của Lucide Icons cho html2canvas nhận diện hoàn chỉnh (0ms):
-        clonedEl.querySelectorAll("svg").forEach((svg) => {
-          if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
-            svg.setAttribute("width", "16");
-            svg.setAttribute("height", "16");
-          } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
-            svg.setAttribute("width", "14");
-            svg.setAttribute("height", "14");
-          } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
-            svg.setAttribute("width", "20");
-            svg.setAttribute("height", "20");
-          } else if (svg.classList.contains("w-14") || svg.classList.contains("h-14")) {
-            svg.setAttribute("width", "56");
-            svg.setAttribute("height", "56");
-          } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
-            svg.setAttribute("width", "72");
-            svg.setAttribute("height", "72");
-          }
-          svg.style.display = "inline-block";
-          svg.style.verticalAlign = "middle";
-          svg.style.position = "relative";
-          svg.style.top = "-1px";
-        });
-
-        batchCloneContainer.appendChild(clonedEl);
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        const canvas = await html2canvas(clonedEl, {
-          scale: 3,
-          useCORS: true,
-          allowTaint: false,
-          backgroundColor: "#ffffff",
-          logging: false,
-        });
+        const canvas = await exportNodeToCanvas(element, "510px");
 
         const blob = await new Promise<Blob | null>((resolve) =>
           canvas.toBlob(resolve, "image/png"),
@@ -1275,8 +1233,6 @@ export function ClassManager({
             blob,
           );
         }
-
-        batchCloneContainer.removeChild(clonedEl);
       }
 
       const zipBlob = await zip.generateAsync({ type: "blob" });

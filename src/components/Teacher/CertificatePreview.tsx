@@ -97,9 +97,9 @@ export default function CertificatePreview({
                   onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
               </div>
-              <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-none truncate">PHIẾU HỌC TẬP</h1>
-                <p className="text-[10px] sm:text-[10.5px] font-bold text-slate-500 mt-1 flex items-center gap-1 font-mono truncate">
+              <div className="min-w-0 py-0.5">
+                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-snug py-0.5 truncate">PHIẾU HỌC TẬP</h1>
+                <p className="text-[10px] sm:text-[10.5px] font-bold text-slate-500 mt-0.5 flex items-center gap-1 font-mono truncate">
                   <Calendar className="w-3 h-3 text-indigo-600 shrink-0" />
                   <span>Tháng {draft.month} / {draft.year}</span>
                 </p>
@@ -112,7 +112,7 @@ export default function CertificatePreview({
         <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-2.5 sm:p-3 grid grid-cols-2 gap-2 text-xs min-w-0">
           <div className="space-y-0.5 pr-2 border-r border-slate-200/80 min-w-0">
             <span className="text-[9px] sm:text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Học Sinh</span>
-            <p className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{draft.studentName}</p>
+            <p className="font-extrabold text-xs sm:text-sm text-slate-900 truncate leading-snug py-0.5">{draft.studentName}</p>
             <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-slate-600 bg-white px-1.5 sm:px-2 py-0.5 rounded-md border border-slate-200 truncate max-w-full">
               Lớp: {className || draft.className}
             </span>
@@ -120,7 +120,7 @@ export default function CertificatePreview({
 
           <div className="space-y-0.5 pl-1 min-w-0">
             <span className="text-[9px] sm:text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Giáo Viên</span>
-            <p className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{teacherName}</p>
+            <p className="font-extrabold text-xs sm:text-sm text-slate-900 truncate leading-snug py-0.5">{teacherName}</p>
             <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 sm:px-2 py-0.5 rounded-md border border-indigo-100 truncate max-w-full">
               {presentDays.length} buổi có mặt
             </span>

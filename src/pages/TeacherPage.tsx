@@ -26,6 +26,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ TH
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import { saveAs } from "file-saver";
+import { exportNodeToCanvas } from "../utils/styleExporter";
 import {
   LogOut,
   User as UserIcon,
@@ -653,63 +654,9 @@ export default function TeacherPage() {
   };
 
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
-    const hiddenContainer = document.createElement("div");
-    hiddenContainer.style.position = "fixed";
-    hiddenContainer.style.top = "-9999px";
-    hiddenContainer.style.left = "-9999px";
-    hiddenContainer.style.width = "1200px"; 
-    document.body.appendChild(hiddenContainer);
-
-    // Bắt đúng thẻ chứa 480px gốc của CertificatePreview để đảm bảo 100% giống preview
+    // Bắt đúng thẻ chứa 480px gốc của CertificatePreview để đảm bảo 100% giống preview và không bị lỗi oklab/oklch CSS
     const rootCard = (previewRef.current?.firstElementChild || previewRef.current || targetElement) as HTMLDivElement;
-    const clonedNode = rootCard.cloneNode(true) as HTMLDivElement;
-    clonedNode.style.transform = "none";
-    clonedNode.style.transformOrigin = "initial";
-    clonedNode.style.margin = "0 auto";
-    clonedNode.style.width = "480px"; 
-    clonedNode.style.height = "auto";
-    clonedNode.style.display = "block";
-    clonedNode.style.boxSizing = "border-box";
-    hiddenContainer.appendChild(clonedNode);
-
-    clonedNode.querySelectorAll("svg").forEach((svg) => {
-      if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
-        svg.setAttribute("width", "16");
-        svg.setAttribute("height", "16");
-      } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
-        svg.setAttribute("width", "14");
-        svg.setAttribute("height", "14");
-      } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
-        svg.setAttribute("width", "20");
-        svg.setAttribute("height", "20");
-      } else if (svg.classList.contains("w-14") || svg.classList.contains("h-14")) {
-        svg.setAttribute("width", "56");
-        svg.setAttribute("height", "56");
-      } else if (svg.classList.contains("w-18") || svg.classList.contains("h-18")) {
-        svg.setAttribute("width", "72");
-        svg.setAttribute("height", "72");
-      } else if (svg.classList.contains("w-16") || svg.classList.contains("h-16")) {
-        svg.setAttribute("width", "64");
-        svg.setAttribute("height", "64");
-      }
-      svg.style.display = "inline-block";
-      svg.style.verticalAlign = "middle";
-      svg.style.position = "relative";
-      svg.style.top = "-1px";
-    });
-
-    await new Promise((resolve) => setTimeout(resolve, 100));
-
-    const canvas = await html2canvas(clonedNode, {
-      scale: 3, 
-      useCORS: true,
-      allowTaint: false,
-      backgroundColor: "#ffffff",
-      logging: false
-    });
-
-    document.body.removeChild(hiddenContainer);
-    return canvas;
+    return await exportNodeToCanvas(rootCard, "480px");
   };
 
   const handleShareMobileImage = async (url: string) => {

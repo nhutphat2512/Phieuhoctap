@@ -44,11 +44,11 @@ export async function getCleanedStyles(): Promise<string> {
     console.error("Error iterating document.styleSheets:", e);
   }
 
-  // 3. Clean all 'oklch(...)' references with a fallback rgb/rgba format
+  // 3. Clean all 'oklch(...)', 'oklab(...)', 'lab(...)', 'lch(...)', 'color(...)' references with a fallback rgb/rgba format
   if (combinedStyles) {
-    combinedStyles = combinedStyles.replace(/oklch\([^)]+\)/gi, (match) => {
+    combinedStyles = combinedStyles.replace(/(oklch|oklab|lch|lab|color)\([^)]+\)/gi, (match) => {
       try {
-        const inner = match.slice(6, -1).trim();
+        const inner = match.replace(/^(oklch|oklab|lch|lab|color)\(/i, "").slice(0, -1).trim();
         const parts = inner.split(/[\s/]+/);
         const lightness = parseFloat(parts[0]);
         const alpha = parts.length > 3 ? parts[3] : "1";

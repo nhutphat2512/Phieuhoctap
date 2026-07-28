@@ -14,17 +14,44 @@ const getConversionCtx = (): CanvasRenderingContext2D | null => {
   return _conversionCtx;
 };
 
-// Convert 1 đoạn màu (ví dụ "oklch(0.6 0.1 250)") -> rgb tương đương
+// Convert 1 đoạn màu (ví dụ "oklch(0.6 0.1 250)" hoặc "oklab(0.7 -0.1 0.1)") -> rgb tương đương
 export const toRgbColor = (raw: string): string => {
   const ctx = getConversionCtx();
-  if (!ctx) return raw;
-  try {
-    ctx.fillStyle = "#000000";
-    ctx.fillStyle = raw;
-    return ctx.fillStyle; // Luôn trả về #rrggbb hoặc rgba(...)
-  } catch {
-    return raw;
+  if (ctx) {
+    try {
+      ctx.fillStyle = "#000000";
+      ctx.fillStyle = raw;
+      if (
+        ctx.fillStyle &&
+        ctx.fillStyle !== "#000000" &&
+        !/(oklch|oklab|lch|lab|color)\(/i.test(ctx.fillStyle)
+      ) {
+        return ctx.fillStyle; // Trả về #rrggbb hoặc rgba(...)
+      }
+    } catch {
+      // bỏ qua
+    }
   }
+
+  // Fallback regex parsing nếu Canvas Context không parse được hàm màu hiện đại
+  try {
+    const match = raw.match(/(?:oklch|oklab|lch|lab|color)\(([^)]+)\)/i);
+    if (match) {
+      const parts = match[1].trim().split(/[\s/]+/);
+      const val = parseFloat(parts[0]);
+      const alpha = parts.length > 3 ? parseFloat(parts[3]) : 1;
+      if (!isNaN(val)) {
+        const brightness = Math.min(255, Math.max(0, Math.round(val * 255)));
+        return alpha < 1
+          ? `rgba(${brightness}, ${brightness}, ${brightness}, ${alpha})`
+          : `rgb(${brightness}, ${brightness}, ${brightness})`;
+      }
+    }
+  } catch {
+    // bỏ qua
+  }
+
+  return "#4f46e5"; // Mặc định an toàn nếu không convert được
 };
 
 // Tìm & convert TẤT CẢ hàm màu CSS4 nằm trong 1 chuỗi style
@@ -137,9 +164,17 @@ export async function exportNodeToCanvas(rootEl: HTMLElement, customWidth: strin
       logging: false,
       onclone: (clonedDoc) => {
         // Loại bỏ toàn bộ thẻ <style> và <link rel="stylesheet"> khỏi tài liệu clone
-        // Chặn đứng html2canvas tự động parse CSS chứa hàm màu oklch
+        // Chặn đứng html2canvas tự động parse CSS chứa hàm màu oklch/oklab
         const styleEls = Array.from(clonedDoc.querySelectorAll("style, link[rel='stylesheet']"));
         styleEls.forEach((s) => s.remove());
+
+        // Tiệt trùng tất cả hàm màu CSS4 còn sót lại trong thuộc tính inline style
+        const allElements = Array.from(clonedDoc.querySelectorAll("*")) as HTMLElement[];
+        allElements.forEach((el) => {
+          if (el.style && el.style.cssText && /(oklch|oklab|lch|lab|color)\(/i.test(el.style.cssText)) {
+            el.style.cssText = sanitizeColorString(el.style.cssText);
+          }
+        });
 
         // Bơm style reset thuần túy
         const safeStyle = clonedDoc.createElement("style");
