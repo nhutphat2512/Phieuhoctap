@@ -653,8 +653,8 @@ export default function TeacherPage() {
   };
 
   const generateCleanCanvas = async (targetElement: HTMLDivElement) => {
-    // Bắt đúng thẻ chứa 480px gốc của CertificatePreview để đảm bảo 100% giống preview và không bị lỗi oklab/oklch CSS
-    const rootCard = (previewRef.current?.firstElementChild || previewRef.current || targetElement) as HTMLDivElement;
+    // Chụp chính xác toàn bộ thẻ CertificatePreview (thẻ bao quanh phiếu)
+    const rootCard = (previewRef.current || targetElement) as HTMLDivElement;
     return await exportNodeToCanvas(rootCard, "480px");
   };
 

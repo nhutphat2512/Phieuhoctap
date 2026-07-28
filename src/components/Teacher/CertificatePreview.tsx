@@ -68,16 +68,6 @@ export default function CertificatePreview({
       ref={elementRef} 
       className="bg-white text-slate-900 w-full max-w-[480px] p-2.5 sm:p-3 shadow-2xl rounded-3xl overflow-hidden flex flex-col font-sans border border-slate-200/90 dark:border-slate-800 transition-all my-0"
     >
-      {/* Title Bar Header */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 mb-2 select-none">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56] inline-block shadow-xs border border-black/10"></span>
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e] inline-block shadow-xs border border-black/10"></span>
-          <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f] inline-block shadow-xs border border-black/10"></span>
-        </div>
-        <span className="text-[10px] font-extrabold text-slate-500 tracking-wider uppercase font-mono">Phiếu Báo Cáo Học Tập</span>
-      </div>
-
       {/* THẺ PHIẾU GỌN GÀNG, CHUẨN SẮC NÉT KHÔNG BỊ TRÚNG HÌNH LỖI */}
       <div className="print-target border border-slate-200/90 p-3 sm:p-4 flex flex-col justify-between bg-white relative rounded-2xl shadow-xs space-y-2.5 sm:space-y-3 min-w-0 w-full">
         

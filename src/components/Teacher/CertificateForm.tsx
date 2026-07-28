@@ -114,7 +114,7 @@ export function CertificateForm({
     try {
       await document.fonts.ready;
       
-      const rootCard = (targetElement.closest(".bg-\\[\\#ffffff\\]") || targetElement) as HTMLDivElement;
+      const rootCard = (targetElement.parentElement || targetElement) as HTMLDivElement;
       const canvas = await exportNodeToCanvas(rootCard, "510px");
 
       const pngUrl = canvas.toDataURL("image/png", 1.0);

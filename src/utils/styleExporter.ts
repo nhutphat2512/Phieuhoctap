@@ -18,17 +18,17 @@ export async function exportNodeToCanvas(
     // ignore
   }
 
-  // Nếu có customWidth, tạm thời thiết lập width style trước khi chụp
-  const originalWidth = rootEl.style.width;
-  if (customWidth && rootEl.style) {
-    // Không override nếu đã khớp
-  }
+  // Đo chiều rộng và chiều cao thực tế chính xác của toàn bộ thẻ phiếu
+  const contentWidth = rootEl.scrollWidth || rootEl.offsetWidth || 480;
+  const contentHeight = rootEl.scrollHeight || rootEl.offsetHeight;
 
   try {
     const canvas = await toCanvas(rootEl, {
       pixelRatio: 3, // Xuất ảnh sắc nét gấp 3 lần (Super HD)
       backgroundColor: "#ffffff",
       cacheBust: true,
+      width: contentWidth,
+      height: contentHeight,
       filter: (node) => {
         // Loại bỏ các nút hoặc phần tử có class 'no-print' nếu có
         if (node instanceof HTMLElement && node.classList?.contains("no-print")) {
@@ -46,12 +46,10 @@ export async function exportNodeToCanvas(
       pixelRatio: 2,
       backgroundColor: "#ffffff",
       skipFonts: true, // Nếu font mạng bị CORS block
+      width: contentWidth,
+      height: contentHeight,
     });
     return fallbackCanvas;
-  } finally {
-    if (originalWidth) {
-      rootEl.style.width = originalWidth;
-    }
   }
 }
 
