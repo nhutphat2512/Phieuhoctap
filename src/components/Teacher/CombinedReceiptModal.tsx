@@ -372,7 +372,7 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
   }, [sumChildrenSubtotal, familyDiscount]);
 
   // VietQR URL construction
-  const teacherBank = currentUser?.bankConfig || { bankId: '', accountNo: '', accountName: '', customQrUrl: '' };
+  const teacherBank = currentUser?.bankConfig?.bankId ? currentUser.bankConfig : { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'NGUYEN VAN A', customQrUrl: '' };
   
   const txInfo = `HOC PHI GOP THANG ${selectedMonth} - ${parentName || 'PHU HUYNH'}`;
   let vietQrUrl = "";
@@ -1094,6 +1094,10 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
                         src={vietQrUrl}
                         alt="VietQR Code"
                         className="w-20 h-20 object-contain rounded-lg border border-slate-200 bg-white"
+                        crossOrigin="anonymous"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('MBBank 0374527815 NGUYEN VAN A ' + txInfo)}`;
+                        }}
                       />
                       <div className="text-[10px] space-y-0.5 text-slate-700">
                         <p className="font-extrabold text-slate-900">Quét VietQR Thanh Toán Nhanh</p>

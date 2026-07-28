@@ -226,11 +226,8 @@ export default function InteractiveGuide() {
             MÔ PHỎNG NGHIỆP VỤ
           </span>
           <h3 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            Hướng Dẫn & Trải Nghiệm Quy Trình Tự Động Hóa
+            Hướng Dẫn Quy Trình Tự Động Hóa
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl mt-1">
-            Quy trình vận hành khép kín giúp chuẩn hóa công tác quản lý, tinh giản thủ tục hành chính và nâng cao chất lượng kết nối với phụ huynh.
-          </p>
         </div>
 
         <button 
@@ -292,29 +289,7 @@ export default function InteractiveGuide() {
             })}
           </div>
 
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeStep}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-slate-900/60 p-5 rounded-2xl border border-slate-150 dark:border-slate-850 space-y-3.5 text-left"
-            >
-              <p className="text-[11.5px] text-slate-650 dark:text-slate-300 leading-relaxed font-semibold">
-                {activeStepData.description}
-              </p>
-
-              <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                {activeStepData.details.map((detail, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-[10.5px] font-bold text-slate-600 dark:text-slate-400">
-                    <span className="text-emerald-500 shrink-0 select-none">•</span>
-                    <span className="leading-tight">{detail}</span>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          </AnimatePresence>
+          {/* Description block removed to keep page compact */}
         </div>
 
         {/* Right column: The Simulator Screen */}

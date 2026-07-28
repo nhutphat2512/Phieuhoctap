@@ -55,7 +55,7 @@ export default function ZaloBatchSenderModal({
   if (!isOpen) return null;
 
   const centerName = currentUser?.centerName || 'Nhà trường / Trung tâm';
-  const teacherBank = currentUser?.bankConfig || { bankId: '', accountNo: '', accountName: '' };
+  const teacherBank = currentUser?.bankConfig?.bankId ? currentUser.bankConfig : { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'NGUYEN VAN A' };
 
   // Danh sách các học sinh đã map thông tin phiếu trong tháng/năm chọn (có fallback sang Draft nếu chưa lưu)
   const listData = useMemo(() => {

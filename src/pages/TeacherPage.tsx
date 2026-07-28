@@ -1800,9 +1800,9 @@ export default function TeacherPage() {
                           students={teacherStudents}
                           config={config}
                           teacherBank={{
-                            bankId: currentUser.bankConfig?.bankId || "",
-                            accountNo: currentUser.bankConfig?.accountNo || "",
-                            accountName: currentUser.bankConfig?.accountName || "",
+                            bankId: currentUser.bankConfig?.bankId || "MB Bank",
+                            accountNo: currentUser.bankConfig?.accountNo || "0374527815",
+                            accountName: currentUser.bankConfig?.accountName || "NGUYEN VAN A",
                             customQrUrl: currentUser.bankConfig?.customQrUrl || ""
                           }}
                           centerName={currentUser.centerName}

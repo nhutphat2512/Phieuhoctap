@@ -362,8 +362,8 @@ let nextPushStateNeeded = false;
 let pendingForceCleanData: any = null;
 
 const mockTeachers: User[] = [
-  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin' },
-  { id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', password: sha256Sync('phat251204@'), role: 'admin' }
+  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'NGUYEN VAN A' } },
+  { id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'DOAN NHUT PHAT' } }
 ];
 
 const mockStudents: Student[] = [];

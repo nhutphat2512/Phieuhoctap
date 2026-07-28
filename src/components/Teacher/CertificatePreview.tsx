@@ -41,12 +41,15 @@ export default function CertificatePreview({
   // Tạo nội dung thông tin chuyển khoản mặc định
   const txInfo = `Hoc phi T${draft.month} ${draft.studentName}`;
 
-  // Tạo URL VietQR hoặc lấy custom QR
+  // Tạo URL VietQR hoặc lấy custom QR (với fallback demo QRServer nếu không có)
   let qrCodeUrl = "";
   if (teacherBank.customQrUrl) {
     qrCodeUrl = teacherBank.customQrUrl;
   } else if (teacherBank.bankId && teacherBank.accountNo) {
-    qrCodeUrl = `https://img.vietqr.io/image/${teacherBank.bankId}-${teacherBank.accountNo}-compact2.jpg?accountName=${encodeURIComponent(teacherBank.accountName)}&amount=${draft.totalFee}&addInfo=${encodeURIComponent(txInfo)}`;
+    const bankCode = teacherBank.bankId.toLowerCase().includes('mb') ? '970422' : teacherBank.bankId;
+    qrCodeUrl = `https://img.vietqr.io/image/${bankCode}-${teacherBank.accountNo}-compact2.jpg?accountName=${encodeURIComponent(teacherBank.accountName || '')}&amount=${draft.totalFee || 0}&addInfo=${encodeURIComponent(txInfo)}`;
+  } else {
+    qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('MBBank 0374527815 NGUYEN VAN A ' + txInfo)}`;
   }
 
   const attendedDays = draft.attendedDays || [];
@@ -242,6 +245,9 @@ export default function CertificatePreview({
                     alt="QR chuyển khoản" 
                     className="w-full h-full object-contain" 
                     crossOrigin="anonymous" 
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('MBBank 0374527815 NGUYEN VAN A ' + txInfo)}`;
+                    }}
                   />
                 </div>
               ) : (
