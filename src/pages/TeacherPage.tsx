@@ -23,7 +23,6 @@ import ZaloBatchSenderModal from "../components/Teacher/ZaloBatchSenderModal";
 import { AppInstallModal } from "../components/AppInstallModal";
 import { addLog } from "../lib/logger";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
-import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import { saveAs } from "file-saver";
 import { exportNodeToCanvas } from "../utils/styleExporter";

@@ -1,3 +1,5 @@
+import { sanitizeColorString } from "./styleExporter";
+
 let cachedCleanedStyle: string | null = null;
 
 export async function getCleanedStyles(): Promise<string> {
@@ -46,23 +48,7 @@ export async function getCleanedStyles(): Promise<string> {
 
   // 3. Clean all 'oklch(...)', 'oklab(...)', 'lab(...)', 'lch(...)', 'color(...)' references with a fallback rgb/rgba format
   if (combinedStyles) {
-    combinedStyles = combinedStyles.replace(/(oklch|oklab|lch|lab|color)\([^)]+\)/gi, (match) => {
-      try {
-        const inner = match.replace(/^(oklch|oklab|lch|lab|color)\(/i, "").slice(0, -1).trim();
-        const parts = inner.split(/[\s/]+/);
-        const lightness = parseFloat(parts[0]);
-        const alpha = parts.length > 3 ? parts[3] : "1";
-
-        if (!isNaN(lightness)) {
-          // Convert lightness (0 to 1) linearly to an RGB value (0 to 255)
-          const brightness = Math.round(lightness * 255);
-          return `rgba(${brightness}, ${brightness}, ${brightness}, ${alpha})`;
-        }
-      } catch (err) {
-        // Ignore map errors and fallback
-      }
-      return "rgb(255, 255, 255)"; // fallback white
-    });
+    combinedStyles = sanitizeColorString(combinedStyles);
   }
 
   // Add standard reset parameters for clean downloads
@@ -118,4 +104,5 @@ export function sanitizeCloneForHtml2Canvas(clone: HTMLElement) {
     }
   }
 }
+
 

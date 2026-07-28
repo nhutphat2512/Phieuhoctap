@@ -1,16 +1,21 @@
 // 🎨 BỘ KHỬ MÀU CSS4 (oklch/oklab/lab/lch/color(...)) -> RGB
 // html2canvas KHÔNG hỗ trợ parse các hàm màu CSS hiện đại.
 import html2canvas from "html2canvas";
+import { getCleanedStyles } from "./html2canvasStyles";
 
 const MODERN_COLOR_FN_REGEX = /(oklch|oklab|lch|lab|color)\([^)]*\)/gi;
 
 let _conversionCtx: CanvasRenderingContext2D | null = null;
 const getConversionCtx = (): CanvasRenderingContext2D | null => {
   if (_conversionCtx) return _conversionCtx;
-  const c = document.createElement("canvas");
-  c.width = 1;
-  c.height = 1;
-  _conversionCtx = c.getContext("2d");
+  try {
+    const c = document.createElement("canvas");
+    c.width = 1;
+    c.height = 1;
+    _conversionCtx = c.getContext("2d");
+  } catch {
+    // ignore
+  }
   return _conversionCtx;
 };
 
@@ -33,7 +38,7 @@ export const toRgbColor = (raw: string): string => {
     }
   }
 
-  // Fallback regex parsing nếu Canvas Context không parse được hàm màu hiện đại
+  // Fallback regex parsing nếu Canvas Context không parse được
   try {
     const match = raw.match(/(?:oklch|oklab|lch|lab|color)\(([^)]+)\)/i);
     if (match) {
@@ -51,7 +56,7 @@ export const toRgbColor = (raw: string): string => {
     // bỏ qua
   }
 
-  return "#4f46e5"; // Mặc định an toàn nếu không convert được
+  return "#4f46e5"; // Fallback indigo safe
 };
 
 // Tìm & convert TẤT CẢ hàm màu CSS4 nằm trong 1 chuỗi style
@@ -61,135 +66,109 @@ export const sanitizeColorString = (value: string): string => {
   return value.replace(MODERN_COLOR_FN_REGEX, (match) => toRgbColor(match));
 };
 
-// Đệ quy đi qua cây gốc <-> cây clone, ép inline style từ computed styles của cây gốc
-export const applyComputedStylesRecursively = (originalEl: Element, clonedEl: Element, isRoot = false) => {
-  const computed = window.getComputedStyle(originalEl);
-  const htmlClonedEl = clonedEl as HTMLElement;
-
-  const STYLES_TO_COPY = [
-    "display", "flex-direction", "align-items", "justify-content", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "gap", "row-gap", "column-gap",
-    "width", "height", "min-width", "min-height", "max-width", "max-height", "box-sizing",
-    "margin-top", "margin-right", "margin-bottom", "margin-left",
-    "padding-top", "padding-right", "padding-bottom", "padding-left",
-    "font-family", "font-size", "font-weight", "line-height", "text-align", "text-transform", "letter-spacing", "white-space", "word-break",
-    "color", "background-color", "background-image", "background-size", "background-position", "background-repeat",
-    "border-top-width", "border-top-style", "border-top-color",
-    "border-right-width", "border-right-style", "border-right-color",
-    "border-bottom-width", "border-bottom-style", "border-bottom-color",
-    "border-left-width", "border-left-style", "border-left-color",
-    "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius",
-    "position", "top", "right", "bottom", "left", "z-index",
-    "opacity", "box-shadow", "fill", "stroke", "vertical-align"
-  ];
-
-  STYLES_TO_COPY.forEach((prop) => {
-    try {
-      const val = computed.getPropertyValue(prop);
-      if (val) {
-        const cleaned = sanitizeColorString(val);
-        htmlClonedEl.style.setProperty(prop, cleaned, "important");
-      }
-    } catch {
-      // bỏ qua
-    }
-  });
-
-  // 🌟 XỬ LÝ ĐẶC BIỆT CHO ICON (SVG): Định kích thước tuyệt đối chuẩn mực và căn lê theo chiều dọc
-  if (clonedEl.tagName.toLowerCase() === "svg") {
-    try {
-      const w = computed.getPropertyValue("width");
-      const h = computed.getPropertyValue("height");
-      const parsedW = parseFloat(w);
-      const parsedH = parseFloat(h);
-      if (!isNaN(parsedW)) {
-        clonedEl.setAttribute("width", parsedW.toString());
-      }
-      if (!isNaN(parsedH)) {
-        clonedEl.setAttribute("height", parsedH.toString());
-      }
-      htmlClonedEl.style.setProperty("display", "inline-block", "important");
-      htmlClonedEl.style.setProperty("vertical-align", "middle", "important");
-      htmlClonedEl.style.setProperty("position", "relative", "important");
-      htmlClonedEl.style.setProperty("top", "1.5px", "important");
-    } catch {
-      // bỏ qua
-    }
-  }
-
-  if (isRoot) {
-    htmlClonedEl.style.setProperty("transform", "none", "important");
-    htmlClonedEl.style.setProperty("transform-origin", "initial", "important");
-    htmlClonedEl.style.setProperty("margin", "0", "important");
-    htmlClonedEl.style.setProperty("display", "block", "important");
-  }
-
-  const originalChildren = originalEl.children;
-  const clonedChildren = clonedEl.children;
-  for (let i = 0; i < originalChildren.length; i++) {
-    if (clonedChildren[i]) {
-      applyComputedStylesRecursively(originalChildren[i], clonedChildren[i], false);
-    }
-  }
-};
-
 /**
- * An toàn xuất HTML Element thành Canvas mà KHÔNG bị lỗi oklch trong html2canvas
+ * An toàn xuất HTML Element thành Canvas mà KHÔNG bị lỗi oklch/oklab trong html2canvas
+ * và KHÔNG bị cắt xén (crop) hình ảnh/PDF.
  */
-export async function exportNodeToCanvas(rootEl: HTMLElement, customWidth: string = "560px"): Promise<HTMLCanvasElement> {
+export async function exportNodeToCanvas(
+  rootEl: HTMLElement,
+  customWidth: string = "560px"
+): Promise<HTMLCanvasElement> {
+  // 1. Tạo container tạm thời cố định ở gốc (0, 0) nhưng giấu dưới z-index thấp & opacity
+  // Giúp html2canvas đo chính xác vị trí x:0, y:0, width, height mà không bị trôi offscreen (-9999px)
   const hiddenContainer = document.createElement("div");
-  hiddenContainer.style.position = "absolute";
-  hiddenContainer.style.top = "-9999px";
-  hiddenContainer.style.left = "-9999px";
-  hiddenContainer.style.width = "1200px";
+  hiddenContainer.style.position = "fixed";
+  hiddenContainer.style.top = "0px";
+  hiddenContainer.style.left = "0px";
+  hiddenContainer.style.width = customWidth;
+  hiddenContainer.style.zIndex = "-9999";
+  hiddenContainer.style.opacity = "0.99"; // opacity gần 1 để browser paint đầy đủ layout
+  hiddenContainer.style.pointerEvents = "none";
+  hiddenContainer.style.overflow = "visible";
   document.body.appendChild(hiddenContainer);
 
+  // 2. Clone node cần chụp
   const clonedNode = rootEl.cloneNode(true) as HTMLDivElement;
   clonedNode.style.transform = "none";
+  clonedNode.style.transformOrigin = "initial";
   clonedNode.style.margin = "0";
   clonedNode.style.width = customWidth;
+  clonedNode.style.height = "auto";
   clonedNode.style.display = "block";
   clonedNode.style.backgroundColor = "#ffffff";
+  clonedNode.style.boxSizing = "border-box";
   hiddenContainer.appendChild(clonedNode);
 
-  // Ép computed inline styles chuẩn RGB cho tất cả element con
-  applyComputedStylesRecursively(rootEl, clonedNode, true);
+  // 3. Chuẩn hóa kích thước SVG icons để Lucide icons giữ đúng kích thước
+  clonedNode.querySelectorAll("svg").forEach((svg) => {
+    const w = svg.getAttribute("width") || svg.clientWidth;
+    if (!w || w === 0) {
+      if (svg.classList.contains("w-4") || svg.classList.contains("h-4")) {
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+      } else if (svg.classList.contains("w-3.5") || svg.classList.contains("h-3.5")) {
+        svg.setAttribute("width", "14");
+        svg.setAttribute("height", "14");
+      } else if (svg.classList.contains("w-5") || svg.classList.contains("h-5")) {
+        svg.setAttribute("width", "20");
+        svg.setAttribute("height", "20");
+      } else {
+        svg.setAttribute("width", "24");
+        svg.setAttribute("height", "24");
+      }
+    }
+    svg.style.display = "inline-block";
+    svg.style.verticalAlign = "middle";
+  });
 
+  // Chờ browser repaint clone node
   await new Promise((r) => setTimeout(r, 150));
+
+  // Lấy kích thước thực tế sau khi layout
+  const targetWidth = clonedNode.offsetWidth || parseInt(customWidth) || 560;
+  const targetHeight = clonedNode.offsetHeight || clonedNode.scrollHeight || 800;
+
+  // Lấy toàn bộ CSS của ứng dụng đã được lọc sạch các hàm màu oklch/oklab
+  const cleanedStylesText = await getCleanedStyles();
 
   try {
     const canvas = await html2canvas(clonedNode, {
       scale: 3,
       useCORS: true,
+      allowTaint: false,
       backgroundColor: "#ffffff",
       logging: false,
+      width: targetWidth,
+      height: targetHeight,
+      windowWidth: Math.max(1200, targetWidth + 200),
+      windowHeight: Math.max(1200, targetHeight + 200),
+      scrollX: 0,
+      scrollY: 0,
+      x: 0,
+      y: 0,
       onclone: (clonedDoc) => {
-        // Loại bỏ toàn bộ thẻ <style> và <link rel="stylesheet"> khỏi tài liệu clone
-        // Chặn đứng html2canvas tự động parse CSS chứa hàm màu oklch/oklab
-        const styleEls = Array.from(clonedDoc.querySelectorAll("style, link[rel='stylesheet']"));
-        styleEls.forEach((s) => s.remove());
+        // Gỡ bỏ toàn bộ stylesheet gốc chứa oklch/oklab
+        const links = Array.from(clonedDoc.querySelectorAll("link[rel='stylesheet']"));
+        links.forEach((l) => l.remove());
+        const styles = Array.from(clonedDoc.querySelectorAll("style"));
+        styles.forEach((s) => s.remove());
 
-        // Tiệt trùng tất cả hàm màu CSS4 còn sót lại trong thuộc tính inline style
+        // Bơm stylesheet đã qua lọc oklch/oklab vào head
+        const safeStyle = clonedDoc.createElement("style");
+        safeStyle.innerHTML = cleanedStylesText;
+        clonedDoc.head.appendChild(safeStyle);
+
+        // Sanitize inline style chứa oklch/oklab nếu còn
         const allElements = Array.from(clonedDoc.querySelectorAll("*")) as HTMLElement[];
         allElements.forEach((el) => {
           if (el.style && el.style.cssText && /(oklch|oklab|lch|lab|color)\(/i.test(el.style.cssText)) {
             el.style.cssText = sanitizeColorString(el.style.cssText);
           }
+          if (el.className && el.className.includes("text-transparent")) {
+            el.style.webkitTextFillColor = "initial";
+            el.style.color = "#4f46e5";
+          }
         });
-
-        // Bơm style reset thuần túy
-        const safeStyle = clonedDoc.createElement("style");
-        safeStyle.innerHTML = `
-          * {
-            box-sizing: border-box !important;
-            text-shadow: none !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
-          }
-          body, html {
-            background-color: #ffffff !important;
-            color: #0f172a !important;
-          }
-        `;
-        clonedDoc.head.appendChild(safeStyle);
       },
     });
 
@@ -200,4 +179,5 @@ export async function exportNodeToCanvas(rootEl: HTMLElement, customWidth: strin
     }
   }
 }
+
 
