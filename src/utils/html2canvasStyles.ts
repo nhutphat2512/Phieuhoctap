@@ -98,7 +98,8 @@ export function sanitizeCloneForHtml2Canvas(clone: HTMLElement) {
     el.style.textShadow = "none";
     
     // Convert text-transparent bg-clip-text fonts to solid colors for optimal visibility & rendering stability inside html2canvas
-    if (el.className && el.className.includes("text-transparent")) {
+    const classNameStr = typeof el.className === "string" ? el.className : (el.className && typeof (el.className as any).baseVal === "string" ? (el.className as any).baseVal : "");
+    if (classNameStr && classNameStr.includes("text-transparent")) {
       el.style.webkitTextFillColor = "initial";
       el.style.color = "#4f46e5"; // Indigo standard
     }

@@ -164,7 +164,8 @@ export async function exportNodeToCanvas(
           if (el.style && el.style.cssText && /(oklch|oklab|lch|lab|color)\(/i.test(el.style.cssText)) {
             el.style.cssText = sanitizeColorString(el.style.cssText);
           }
-          if (el.className && el.className.includes("text-transparent")) {
+          const classNameStr = typeof el.className === "string" ? el.className : (el.className && typeof (el.className as any).baseVal === "string" ? (el.className as any).baseVal : "");
+          if (classNameStr && classNameStr.includes("text-transparent")) {
             el.style.webkitTextFillColor = "initial";
             el.style.color = "#4f46e5";
           }
