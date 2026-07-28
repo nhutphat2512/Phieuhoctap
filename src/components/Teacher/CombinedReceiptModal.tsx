@@ -1109,8 +1109,8 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
                   )}
 
                   {/* Footer */}
-                  <div className="mt-3 pt-2 border-t border-slate-200 text-center text-[9px] text-slate-400">
-                    Kính chúc quý phụ huynh & gia đình nhiều sức khỏe, hạnh phúc!
+                  <div className="mt-3 pt-2.5 border-t border-slate-200 text-center text-[10px] font-bold text-slate-600 italic bg-slate-50 p-2 rounded-xl">
+                    ❤️ Trân trọng cảm ơn Quý Phụ huynh đã luôn tin tưởng &amp; đồng hành cùng {currentUser?.centerName || 'Nhà trường / Trung tâm'}!
                   </div>
                 </div>
               </div>

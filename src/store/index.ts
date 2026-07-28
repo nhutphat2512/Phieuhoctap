@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 
 export function safeJsonStringify(obj: any): string {
-  const seen = new Set();
+  const seenObjects = new WeakMap<any, any>();
 
   function safeClone(value: any): any {
     if (value === null || value === undefined) {
@@ -27,17 +27,27 @@ export function safeJsonStringify(obj: any): string {
     }
     
     const type = typeof value;
-    if (type !== 'object') {
-      if (type === 'function') return undefined;
-      if (type === 'symbol') return undefined;
+    if (type !== 'object' && type !== 'function') {
       return value;
     }
 
-    // Handle DOM elements safely
-    if (typeof Node !== 'undefined' && value instanceof Node) {
+    if (type === 'function') {
       return undefined;
     }
-    if (typeof value.nodeType === 'number') {
+
+    // Filter out DOM nodes, Window, Document, Events, React components, HTML elements
+    if (
+      (typeof Node !== 'undefined' && value instanceof Node) ||
+      (typeof Event !== 'undefined' && value instanceof Event) ||
+      (typeof window !== 'undefined' && (value === window || value === document)) ||
+      (typeof HTMLImageElement !== 'undefined' && value instanceof HTMLImageElement) ||
+      (typeof HTMLCanvasElement !== 'undefined' && value instanceof HTMLCanvasElement) ||
+      typeof value.nodeType === 'number' ||
+      value.$$typeof ||
+      value._reactName ||
+      value._owner ||
+      value._store
+    ) {
       return undefined;
     }
 
@@ -46,40 +56,54 @@ export function safeJsonStringify(obj: any): string {
       return value.toISOString();
     }
 
-    // Cycle detection
-    if (seen.has(value)) {
+    // Cycle detection across whole object graph
+    if (seenObjects.has(value)) {
+      return seenObjects.get(value);
+    }
+
+    const isArray = Array.isArray(value);
+    const isPlainObject = Object.prototype.toString.call(value) === '[object Object]' && 
+      (!value.constructor || value.constructor.name === 'Object');
+
+    if (!isArray && !isPlainObject) {
       return undefined;
     }
-    seen.add(value);
 
-    // Arrays
-    if (Array.isArray(value)) {
-      const clonedArr = [];
-      for (const item of value) {
-        clonedArr.push(safeClone(item));
+    if (isArray) {
+      const clonedArr: any[] = [];
+      seenObjects.set(value, clonedArr);
+      for (let i = 0; i < value.length; i++) {
+        try {
+          const item = safeClone(value[i]);
+          clonedArr.push(item === undefined ? null : item);
+        } catch {
+          clonedArr.push(null);
+        }
       }
-      seen.delete(value);
       return clonedArr;
     }
 
-    // If it's a complex window/global/internal object, skip it
-    if (typeof window !== 'undefined' && (value === window || value === document)) {
-      seen.delete(value);
-      return undefined;
+    // Plain object
+    const clonedObj: Record<string, any> = {};
+    seenObjects.set(value, clonedObj);
+    try {
+      const keys = Object.keys(value);
+      for (const key of keys) {
+        if (key.startsWith('_') || key.startsWith('$$')) continue;
+        try {
+          const propVal = value[key];
+          const clonedVal = safeClone(propVal);
+          if (clonedVal !== undefined) {
+            clonedObj[key] = clonedVal;
+          }
+        } catch {
+          // ignore getter throwing
+        }
+      }
+    } catch {
+      return {};
     }
 
-    // Create a plain object clone
-    const clonedObj: Record<string, any> = {};
-    const keys = Object.keys(value);
-    for (const key of keys) {
-      try {
-        const propVal = value[key];
-        clonedObj[key] = safeClone(propVal);
-      } catch (e) {
-        // Ignored throwing getters
-      }
-    }
-    seen.delete(value);
     return clonedObj;
   }
 

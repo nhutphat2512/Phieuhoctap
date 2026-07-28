@@ -1,6 +1,6 @@
 import React from 'react';
 import { Certificate, Student, SystemConfig } from '../../store';
-import { Award, Calendar, CheckCircle2, FileText, Landmark, User, Wallet } from 'lucide-react';
+import { Award, Calendar, CheckCircle2, FileText, Landmark, User, Wallet, Sparkles } from 'lucide-react';
 
 interface CertificatePreviewProps {
   draft: Certificate;
@@ -39,7 +39,7 @@ export default function CertificatePreview({
   const attendedDaysCount = draft.attendedDays?.filter(d => !d.isAbsent).length || 0;
   
   // Tạo nội dung thông tin chuyển khoản mặc định
-  const txInfo = `Hoc phi thang ${draft.month} cua ${draft.studentName}`;
+  const txInfo = `Hoc phi T${draft.month} ${draft.studentName}`;
 
   // Tạo URL VietQR hoặc lấy custom QR
   let qrCodeUrl = "";
@@ -49,295 +49,235 @@ export default function CertificatePreview({
     qrCodeUrl = `https://img.vietqr.io/image/${teacherBank.bankId}-${teacherBank.accountNo}-compact2.jpg?accountName=${encodeURIComponent(teacherBank.accountName)}&amount=${draft.totalFee}&addInfo=${encodeURIComponent(txInfo)}`;
   }
 
+  const attendedDays = draft.attendedDays || [];
+  const presentDays = attendedDays.filter(d => !d.isAbsent);
+  const absentDaysList = attendedDays.filter(d => d.isAbsent);
+
+  const presentDaysStr = presentDays.map(d => String(d.day).trim()).join(', ');
+  const absentDaysStr = absentDaysList.map(d => String(d.day).trim()).join(', ');
+
+  const doneHomeworkDays = presentDays.filter(d => d.homework === 'done');
+  const lateHomeworkDays = presentDays.filter(d => d.homework === 'late');
+  const notDoneHomeworkDays = presentDays.filter(d => d.homework === 'not_done');
+
   return (
     <div 
       ref={elementRef} 
-      className="bg-[#ffffff] text-[#0f172a] w-[510px] min-h-[840px] p-1 shadow-md rounded-none overflow-hidden flex flex-col animate-fadeIn font-sans"
+      className="bg-white text-slate-900 w-full max-w-[480px] p-2.5 sm:p-3 shadow-2xl rounded-3xl overflow-hidden flex flex-col font-sans border border-slate-200/90 dark:border-slate-800 transition-all my-0"
     >
-      {/* Thẻ in chính thức với viền học thuật cổ điển */}
-      <div className="print-target border-8 border-[#1e293b] p-6 flex flex-col justify-between bg-[#ffffff] relative flex-1">
-        {/* Viền đôi góc cách điệu kiểu hoàng gia cổ điển */}
-        <div className="absolute inset-1 border border-[#f59e0b]/40 pointer-events-none"></div>
-        <div className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-[#f59e0b]"></div>
-        <div className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-[#f59e0b]"></div>
-        <div className="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-[#f59e0b]"></div>
-        <div className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-[#f59e0b]"></div>
- 
-        {/* PHẦN ĐẦU TRANG: Logo & Tiêu đề chính */}
-        <div>
-          <div className="flex flex-col items-center justify-center border-b-2 border-[#f59e0b]/30 pb-4 mb-4 select-none text-center">
-            
-            {/* Tên trung tâm & Liên hệ nếu có */}
-            {(centerName || address || phone) && (
-              <div className="w-full text-center mb-3 text-[11px] font-bold text-[#475569]/80 uppercase tracking-widest bg-[#f8fafc]/60 p-2.5 rounded-xl border border-[#f1f5f9]">
-                {centerName && <span className="block text-xs font-black text-[#1e293b] tracking-normal mb-0.5 uppercase">{centerName}</span>}
-                {centerSlogan && <span className="block text-[10px] italic text-[#64748b]/90 font-medium normal-case tracking-normal mb-0.5">"{centerSlogan}"</span>}
-                {(address || phone) && (
-                  <span className="block text-[9px] font-semibold text-[#64748b]/80 normal-case tracking-normal leading-tight">
-                    {address && <span>Địa chỉ: {address}</span>}
-                    {address && phone && <span className="mx-1">•</span>}
-                    {phone && <span>Hotline: {phone}</span>}
-                  </span>
-                )}
-              </div>
-            )}
+      {/* Title Bar Header */}
+      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 mb-2 select-none">
+        <div className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56] inline-block shadow-xs border border-black/10"></span>
+          <span className="w-2.5 h-2.5 rounded-full bg-[#ffbd2e] inline-block shadow-xs border border-black/10"></span>
+          <span className="w-2.5 h-2.5 rounded-full bg-[#27c93f] inline-block shadow-xs border border-black/10"></span>
+        </div>
+        <span className="text-[10px] font-extrabold text-slate-500 tracking-wider uppercase font-mono">Phiếu Báo Cáo Học Tập</span>
+      </div>
 
-            <div className="mb-2">
-              <img 
-                src="/logo.png" 
-                alt="Logo" 
-                className="w-14 h-14 object-contain mx-auto" 
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
+      {/* THẺ PHIẾU GỌN GÀNG, CHUẨN SẮC NÉT KHÔNG BỊ TRÚNG HÌNH LỖI */}
+      <div className="print-target border border-slate-200/90 p-3 sm:p-4 flex flex-col justify-between bg-white relative rounded-2xl shadow-xs space-y-2.5 sm:space-y-3 min-w-0 w-full">
+        
+        {/* HEADER: LOGO & TIÊU ĐỀ BÁO CÁO */}
+        <div className="border-b border-slate-150 pb-2.5 space-y-1.5 min-w-0">
+          {centerName && (
+            <div className="text-center text-[9.5px] sm:text-[10px] font-black text-slate-600 uppercase tracking-widest bg-slate-50 p-1.5 sm:p-2 rounded-xl border border-slate-100 leading-tight min-w-0 break-words">
+              <span>{centerName}</span>
+              {phone && <span className="text-slate-400 font-semibold normal-case block mt-0.5">Hotline: {phone}</span>}
             </div>
-            <h1 className="text-2xl font-black text-[#1e293b] font-sans">
-              PHIẾU HỌC TẬP
-            </h1>
-            {/* 🌟 ĐÃ FIX: Viên thuốc Tháng/Năm bù trừ cao độ trục dọc pt-1 pb-1.5 chống tụt chữ */}
-            <div className="mt-1.5 inline-flex flex-row items-center justify-center bg-[#ebf0f5] text-[#1e293b] px-3 pt-1 pb-1.5 rounded-full border border-[#f59e0b]/30 shadow-xs leading-normal">
-              <Calendar className="w-3.5 h-3.5 text-[#f59e0b] shrink-0 mr-1.5" />
-              <div className="text-[10px] font-black uppercase tracking-wider font-mono">Tháng {draft.month} / {draft.year}</div>
-            </div>
-          </div>
- 
-          {/* THÔNG TIN HỌC SINH & GIÁO VIÊN */}
-          <div className="bg-[#f8fafc] border border-[#e2e8f0]/65 rounded-xl p-4 flex flex-row mb-5 select-none w-full items-stretch">
-            <div className="w-1/2 space-y-1.5 pr-2">
-              <div className="flex items-center">
-                <User className="w-4 h-4 text-[#64748b] shrink-0 mr-1.5" />
-                <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Học sinh</span>
+          )}
+
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center p-1 shrink-0">
+                <img 
+                  src="/logo.png" 
+                  alt="Logo" 
+                  className="w-full h-full object-contain" 
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
               </div>
-              <p className="text-base font-black text-[#1e293b] truncate">{draft.studentName}</p>
-              <div className="flex items-center">
-                {/* 🌟 FIX: Hộp tag Lớp với whitespace-nowrap */}
-                <div className="text-[11px] font-bold text-[#475569] bg-[#e2e8f0]/60 px-2.5 py-1 rounded inline-block leading-normal whitespace-nowrap">
-                  Lớp: {className || draft.className}
-                </div>
-              </div>
-            </div>
- 
-            <div className="w-1/2 space-y-1.5 border-l border-[#e2e8f0] pl-4">
-              <div className="flex items-center">
-                <Award className="w-4 h-4 text-[#64748b] shrink-0 mr-1.5" />
-                <span className="text-[10px] font-bold text-[#94a3b8] uppercase tracking-wider">Giáo viên phụ trách</span>
-              </div>
-              <p className="text-base font-black text-[#1e293b] truncate">{teacherName}</p>
-              {/* Tag Trạng Thái Thanh Toán */}
-              {draft.paymentStatus === 'paid' ? (
-                <div className="text-[11px] font-black text-[#047857] bg-[#ecfdf5] px-2.5 py-1 rounded border border-[#a7f3d0]/80 text-center inline-block leading-normal whitespace-nowrap">
-                  ✓ ĐÃ THANH TOÁN
-                </div>
-              ) : (
-                <div className="text-[11px] font-black text-[#be123c] bg-[#fff1f2] px-2.5 py-1 rounded border border-[#fecdd3]/80 text-center inline-block leading-normal whitespace-nowrap">
-                  ⚠ CHƯA THANH TOÁN
-                </div>
-              )}
-            </div>
-          </div>
- 
-          {/* TIÊU ĐỀ BẢNG ĐIỂM DANH & CHUYÊN CẦN */}
-          <div className="flex justify-between items-center mb-3 select-none">
-            <div className="flex items-center">
-              <CheckCircle2 className="w-4 h-4 text-[#1e293b] mr-1.5" />
-              <span className="text-[12px] font-black text-[#1e293b] uppercase tracking-wider">Báo cáo chuyên cần & học tập</span>
-            </div>
-          </div>
- 
-          {/* CHỈ TIÊU CHI TIẾT TỔNG HỢP DANH SÁCH - 3 MỤC RÕ RÀNG */}
-          {(() => {
-            const attendedDays = draft.attendedDays || [];
-            const presentDays = attendedDays.filter(d => !d.isAbsent);
-            const absentDaysList = attendedDays.filter(d => d.isAbsent);
- 
-            const presentDaysStr = presentDays.map(d => d.day).join(', ');
-            const absentDaysStr = absentDaysList.map(d => d.day).join(', ');
- 
-            const doneHomeworkDays = presentDays.filter(d => d.homework === 'done');
-            const lateHomeworkDays = presentDays.filter(d => d.homework === 'late');
-            const notDoneHomeworkDays = presentDays.filter(d => d.homework === 'not_done');
- 
-            const doneHomeworkStr = doneHomeworkDays.map(d => d.day).join(', ');
-            const lateHomeworkStr = lateHomeworkDays.map(d => d.day).join(', ');
-            const notDoneHomeworkStr = notDoneHomeworkDays.map(d => d.day).join(', ');
- 
-            return (
-              <div className="bg-[#f8fafc] border border-[#e2e8f0]/65 rounded-xl p-4.5 space-y-4 mb-5 select-none animate-fadeIn">
-                {/* Mục 1: Có mặt */}
-                <div className="space-y-1">
-                  <h4 className="text-[13px] font-black text-[#334155] uppercase tracking-wider">✓ Đi học (Có mặt):</h4>
-                  <p className="text-[14.5px] font-bold text-[#1e293b] leading-relaxed">
-                    Có mặt <span className="text-[#047857] font-extrabold">{presentDays.length} buổi</span>
-                    {presentDays.length > 0 ? (
-                      <span className="text-[#64748b] font-medium"> (Chi tiết buổi: {presentDaysStr})</span>
-                    ) : (
-                      <span className="text-[#f43f5e] font-medium"> (Chưa đi học buổi nào)</span>
-                    )}
-                  </p>
-                </div>
- 
-                {/* Mục 2: Vắng mặt */}
-                <div className="space-y-1 border-t border-[#e2e8f0]/50 pt-3">
-                  <h4 className="text-[13px] font-black text-[#334155] uppercase tracking-wider">✗ Nghỉ học (Vắng mặt):</h4>
-                  <p className="text-[14.5px] font-bold text-[#1e293b] leading-relaxed">
-                    Vắng <span className="text-[#be123c] font-extrabold">{absentDaysList.length} buổi</span>
-                    {absentDaysList.length > 0 ? (
-                      <span className="text-[#64748b] font-medium"> (Chi tiết buổi: {absentDaysStr})</span>
-                    ) : (
-                      <span className="text-[#94a3b8] font-medium italic"> (Không vắng buổi nào)</span>
-                    )}
-                  </p>
-                </div>
- 
-                {/* Mục 3: Bài tập về nhà */}
-                <div className="space-y-1.5 border-t border-[#e2e8f0]/50 pt-3">
-                  <h4 className="text-[13px] font-black text-[#334155] uppercase tracking-wider">✎ Tình hình làm bài tập về nhà (BTVN):</h4>
-                  <div className="text-[13.5px] font-bold space-y-1 pl-1">
-                    {doneHomeworkDays.length > 0 && (
-                      <div className="text-[#1e293b] font-semibold text-[13px]">
-                        • Hoàn thành: <span className="text-[#047857] font-black">{doneHomeworkDays.length} buổi</span> <span className="text-[#94a3b8] font-medium text-[11.5px]">(Buổi: {doneHomeworkStr})</span>
-                      </div>
-                    )}
-                    {lateHomeworkDays.length > 0 && (
-                      <div className="text-[#1e293b] font-semibold text-[13px]">
-                        • Nộp muộn Đủ: <span className="text-[#b45309] font-black">{lateHomeworkDays.length} buổi</span> <span className="text-[#94a3b8] font-medium text-[11.5px]">(Buổi: {lateHomeworkStr})</span>
-                      </div>
-                    )}
-                    {notDoneHomeworkDays.length > 0 && (
-                      <div className="text-[#1e293b] font-semibold text-[13px]">
-                        • Chưa hoàn thành: <span className="text-[#be123c] font-black">{notDoneHomeworkDays.length} buổi</span> <span className="text-[#94a3b8] font-medium text-[11.5px]">(Buổi: {notDoneHomeworkStr})</span>
-                      </div>
-                    )}
-                    {doneHomeworkDays.length === 0 && lateHomeworkDays.length === 0 && notDoneHomeworkDays.length === 0 && (
-                      <div className="text-[#94a3b8] italic font-semibold">• Chưa ghi nhận thông tin làm bài tập.</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
- 
-          {/* NHẬN XÉT CỦA GIÁO VIÊN */}
-          {draft.comments && draft.comments.trim() && (
-            <div className="mb-5">
-              <div className="flex items-center mb-1.5 select-none font-sans">
-                <FileText className="w-4 h-4 text-[#1e293b] mr-1.5" />
-                <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider">Nhận xét của giáo viên</span>
-              </div>
-              <div className="bg-[#f8fafc] border border-[#e2e8f0]/60 p-4 rounded-xl shadow-sm">
-                <p className="text-[13px] text-[#151f32] italic font-bold leading-relaxed whitespace-pre-line">
-                  {draft.comments}
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-none truncate">PHIẾU HỌC TẬP</h1>
+                <p className="text-[10px] sm:text-[10.5px] font-bold text-slate-500 mt-1 flex items-center gap-1 font-mono truncate">
+                  <Calendar className="w-3 h-3 text-indigo-600 shrink-0" />
+                  <span>Tháng {draft.month} / {draft.year}</span>
                 </p>
               </div>
             </div>
-          )}
-        </div>
- 
-        {/* PHẦN DƯỚI: SỔ HỌC PHÍ & QR CHUYỂN KHOẢN */}
-        <div>
-          <div className="border-t-2 border-[#f1f5f9] pt-4 mt-2 mb-2 w-full">
-            <div className="grid grid-cols-2 gap-3 w-full items-stretch">
-              
-              {/* THÔNG TIN CHI TIẾT TIỀN HỌC PHÍ */}
-              <div className="flex flex-col justify-start select-none space-y-2 min-w-0">
-                <div className="flex items-center">
-                  <Wallet className="w-4 h-4 text-[#334155] shrink-0 mr-1.5" />
-                  <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider whitespace-nowrap">Bảng kê học phí</span>
-                </div>
-                
-                <div className="space-y-1.5 text-[11px] font-semibold text-[#475569] bg-[#f8fafc] p-3 rounded-xl border border-[#e2e8f0]/60 flex-1 flex flex-col justify-between min-w-0">
-                  <div className="space-y-1.5 w-full">
-                    <div className="flex flex-row justify-between items-center gap-1.5 w-full min-w-0">
-                      <span className="text-[#475569] font-bold shrink-0 whitespace-nowrap">Số buổi học:</span>
-                      <span className="font-black text-[#1e293b] shrink-0 whitespace-nowrap">{attendedDaysCount} buổi</span>
-                    </div>
-                    <div className="flex flex-row justify-between items-center gap-1.5 w-full min-w-0">
-                      <span className="text-[#475569] font-bold shrink-0 whitespace-nowrap">Học phí mỗi buổi:</span>
-                      <span className="font-black text-[#1e293b] shrink-0 whitespace-nowrap">{draft.pricePerSession?.toLocaleString('vi-VN')} đ</span>
-                    </div>
-                    {draft.additionalFees > 0 && (
-                      <div className="flex flex-row justify-between items-center gap-1.5 text-[#854d0e] w-full min-w-0">
-                        <span className="font-bold truncate pr-1" title={draft.feeReason || "Khác"}>Phụ thu ({draft.feeReason || "Khác"}):</span>
-                        <span className="font-black shrink-0 whitespace-nowrap">+{draft.additionalFees?.toLocaleString('vi-VN')} đ</span>
-                      </div>
-                    )}
-                    {draft.deductions > 0 && (
-                      <div className="flex flex-row justify-between items-center gap-1.5 text-[#047857] w-full min-w-0">
-                        <span className="font-bold truncate pr-1" title={draft.deductionReason || "Phép"}>Giảm trừ ({draft.deductionReason || "Phép"}):</span>
-                        <span className="font-black shrink-0 whitespace-nowrap">-{draft.deductions?.toLocaleString('vi-VN')} đ</span>
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div>
-                    <div className="border-t border-[#e2e8f0] my-1.5"></div>
-                    <div className="flex flex-row justify-between items-center gap-1 text-[11px] w-full min-w-0">
-                      <span className="font-black text-[#1e293b] uppercase tracking-wide text-[10px] shrink-0 whitespace-nowrap">Cần thanh toán:</span>
-                      <span className="font-black text-[#e11d48] text-[13.5px] font-mono shrink-0 select-all whitespace-nowrap">
-                        {draft.totalFee?.toLocaleString('vi-VN')} đ
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-   
-              {/* THÔNG TIN THANH TOÁN QR */}
-              <div className="flex flex-col justify-start select-none space-y-2 min-w-0">
-                <div className="flex items-center">
-                  <Landmark className="w-4 h-4 text-[#334155] shrink-0 mr-1.5" />
-                  <span className="text-[11px] font-black text-[#1e293b] uppercase tracking-wider whitespace-nowrap">Thông tin chuyển khoản</span>
-                </div>
-   
-                <div className="bg-[#f8fafc] p-2.5 border border-[#e2e8f0]/60 rounded-xl flex flex-row items-center flex-1 min-w-0 select-none w-full">
-                  {qrCodeUrl ? (
-                    <div className="relative w-16 h-16 bg-[#ffffff] p-1 rounded-lg border border-[#e2e8f0] flex items-center justify-center shadow-sm shrink-0 mr-2">
-                      <img 
-                        src={qrCodeUrl} 
-                        alt="QR code" 
-                        className="w-full h-full object-contain" 
-                        crossOrigin="anonymous" 
-                      />
-                    </div>
-                  ) : (
-                    <div className="w-16 h-16 bg-[#f1f5f9] border border-[#e2e8f0]/60 rounded-lg flex flex-col items-center justify-center shrink-0 mr-2 p-1 text-center">
-                      <Wallet className="w-5 h-5 text-[#cbd5e1]" />
-                      <span className="text-[7.5px] font-bold text-[#94a3b8] uppercase mt-1 leading-tight">Chưa có QR</span>
-                    </div>
-                  )}
-   
-                  <div className="text-[10px] font-bold text-[#243242] flex-1 min-w-0 flex flex-col justify-center space-y-0.5">
-                    {teacherBank.bankId ? (
-                      <div className="w-full block">
-                        <div className="text-[#0f172a] font-black text-[11px] tracking-wide block leading-snug uppercase truncate">
-                          {teacherBank.bankId}
-                        </div>
-                        <div className="font-mono text-[#1e293b] text-[10px] block leading-snug font-bold truncate">
-                          STK: <span className="font-black text-[#e11d48] select-all">{teacherBank.accountNo}</span>
-                        </div>
-                        <div className="uppercase text-[#64748b] font-extrabold text-[8px] block leading-snug truncate pt-0.5">
-                          {teacherBank.accountName}
-                        </div>
-                        <div className="text-[8.5px] font-bold text-[#d97706] bg-[#fef3c7]/70 border border-[#fde68a]/50 p-1 rounded-md mt-1 block leading-tight w-full select-all">
-                          <span className="text-[#92400e] uppercase text-[7px] tracking-wider block font-black mb-0.5">Nội dung (ND):</span>
-                          <span className="font-mono block break-all leading-tight text-[8px]">{txInfo}</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-[#94a3b8] leading-normal italic text-[9.5px] block">
-                        Chưa cấu hình thông tin ngân hàng.
-                      </p>
-                    )}
-                  </div>
-                </div>
-   
-              </div>
-   
-            </div>
           </div>
         </div>
- 
+
+        {/* THÔNG TIN HỌC SINH & LỚP (Gọn gàng 2 cột) */}
+        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-2.5 sm:p-3 grid grid-cols-2 gap-2 text-xs min-w-0">
+          <div className="space-y-0.5 pr-2 border-r border-slate-200/80 min-w-0">
+            <span className="text-[9px] sm:text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Học Sinh</span>
+            <p className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{draft.studentName}</p>
+            <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-slate-600 bg-white px-1.5 sm:px-2 py-0.5 rounded-md border border-slate-200 truncate max-w-full">
+              Lớp: {className || draft.className}
+            </span>
+          </div>
+
+          <div className="space-y-0.5 pl-1 min-w-0">
+            <span className="text-[9px] sm:text-[9.5px] font-bold text-slate-400 uppercase tracking-wider block truncate">Giáo Viên</span>
+            <p className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{teacherName}</p>
+            <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 sm:px-2 py-0.5 rounded-md border border-indigo-100 truncate max-w-full">
+              {presentDays.length} buổi có mặt
+            </span>
+          </div>
+        </div>
+
+        {/* TỔNG HỢP CHUYÊN CẦN & BTVN (3 Badges cực kì ngắn gọn) */}
+        <div className="space-y-1.5 sm:space-y-2 min-w-0">
+          <span className="text-[10px] sm:text-[10.5px] font-black text-slate-800 uppercase tracking-wider flex items-center gap-1 truncate">
+            <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span>Kết quả chuyên cần & Bài tập</span>
+          </span>
+
+          <div className="grid grid-cols-3 gap-1 sm:gap-1.5 text-center min-w-0">
+            <div className="bg-emerald-50 border border-emerald-200/80 p-1.5 sm:p-2 rounded-xl min-w-0">
+              <span className="block text-[8.5px] sm:text-[9px] font-bold text-emerald-800 uppercase truncate">Có Mặt</span>
+              <span className="font-black text-xs sm:text-sm text-emerald-700 font-mono truncate block">{presentDays.length} buổi</span>
+            </div>
+
+            <div className="bg-rose-50 border border-rose-200/80 p-1.5 sm:p-2 rounded-xl min-w-0">
+              <span className="block text-[8.5px] sm:text-[9px] font-bold text-rose-800 uppercase truncate">Vắng Mặt</span>
+              <span className="font-black text-xs sm:text-sm text-rose-700 font-mono truncate block">{absentDaysList.length} buổi</span>
+            </div>
+
+            <div className="bg-indigo-50 border border-indigo-200/80 p-1.5 sm:p-2 rounded-xl min-w-0">
+              <span className="block text-[8.5px] sm:text-[9px] font-bold text-indigo-800 uppercase truncate">BTVN Đạt</span>
+              <span className="font-black text-xs sm:text-sm text-indigo-700 font-mono truncate block">{doneHomeworkDays.length}/{presentDays.length}</span>
+            </div>
+          </div>
+
+          {/* Chi tiết từng ngày đi học & ngày vắng mặt minh bạch */}
+          <div className="text-[10px] sm:text-[10.5px] bg-slate-50 border border-slate-200/90 p-2 sm:p-2.5 rounded-xl text-slate-700 space-y-1 leading-snug min-w-0 break-words">
+            <p className="break-words">
+              <strong className="font-extrabold text-emerald-700 inline-flex items-center gap-1">
+                <span>🟢 Đi học ({presentDays.length} buổi):</span>
+              </strong>{" "}
+              <span className="font-semibold text-slate-800 font-mono">
+                {presentDaysStr ? `Ngày ${presentDaysStr}` : "Chưa ghi nhận ngày đi học"}
+              </span>
+            </p>
+
+            <p className="break-words">
+              <strong className="font-extrabold text-rose-600 inline-flex items-center gap-1">
+                <span>🔴 Vắng học ({absentDaysList.length} buổi):</span>
+              </strong>{" "}
+              <span className="font-semibold text-slate-800 font-mono">
+                {absentDaysList.length > 0 ? `Ngày ${absentDaysStr}` : "Không vắng buổi nào"}
+              </span>
+            </p>
+
+            {lateHomeworkDays.length > 0 && (
+              <p className="break-words text-amber-800">
+                <strong className="font-extrabold text-amber-700">⚠️ BTVN nộp muộn:</strong>{" "}
+                <span className="font-mono">Ngày {lateHomeworkDays.map((d) => String(d.day).trim()).join(", ")}</span>
+              </p>
+            )}
+
+            {notDoneHomeworkDays.length > 0 && (
+              <p className="break-words text-rose-800">
+                <strong className="font-extrabold text-rose-700">❌ BTVN chưa làm:</strong>{" "}
+                <span className="font-mono">Ngày {notDoneHomeworkDays.map((d) => String(d.day).trim()).join(", ")}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* NHẬN XÉT GIÁO VIÊN */}
+        {draft.comments && draft.comments.trim() && (
+          <div className="space-y-1 min-w-0">
+            <span className="text-[9.5px] sm:text-[10px] font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-1 truncate">
+              <FileText className="w-3 h-3 text-slate-400 shrink-0" />
+              <span>Nhận xét từ giáo viên</span>
+            </span>
+            <div className="bg-amber-50/60 border border-amber-200/70 p-2 sm:p-2.5 rounded-xl text-[11px] sm:text-xs text-slate-800 font-medium leading-relaxed italic whitespace-pre-line min-w-0 break-words">
+              "{draft.comments}"
+            </div>
+          </div>
+        )}
+
+        {/* BẢNG KÊ HỌC PHÍ & VIETQR CHUYỂN KHOẢN */}
+        <div className="border-t border-slate-200 pt-2.5 space-y-2 min-w-0">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 sm:gap-2.5 items-stretch min-w-0">
+            
+            {/* Cột Trái: Chi tiết học phí */}
+            <div className="bg-slate-50 border border-slate-200 p-2 sm:p-2.5 rounded-2xl flex flex-col justify-between space-y-1.5 text-xs min-w-0">
+              <span className="text-[9.5px] sm:text-[10px] font-black text-slate-800 uppercase tracking-wider block truncate">Bảng kê học phí</span>
+              
+              <div className="space-y-1 text-[10px] sm:text-[11px] text-slate-600">
+                <div className="flex justify-between items-center gap-1 min-w-0">
+                  <span className="shrink-0 font-medium">Số buổi học:</span>
+                  <strong className="text-slate-900 font-mono shrink-0">{attendedDaysCount} buổi</strong>
+                </div>
+                <div className="flex justify-between items-center gap-1 min-w-0">
+                  <span className="shrink-0 font-medium">Đơn giá:</span>
+                  <strong className="text-slate-900 font-mono shrink-0">{(draft.pricePerSession || 0).toLocaleString('vi-VN')}đ</strong>
+                </div>
+                {draft.additionalFees > 0 && (
+                  <div className="flex justify-between items-center gap-1 text-amber-700 min-w-0">
+                    <span className="shrink-0 font-medium">Phụ thu:</span>
+                    <strong className="font-mono shrink-0">+{draft.additionalFees.toLocaleString('vi-VN')}đ</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-slate-200/80 pt-1 flex justify-between items-center gap-1 min-w-0">
+                <span className="font-extrabold text-slate-900 text-[10px] sm:text-[11px] uppercase shrink-0">Tổng cộng:</span>
+                <span className="font-black text-rose-600 text-xs sm:text-sm font-mono shrink-0 whitespace-nowrap">
+                  {(draft.totalFee || 0).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+            </div>
+
+            {/* Cột Phải: QR chuyển khoản */}
+            <div className="bg-slate-50 border border-slate-200 p-2 sm:p-2.5 rounded-2xl flex items-center gap-2 min-w-0 overflow-hidden">
+              {qrCodeUrl ? (
+                <div className="w-13 h-13 sm:w-16 sm:h-16 bg-white p-1 rounded-xl border border-slate-200 shrink-0 flex items-center justify-center shadow-2xs">
+                  <img 
+                    src={qrCodeUrl} 
+                    alt="QR chuyển khoản" 
+                    className="w-full h-full object-contain" 
+                    crossOrigin="anonymous" 
+                  />
+                </div>
+              ) : (
+                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-slate-100 rounded-xl flex items-center justify-center shrink-0">
+                  <Wallet className="w-5 h-5 sm:w-6 sm:h-6 text-slate-300" />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1 text-[9.5px] sm:text-[10px] space-y-0.5 overflow-hidden">
+                {teacherBank.bankId ? (
+                  <>
+                    <p className="font-black text-slate-900 truncate uppercase leading-tight">{teacherBank.bankId}</p>
+                    <p className="font-mono font-extrabold text-rose-600 text-[10px] sm:text-[11px] truncate leading-tight">STK: {teacherBank.accountNo}</p>
+                    <p className="text-slate-500 font-bold truncate uppercase leading-tight">{teacherBank.accountName}</p>
+                    <p className="text-[8px] sm:text-[8.5px] font-mono text-amber-800 bg-amber-100/80 px-1 py-0.5 rounded truncate mt-0.5 block" title={`ND: ${txInfo}`}>
+                      ND: {txInfo}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-slate-400 italic text-[9.5px] sm:text-[10px] leading-snug break-words">Chưa cài đặt TK ngân hàng</p>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        {/* FOOTER */}
+        <div className="text-center pt-1">
+          <p className="text-[10px] font-bold text-slate-500 italic">
+            ❤️ Trân trọng cảm ơn Quý Phụ huynh đã luôn tin tưởng & đồng hành cùng {centerName || "Nhà trường"}!
+          </p>
+        </div>
+
       </div>
     </div>
   );
 }
+

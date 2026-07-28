@@ -478,7 +478,7 @@ export default function AdminPage() {
       >
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between relative min-h-[96px]">
           <div className={`flex items-center transition-all duration-300 ${
-            isSidebarCollapsed ? "justify-center gap-0 w-full" : "gap-4"
+            isSidebarCollapsed ? "justify-center gap-0 w-full" : "gap-3"
           }`}>
              <div className="relative group shrink-0">
                <div className="absolute inset-1.5 bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 rounded-full blur-2xl opacity-100 animate-pulse"></div>

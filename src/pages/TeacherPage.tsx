@@ -19,6 +19,7 @@ import { PaymentStatusModal } from "../components/Teacher/PaymentStatusModal";
 import { ScheduleTab, playSyntheticChime } from "../components/Teacher/ScheduleTab"; // 📅 NEW
 import { StudentModal } from "../components/StudentModal";
 import { CombinedReceiptModal } from "../components/Teacher/CombinedReceiptModal";
+import ZaloBatchSenderModal from "../components/Teacher/ZaloBatchSenderModal";
 import { AppInstallModal } from "../components/AppInstallModal";
 import { addLog } from "../lib/logger";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
@@ -73,13 +74,15 @@ import {
   MoreHorizontal,
   Bot,
   Eye,
-  EyeOff
+  EyeOff,
+  Send
 } from "lucide-react";
 
 export default function TeacherPage() {
   const {
     currentUser,
     students,
+    certificates,
     drafts,
     updateDraft,
     config,
@@ -105,6 +108,7 @@ export default function TeacherPage() {
   const [addWithClassName, setAddWithClassName] = useState<string | undefined>(undefined);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isZaloBatchModalOpen, setIsZaloBatchModalOpen] = useState(false);
   const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
   const [zoomOffset, setZoomOffset] = useState<number>(0);
   const viewportContainerRef = useRef<HTMLDivElement>(null);
@@ -509,8 +513,16 @@ export default function TeacherPage() {
   const teacherStudents = useMemo(() => {
     if (!currentUser) return [];
     if (currentUser.role === 'admin') return students;
-    return students.filter((s) => s.teacherId === currentUser.id);
+    const assigned = students.filter((s) => !s.teacherId || s.teacherId === currentUser.id);
+    return assigned.length > 0 ? assigned : students;
   }, [students, currentUser]);
+
+  const classesList = useMemo(() => {
+    return Array.from(new Set(teacherStudents.map(s => s.className).filter(Boolean)));
+  }, [teacherStudents]);
+
+  const currentMonth = new Date().getMonth() + 1;
+  const currentYear = new Date().getFullYear();
 
   const selectedStudent = useMemo(() => {
     return teacherStudents.find((s) => s.id === selectedStudentId);
@@ -648,13 +660,14 @@ export default function TeacherPage() {
     hiddenContainer.style.width = "1200px"; 
     document.body.appendChild(hiddenContainer);
 
-    // Bắt đúng thẻ chứa 510px gốc của CertificatePreview để đảm bảo 100% giống preview
-    const rootCard = (previewRef.current || targetElement.closest(".bg-\\[\\#ffffff\\]") || targetElement) as HTMLDivElement;
+    // Bắt đúng thẻ chứa 480px gốc của CertificatePreview để đảm bảo 100% giống preview
+    const rootCard = (previewRef.current?.firstElementChild || previewRef.current || targetElement) as HTMLDivElement;
     const clonedNode = rootCard.cloneNode(true) as HTMLDivElement;
     clonedNode.style.transform = "none";
     clonedNode.style.transformOrigin = "initial";
-    clonedNode.style.margin = "0";
-    clonedNode.style.width = "510px"; 
+    clonedNode.style.margin = "0 auto";
+    clonedNode.style.width = "480px"; 
+    clonedNode.style.height = "auto";
     clonedNode.style.display = "block";
     clonedNode.style.boxSizing = "border-box";
     hiddenContainer.appendChild(clonedNode);
@@ -862,7 +875,7 @@ export default function TeacherPage() {
                 e.currentTarget.src = "/mascot.png";
               }}
             />
-            <span className="text-sm font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
+            <span className="text-sm font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent whitespace-nowrap">
               Phiếu Học Tập
             </span>
           </div>
@@ -897,7 +910,7 @@ export default function TeacherPage() {
           isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-72"
         } w-72 h-full shrink-0`}
       >
-        <div className="p-4 flex items-center border-b border-slate-150/60 dark:border-slate-800/60 shrink-0 h-16 sm:h-20 transition-all duration-300">
+        <div className="p-3 sm:p-4 flex flex-col justify-center border-b border-slate-150/60 dark:border-slate-800/60 shrink-0 h-16 sm:h-20 transition-all duration-300">
           <div className={`flex items-center transition-all duration-300 w-full overflow-hidden ${
             isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center" : "gap-2.5"
           }`}>
@@ -1686,7 +1699,7 @@ export default function TeacherPage() {
             />
           </div>
 
-        <div className={`lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-5 space-y-4 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
+        <div className={`lg:col-span-5 self-start h-fit min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-3 sm:p-5 space-y-3 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
           
           <AnimatePresence mode="wait">
             {selectedStudentId && localDraft ? (
@@ -1696,10 +1709,10 @@ export default function TeacherPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
-                className="space-y-4"
+                className="space-y-3"
               >
                 
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -1710,12 +1723,12 @@ export default function TeacherPage() {
                       <span>Quay lại</span>
                     </button>
 
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
                         Học sinh:
                       </span>
-                      <span className="inline-flex items-center px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm">
-                        <span>{selectedStudent?.name} ({selectedStudent?.className})</span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm truncate max-w-[180px] sm:max-w-none">
+                        <span className="truncate">{selectedStudent?.name} ({selectedStudent?.className})</span>
                       </span>
                     </div>
                   </div>
@@ -1745,7 +1758,7 @@ export default function TeacherPage() {
 
                 <div 
                   ref={viewportContainerRef} 
-                  className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-start justify-center overflow-x-hidden overflow-y-auto h-auto min-h-[880px] w-full shadow-inner p-3.5 scrollbar-thin"
+                  className="relative bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 rounded-2xl flex items-center justify-center overflow-x-hidden overflow-y-auto h-auto w-full shadow-inner p-2 sm:p-4 transition-all min-w-0"
                 >
                   <AnimatePresence mode="wait">
                     {isStudentLoading || !localDraft ? (
@@ -1756,13 +1769,12 @@ export default function TeacherPage() {
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.15, ease: "easeInOut" }}
                         style={{
-                          transform: `scale(${zoomLevel})`,
+                          transform: zoomLevel !== 1 ? `scale(${zoomLevel})` : undefined,
                           transformOrigin: 'top center',
-                          width: '510px',
-                          height: '840px',
-                          marginBottom: `${840 * (zoomLevel - 1)}px`
+                          width: '100%',
+                          maxWidth: '480px'
                         }}
-                        className="flex-shrink-0 bg-white dark:bg-slate-900 border-8 border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between relative animate-pulse"
+                        className="w-full max-w-[480px] bg-white dark:bg-slate-900 border-8 border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between relative animate-pulse rounded-2xl h-[550px]"
                       >
                         {/* Elegant Double Border Mock */}
                         <div className="absolute inset-1 border border-slate-200 dark:border-slate-800/50 pointer-events-none"></div>
@@ -1828,13 +1840,12 @@ export default function TeacherPage() {
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.15, ease: "easeInOut" }}
                         style={{
-                          transform: `scale(${zoomLevel})`,
+                          transform: zoomLevel !== 1 ? `scale(${zoomLevel})` : undefined,
                           transformOrigin: 'top center',
-                          width: '510px',
-                          height: '840px',
-                          marginBottom: `${840 * (zoomLevel - 1)}px`
+                          width: '100%',
+                          maxWidth: '480px'
                         }}
-                        className="flex-shrink-0"
+                        className="w-full max-w-[480px] mx-auto flex flex-col justify-start"
                       >
                         <CertificatePreview
                           draft={localDraft}
@@ -2981,6 +2992,19 @@ export default function TeacherPage() {
       <CombinedReceiptModal
         isOpen={isCombinedReceiptModalOpen}
         onClose={() => setIsCombinedReceiptModalOpen(false)}
+      />
+
+      {/* Zalo Batch Message Sender Modal */}
+      <ZaloBatchSenderModal
+        isOpen={isZaloBatchModalOpen}
+        onClose={() => setIsZaloBatchModalOpen(false)}
+        certificates={certificates}
+        students={teacherStudents}
+        currentUser={currentUser}
+        selectedMonth={currentMonth}
+        selectedYear={currentYear}
+        classesList={classesList}
+        drafts={drafts}
       />
     </div>
   );

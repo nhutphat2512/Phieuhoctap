@@ -573,7 +573,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="bg-white/75 dark:bg-slate-900/60 backdrop-blur-lg border border-white/30 dark:border-slate-800/80 p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200">
+        <div className="bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl border border-white/40 dark:border-slate-800 p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200 apple-glass">
           {config?.maintenanceMode && (
             <div className="mb-6 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
