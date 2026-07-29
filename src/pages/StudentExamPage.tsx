@@ -506,12 +506,12 @@ export default function StudentExamPage() {
       try {
         addLog("info", `Đang đọc trực tiếp từ hệ thống mây...`, `Doc: ${cleanCode}`);
         let session: any = null;
-        let docSnap = await getDoc(doc(db, "online_exams", cleanCode));
-        if (!docSnap.exists()) {
-          docSnap = await getDoc(doc(db, "online_classes", cleanCode));
+        let docSnap = await getDoc(doc(db, "online_exams", cleanCode)).catch(() => null);
+        if (!docSnap || !docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "online_classes", cleanCode)).catch(() => null);
         }
 
-        if (docSnap.exists()) {
+        if (docSnap && docSnap.exists()) {
           const rawData = docSnap.data();
           const jsonStr = rawData?.dataJson;
           if (jsonStr) {
@@ -542,11 +542,18 @@ export default function StudentExamPage() {
             questions: sanitizedQuestions
           };
           addLog("success", `Tải đề thi trực tiếp từ csdl mây thành công!`, `Số câu: ${sanitizedQuestions.length}`);
+
+          // Auto sync to server cache
+          fetch("/api/online-exam/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session, examCode: cleanCode })
+          }).catch(() => {});
         } else {
           addLog("warn", `Không tìm thấy phòng thi trên csdl mây`);
         }
       } catch (e: any) {
-        addLog("error", "Lỗi khi đọc csdl mây:", e?.message || String(e));
+        addLog("warn", "Cảnh báo khi đọc csdl mây, thử bộ nhớ thiết bị...", e?.message || String(e));
       }
     }
 
@@ -556,7 +563,7 @@ export default function StudentExamPage() {
         const localData = localStorage.getItem(`online_exam_${cleanCode}`);
         if (localData) {
           const session = JSON.parse(localData);
-          const sanitizedQuestions = (session.secretQuestions || []).map((q: any, idx: number) => {
+          const sanitizedQuestions = (session.secretQuestions || session.questions || []).map((q: any, idx: number) => {
             const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
             return {
               ...publicQ,
@@ -575,6 +582,14 @@ export default function StudentExamPage() {
             totalQuestions: sanitizedQuestions.length,
             questions: sanitizedQuestions
           };
+          addLog("success", `Tải đề thi từ bộ nhớ thiết bị thành công!`, `Mã: ${cleanCode}`);
+
+          // Auto sync to server cache
+          fetch("/api/online-exam/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session, examCode: cleanCode })
+          }).catch(() => {});
         }
       } catch (e) {}
     }
@@ -630,7 +645,42 @@ export default function StudentExamPage() {
     }
 
     setExamState("in_progress");
+
+    // Immediately register join presence with server real-time monitoring
+    fetch("/api/online-exam/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        examCode: examPayload.examCode,
+        studentName: studentName.trim(),
+        studentSbd: studentSbd.trim(),
+        studentClass: studentClass.trim()
+      })
+    }).catch(() => {});
   };
+
+  // Heartbeat & Live Sync during exam progress
+  useEffect(() => {
+    if (examState !== "in_progress" || !examPayload) return;
+
+    const sendHeartbeat = () => {
+      fetch("/api/online-exam/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examCode: examPayload.examCode,
+          studentName: studentName.trim(),
+          studentSbd: studentSbd.trim(),
+          timeTakenSeconds: totalDurationSeconds - timeLeft,
+          violationCount
+        })
+      }).catch(() => {});
+    };
+
+    sendHeartbeat();
+    const interval = setInterval(sendHeartbeat, 6000);
+    return () => clearInterval(interval);
+  }, [examState, examPayload?.examCode, studentName, studentSbd, totalDurationSeconds, timeLeft, violationCount]);
 
   // Anti-Cheat Event Listeners (Tab Lock, Blur, Copy Block, Key Shortcuts, UltraViewer/Remote Desktop, ESC & Fullscreen Lock)
   const lastViolationTimeRef = useRef<number>(0);

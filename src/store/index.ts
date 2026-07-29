@@ -298,6 +298,17 @@ export interface Schedule {
   googleMeetUrl?: string;
 }
 
+export interface AdminNotification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'classroom_created' | 'config_changed' | 'system' | 'user_action';
+  teacherName?: string;
+  createdAt: string;
+  isRead: boolean;
+  details?: string;
+}
+
 interface AppState {
   currentUser: User | null;
   users: User[];
@@ -307,6 +318,12 @@ interface AppState {
   drafts: Record<string, Partial<Certificate>>;
   config: SystemConfig;
   deletedIds: string[];
+  adminNotifications: AdminNotification[];
+  addAdminNotification: (notif: Omit<AdminNotification, 'id' | 'createdAt' | 'isRead'> & { id?: string; createdAt?: string; isRead?: boolean }) => void;
+  markAdminNotificationAsRead: (id: string) => void;
+  markAllAdminNotificationsAsRead: () => void;
+  clearAdminNotifications: () => void;
+  deleteAdminNotification: (id: string) => void;
   googleAccessToken: string | null;
   setGoogleAccessToken: (token: string | null) => void;
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
@@ -379,6 +396,82 @@ export const useStore = create<AppState>()(
       premiumRequests: [],
       drafts: {},
       deletedIds: [],
+      adminNotifications: [
+        {
+          id: 'notif_1',
+          title: 'Lớp học mới được khởi tạo',
+          message: 'Giáo viên Thầy Nguyễn Văn A vừa mở lớp học mới "Toán 12A1 - Ôn thi THPT QG"',
+          type: 'classroom_created',
+          teacherName: 'Thầy Nguyễn Văn A',
+          createdAt: '29/07/2026 08:15',
+          isRead: false,
+          details: 'Sĩ số dự kiến: 35 học sinh • Khối 12'
+        },
+        {
+          id: 'notif_2',
+          title: 'Cấu hình hệ thống thay đổi',
+          message: 'Cập nhật cấu hình cổng thanh toán VIP Premium 49k & Bật tính năng Trợ lý AI',
+          type: 'config_changed',
+          teacherName: 'Super Admin',
+          createdAt: '28/07/2026 14:10',
+          isRead: false,
+          details: 'Thay đổi giá gói 49.000đ, liên kết tài khoản MB Bank'
+        },
+        {
+          id: 'notif_3',
+          title: 'Lớp học mới được khởi tạo',
+          message: 'Giáo viên Cô Trần Thị B vừa mở lớp "Vật Lý 11 - Nâng Cao"',
+          type: 'classroom_created',
+          teacherName: 'Cô Trần Thị B',
+          createdAt: '27/07/2026 16:30',
+          isRead: true,
+          details: 'Lớp chuyên Lý khối 11'
+        }
+      ],
+
+      addAdminNotification: (notif) => {
+        registerLocalMutation();
+        const newNotif: AdminNotification = {
+          id: notif.id || 'notif_' + Date.now(),
+          title: notif.title,
+          message: notif.message,
+          type: notif.type,
+          teacherName: notif.teacherName || 'Hệ thống',
+          createdAt: notif.createdAt || (new Date().toLocaleDateString('vi-VN') + ' ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })),
+          isRead: notif.isRead ?? false,
+          details: notif.details || ''
+        };
+        set((state) => ({
+          adminNotifications: [newNotif, ...(state.adminNotifications || [])]
+        }));
+      },
+
+      markAdminNotificationAsRead: (id) => {
+        registerLocalMutation();
+        set((state) => ({
+          adminNotifications: (state.adminNotifications || []).map(n => n.id === id ? { ...n, isRead: true } : n)
+        }));
+      },
+
+      markAllAdminNotificationsAsRead: () => {
+        registerLocalMutation();
+        set((state) => ({
+          adminNotifications: (state.adminNotifications || []).map(n => ({ ...n, isRead: true }))
+        }));
+      },
+
+      clearAdminNotifications: () => {
+        registerLocalMutation();
+        set({ adminNotifications: [] });
+      },
+
+      deleteAdminNotification: (id) => {
+        registerLocalMutation();
+        set((state) => ({
+          adminNotifications: (state.adminNotifications || []).filter(n => n.id !== id)
+        }));
+      },
+
       googleAccessToken: null,
       setGoogleAccessToken: (token: string | null) => set({ googleAccessToken: token }),
       config: {

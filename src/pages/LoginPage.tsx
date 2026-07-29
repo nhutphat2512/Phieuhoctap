@@ -855,8 +855,10 @@ export default function LoginPage() {
       </motion.div>
 
       {/* Footer */}
-      <footer className="absolute bottom-6 left-0 right-0 text-center text-xs text-slate-400 dark:text-slate-500 font-medium tracking-wide z-10">
-        © 2026 Phiếu Học Tập. All rights reserved.
+      <footer className="absolute bottom-4 sm:bottom-6 left-0 right-0 text-center z-10 pointer-events-none">
+        <span className="inline-block px-3.5 py-1 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md rounded-full border border-slate-200/80 dark:border-slate-800/80 shadow-xs text-slate-700 dark:text-slate-200 font-black text-xs tracking-wide">
+          © 2026 Phiếu Học Tập. All rights reserved.
+        </span>
       </footer>
     </div>
   );

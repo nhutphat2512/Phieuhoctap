@@ -24,7 +24,10 @@ export interface Submission {
   studentName: string;
   studentSbd: string;
   studentClass?: string;
-  overallScore: number;
+  status?: string;
+  joinedAt?: string;
+  lastActiveAt?: string;
+  overallScore?: number;
   maxScore: number;
   timeTakenSeconds: number;
   violationCount: number;
@@ -70,6 +73,45 @@ function saveSessionToTmp(code: string, session: OnlineExamSession) {
     fs.writeFileSync(filePath, JSON.stringify(session), "utf-8");
   } catch (e) {
     console.error(`Error writing tmp exam file for ${code}:`, e);
+  }
+}
+
+function getPersistentFilePath(code: string): string {
+  const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
+  const dataDir = path.join(process.cwd(), "data", "exams");
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  return path.join(dataDir, `${safeCode}.json`);
+}
+
+function loadSessionFromDisk(code: string): OnlineExamSession | null {
+  try {
+    const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
+    const persistentPath = getPersistentFilePath(safeCode);
+    if (fs.existsSync(persistentPath)) {
+      const data = fs.readFileSync(persistentPath, "utf-8");
+      if (data) return JSON.parse(data);
+    }
+    const tmpPath = getTmpFilePath(safeCode);
+    if (fs.existsSync(tmpPath)) {
+      const data = fs.readFileSync(tmpPath, "utf-8");
+      if (data) return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error(`Error reading disk exam file for ${code}:`, e);
+  }
+  return null;
+}
+
+function saveSessionToDisk(code: string, session: OnlineExamSession) {
+  try {
+    const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
+    saveSessionToTmp(safeCode, session);
+    const persistentPath = getPersistentFilePath(safeCode);
+    fs.writeFileSync(persistentPath, JSON.stringify(session, null, 2), "utf-8");
+  } catch (e) {
+    console.error(`Error writing disk exam file for ${code}:`, e);
   }
 }
 
@@ -141,7 +183,7 @@ export async function saveExamSession(session: OnlineExamSession): Promise<void>
   if (!code) return;
   memoryStore[code] = session;
 
-  saveSessionToTmp(code, session);
+  saveSessionToDisk(code, session);
 
   try {
     const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
@@ -167,10 +209,10 @@ export async function getExamSession(examCode: string): Promise<OnlineExamSessio
     return memoryStore[code];
   }
 
-  const tmpSession = loadSessionFromTmp(code);
-  if (tmpSession) {
-    memoryStore[code] = tmpSession;
-    return tmpSession;
+  const diskSession = loadSessionFromDisk(code);
+  if (diskSession) {
+    memoryStore[code] = diskSession;
+    return diskSession;
   }
 
   try {

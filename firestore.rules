@@ -26,8 +26,20 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 🔒 5. Phòng thi Online
+    // 🔒 5. Phòng thi Online & Lớp học Online
     match /online_exams/{examId} {
+      allow read, write: if true;
+    }
+
+    match /online_classes/{classId} {
+      allow read, write: if true;
+    }
+
+    match /online_exam_drafts/{draftId} {
+      allow read, write: if true;
+    }
+
+    match /online_exam_submissions/{subId} {
       allow read, write: if true;
     }
 

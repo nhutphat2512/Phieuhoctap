@@ -174,13 +174,36 @@ async function startServer() {
   // =========================================================================
   // ONLINE EXAM SYSTEM & ANTI-CHEAT ENGINE ENDPOINTS (Delegated to Persistent Store)
   // =========================================================================
+  app.post("/api/online-exam/sync", async (req, res) => {
+    try {
+      const { session, examCode } = req.body;
+      const targetCode = (examCode || session?.examCode || session?.roomCode || "").trim().toUpperCase();
+      if (!targetCode || !session) {
+        return res.status(400).json({ error: "Thiếu mã phòng thi hoặc dữ liệu phòng thi." });
+      }
+      const fullSession = {
+        examCode: targetCode,
+        title: session.title || "Đề Thi Trực Tuyến",
+        subject: session.subject || "Chung",
+        grade: session.grade || "Khác",
+        durationMinutes: Number(session.durationMinutes) || 45,
+        antiCheat: session.antiCheat || { lockTab: true, maxViolations: 3, requireFullscreen: true, blockCopyPaste: true },
+        createdAt: session.createdAt || new Date().toISOString(),
+        secretQuestions: session.secretQuestions || session.questions || [],
+        submissions: session.submissions || []
+      };
+      await saveExamSession(fullSession as any);
+      res.json({ status: "ok", examCode: targetCode, message: "Đã đồng bộ phòng thi lên máy chủ thành công!" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi đồng bộ phòng thi" });
+    }
+  });
+
   app.post("/api/online-exam/create", async (req, res) => {
     try {
       const { title, subject, grade, durationMinutes, antiCheat, questions, customCode } = req.body;
 
-      if (!questions || !Array.isArray(questions) || questions.length === 0) {
-        return res.status(400).json({ error: "Đề thi phải có ít nhất 1 câu hỏi." });
-      }
+      const safeQuestions = Array.isArray(questions) ? questions : [];
 
       const rawCode = (customCode && String(customCode).trim())
         ? String(customCode).trim()
@@ -200,7 +223,7 @@ async function startServer() {
           blockCopyPaste: antiCheat?.blockCopyPaste !== false
         },
         createdAt: new Date().toISOString(),
-        secretQuestions: questions,
+        secretQuestions: safeQuestions,
         submissions: []
       };
 
@@ -210,7 +233,7 @@ async function startServer() {
         status: "ok",
         examCode,
         durationMinutes: Number(durationMinutes) || 45,
-        totalQuestions: questions.length,
+        totalQuestions: safeQuestions.length,
         message: "Đã khởi tạo phòng thi trực tuyến bảo mật thành công!"
       });
     } catch (err: any) {
@@ -247,6 +270,100 @@ async function startServer() {
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Lỗi lấy dữ liệu đề thi" });
+    }
+  });
+
+  // API Route: Register candidate join / presence in real-time
+  app.post("/api/online-exam/join", async (req, res) => {
+    try {
+      const { examCode, studentName, studentSbd, studentClass } = req.body;
+      const code = (examCode || "").toString().trim().toUpperCase();
+      const nameTrim = (studentName || "").toString().trim();
+
+      if (!code || !nameTrim) {
+        return res.status(400).json({ error: "Thiếu mã phòng thi hoặc họ tên học sinh." });
+      }
+
+      const session = await getExamSession(code);
+      if (!session) {
+        return res.status(404).json({ error: "Phòng thi không tồn tại." });
+      }
+
+      const sbdTrim = (studentSbd || "").toString().trim();
+      const classTrim = (studentClass || "").toString().trim();
+
+      // Check if student already exists in submissions array
+      let existingIndex = session.submissions.findIndex(
+        (s: any) =>
+          s.studentName.toLowerCase() === nameTrim.toLowerCase() &&
+          (sbdTrim ? (s.studentSbd || "").toLowerCase() === sbdTrim.toLowerCase() : true)
+      );
+
+      const nowTimeStr = new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN");
+
+      if (existingIndex >= 0) {
+        const existing = session.submissions[existingIndex];
+        if (classTrim) existing.studentClass = classTrim;
+        if (sbdTrim && (!existing.studentSbd || existing.studentSbd === "Đang thi")) existing.studentSbd = sbdTrim;
+        if (!existing.status) {
+          existing.status = existing.overallScore !== undefined && existing.overallScore !== null ? "submitted" : "in_progress";
+        }
+      } else {
+        const newCandidate: any = {
+          id: `cand_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          studentName: nameTrim,
+          studentSbd: sbdTrim || "Đang làm",
+          studentClass: classTrim || "",
+          status: "in_progress",
+          overallScore: null,
+          maxScore: 10,
+          timeTakenSeconds: 0,
+          violationCount: 0,
+          joinedAt: nowTimeStr,
+          submittedAt: "Đang làm bài...",
+          detailedGrading: []
+        };
+        session.submissions.unshift(newCandidate);
+      }
+
+      await saveExamSession(session);
+      res.json({ status: "ok", message: "Đã cập nhật trạng thái tham gia thi real-time!" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi cập nhật học sinh tham gia phòng thi" });
+    }
+  });
+
+  // API Route: Candidate Heartbeat / Live Progress updates
+  app.post("/api/online-exam/heartbeat", async (req, res) => {
+    try {
+      const { examCode, studentName, studentSbd, timeTakenSeconds, violationCount } = req.body;
+      const code = (examCode || "").toString().trim().toUpperCase();
+      const nameTrim = (studentName || "").toString().trim();
+
+      if (!code || !nameTrim) {
+        return res.status(400).json({ error: "Thiếu tham số bắt buộc." });
+      }
+
+      const session = await getExamSession(code);
+      if (!session) return res.status(404).json({ error: "Phòng thi không tồn tại." });
+
+      const sbdTrim = (studentSbd || "").toString().trim();
+      const candidate = session.submissions.find(
+        (s: any) =>
+          s.studentName.toLowerCase() === nameTrim.toLowerCase() &&
+          (sbdTrim ? (s.studentSbd || "").toLowerCase() === sbdTrim.toLowerCase() : true)
+      );
+
+      if (candidate && candidate.status === "in_progress") {
+        if (timeTakenSeconds !== undefined) candidate.timeTakenSeconds = Number(timeTakenSeconds) || 0;
+        if (violationCount !== undefined) candidate.violationCount = Number(violationCount) || 0;
+        candidate.lastActiveAt = new Date().toLocaleTimeString("vi-VN");
+        await saveExamSession(session);
+      }
+
+      res.json({ status: "ok" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Lỗi heartbeat" });
     }
   });
 
@@ -328,21 +445,45 @@ async function startServer() {
       });
 
       const overallScore = Math.min(10, Math.max(0, Math.round(totalEarnedPoints * 10) / 10));
+      const sNameTrim = studentName.trim();
+      const sSbdTrim = (studentSbd || "Chưa có").trim();
 
-      const submissionRecord = {
-        id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        studentName: studentName.trim(),
-        studentSbd: (studentSbd || "Chưa có").trim(),
-        studentClass: (studentClass || "").trim(),
-        overallScore,
-        maxScore: 10,
-        timeTakenSeconds: Number(timeTakenSeconds) || 0,
-        violationCount: Number(violationCount) || 0,
-        submittedAt: new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN"),
-        detailedGrading
-      };
+      const existingIndex = session.submissions.findIndex(
+        (s: any) =>
+          s.studentName.toLowerCase() === sNameTrim.toLowerCase() &&
+          (sSbdTrim && sSbdTrim !== "Chưa có" ? (s.studentSbd || "").toLowerCase() === sSbdTrim.toLowerCase() : true)
+      );
 
-      session.submissions.unshift(submissionRecord);
+      const submittedAtStr = new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN");
+
+      let submissionRecord: any;
+      if (existingIndex >= 0) {
+        submissionRecord = session.submissions[existingIndex];
+        submissionRecord.status = "submitted";
+        submissionRecord.overallScore = overallScore;
+        submissionRecord.maxScore = 10;
+        submissionRecord.timeTakenSeconds = Number(timeTakenSeconds) || 0;
+        submissionRecord.violationCount = Number(violationCount) || 0;
+        submissionRecord.submittedAt = submittedAtStr;
+        submissionRecord.detailedGrading = detailedGrading;
+        if (studentClass) submissionRecord.studentClass = studentClass.trim();
+      } else {
+        submissionRecord = {
+          id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          studentName: sNameTrim,
+          studentSbd: sSbdTrim,
+          studentClass: (studentClass || "").trim(),
+          status: "submitted",
+          overallScore,
+          maxScore: 10,
+          timeTakenSeconds: Number(timeTakenSeconds) || 0,
+          violationCount: Number(violationCount) || 0,
+          submittedAt: submittedAtStr,
+          detailedGrading
+        };
+        session.submissions.unshift(submissionRecord);
+      }
+
       await saveExamSession(session);
 
       res.json({

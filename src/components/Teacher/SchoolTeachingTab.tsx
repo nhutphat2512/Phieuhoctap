@@ -152,7 +152,7 @@ const INITIAL_LESSON_PLANS: LessonPlan5512[] = [
 ];
 
 export function SchoolTeachingTab() {
-  const { currentUser } = useStore();
+  const { currentUser, addAdminNotification } = useStore();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -217,6 +217,15 @@ export function SchoolTeachingTab() {
       };
       setClassList((prev) => [...prev, created]);
       setSelectedClass(created.name);
+      if (typeof addAdminNotification === "function") {
+        addAdminNotification({
+          title: "Lớp học mới được khởi tạo",
+          message: `Giáo viên ${currentUser?.name || "Giáo viên"} vừa mở lớp học mới "${created.name}" (${created.role})`,
+          type: "classroom_created",
+          teacherName: currentUser?.name || "Giáo viên",
+          details: `Phân loại: ${created.role} • Khối: ${created.gradeLevel}`
+        });
+      }
       showToast(`Đã thêm lớp mới: ${created.name} (${created.role})!`);
     }
     setNewClassName("");

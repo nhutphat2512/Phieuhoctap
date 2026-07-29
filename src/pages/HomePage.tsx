@@ -757,7 +757,7 @@ export default function HomePage() {
             </button>
           </div>
 
-          <div className="text-[11px] font-extrabold text-slate-400">
+          <div className="text-xs font-black text-slate-700 dark:text-slate-200 bg-white/85 dark:bg-slate-900/85 px-3 py-1 rounded-full border border-slate-200/80 dark:border-slate-800/80 shadow-xs">
             Phiếu Học Tập © 2026
           </div>
         </div>

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { getDaysInMonth } from "date-fns";
-import { Save, X, Download, Share2, CheckCircle2, XCircle, Users } from "lucide-react";
+import { Save, X, Download, Share2, CheckCircle2, XCircle, Users, Loader2 } from "lucide-react";
 import { saveAs } from "file-saver";
 import { exportNodeToCanvas } from "../../utils/styleExporter";
 import { CombinedReceiptModal } from "./CombinedReceiptModal";
@@ -54,6 +54,7 @@ export function CertificateForm({
   );
 
   const globalStudents = useStore((state) => state.students);
+  const [isDownloading, setIsDownloading] = useState(false);
   const student = useMemo(() => {
     return students.find((s) => s.id === draft.studentId) || globalStudents.find((s) => s.id === draft.studentId);
   }, [students, globalStudents, draft.studentId]);
@@ -102,6 +103,7 @@ export function CertificateForm({
 
   // 🚀 HÀM CHỤP ẢNH HTML2CANVAS CHUẨN KÍCH THƯỚC PREVIEW
   const handleDownloadImage = async () => {
+    if (isDownloading) return;
     const targetElement = document.querySelector(
       ".print-target"
     ) as HTMLDivElement;
@@ -112,6 +114,7 @@ export function CertificateForm({
     }
 
     try {
+      setIsDownloading(true);
       await document.fonts.ready;
       
       const rootCard = (targetElement.parentElement || targetElement) as HTMLDivElement;
@@ -131,6 +134,8 @@ export function CertificateForm({
     } catch (error) {
       console.error("Lỗi xuất ảnh:", error);
       alert("Không thể dựng ảnh lúc này!");
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -154,10 +159,15 @@ export function CertificateForm({
           <button
             type="button"
             onClick={handleDownloadImage}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm py-3 px-5 rounded-2xl shadow-md transition-all active:scale-95 cursor-pointer"
+            disabled={isDownloading}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm py-3 px-5 rounded-2xl shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <Save className="w-4 h-4" />
-            Tải ảnh phiếu học tập
+            {isDownloading ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Save className="w-4 h-4 shrink-0" />
+            )}
+            <span>{isDownloading ? "Đang xuất ảnh..." : "Tải ảnh phiếu học tập"}</span>
           </button>
         </div>
       )}

@@ -18,20 +18,36 @@ export async function exportNodeToCanvas(
     // ignore
   }
 
-  // Nếu customWidth có truyền vào (ví dụ '480px'), lấy số pixel chuẩn
-  const widthPx = customWidth ? parseInt(customWidth, 10) : (rootEl.offsetWidth || 480);
+  // 1. Đo kích thước hiển thị thực tế của card trên màn hình người dùng
+  const rect = rootEl.getBoundingClientRect();
+  const actualRenderedWidth = Math.ceil(rect.width || rootEl.offsetWidth || rootEl.clientWidth || 0);
+
+  // Kích thước mong muốn khi xuất ảnh (nếu có customWidth)
+  const targetWidth = customWidth ? parseInt(customWidth, 10) : 480;
+
+  // Nếu trên màn hình điện thoại / tablet mà thẻ bị giới hạn nhỏ hơn (ví dụ 350px < 480px),
+  // ta dùng chính actualRenderedWidth để canvas không bị dư thừa khoảng trắng lớn ở bên phải!
+  const widthPx = actualRenderedWidth > 0 && actualRenderedWidth < targetWidth
+    ? actualRenderedWidth
+    : targetWidth;
 
   // Lưu lại inline styles ban đầu của element
   const origWidth = rootEl.style.width;
   const origMaxWidth = rootEl.style.maxWidth;
+  const origMinWidth = rootEl.style.minWidth;
 
-  // Áp dụng tạm width chuẩn để browser tính đúng scrollHeight toàn bộ nội dung phiếu
+  // Áp dụng tạm style kích thước chuẩn cho element
   rootEl.style.width = `${widthPx}px`;
   rootEl.style.maxWidth = `${widthPx}px`;
+  rootEl.style.minWidth = `${widthPx}px`;
 
-  // Lấy chiều cao thực tế chính xác (không bị xén bớt phần dưới)
+  // Lấy chiều cao thực tế chính xác (không bị cắt xén bớt phần dưới)
   const contentWidth = widthPx;
-  const contentHeight = Math.max(rootEl.scrollHeight, rootEl.offsetHeight);
+  const contentHeight = Math.max(
+    Math.ceil(rect.height || 0),
+    rootEl.scrollHeight,
+    rootEl.offsetHeight
+  );
 
   try {
     const canvas = await toCanvas(rootEl, {
@@ -43,6 +59,7 @@ export async function exportNodeToCanvas(
       style: {
         width: `${widthPx}px`,
         maxWidth: `${widthPx}px`,
+        minWidth: `${widthPx}px`,
         margin: "0",
         transform: "none",
         boxSizing: "border-box",
@@ -68,8 +85,10 @@ export async function exportNodeToCanvas(
       style: {
         width: `${widthPx}px`,
         maxWidth: `${widthPx}px`,
+        minWidth: `${widthPx}px`,
         margin: "0",
         transform: "none",
+        boxSizing: "border-box",
       },
     });
     return fallbackCanvas;
@@ -77,6 +96,7 @@ export async function exportNodeToCanvas(
     // Khôi phục lại inline style ban đầu của element
     rootEl.style.width = origWidth;
     rootEl.style.maxWidth = origMaxWidth;
+    rootEl.style.minWidth = origMinWidth;
   }
 }
 

@@ -48,6 +48,7 @@ import {
   Clock,
   Bell,
   Menu,
+  Loader2,
   MessageSquare,
   Facebook,
   ChevronLeft,
@@ -506,6 +507,8 @@ export default function TeacherPage() {
   const [isQuickPaymentModalOpen, setIsQuickPaymentModalOpen] = useState(false);
   const [isCombinedReceiptModalOpen, setIsCombinedReceiptModalOpen] = useState(false);
   const [quickSearchTerm, setQuickSearchTerm] = useState("");
+  const [isDownloadingPng, setIsDownloadingPng] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -680,6 +683,7 @@ export default function TeacherPage() {
   };
 
   const handleDownloadImage = async () => {
+    if (isDownloadingPng) return;
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
     if (!targetElement) {
@@ -688,6 +692,7 @@ export default function TeacherPage() {
     }
 
     try {
+      setIsDownloadingPng(true);
       await document.fonts.ready;
       const canvas = await generateCleanCanvas(targetElement);
 
@@ -706,10 +711,13 @@ export default function TeacherPage() {
     } catch (error) {
       console.error("Lỗi tiến trình chụp ảnh:", error);
       alert("Không thể dựng ảnh lúc này.");
+    } finally {
+      setIsDownloadingPng(false);
     }
   };
 
   const handlePrintPDF = async () => {
+    if (isDownloadingPdf) return;
     const targetElement = previewRef.current?.querySelector(".print-target") as HTMLDivElement || previewRef.current as HTMLDivElement;
 
     if (!targetElement) {
@@ -718,6 +726,7 @@ export default function TeacherPage() {
     }
 
     try {
+      setIsDownloadingPdf(true);
       await document.fonts.ready;
       const canvas = await generateCleanCanvas(targetElement);
       const imgData = canvas.toDataURL("image/png", 1.0);
@@ -737,6 +746,8 @@ export default function TeacherPage() {
     } catch (error) {
       console.error("Lỗi tiến trình xuất PDF:", error);
       alert("Có lỗi xảy ra khi đóng gói tệp PDF.");
+    } finally {
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -856,9 +867,9 @@ export default function TeacherPage() {
           isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-72"
         } w-72 h-full shrink-0`}
       >
-        <div className="p-3 sm:p-4 flex flex-col justify-center border-b border-slate-150/60 dark:border-slate-800/60 shrink-0 h-16 sm:h-20 transition-all duration-300">
-          <div className={`flex items-center transition-all duration-300 w-full overflow-hidden ${
-            isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center" : "gap-2.5"
+        <div className="p-3 sm:p-4 flex flex-row items-center justify-between border-b border-slate-150/60 dark:border-slate-800/60 shrink-0 h-16 sm:h-20 transition-all duration-300 relative">
+          <div className={`flex items-center transition-all duration-300 overflow-hidden ${
+            isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center w-full" : "gap-2.5 min-w-0"
           }`}>
             <div className="p-1 bg-indigo-50/50 dark:bg-slate-850/80 rounded-xl border border-slate-200/20 dark:border-slate-800 shrink-0">
               <img
@@ -874,7 +885,7 @@ export default function TeacherPage() {
             <div className={`flex flex-col transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
               isSidebarCollapsed && !isMobileSidebarOpen
                 ? "opacity-0 max-w-0"
-                : "opacity-100 max-w-[150px] ml-1.5"
+                : "opacity-100 max-w-[180px] ml-1.5"
             }`}>
               <span className="text-base font-black tracking-tight bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-600 bg-clip-text text-transparent">
                 Phiếu Học Tập
@@ -897,7 +908,7 @@ export default function TeacherPage() {
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(false)}
-            className="lg:hidden flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-650 dark:text-slate-500 dark:hover:text-slate-300 cursor-pointer ml-auto"
+            className="lg:hidden flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-slate-650 dark:text-slate-500 dark:hover:text-slate-300 cursor-pointer shrink-0 ml-2"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1658,28 +1669,32 @@ export default function TeacherPage() {
                 className="space-y-3"
               >
                 
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 min-w-0 flex-wrap sm:flex-nowrap">
+                  <div className="flex items-center gap-2 min-w-0 flex-1 max-w-full">
                     <button
                       type="button"
                       onClick={() => setSelectedStudentId(undefined)}
-                      className="lg:hidden flex items-center justify-center gap-1.5 py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-black text-xs cursor-pointer active:scale-95 transition-all shadow-xs border border-slate-200/50 dark:border-slate-750"
+                      className="lg:hidden flex items-center justify-center gap-1 py-1 px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-bold text-[11px] shrink-0 border border-slate-200/60 dark:border-slate-700 shadow-xs cursor-pointer active:scale-95 transition-all"
+                      title="Quay lại danh sách"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Quay lại</span>
                     </button>
 
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 hidden sm:inline">
                         Học sinh:
                       </span>
-                      <span className="inline-flex items-center px-2.5 py-0.5 bg-indigo-50/80 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/20 shadow-sm truncate max-w-[180px] sm:max-w-none">
-                        <span className="truncate">{selectedStudent?.name} ({selectedStudent?.className})</span>
-                      </span>
+                      <div className="inline-flex items-center px-2 py-0.5 bg-indigo-50/90 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 rounded-lg font-extrabold text-xs border border-indigo-100/30 dark:border-indigo-900/40 shadow-xs min-w-0 max-w-full truncate">
+                        <span className="truncate font-black">{selectedStudent?.name}</span>
+                        {selectedStudent?.className && (
+                          <span className="text-[10px] opacity-75 font-semibold shrink-0 ml-1 whitespace-nowrap">({selectedStudent?.className})</span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-[11px] font-black shadow-xs shrink-0 select-none">
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-[11px] font-black shadow-xs shrink-0 select-none ml-auto">
                     <button 
                       type="button"
                       onClick={() => setZoomOffset(prev => Math.max(-0.4, parseFloat((prev - 0.05).toFixed(3))))} 
@@ -1831,21 +1846,31 @@ export default function TeacherPage() {
                   <button
                     type="button"
                     onClick={handleDownloadImage}
-                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                    disabled={isDownloadingPng}
+                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full disabled:opacity-60 disabled:cursor-not-allowed"
                     title="Tải ảnh PNG sắc nét"
                   >
-                    <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                    <span>Tải ảnh PNG</span>
+                    {isDownloadingPng ? (
+                      <Loader2 className="w-3.5 h-3.5 text-emerald-500 animate-spin shrink-0" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    )}
+                    <span>{isDownloadingPng ? "Đang tạo..." : "Tải ảnh PNG"}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handlePrintPDF}
-                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full"
+                    disabled={isDownloadingPdf}
+                    className="flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-xl border border-slate-200/60 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700 bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-950/40 dark:hover:bg-slate-950 text-slate-755 dark:text-slate-200 hover:text-indigo-650 dark:hover:text-indigo-400 transition-all active:scale-95 cursor-pointer text-center font-black text-[10px] md:text-[11px] h-full disabled:opacity-60 disabled:cursor-not-allowed"
                     title="Tải tệp PDF chuẩn"
                   >
-                    <Printer className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                    <span>Tải file PDF</span>
+                    {isDownloadingPdf ? (
+                      <Loader2 className="w-3.5 h-3.5 text-sky-500 animate-spin shrink-0" />
+                    ) : (
+                      <Printer className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    )}
+                    <span>{isDownloadingPdf ? "Đang tạo..." : "Tải file PDF"}</span>
                   </button>
 
                   <button
