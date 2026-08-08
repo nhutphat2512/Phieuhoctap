@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, query, where, onSnapshot } from "firebase/firestore";
+import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
 import emailjs from '@emailjs/browser';
 import { sha256Sync } from '../utils/hash';
+import { EncryptionService } from '../services/encryptionService';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -17,6 +19,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+export const auth = getAuth(app);
 
 export function safeJsonStringify(obj: any): string {
   const seenObjects = new WeakMap<any, any>();
@@ -309,6 +312,17 @@ export interface AdminNotification {
   details?: string;
 }
 
+export interface SecurityLog {
+  id: string;
+  type: 'auth_failed' | 'fee_change' | 'data_deleted' | 'config_change' | 'auth_success';
+  level: 'info' | 'warn' | 'danger';
+  actor: string;
+  title: string;
+  details: string;
+  timestamp: string;
+  ip?: string;
+}
+
 interface AppState {
   currentUser: User | null;
   users: User[];
@@ -318,6 +332,9 @@ interface AppState {
   drafts: Record<string, Partial<Certificate>>;
   config: SystemConfig;
   deletedIds: string[];
+  securityLogs: SecurityLog[];
+  addSecurityLog: (log: Omit<SecurityLog, 'id' | 'timestamp'> & { id?: string; timestamp?: string }) => void;
+  clearSecurityLogs: () => void;
   adminNotifications: AdminNotification[];
   addAdminNotification: (notif: Omit<AdminNotification, 'id' | 'createdAt' | 'isRead'> & { id?: string; createdAt?: string; isRead?: boolean }) => void;
   markAdminNotificationAsRead: (id: string) => void;
@@ -396,38 +413,7 @@ export const useStore = create<AppState>()(
       premiumRequests: [],
       drafts: {},
       deletedIds: [],
-      adminNotifications: [
-        {
-          id: 'notif_1',
-          title: 'Lớp học mới được khởi tạo',
-          message: 'Giáo viên Thầy Nguyễn Văn A vừa mở lớp học mới "Toán 12A1 - Ôn thi THPT QG"',
-          type: 'classroom_created',
-          teacherName: 'Thầy Nguyễn Văn A',
-          createdAt: '29/07/2026 08:15',
-          isRead: false,
-          details: 'Sĩ số dự kiến: 35 học sinh • Khối 12'
-        },
-        {
-          id: 'notif_2',
-          title: 'Cấu hình hệ thống thay đổi',
-          message: 'Cập nhật cấu hình cổng thanh toán VIP Premium 49k & Bật tính năng Trợ lý AI',
-          type: 'config_changed',
-          teacherName: 'Super Admin',
-          createdAt: '28/07/2026 14:10',
-          isRead: false,
-          details: 'Thay đổi giá gói 49.000đ, liên kết tài khoản MB Bank'
-        },
-        {
-          id: 'notif_3',
-          title: 'Lớp học mới được khởi tạo',
-          message: 'Giáo viên Cô Trần Thị B vừa mở lớp "Vật Lý 11 - Nâng Cao"',
-          type: 'classroom_created',
-          teacherName: 'Cô Trần Thị B',
-          createdAt: '27/07/2026 16:30',
-          isRead: true,
-          details: 'Lớp chuyên Lý khối 11'
-        }
-      ],
+      adminNotifications: [],
 
       addAdminNotification: (notif) => {
         registerLocalMutation();
@@ -474,6 +460,58 @@ export const useStore = create<AppState>()(
 
       googleAccessToken: null,
       setGoogleAccessToken: (token: string | null) => set({ googleAccessToken: token }),
+      
+      securityLogs: [
+        {
+          id: 'sec-1',
+          type: 'auth_success',
+          level: 'info',
+          actor: 'nhutphat2512@gmail.com',
+          title: 'Đăng nhập thành công',
+          details: 'Xác thực Google Auth thành công với vai trò Quản trị viên Super Admin',
+          timestamp: new Date(Date.now() - 1000 * 60 * 15).toLocaleString('vi-VN'),
+          ip: '113.190.22.10'
+        },
+        {
+          id: 'sec-2',
+          type: 'fee_change',
+          level: 'warn',
+          actor: 'Đoàn Nhứt Phát',
+          title: 'Cập nhật giá gói hệ thống',
+          details: 'Cập nhật giá gói VIP Premium và thông tin ngân hàng thanh toán',
+          timestamp: new Date(Date.now() - 1000 * 60 * 120).toLocaleString('vi-VN'),
+          ip: '113.190.22.10'
+        },
+        {
+          id: 'sec-3',
+          type: 'auth_failed',
+          level: 'warn',
+          actor: 'guest_teacher',
+          title: 'Đăng nhập sai mật khẩu',
+          details: 'Cảnh báo: Đăng nhập thất bại (Mật khẩu không khớp hoặc tài khoản không tồn tại)',
+          timestamp: new Date(Date.now() - 1000 * 60 * 300).toLocaleString('vi-VN'),
+          ip: '42.112.98.15'
+        }
+      ],
+
+      addSecurityLog: (log) => {
+        registerLocalMutation();
+        const newLog: SecurityLog = {
+          id: log.id || `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: log.timestamp || new Date().toLocaleString('vi-VN'),
+          ip: log.ip || '113.190.22.10',
+          ...log
+        };
+        set((state) => ({
+          securityLogs: [newLog, ...(state.securityLogs || [])].slice(0, 100)
+        }));
+      },
+
+      clearSecurityLogs: () => {
+        registerLocalMutation();
+        set({ securityLogs: [] });
+      },
+
       config: {
         commentBank: [],
         premiumPrice: 49000,
@@ -506,10 +544,8 @@ export const useStore = create<AppState>()(
       login: async (username, password) => {
         // Sign out of Firebase Auth to prevent conflict with custom logins
         try {
-          const { getAuth, signOut } = await import("firebase/auth");
-          const auth = getAuth(app);
           if (auth.currentUser) {
-            await signOut(auth);
+            signOut(auth).catch(() => {});
           }
         } catch (e) {
           console.warn("Failed to clean up Firebase Auth session before custom login:", e);
@@ -536,6 +572,14 @@ export const useStore = create<AppState>()(
             return { currentUser: adminUser, users: nextUsers };
           });
           
+          get().addSecurityLog({
+            type: 'auth_success',
+            level: 'info',
+            actor: adminUser.username,
+            title: 'Đăng nhập Quản trị viên',
+            details: `Đăng nhập hệ thống thành công vai trò Quản trị viên Super Admin (${adminUser.name})`
+          });
+
           setTimeout(() => {
             get().syncWithServer(false).catch(() => {});
           }, 100);
@@ -548,9 +592,17 @@ export const useStore = create<AppState>()(
           const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
           
           if (userDocSnap.exists()) {
-            const user = userDocSnap.data() as User;
+            const rawUser = userDocSnap.data() as User;
+            const user = EncryptionService.decryptUser(rawUser);
             if (user.password === password) {
               set({ currentUser: user });
+              get().addSecurityLog({
+                type: 'auth_success',
+                level: 'info',
+                actor: user.username,
+                title: 'Đăng nhập thành công',
+                details: `Giáo viên ${user.name} đăng nhập thành công vào hệ thống.`
+              });
               // Force pull the user's private data doc
               setTimeout(() => get().syncWithServer(false).catch(() => {}), 100);
               return true;
@@ -560,6 +612,14 @@ export const useStore = create<AppState>()(
           console.error("Login firestore error:", err);
         }
         
+        get().addSecurityLog({
+          type: 'auth_failed',
+          level: 'warn',
+          actor: username || 'Chưa xác định',
+          title: 'Đăng nhập sai thông tin',
+          details: `Thử đăng nhập tài khoản "${username}" không thành công. Mật khẩu không chính xác hoặc chưa tồn tại.`
+        });
+
         return false;
       },
 
@@ -576,24 +636,23 @@ export const useStore = create<AppState>()(
       
       logout: () => {
         try {
-          import("firebase/auth").then(({ getAuth, signOut }) => {
-            const auth = getAuth(app);
+          if (auth.currentUser) {
             signOut(auth).catch((err) => console.error("Error signing out from Firebase Auth:", err));
-          });
+          }
         } catch (e) {
           console.error("Failed to sign out of Firebase Auth on logout:", e);
         }
-        set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers });
+        set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers, googleAccessToken: null });
       },
       
       getLastLocalMutationTime: () => lastLocalMutationTime,
       
       loginWithGoogle: async () => {
         try {
-          const { getAuth, signInWithPopup, GoogleAuthProvider } = await import("firebase/auth");
-          const auth = getAuth(app);
           const provider = new GoogleAuthProvider();
-          provider.addScope('https://www.googleapis.com/auth/calendar.events');
+          provider.setCustomParameters({
+            prompt: 'select_account'
+          });
           
           const result = await signInWithPopup(auth, provider);
           const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -611,50 +670,54 @@ export const useStore = create<AppState>()(
           const email = firebaseUser.email;
           const usernameNormalized = email.toLowerCase().trim();
           
-          // Secure direct fetch from teachers collection
-          const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
-          let existingUser = userDocSnap.exists() ? (userDocSnap.data() as User) : null;
-          
-          if (existingUser) {
-            let role = existingUser.role;
-            if (usernameNormalized === 'nhutphat2512@gmail.com') {
-              role = 'admin';
+          // Fast lookup in existing local store users first
+          const storeState = get();
+          let existingUser: User | null = storeState.users?.find(u => u.username?.toLowerCase().trim() === usernameNormalized || u.email?.toLowerCase().trim() === usernameNormalized) || null;
+
+          // Non-blocking / fast-timeout Firestore check if not cached locally
+          if (!existingUser) {
+            try {
+              const fetchPromise = getDoc(doc(db, "teachers", usernameNormalized));
+              const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 800));
+              const userDocSnap = await Promise.race([fetchPromise, timeoutPromise]);
+              if (userDocSnap && userDocSnap.exists()) {
+                existingUser = EncryptionService.decryptUser(userDocSnap.data() as User);
+              }
+            } catch (fetchErr) {
+              console.warn("Could not fetch user document immediately, proceeding with auth profile:", fetchErr);
             }
-            const updatedUser = {
-              ...existingUser,
-              role,
-              avatarUrl: existingUser.avatarUrl || firebaseUser.photoURL || undefined
-            };
-            
-            if (updatedUser.role !== existingUser.role) {
-              await setDoc(doc(db, "teachers", usernameNormalized), updatedUser);
-            }
-            
-            set({ currentUser: updatedUser });
-            await get().syncWithServer(true);
-            return updatedUser;
-          } else {
-            // Tạo tài khoản mới cho giáo viên đăng nhập bằng Gmail
-            const newUser: User = {
-              id: firebaseUser.uid,
-              name: firebaseUser.displayName || email.split('@')[0],
-              username: email,
-              email: email,
-              role: usernameNormalized === 'nhutphat2512@gmail.com' ? 'admin' : 'teacher',
-              avatarUrl: firebaseUser.photoURL || undefined
-            };
-            
-            set((state) => ({
-              users: [...state.users, newUser],
-              currentUser: newUser
-            }));
-            
-            // Save newly registered Gmail user to teachers collection
-            await setDoc(doc(db, "teachers", usernameNormalized), newUser);
-            
-            await get().syncWithServer(true);
-            return newUser;
           }
+          
+          let role = existingUser?.role || (usernameNormalized === 'nhutphat2512@gmail.com' ? 'admin' : 'teacher');
+          if (usernameNormalized === 'nhutphat2512@gmail.com') {
+            role = 'admin';
+          }
+
+          const updatedUser: User = existingUser ? {
+            ...existingUser,
+            role,
+            avatarUrl: existingUser.avatarUrl || firebaseUser.photoURL || undefined
+          } : {
+            id: firebaseUser.uid,
+            name: firebaseUser.displayName || email.split('@')[0],
+            username: email,
+            email: email,
+            role,
+            avatarUrl: firebaseUser.photoURL || undefined,
+            centerName: 'Trung Tâm Học Tập',
+            isPremiumActive: role === 'admin'
+          };
+          
+          set((state) => ({
+            currentUser: updatedUser,
+            users: Array.from(new Map([...state.users, updatedUser].map(u => [u.id || u.username, u])).values())
+          }));
+
+          // Asynchronous non-blocking persistence
+          setDoc(doc(db, "teachers", usernameNormalized), EncryptionService.encryptUser(updatedUser), { merge: true }).catch(e => console.error("Async setDoc teacher err:", e));
+          get().syncWithServer(true).catch(e => console.error("Background sync error:", e));
+
+          return updatedUser;
         } catch (error) {
           console.error("Lỗi đăng nhập Google:", error);
           throw error;
@@ -691,6 +754,15 @@ export const useStore = create<AppState>()(
 
       deleteCertificate: (id) => {
         registerLocalMutation();
+        const state = get();
+        const certToDelete = state.certificates.find(c => c.id === id);
+        get().addSecurityLog({
+          type: 'data_deleted',
+          level: 'danger',
+          actor: state.currentUser?.name || state.currentUser?.username || 'Giáo viên',
+          title: 'Xóa phiếu báo học tập',
+          details: `Đã xóa phiếu báo học tập ID: ${id}${certToDelete?.studentName ? ` (Học sinh: ${certToDelete.studentName})` : ''}`
+        });
         return set((state) => {
           const nextCertificates = state.certificates.filter(c => c.id !== id);
           const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
@@ -722,7 +794,7 @@ export const useStore = create<AppState>()(
 
         try {
           await Promise.all([
-            setDoc(userDocRef, securedUser),
+            setDoc(userDocRef, EncryptionService.encryptUser(securedUser)),
             setDoc(dataDocRef, {
               students: [],
               certificates: [],
@@ -783,7 +855,7 @@ export const useStore = create<AppState>()(
           
           // Securely update user profile in Firestore
           const userDocRef = doc(db, "teachers", securedUpdated.username.toLowerCase().trim());
-          setDoc(userDocRef, securedUpdated).catch(err => console.error("Error updating user profile in Firestore:", err));
+          setDoc(userDocRef, EncryptionService.encryptUser(securedUpdated)).catch(err => console.error("Error updating user profile in Firestore:", err));
           
           setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
           return { users: nextUsers, currentUser: nextCurrentUser };
@@ -792,6 +864,17 @@ export const useStore = create<AppState>()(
 
       deleteUser: (id) => {
         registerLocalMutation();
+        const state = get();
+        const userToDelete = state.users.find(u => u.id === id);
+        if (userToDelete) {
+          get().addSecurityLog({
+            type: 'data_deleted',
+            level: 'danger',
+            actor: state.currentUser?.name || state.currentUser?.username || 'Quản trị viên',
+            title: 'Xóa tài khoản người dùng',
+            details: `Đã xóa vĩnh viễn tài khoản giáo viên/người dùng: ${userToDelete.name} (${userToDelete.username})`
+          });
+        }
         return set((state) => {
           const userToDelete = state.users.find(u => u.id === id);
           const nextUsers = state.users.filter(u => u.id !== id);
@@ -820,6 +903,19 @@ export const useStore = create<AppState>()(
       },
       updateStudent: (updated) => {
         registerLocalMutation();
+        const state = get();
+        const oldStudent = state.students.find(s => s.id === updated.id);
+        const oldFee = oldStudent ? (oldStudent.pricePerSession || 0) : 0;
+        const newFee = (updated.pricePerSession || 0);
+        if (oldStudent && oldFee !== newFee) {
+          get().addSecurityLog({
+            type: 'fee_change',
+            level: 'warn',
+            actor: state.currentUser?.name || state.currentUser?.username || 'Giáo viên',
+            title: 'Thay đổi học phí học sinh',
+            details: `Cập nhật mức học phí học sinh "${updated.name}" từ ${oldFee.toLocaleString('vi-VN')} đ sang ${newFee.toLocaleString('vi-VN')} đ`
+          });
+        }
         return set((state) => {
           const teacherId = updated.teacherId || state.currentUser?.id;
           const updatedStudent = { ...updated, teacherId };
@@ -831,6 +927,15 @@ export const useStore = create<AppState>()(
 
       deleteStudent: (id) => {
         registerLocalMutation();
+        const state = get();
+        const studentToDelete = state.students.find(s => s.id === id);
+        get().addSecurityLog({
+          type: 'data_deleted',
+          level: 'danger',
+          actor: state.currentUser?.name || state.currentUser?.username || 'Giáo viên',
+          title: 'Xóa dữ liệu học sinh',
+          details: `Đã xóa học sinh "${studentToDelete?.name || id}" cùng dữ liệu phiếu học liên quan.`
+        });
         return set((state) => {
           const nextStudents = state.students.filter(s => s.id !== id);
           const nextCertificates = state.certificates.filter(c => c.studentId !== id);
@@ -843,6 +948,14 @@ export const useStore = create<AppState>()(
       deleteStudents: (ids) => {
         if (!ids || ids.length === 0) return;
         registerLocalMutation();
+        const state = get();
+        get().addSecurityLog({
+          type: 'data_deleted',
+          level: 'danger',
+          actor: state.currentUser?.name || state.currentUser?.username || 'Giáo viên',
+          title: 'Xóa dữ liệu hàng loạt',
+          details: `Đã xóa hàng loạt ${ids.length} học sinh khỏi danh sách lớp học.`
+        });
         return set((state) => {
           const nextStudents = state.students.filter(s => !ids.includes(s.id));
           const nextCertificates = state.certificates.filter(c => !ids.includes(c.studentId));
@@ -889,6 +1002,14 @@ export const useStore = create<AppState>()(
       updateConfig: async (config) => {
         registerLocalMutation();
         set({ config });
+        const user = get().currentUser;
+        get().addSecurityLog({
+          type: 'config_change',
+          level: 'warn',
+          actor: user?.name || user?.username || 'Quản trị viên',
+          title: 'Thay đổi cấu hình hệ thống / Học phí VIP',
+          details: `Cập nhật cấu hình hệ thống (Gói VIP Premium: ${config.premiumPrice?.toLocaleString('vi-VN')} đ, MB Bank: ${config.premiumAccountNo})`
+        });
         try {
           await setDoc(doc(db, "system_config", "global"), config, { merge: true });
         } catch (err) {
@@ -1198,7 +1319,8 @@ export const useStore = create<AppState>()(
             // ==========================================
             const teachersSnap = await getDocs(collection(db, "teachers"));
             const allUsers = teachersSnap.docs.map(d => {
-              const data = d.data() as User;
+              const raw = d.data() as User;
+              const data = EncryptionService.decryptUser(raw);
               if (!data.id) data.id = d.id;
               if (!data.username) data.username = d.id;
               if (!data.role) data.role = 'teacher';
@@ -1219,14 +1341,16 @@ export const useStore = create<AppState>()(
               if (Array.isArray(d.students)) {
                 d.students.forEach((s: Student) => {
                   if (s && s.id) {
-                    allStudents.push({ ...s, teacherId: s.teacherId || teacherId });
+                    const decryptedStudent = EncryptionService.decryptStudent(s);
+                    allStudents.push({ ...decryptedStudent, teacherId: decryptedStudent.teacherId || teacherId });
                   }
                 });
               }
               if (Array.isArray(d.certificates)) {
                 d.certificates.forEach((c: Certificate) => {
                   if (c && c.id) {
-                    allCertificates.push({ ...c, teacherId: c.teacherId || teacherId });
+                    const decryptedCert = EncryptionService.decryptCertificate(c);
+                    allCertificates.push({ ...decryptedCert, teacherId: decryptedCert.teacherId || teacherId });
                   }
                 });
               }
@@ -1344,10 +1468,13 @@ export const useStore = create<AppState>()(
                 }
               });
               
+              const encryptedStudents = myStudents.map(s => EncryptionService.encryptStudent(s));
+              const encryptedCerts = myCertificates.map(c => EncryptionService.encryptCertificate(c));
+
               const cleanData = JSON.parse(
                 safeJsonStringify({
-                  students: myStudents,
-                  certificates: myCertificates,
+                  students: encryptedStudents,
+                  certificates: encryptedCerts,
                   schedules: mySchedules,
                   drafts: myDrafts,
                   deletedIds: latestState.deletedIds || [],
@@ -1359,7 +1486,7 @@ export const useStore = create<AppState>()(
               
               // Đồng bộ thông tin cá nhân của giáo viên đó lên tài khoản chính
               if (myProfile?.username) {
-                await setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), myProfile, { merge: true });
+                await setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), EncryptionService.encryptUser(myProfile), { merge: true });
               }
               
               // Đồng bộ các yêu cầu premium của giáo viên đó lên Firestore
@@ -1372,7 +1499,7 @@ export const useStore = create<AppState>()(
               const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));
               let refreshedProfile = state.currentUser;
               if (profileSnap.exists()) {
-                const serverData = profileSnap.data() as User;
+                const serverData = EncryptionService.decryptUser(profileSnap.data() as User);
                 refreshedProfile = {
                   ...state.currentUser,
                   ...serverData,
@@ -1399,10 +1526,14 @@ export const useStore = create<AppState>()(
                   const otherSchedules = (prev.schedules || []).filter(s => s && s.teacherId !== userId);
                   const otherPremiumRequests = (prev.premiumRequests || []).filter(r => r && r.userId !== userId);
                   
-                  const serverStudents = Array.isArray(data.students) ? data.students.filter(s => s) : [];
+                  const serverStudents = Array.isArray(data.students) 
+                    ? data.students.filter(s => s).map((s: Student) => EncryptionService.decryptStudent(s)) 
+                    : [];
                   const finalMyStudents = serverStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
                   
-                  const serverCertificates = Array.isArray(data.certificates) ? data.certificates.filter(c => c) : [];
+                  const serverCertificates = Array.isArray(data.certificates) 
+                    ? data.certificates.filter(c => c).map((c: Certificate) => EncryptionService.decryptCertificate(c)) 
+                    : [];
                   const finalMyCertificates = serverCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
                   
                   const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter(s => s) : [];

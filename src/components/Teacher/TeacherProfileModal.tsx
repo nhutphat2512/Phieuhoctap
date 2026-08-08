@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useStore, isUserPremium } from "../../store";
+import { sha256Sync, validatePassword } from "../../utils/hash";
 import {
   X,
   CreditCard,
@@ -17,6 +18,12 @@ import {
   KeyRound,
   ShieldCheck,
   AlertCircle,
+  Bell,
+  Megaphone,
+  CheckCircle2,
+  GraduationCap,
+  CalendarClock,
+  ShieldAlert,
 } from "lucide-react";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
@@ -551,12 +558,20 @@ function CustomBankSelect({
 export function TeacherProfileModal({
   isOpen,
   onClose,
+  initialTab = "profile",
 }: {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: "profile" | "bank" | "password" | "notifications";
 }) {
-  const { currentUser, updateUser } = useStore();
-  const [activeTab, setActiveTab] = useState<"profile" | "bank" | "password">("profile");
+  const { currentUser, updateUser, adminNotifications, markAdminNotificationAsRead, markAllAdminNotificationsAsRead, schedules } = useStore();
+  const [activeTab, setActiveTab] = useState<"profile" | "bank" | "password" | "notifications">(initialTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   const [name, setName] = useState(currentUser?.name || "");
   const [email, setEmail] = useState(currentUser?.email || "");
@@ -602,7 +617,8 @@ export function TeacherProfileModal({
         setPasswordError("Vui lòng nhập mật khẩu hiện tại!");
         return;
       }
-      if (currentPasswordInput !== currentUser.password) {
+      const hashedCurrent = sha256Sync(currentPasswordInput.trim());
+      if (currentUser.password !== hashedCurrent && currentUser.password !== currentPasswordInput.trim()) {
         setPasswordError("Mật khẩu hiện tại không chính xác!");
         return;
       }
@@ -613,8 +629,9 @@ export function TeacherProfileModal({
       return;
     }
 
-    if (newPasswordInput.length < 6) {
-      setPasswordError("Mật khẩu mới phải có ít nhất 6 ký tự!");
+    const pwdValidation = validatePassword(newPasswordInput);
+    if (!pwdValidation.isValid) {
+      setPasswordError(pwdValidation.error || "Mật khẩu không hợp lệ!");
       return;
     }
 
@@ -623,9 +640,10 @@ export function TeacherProfileModal({
       return;
     }
 
+    const hashedNew = sha256Sync(newPasswordInput.trim());
     const updatedUserData = {
       ...currentUser,
-      password: newPasswordInput,
+      password: hashedNew,
     };
 
     updateUser(updatedUserData);
@@ -641,7 +659,7 @@ export function TeacherProfileModal({
       console.warn("Lỗi đồng bộ State:", err);
     }
 
-    setPasswordSuccess("Đã cập nhật mật khẩu mới thành công! 🔐");
+    setPasswordSuccess("Đã cập nhật mật khẩu mới mã hóa an toàn thành công! 🔐");
     setCurrentPasswordInput("");
     setNewPasswordInput("");
     setConfirmPasswordInput("");
@@ -782,23 +800,60 @@ export function TeacherProfileModal({
             >
               <Lock className="w-4 h-4 md:w-5 md:h-5" /> Đổi mật khẩu
             </button>
+            <button
+              onClick={() => setActiveTab("notifications")}
+              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all relative ${activeTab === "notifications" ? "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
+            >
+              <Bell className="w-4 h-4 md:w-5 md:h-5" /> Thông báo
+              {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                <span className="ml-auto px-1.5 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full">
+                  {adminNotifications.filter(n => !n.isRead).length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
         {/* Content */}
         <div className="flex-1 p-5 md:p-8 bg-white/80 dark:bg-slate-900/90 backdrop-blur-xl flex flex-col min-h-0">
           <div className="flex justify-between items-center mb-4 md:mb-6 shrink-0">
-            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               {activeTab === "profile" && "Thông tin cá nhân"}
               {activeTab === "bank" && "Thanh toán & QR"}
               {activeTab === "password" && "Đặt lại mật khẩu"}
+              {activeTab === "notifications" && (
+                <>
+                  <Bell className="w-6 h-6 text-indigo-500" />
+                  <span>Thông báo & Tin tức</span>
+                </>
+              )}
             </h3>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            
+            <div className="flex items-center gap-2">
+              {/* Notification Bell Button in User Profile Header */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("notifications")}
+                className={`p-2.5 rounded-2xl border transition-all cursor-pointer relative ${
+                  activeTab === "notifications"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20"
+                    : "bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-750 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+                title="Chuông thông báo người dùng"
+              >
+                <Bell className="w-4 h-4" />
+                {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-3 h-3 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce" />
+                )}
+              </button>
+
+              <button
+                onClick={onClose}
+                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
@@ -1238,6 +1293,76 @@ export function TeacherProfileModal({
                   >
                     <KeyRound className="w-4 h-4" /> Cập Nhật Mật Khẩu
                   </button>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "notifications" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <Megaphone className="w-4 h-4 text-indigo-500" />
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Tin Nhắn & Thông Báo Hệ Thống
+                    </span>
+                  </div>
+                  {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => markAllAdminNotificationsAsRead()}
+                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Đánh dấu đã đọc tất cả
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                  {/* Real Notifications from Store */}
+                  {adminNotifications && adminNotifications.length > 0 ? (
+                    adminNotifications.map((notif) => (
+                      <div
+                        key={notif.id}
+                        onClick={() => markAdminNotificationAsRead(notif.id)}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
+                          !notif.isRead
+                            ? "bg-amber-50/50 dark:bg-amber-955/20 border-amber-200 dark:border-amber-900/50 shadow-sm"
+                            : "bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            {!notif.isRead && <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />}
+                            {notif.title}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400">{notif.createdAt}</span>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {notif.message}
+                        </p>
+                        {notif.details && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 p-2 rounded-xl mt-1 font-mono">
+                            {notif.details}
+                          </p>
+                        )}
+                        {notif.teacherName && (
+                          <span className="text-[10px] font-bold text-indigo-500 block">
+                            👤 Người gửi: {notif.teacherName}
+                          </span>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-850 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2">
+                      <Bell className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                        Hiện tại chưa có thông báo mới nào
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Mọi thông báo từ ban quản trị và hệ thống sẽ tự động xuất hiện tại đây khi có phát sinh.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

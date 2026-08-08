@@ -92,6 +92,7 @@ export default function TeacherPage() {
     logout,
     syncWithServer,
     schedules, // 📅 NEW
+    adminNotifications, // 🔔
     // 🌟 ĐÃ THÊM: Kéo 2 hàm kết nối tự động PayOS từ Store ra xài
     createPremiumPaymentLink,
     checkPremiumPaymentStatus,
@@ -105,6 +106,7 @@ export default function TeacherPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState<"profile" | "bank" | "password" | "notifications">("profile");
   const [editingStudentId, setEditingStudentId] = useState<string | undefined>(undefined);
   const [addWithClassName, setAddWithClassName] = useState<string | undefined>(undefined);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
@@ -839,6 +841,22 @@ export default function TeacherPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* 🔔 Mobile Notification Bell */}
+          <button
+            type="button"
+            onClick={() => {
+              setProfileModalTab("notifications");
+              setIsProfileModalOpen(true);
+            }}
+            className="p-1.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer relative"
+            title="Thông báo hệ thống"
+          >
+            <Bell className="w-4 h-4 text-indigo-500" />
+            {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce" />
+            )}
+          </button>
+
           <button
             onClick={toggleTheme}
             className="p-1.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-500 dark:text-slate-455 cursor-pointer"
@@ -847,7 +865,10 @@ export default function TeacherPage() {
           </button>
 
           <button
-            onClick={() => setIsProfileModalOpen(true)}
+            onClick={() => {
+              setProfileModalTab("profile");
+              setIsProfileModalOpen(true);
+            }}
             className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden border border-white/20"
           >
             {currentUser.avatarUrl ? (
@@ -1251,6 +1272,36 @@ export default function TeacherPage() {
 
           {/* Quick links at bottom */}
           <div className="space-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setProfileModalTab("notifications");
+                setIsProfileModalOpen(true);
+              }}
+              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 relative ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "justify-center p-2.5 gap-0"
+                  : "px-3 py-2 gap-2.5"
+              }`}
+              title="Xem thông báo hệ thống & ban quản trị"
+            >
+              <Bell className="w-4 h-4 shrink-0 text-indigo-500" />
+              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "opacity-0 max-w-0"
+                  : "opacity-100 max-w-[200px]"
+              }`}>
+                Thông Báo Hệ Thống
+              </span>
+              {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                <span className={`px-1.5 py-0.5 bg-rose-500 text-white text-[9px] font-black rounded-full ${
+                  isSidebarCollapsed && !isMobileSidebarOpen ? "absolute top-1 right-1" : "ml-auto"
+                }`}>
+                  {adminNotifications.filter(n => !n.isRead).length}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => toggleMascot(!showMascot)}
@@ -1987,6 +2038,7 @@ export default function TeacherPage() {
       <TeacherProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
+        initialTab={profileModalTab}
       />
 
       <StudentModal

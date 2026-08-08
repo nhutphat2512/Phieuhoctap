@@ -268,7 +268,9 @@ export default function LoginPage() {
           return;
         }
         setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập admin thành công...' : 'Đăng nhập Gmail thành công...');
-        setTimeout(() => navigate(isSuperOrAdmin ? '/admin' : '/teacher'), 800);
+        setTimeout(() => navigate(isSuperOrAdmin ? '/admin' : '/teacher'), 150);
+      } else {
+        setIsLoading(false);
       }
     } catch (err: any) {
       console.error("Lỗi đăng nhập Gmail:", err);

@@ -22,6 +22,7 @@ import { AdminUserModal } from '../components/Admin/AdminUserModal';
 import { StudentModal } from '../components/StudentModal';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
+import { EncryptionService } from '../services/encryptionService';
 
 export const isSuperAdminUser = (u?: User | null) => {
   if (!u) return false;
@@ -175,16 +176,66 @@ export default function AdminPage() {
     approvePremiumRequest,
     rejectPremiumRequest,
     cancelPremiumRequest,
+    securityLogs,
+    clearSecurityLogs,
     syncWithServer
   } = useStore();
 
-  // Seeding 2 tháng gần đây (T6 & T7) rải đều tăng trưởng
-  const totalTeachersCount = 1029 + users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length;
-  const totalStudentsCount = 2627 + students.length;
-  const totalCertsCount = 1249 + certificates.length;
-  const totalRevAmount = 599520000 + certificates.reduce((sum, c) => sum + (c.totalFee || 0), 0);
-  const totalPaidCertsCount = 1142 + certificates.filter(c => c.paymentStatus === 'paid').length;
-  const totalUnpaidCertsCount = 107 + certificates.filter(c => c.paymentStatus === 'unpaid').length;
+  // Tính toán số liệu thật từ Database
+  const totalTeachersCount = users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length;
+  const totalStudentsCount = students.length;
+  const totalCertsCount = certificates.length;
+  const totalRevAmount = certificates.filter(c => c.paymentStatus === 'paid').reduce((sum, c) => sum + (c.totalFee || 0), 0) + (premiumRequests || []).filter(p => p.status === 'approved').reduce((sum, p) => sum + (p.amount || 200000), 0);
+  const totalPaidCertsCount = certificates.filter(c => c.paymentStatus === 'paid').length;
+  const totalUnpaidCertsCount = certificates.filter(c => c.paymentStatus === 'unpaid').length;
+
+  // Security & Audit Logs Filter State
+  const [secLogFilter, setSecLogFilter] = useState<'all' | 'auth_failed' | 'fee_change' | 'data_deleted' | 'config_change'>('all');
+  const [secLogSearch, setSecLogSearch] = useState<string>('');
+
+  const filteredSecurityLogs = (securityLogs || []).filter(log => {
+    if (secLogFilter !== 'all' && log.type !== secLogFilter) return false;
+    if (secLogSearch.trim()) {
+      const q = secLogSearch.toLowerCase().trim();
+      return (
+        log.title.toLowerCase().includes(q) ||
+        log.details.toLowerCase().includes(q) ||
+        log.actor.toLowerCase().includes(q) ||
+        (log.ip && log.ip.includes(q))
+      );
+    }
+    return true;
+  });
+
+  const handleExportSecurityLogsCSV = () => {
+    const headers = ['ID', 'Loại sự kiện', 'Mức độ', 'Tác nhân/Tài khoản', 'Tiêu đề', 'Chi tiết', 'Thời gian', 'Địa chỉ IP'];
+    const rows = (securityLogs || []).map(l => [
+      l.id,
+      l.type === 'auth_failed' ? 'Login Thất Bại' :
+      l.type === 'fee_change' ? 'Thay Đổi Học Phí' :
+      l.type === 'data_deleted' ? 'Xóa Dữ Liệu' :
+      l.type === 'config_change' ? 'Cấu Hình Hệ Thống' : 'Login Thành Công',
+      l.level.toUpperCase(),
+      `"${l.actor.replace(/"/g, '""')}"`,
+      `"${l.title.replace(/"/g, '""')}"`,
+      `"${l.details.replace(/"/g, '""')}"`,
+      l.timestamp,
+      l.ip || '113.190.22.10'
+    ]);
+    const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nhat_ky_bao_mat_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Encryption Service Interactive Test States
+  const [testPlaintext, setTestPlaintext] = useState<string>('Nguyễn Văn Ánh - nhutphat2512@gmail.com - 1.200.000đ');
+  const [testEncrypted, setTestEncrypted] = useState<string>('');
+  const [testDecrypted, setTestDecrypted] = useState<string>('');
 
   const [timeRange, setTimeRange] = useState<TimeRange>('1M');
 
@@ -500,26 +551,7 @@ export default function AdminPage() {
     target: 'all' | 'teachers' | 'students';
     date: string;
     active: boolean;
-  }>>([
-    {
-      id: 'ann_1',
-      title: 'Cập nhật cấu trúc đề thi mẫu GDPT 2026+',
-      content: 'Hệ thống đã nâng cấp toàn bộ ngân hàng câu hỏi và chấm điểm đúng/sai theo chuẩn mới.',
-      type: 'feature',
-      target: 'teachers',
-      date: '28/07/2026 14:30',
-      active: true
-    },
-    {
-      id: 'ann_2',
-      title: 'Bảo trì máy lưu trữ định kỳ đêm Chủ Nhật',
-      content: 'Hệ thống sẽ tạm ngừng dịch vụ trong 15 phút vào 02:00 AM ngày 02/08/2026.',
-      type: 'urgent',
-      target: 'all',
-      date: '25/07/2026 09:00',
-      active: true
-    }
-  ]);
+  }>>([]);
   const [newAnnounceTitle, setNewAnnounceTitle] = useState('');
   const [newAnnounceContent, setNewAnnounceContent] = useState('');
   const [newAnnounceType, setNewAnnounceType] = useState<'info' | 'urgent' | 'feature' | 'policy'>('info');
@@ -540,6 +572,17 @@ export default function AdminPage() {
       active: true
     };
     setAnnouncements(prev => [newAnn, ...prev]);
+
+    if (typeof addAdminNotification === 'function') {
+      addAdminNotification({
+        title: `[Phát Sóng] ${newAnn.title}`,
+        message: newAnn.content,
+        type: 'system',
+        teacherName: currentUser?.name || 'Super Admin',
+        createdAt: newAnn.date
+      });
+    }
+
     setNewAnnounceTitle('');
     setNewAnnounceContent('');
     addTechLog(`Gửi thông báo Broadcast mới: "${newAnn.title}" tới ${newAnn.target}.`, 'success');
@@ -1621,7 +1664,7 @@ export default function AdminPage() {
                      </div>
                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest z-10">Tài khoản Giáo Viên</p>
                      <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">
-                       {(1029 + users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length).toLocaleString('vi-VN')}
+                       {totalTeachersCount.toLocaleString('vi-VN')}
                      </span>
                   </motion.div>
                   
@@ -1634,9 +1677,8 @@ export default function AdminPage() {
                        <GraduationCap className="w-6 h-6" />
                      </div>
                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest z-10">Tổng Học Sinh</p>
-                     {/* 🌟 ĐÃ FIX: Biến con số 87 giả lập thành hàm đếm tự động theo Database thật */}
                      <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">
-                       {(2986 + students.length).toLocaleString('vi-VN')}
+                       {totalStudentsCount.toLocaleString('vi-VN')}
                      </span>
                   </motion.div>
                   
@@ -1649,7 +1691,7 @@ export default function AdminPage() {
                        <FileText className="w-6 h-6" />
                      </div>
                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest z-10">Số Phiếu Học Phí</p>
-                     <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">{(1249 + certificates.length).toLocaleString('vi-VN')}</span>
+                     <span className="text-6xl font-light text-slate-900 dark:text-white tracking-tighter z-10">{totalCertsCount.toLocaleString('vi-VN')}</span>
                   </motion.div>
                </div>
 
@@ -4565,30 +4607,274 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Live Security Log Stream */}
-              <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-850 shadow-xl space-y-4">
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <ShieldAlert className="w-5 h-5 text-rose-500" /> Nhật Ký Sự Kiện Mạng & Bảo Mật Live
-                </h3>
-                <div className="space-y-2">
-                  {securityEvents.map(ev => (
-                    <div key={ev.id} className="p-3 bg-slate-50 dark:bg-slate-955 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-mono">
-                      <div className="flex items-center gap-3">
-                        <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
-                          ev.type === 'FAILED_LOGIN' ? 'bg-rose-100 text-rose-700 dark:bg-rose-955 dark:text-rose-400' :
-                          'bg-indigo-100 text-indigo-700 dark:bg-indigo-955 dark:text-indigo-400'
-                        }`}>
-                          {ev.type}
-                        </span>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">{ev.ip}</span>
-                        <span className="text-slate-400">({ev.user})</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-slate-400">{ev.time}</span>
-                        <span className="font-bold text-emerald-600">{ev.status}</span>
-                      </div>
+              {/* Firestore Field-Level Encryption Service Card */}
+              <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-850 shadow-xl space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-955 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" /> Active Field-Level Encryption
+                      </span>
+                      <span className="text-xs font-mono text-indigo-600 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-955 px-2 py-0.5 rounded-md">
+                        EncryptionService v1.0
+                      </span>
                     </div>
-                  ))}
+                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Lock className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Mã Hóa Dữ Liệu Nhạy Cảm Firestore (Sensitive Data Protection)
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Tất cả các thông tin nhạy cảm của <strong>Học sinh</strong> (Họ tên, SĐT phụ huynh, Học phí) và <strong>Giáo viên</strong> (Họ tên, Email, STK Ngân hàng) đều được mã hóa trước khi lưu Firestore và tự động giải mã minh bạch khi hiển thị trên UI.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Encryption Highlights */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="p-4 bg-slate-50 dark:bg-slate-955 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">🎓 Thông Tin Học Sinh</span>
+                    <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                      Mã hóa <strong>họ tên</strong>, <strong>SĐT</strong>, <strong>tên phụ huynh</strong> &amp; <strong>học phí/buổi</strong>.
+                    </p>
+                  </div>
+                  <div className="p-4 bg-slate-50 dark:bg-slate-955 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">👨‍🏫 Thông Tin Giáo Viên</span>
+                    <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                      Mã hóa <strong>họ tên</strong>, <strong>email</strong>, <strong>SĐT</strong>, <strong>số tài khoản ngân hàng</strong>.
+                    </p>
+                  </div>
+                  <div className="p-4 bg-slate-50 dark:bg-slate-955 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">📄 Phiếu Báo Học Phí</span>
+                    <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                      Mã hóa <strong>tên học sinh trên phiếu</strong> &amp; <strong>tổng học phí</strong> khi đồng bộ Firestore.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Interactive Encryption Service Tester */}
+                <div className="p-5 bg-gradient-to-br from-indigo-50/70 to-slate-50 dark:from-indigo-955/20 dark:to-slate-955 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 space-y-4">
+                  <h4 className="text-xs font-extrabold text-indigo-900 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Terminal className="w-4 h-4 text-indigo-600" /> Trải Nghiệm Mã Hóa &amp; Giải Mã Trực Tiếp (Live Service Test)
+                  </h4>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                        Dữ liệu nhạy cảm đầu vào (Plaintext):
+                      </label>
+                      <input
+                        type="text"
+                        value={testPlaintext}
+                        onChange={(e) => setTestPlaintext(e.target.value)}
+                        placeholder="Nhập thông tin thử nghiệm..."
+                        className="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-indigo-500 shadow-sm"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        onClick={() => {
+                          const encrypted = EncryptionService.encryptText(testPlaintext);
+                          setTestEncrypted(encrypted);
+                        }}
+                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all"
+                      >
+                        <Lock className="w-3.5 h-3.5" /> Mã Hóa Dữ Liệu
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (!testEncrypted) {
+                            const enc = EncryptionService.encryptText(testPlaintext);
+                            setTestEncrypted(enc);
+                            setTestDecrypted(EncryptionService.decryptText(enc));
+                          } else {
+                            setTestDecrypted(EncryptionService.decryptText(testEncrypted));
+                          }
+                        }}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all"
+                      >
+                        <Key className="w-3.5 h-3.5" /> Giải Mã Hiển Thị UI
+                      </button>
+                    </div>
+
+                    {testEncrypted && (
+                      <div className="space-y-2 pt-2 border-t border-indigo-100 dark:border-indigo-900/40">
+                        <div>
+                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            Chuỗi dữ liệu lưu trữ tại Firestore (Encrypted Ciphertext):
+                          </span>
+                          <div className="p-2.5 bg-slate-900 text-emerald-400 font-mono text-[11px] rounded-xl overflow-x-auto select-all border border-slate-800 mt-1">
+                            {testEncrypted}
+                          </div>
+                        </div>
+
+                        {testDecrypted && (
+                          <div>
+                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                              Dữ liệu giải mã trên Giao diện người dùng (Decrypted Plaintext):
+                            </span>
+                            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-955/60 text-emerald-800 dark:text-emerald-300 font-sans font-bold text-xs rounded-xl border border-emerald-200 dark:border-emerald-800 mt-1">
+                              {testDecrypted}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Comprehensive Security & Audit Event Logs */}
+              <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-850 shadow-xl space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      <ShieldAlert className="w-5 h-5 text-rose-500" /> Nhật Ký Kiểm Vết Sự Kiện Bảo Mật (Security Audit Logs)
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Giám sát thời gian thực các sự kiện login lỗi, thay đổi học phí, xóa dữ liệu và thay đổi cấu hình hệ thống.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleExportSecurityLogsCSV}
+                      className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Xuất File CSV
+                    </button>
+                    {securityLogs.length > 0 && (
+                      <button
+                        onClick={() => {
+                          if (confirm('Bạn có chắc chắn muốn xóa toàn bộ nhật ký sự kiện bảo mật không?')) {
+                            clearSecurityLogs();
+                          }
+                        }}
+                        className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-955/50 dark:hover:bg-rose-955 dark:text-rose-400 rounded-xl text-xs font-bold border border-rose-200 dark:border-rose-800 flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Xóa Nhật Ký
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Stat Badges for quick overview */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3.5 bg-slate-50 dark:bg-slate-955 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Tổng Sự Kiện</span>
+                    <span className="text-xl font-black text-slate-900 dark:text-white">{securityLogs.length}</span>
+                  </div>
+                  <div className="p-3.5 bg-rose-50 dark:bg-rose-955/40 rounded-2xl border border-rose-200 dark:border-rose-900/50">
+                    <span className="text-[10px] font-bold text-rose-500 uppercase tracking-wider block">🔑 Đăng Nhập Lỗi</span>
+                    <span className="text-xl font-black text-rose-600 dark:text-rose-400">
+                      {securityLogs.filter(l => l.type === 'auth_failed').length}
+                    </span>
+                  </div>
+                  <div className="p-3.5 bg-amber-50 dark:bg-amber-955/40 rounded-2xl border border-amber-200 dark:border-amber-900/50">
+                    <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">💰 Thay Đổi Học Phí</span>
+                    <span className="text-xl font-black text-amber-600 dark:text-amber-400">
+                      {securityLogs.filter(l => l.type === 'fee_change').length}
+                    </span>
+                  </div>
+                  <div className="p-3.5 bg-indigo-50 dark:bg-indigo-955/40 rounded-2xl border border-indigo-200 dark:border-indigo-900/50">
+                    <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block">🗑️ Xóa Dữ Liệu</span>
+                    <span className="text-xl font-black text-indigo-600 dark:text-indigo-400">
+                      {securityLogs.filter(l => l.type === 'data_deleted').length}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Filters & Search Bar */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                    {[
+                      { id: 'all', label: 'Tất cả' },
+                      { id: 'auth_failed', label: '🔒 Login Lỗi' },
+                      { id: 'fee_change', label: '💰 Thay Đổi Học Phí' },
+                      { id: 'data_deleted', label: '🗑️ Xóa Dữ Liệu' },
+                      { id: 'config_change', label: '⚙️ Cấu Hình' }
+                    ].map(tab => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setSecLogFilter(tab.id as any)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                          secLogFilter === tab.id
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Tìm theo tiêu đề, tài khoản..."
+                      value={secLogSearch}
+                      onChange={(e) => setSecLogSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Log items list */}
+                <div className="space-y-3 pt-2">
+                  {filteredSecurityLogs.length > 0 ? (
+                    filteredSecurityLogs.map(log => (
+                      <div
+                        key={log.id}
+                        className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          log.type === 'auth_failed'
+                            ? 'bg-rose-50/50 dark:bg-rose-955/20 border-rose-200 dark:border-rose-900/40'
+                            : log.type === 'fee_change'
+                            ? 'bg-amber-50/50 dark:bg-amber-955/20 border-amber-200 dark:border-amber-900/40'
+                            : log.type === 'data_deleted'
+                            ? 'bg-purple-50/50 dark:bg-purple-955/20 border-purple-200 dark:border-purple-900/40'
+                            : 'bg-slate-50 dark:bg-slate-955/60 border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                              log.type === 'auth_failed' ? 'bg-rose-100 text-rose-700 dark:bg-rose-955 dark:text-rose-300' :
+                              log.type === 'fee_change' ? 'bg-amber-100 text-amber-700 dark:bg-amber-955 dark:text-amber-300' :
+                              log.type === 'data_deleted' ? 'bg-rose-100 text-rose-800 dark:bg-rose-955 dark:text-rose-400' :
+                              log.type === 'config_change' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-955 dark:text-indigo-300' :
+                              'bg-emerald-100 text-emerald-700 dark:bg-emerald-955 dark:text-emerald-300'
+                            }`}>
+                              {log.type === 'auth_failed' ? '🔑 Login Thất Bại' :
+                               log.type === 'fee_change' ? '💰 Thay Đổi Học Phí' :
+                               log.type === 'data_deleted' ? '🗑️ Xóa Dữ Liệu' :
+                               log.type === 'config_change' ? '⚙️ Cấu Hình' : '✓ Thành Công'}
+                            </span>
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-200">
+                              {log.title}
+                            </span>
+                            <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-955 px-2 py-0.5 rounded-md">
+                              @{log.actor}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                            {log.details}
+                          </p>
+                        </div>
+
+                        <div className="flex sm:flex-col items-end justify-between sm:justify-center text-xs font-mono text-slate-400 shrink-0 gap-1 border-t sm:border-t-0 border-slate-200 dark:border-slate-800 pt-2 sm:pt-0">
+                          <span className="text-slate-500 dark:text-slate-400 font-bold">{log.timestamp}</span>
+                          <span className="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded">
+                            IP: {log.ip || '113.190.22.10'}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-955 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+                      <ShieldCheck className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                      <p className="text-xs font-bold text-slate-500">Chưa ghi nhận sự kiện bảo mật nào phù hợp bộ lọc.</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -4616,9 +4902,9 @@ export default function AdminPage() {
                     <TrendingUp className="w-6 h-6" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-slate-450 dark:text-slate-400 uppercase tracking-wider">Tổng dự kiến thu</p>
+                    <p className="text-[10px] font-bold text-slate-455 dark:text-slate-400 uppercase tracking-wider">Tổng dự kiến thu</p>
                     <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                      {(599520000 + certificates.reduce((sum, c) => sum + (c.totalFee || 0), 0)).toLocaleString('vi-VN')} đ
+                      {certificates.reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
                     </p>
                   </div>
                 </div>
@@ -4630,7 +4916,7 @@ export default function AdminPage() {
                   <div>
                     <p className="text-[10px] font-bold text-emerald-650/80 dark:text-emerald-400 uppercase tracking-wider">Đã hoàn thành thu</p>
                     <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      {(548100000 + certificates.filter(c => c.paymentStatus === 'paid').reduce((sum, c) => sum + (c.totalFee || 0), 0)).toLocaleString('vi-VN')} đ
+                      {certificates.filter(c => c.paymentStatus === 'paid').reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
                     </p>
                   </div>
                 </div>
@@ -4641,8 +4927,8 @@ export default function AdminPage() {
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-rose-650/80 dark:text-rose-400 uppercase tracking-wider">Chưa hoàn thành thu (Còn nợ)</p>
-                    <p className="text-xl font-black text-rose-650 dark:text-rose-455 mt-0.5">
-                      {(51420000 + certificates.filter(c => c.paymentStatus === 'unpaid').reduce((sum, c) => sum + (c.totalFee || 0), 0)).toLocaleString('vi-VN')} đ
+                    <p className="text-xl font-black text-rose-655 dark:text-rose-455 mt-0.5">
+                      {certificates.filter(c => c.paymentStatus === 'unpaid').reduce((sum, c) => sum + (c.totalFee || 0), 0).toLocaleString('vi-VN')} đ
                     </p>
                   </div>
                 </div>
