@@ -309,6 +309,10 @@ export interface Certificate {
   className: string;
   month: number;
   year: number;
+  periodType?: 'month' | 'week' | 'custom';
+  startDate?: string;
+  endDate?: string;
+  periodTitle?: string;
   paymentMethod: PaymentMethod;
   attendedDays: AttendanceRecord[];
   pricePerSession: number;
@@ -587,6 +591,7 @@ interface AppState {
   addResourceFolder: (folder: ResourceFolder) => Promise<void>; // 📂 NEW
   updateResourceFolder: (folder: ResourceFolder) => Promise<void>; // 📂 NEW
   deleteResourceFolder: (id: string) => Promise<void>; // 📂 NEW
+  deleteAllResourceFolders: (folderIds?: string[]) => Promise<void>; // 📂 NEW (XÓA TOÀN BỘ)
   togglePinResource: (id: string) => void; // 📌 NEW
   toggleFavoriteResource: (id: string) => void; // ⭐ NEW
   incrementResourceView: (id: string) => void; // 👁️ NEW
@@ -1325,6 +1330,19 @@ export const useStore = create<AppState>()(
         setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
       },
 
+      deleteAllResourceFolders: async (folderIds?: string[]) => {
+        registerLocalMutation();
+        const state = get();
+        const targetIds = folderIds && folderIds.length > 0
+          ? folderIds
+          : (state.resourceFolders || []).map(f => f.id);
+        const nextFolders = (state.resourceFolders || []).filter(f => !targetIds.includes(f.id));
+        const nextResources = (state.resources || []).map(r => targetIds.includes(r.folderId || '') ? { ...r, folderId: null } : r);
+        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), ...targetIds]));
+        set({ resourceFolders: nextFolders, resources: nextResources, deletedIds: nextDeletedIds });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
       togglePinResource: (id) => {
         registerLocalMutation();
         const state = get();
@@ -2026,7 +2044,7 @@ export const useStore = create<AppState>()(
                   const finalMyResources = (serverResources.length > 0 ? serverResources : prev.resources || presetResources).filter(r => r && r.id && !mergedDeletedIds.includes(r.id));
 
                   const serverFolders = Array.isArray(data.resourceFolders) ? data.resourceFolders.filter(f => f) : [];
-                  const finalMyFolders = (serverFolders.length > 0 ? serverFolders : prev.resourceFolders || presetFolders).filter(f => f && f.id && !mergedDeletedIds.includes(f.id));
+                  const finalMyFolders = (serverFolders.length > 0 ? serverFolders : (prev.resourceFolders !== undefined ? prev.resourceFolders : presetFolders)).filter(f => f && f.id && !mergedDeletedIds.includes(f.id));
 
                   const myPremiumRequestsInState = (prev.premiumRequests || []).filter(r => r && r.userId === userId);
                   const serverDrafts = data.drafts || {};

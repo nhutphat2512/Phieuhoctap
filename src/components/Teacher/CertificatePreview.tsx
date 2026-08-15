@@ -40,7 +40,12 @@ export default function CertificatePreview({
   const attendedDaysCount = draft.attendedDays?.filter(d => !d.isAbsent).length || 0;
   
   // Tạo nội dung thông tin chuyển khoản mặc định
-  const txInfo = `Hoc phi T${draft.month} ${draft.studentName}`;
+  const periodDesc = draft.periodTitle 
+    ? draft.periodTitle 
+    : (draft.startDate && draft.endDate)
+      ? `${draft.startDate} den ${draft.endDate}`
+      : `T${draft.month}`;
+  const txInfo = `Hoc phi ${periodDesc} ${draft.studentName}`;
 
   // State lưu Base64 Data URI cho QR Code để đảm bảo 100% không bị dính lỗi CORS khi xuất canvas
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
@@ -130,7 +135,13 @@ export default function CertificatePreview({
                 <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-snug py-0.5 truncate">PHIẾU HỌC TẬP</h1>
                 <p className="text-[10px] sm:text-[10.5px] font-bold text-slate-500 mt-0.5 flex items-center gap-1 font-mono truncate">
                   <Calendar className="w-3 h-3 text-indigo-600 shrink-0" />
-                  <span>Tháng {draft.month} / {draft.year}</span>
+                  <span>
+                    {draft.periodTitle
+                      ? draft.periodTitle
+                      : (draft.startDate && draft.endDate)
+                        ? `Từ ${draft.startDate} đến ${draft.endDate}`
+                        : `Tháng ${draft.month} / ${draft.year}`}
+                  </span>
                 </p>
               </div>
             </div>

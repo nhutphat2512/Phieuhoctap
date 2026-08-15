@@ -4,6 +4,7 @@ import { Save, X, Download, Share2, CheckCircle2, XCircle, Users, Loader2 } from
 import { saveAs } from "file-saver";
 import { exportNodeToCanvas } from "../../utils/styleExporter";
 import { CombinedReceiptModal } from "./CombinedReceiptModal";
+import { VoiceDictationButton, InlineVoiceInputButton } from "./VoiceDictationButton";
 
 import {
   useStore,
@@ -172,96 +173,279 @@ export function CertificateForm({
         </div>
       )}
 
-      {/* Month / Year */}
+      {/* Month / Year & Custom Period Filter */}
       {draft.studentId && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
-              Tháng
-            </label>
-            <select
-              value={draft.month}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  month: Number(e.target.value),
-                  attendedDays: [],
-                })
-              }
-              className="w-full min-w-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 shadow-sm"
-            >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m} className="dark:bg-slate-800 dark:text-slate-100">
-                  Tháng {m}
-                </option>
-              ))}
-            </select>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 md:p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              📅 Khoảng thời gian áp dụng cho phiếu
+            </span>
+            <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft({
+                    ...draft,
+                    periodType: 'month',
+                    startDate: undefined,
+                    endDate: undefined,
+                    periodTitle: undefined,
+                  });
+                }}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  !draft.periodType || draft.periodType === 'month'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                }`}
+              >
+                Theo Tháng
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const d = now.getDay();
+                  const diffToMonday = (d === 0 ? -6 : 1) - d;
+                  const mon = new Date(now);
+                  mon.setDate(now.getDate() + diffToMonday);
+                  const sun = new Date(mon);
+                  sun.setDate(mon.getDate() + 6);
+                  const pad = (n: number) => String(n).padStart(2, '0');
+                  const sStr = `${mon.getFullYear()}-${pad(mon.getMonth() + 1)}-${pad(mon.getDate())}`;
+                  const eStr = `${sun.getFullYear()}-${pad(sun.getMonth() + 1)}-${pad(sun.getDate())}`;
+                  const pTitle = `Tuần ${pad(mon.getDate())}/${pad(mon.getMonth() + 1)} - ${pad(sun.getDate())}/${pad(sun.getMonth() + 1)}/${sun.getFullYear()}`;
+                  setDraft({
+                    ...draft,
+                    periodType: 'week',
+                    startDate: sStr,
+                    endDate: eStr,
+                    periodTitle: pTitle,
+                  });
+                }}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  draft.periodType === 'week'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                }`}
+              >
+                Theo Tuần
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const pad = (n: number) => String(n).padStart(2, '0');
+                  const sStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+                  const eStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+                  const pTitle = `Từ ${pad(1)}/${pad(now.getMonth() + 1)} đến ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+                  setDraft({
+                    ...draft,
+                    periodType: 'custom',
+                    startDate: draft.startDate || sStr,
+                    endDate: draft.endDate || eStr,
+                    periodTitle: draft.periodTitle || pTitle,
+                  });
+                }}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  draft.periodType === 'custom'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                }`}
+              >
+                Từ Ngày - Đến Ngày
+              </button>
+            </div>
           </div>
 
-          <div className="min-w-0">
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
-              Năm
-            </label>
-            <input
-              type="number"
-              value={draft.year}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  year: Number(e.target.value),
-                  attendedDays: [],
-                })
-              }
-              className="w-full min-w-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 shadow-sm"
-            />
-          </div>
+          {/* Month / Year inputs if month mode */}
+          {(!draft.periodType || draft.periodType === 'month') && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
+                  Tháng
+                </label>
+                <select
+                  value={draft.month}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      month: Number(e.target.value),
+                    })
+                  }
+                  className="w-full min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 shadow-xs"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m} className="dark:bg-slate-800 dark:text-slate-100">
+                      Tháng {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
+                  Năm
+                </label>
+                <input
+                  type="number"
+                  value={draft.year}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      year: Number(e.target.value),
+                    })
+                  }
+                  className="w-full min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 shadow-xs"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Custom Date Range inputs if custom or week mode */}
+          {(draft.periodType === 'custom' || draft.periodType === 'week') && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
+                    Từ ngày
+                  </label>
+                  <input
+                    type="date"
+                    value={draft.startDate || ""}
+                    onChange={(e) => {
+                      const newStart = e.target.value;
+                      const parts = newStart.split('-');
+                      const sFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : newStart;
+                      const eFormatted = draft.endDate ? draft.endDate.split('-').reverse().join('/') : "";
+                      setDraft({
+                        ...draft,
+                        startDate: newStart,
+                        periodTitle: eFormatted ? `Từ ${sFormatted} đến ${eFormatted}` : `Từ ngày ${sFormatted}`,
+                      });
+                    }}
+                    className="w-full min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 shadow-xs"
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 ml-1">
+                    Đến ngày
+                  </label>
+                  <input
+                    type="date"
+                    value={draft.endDate || ""}
+                    onChange={(e) => {
+                      const newEnd = e.target.value;
+                      const parts = newEnd.split('-');
+                      const eFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : newEnd;
+                      const sFormatted = draft.startDate ? draft.startDate.split('-').reverse().join('/') : "";
+                      setDraft({
+                        ...draft,
+                        endDate: newEnd,
+                        periodTitle: sFormatted ? `Từ ${sFormatted} đến ${eFormatted}` : `Đến ngày ${eFormatted}`,
+                      });
+                    }}
+                    className="w-full min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 shadow-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Quick range presets */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mr-1">
+                  Chọn nhanh:
+                </span>
+                {[
+                  { label: "7 ngày qua", days: 7 },
+                  { label: "14 ngày qua", days: 14 },
+                  { label: "30 ngày qua", days: 30 },
+                ].map((item) => (
+                  <button
+                    key={item.days}
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const start = new Date(now);
+                      start.setDate(now.getDate() - item.days + 1);
+                      const pad = (n: number) => String(n).padStart(2, '0');
+                      const sStr = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+                      const eStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+                      const pTitle = `Từ ${pad(start.getDate())}/${pad(start.getMonth() + 1)} đến ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+                      setDraft({
+                        ...draft,
+                        startDate: sStr,
+                        endDate: eStr,
+                        periodTitle: pTitle,
+                      });
+                    }}
+                    className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 hover:text-indigo-600 rounded-lg text-xs font-semibold transition-all cursor-pointer border border-slate-200 dark:border-slate-700"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Teacher Comment */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 md:p-5 shadow-sm space-y-4 overflow-hidden">
-        <div className="flex items-center justify-between gap-3">
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-widest">
-            Nhận xét giáo viên
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <label className="text-xs font-semibold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+            <span>Nhận xét giáo viên</span>
           </label>
-          {config.commentBank.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              {isConfirmingClearComments ? (
-                <>
+          <div className="flex items-center gap-2 flex-wrap">
+            <VoiceDictationButton
+              currentText={draft.comments || ""}
+              onTextChange={(newText) => {
+                setDraft({
+                  ...draft,
+                  comments: newText,
+                });
+              }}
+              size="sm"
+              label="Đọc nhận xét (Micro)"
+            />
+            {config.commentBank.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {isConfirmingClearComments ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useStore
+                          .getState()
+                          .updateConfig({
+                            ...config,
+                            commentBank: [],
+                          });
+                        setIsConfirmingClearComments(false);
+                      }}
+                      className="text-[11px] font-black text-rose-600 animate-pulse bg-rose-50 dark:bg-rose-950/40 px-2 py-1 rounded-lg cursor-pointer"
+                    >
+                      Chắc chắn xóa?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsConfirmingClearComments(false)}
+                      className="text-[11px] font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded-lg cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      useStore
-                        .getState()
-                        .updateConfig({
-                          ...config,
-                          commentBank: [],
-                        });
-                      setIsConfirmingClearComments(false);
-                    }}
-                    className="text-[11px] font-black text-rose-600 animate-pulse bg-rose-50 dark:bg-rose-950/40 px-2 py-1 rounded-lg cursor-pointer"
+                    onClick={() => setIsConfirmingClearComments(true)}
+                    className="text-[11px] font-bold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-lg cursor-pointer bg-rose-50/40 sm:bg-transparent"
                   >
-                    Chắc chắn xóa?
+                    Xóa tất cả
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsConfirmingClearComments(false)}
-                    className="text-[11px] font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded-lg cursor-pointer"
-                  >
-                    Hủy
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsConfirmingClearComments(true)}
-                  className="text-[11px] font-bold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-lg cursor-pointer bg-rose-50/40 sm:bg-transparent"
-                >
-                  Xóa tất cả
-                </button>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <textarea
@@ -272,7 +456,7 @@ export function CertificateForm({
               comments: e.target.value,
             })
           }
-          placeholder="Nhập nhận xét học sinh..."
+          placeholder="Nhập nhận xét học sinh hoặc bấm nút 'Đọc nhận xét (Micro)' ở trên để nói trực tiếp..."
           className="w-full min-h-[85px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 text-base md:text-xs resize-none outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-slate-400 text-slate-800 dark:text-slate-100"
         />
 
@@ -439,8 +623,8 @@ export function CertificateForm({
                     </div>
                   </div>
 
-                  {/* Cột phải: Ô lớn để nhận xét/ghi chú nhanh */}
-                  <div className="w-full sm:flex-1 min-w-0">
+                  {/* Cột phải: Ô lớn để nhận xét/ghi chú nhanh + Micro đọc giọng nói */}
+                  <div className="w-full sm:flex-1 min-w-0 flex items-center gap-1.5">
                     <input
                       type="text"
                       value={dayRecord.note || ""}
@@ -451,7 +635,19 @@ export function CertificateForm({
                         setDraft({ ...draft, attendedDays: newAttendedDays });
                       }}
                       placeholder="Ghi chú, nhận xét nhanh buổi học..."
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white dark:focus:bg-slate-800 placeholder-slate-400 text-slate-800 dark:text-slate-100"
+                      className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium transition-all focus:bg-white dark:focus:bg-slate-800 placeholder-slate-400 text-slate-800 dark:text-slate-100"
+                    />
+                    <InlineVoiceInputButton
+                      title={`Đọc nhận xét ngày ${dayRecord.day}`}
+                      onTextAppend={(spokenText) => {
+                        const currentVal = dayRecord.note || "";
+                        const separator = currentVal.trim().length > 0 ? " " : "";
+                        const newNote = `${currentVal}${separator}${spokenText}`;
+                        const newAttendedDays = draft.attendedDays.map((d: any) =>
+                          d.day === dayRecord.day ? { ...d, note: newNote } : d
+                        );
+                        setDraft({ ...draft, attendedDays: newAttendedDays });
+                      }}
                     />
                   </div>
                 </div>

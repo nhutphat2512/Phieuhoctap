@@ -41,7 +41,9 @@ import {
   CheckCircle2,
   XCircle,
   MoreVertical,
-  ChevronDown
+  ChevronDown,
+  ChevronLeft,
+  CalendarRange
 } from "lucide-react";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
@@ -75,6 +77,8 @@ const StudentRow = React.memo(
     onEditStudent,
     onDelete,
     onShowStudentCard,
+    presentDaysInPeriod,
+    periodMode = 'month',
   }: {
     student: Student;
     draft: any;
@@ -87,10 +91,12 @@ const StudentRow = React.memo(
     onEditStudent: (id: string) => void;
     onDelete: (id: string) => void;
     onShowStudentCard: (student: Student) => void;
+    presentDaysInPeriod?: number;
+    periodMode?: 'month' | 'week' | 'custom';
   }) => {
     const [showDropdown, setShowDropdown] = useState(false);
     const presentDaysList = draft?.attendedDays?.filter((r: any) => !r.isAbsent) || [];
-    const presentDays = presentDaysList.length;
+    const presentDays = presentDaysInPeriod !== undefined ? presentDaysInPeriod : presentDaysList.length;
 
     return (
       <div
@@ -175,10 +181,15 @@ const StudentRow = React.memo(
           </div>
 
           {/* Session count */}
-          <div className="w-7 sm:w-9 shrink-0 flex items-center justify-center">
+          <div className="w-7 sm:w-9 shrink-0 flex flex-col items-center justify-center">
             <span className="font-extrabold text-slate-700 dark:text-slate-300 text-xs sm:text-sm text-center">
               {presentDays}
             </span>
+            {periodMode !== 'month' && (
+              <span className="text-[8px] font-bold text-indigo-600 dark:text-indigo-400 leading-none">
+                kỳ này
+              </span>
+            )}
           </div>
 
           {/* Actions Column */}
@@ -360,6 +371,126 @@ export function ClassManager({
 
   const [searchTerm, setSearchTerm] = useState("");
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  // 📅 WORKSHEET PERIOD FILTER (THEO THÁNG, THEO TUẦN, KHOẢNG NGÀY TÙY CHỌN TỪ NGÀY - ĐẾN NGÀY)
+  const [periodMode, setPeriodMode] = useState<'month' | 'week' | 'custom'>('month');
+  const [weekOffset, setWeekOffset] = useState<number>(0);
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}-01`;
+  });
+  const [customEndDate, setCustomEndDate] = useState<string>(() => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  });
+  const [filterOnlyActiveInPeriod, setFilterOnlyActiveInPeriod] = useState<boolean>(false);
+
+  // Week range calculation (Monday - Sunday)
+  const weekRange = useMemo(() => {
+    const now = new Date();
+    const target = new Date(now);
+    target.setDate(now.getDate() + weekOffset * 7);
+    const dayOfWeek = target.getDay(); // 0 is Sunday, 1 is Monday ...
+    const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+    const monday = new Date(target);
+    monday.setDate(target.getDate() + diffToMonday);
+    monday.setHours(0, 0, 0, 0);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+
+    const dayLabels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const daysInThisWeek = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      return {
+        dateObj: d,
+        dayNumber: d.getDate(),
+        month: d.getMonth() + 1,
+        year: d.getFullYear(),
+        label: dayLabels[i],
+        dateFormatted: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+        isToday: d.toDateString() === new Date().toDateString(),
+      };
+    });
+
+    return { monday, sunday, daysInThisWeek };
+  }, [weekOffset]);
+
+  // Active period bounds & human-friendly label
+  const activePeriodBounds = useMemo(() => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    if (periodMode === 'month') {
+      const daysCount = new Date(selectedYear, selectedMonth, 0).getDate();
+      const start = new Date(selectedYear, selectedMonth - 1, 1, 0, 0, 0, 0);
+      const end = new Date(selectedYear, selectedMonth - 1, daysCount, 23, 59, 59, 999);
+      return {
+        start,
+        end,
+        label: `Tháng ${selectedMonth}/${selectedYear}`,
+        shortLabel: `T${selectedMonth}/${selectedYear}`,
+        totalDays: daysCount,
+      };
+    } else if (periodMode === 'week') {
+      const start = weekRange.monday;
+      const end = weekRange.sunday;
+      const sStr = `${pad(start.getDate())}/${pad(start.getMonth() + 1)}`;
+      const eStr = `${pad(end.getDate())}/${pad(end.getMonth() + 1)}/${end.getFullYear()}`;
+      return {
+        start,
+        end,
+        label: `Tuần ${sStr} - ${eStr}`,
+        shortLabel: `Tuần ${sStr} - ${eStr}`,
+        totalDays: 7,
+      };
+    } else {
+      const start = new Date(customStartDate + "T00:00:00");
+      const end = new Date(customEndDate + "T23:59:59");
+      const sParts = customStartDate.split('-');
+      const eParts = customEndDate.split('-');
+      const sStr = sParts.length === 3 ? `${sParts[2]}/${sParts[1]}/${sParts[0]}` : customStartDate;
+      const eStr = eParts.length === 3 ? `${eParts[2]}/${eParts[1]}/${eParts[0]}` : customEndDate;
+      const diffMs = Math.max(0, end.getTime() - start.getTime());
+      const totalDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      return {
+        start,
+        end,
+        label: `Từ ${sStr} đến ${eStr}`,
+        shortLabel: `${sStr} - ${eStr}`,
+        totalDays: totalDays || 1,
+      };
+    }
+  }, [periodMode, selectedMonth, selectedYear, weekRange, customStartDate, customEndDate]);
+
+  // Retrieve attendance records for a student within the active period
+  const getStudentPeriodRecords = useCallback((studentId: string) => {
+    const draft = drafts[studentId];
+    if (!draft || !draft.attendedDays) return [];
+
+    const m = draft.month || selectedMonth;
+    const y = draft.year || selectedYear;
+
+    return draft.attendedDays.filter((record) => {
+      let dateObj: Date;
+      if (record.timestamp) {
+        dateObj = new Date(record.timestamp);
+      } else {
+        dateObj = new Date(y, m - 1, record.day, 12, 0, 0);
+      }
+      return dateObj >= activePeriodBounds.start && dateObj <= activePeriodBounds.end;
+    });
+  }, [drafts, selectedMonth, selectedYear, activePeriodBounds]);
+
+  const getStudentPresentCountInPeriod = useCallback((studentId: string) => {
+    const records = getStudentPeriodRecords(studentId);
+    return records.filter(r => !r.isAbsent).length;
+  }, [getStudentPeriodRecords]);
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const saveTimeoutRef = useRef<any>(null);
@@ -1032,6 +1163,14 @@ export function ClassManager({
     }
   }, [selectedStudentId, students]);
 
+  const totalSessionsInPeriod = useMemo(() => {
+    let count = 0;
+    students.forEach((s) => {
+      count += getStudentPresentCountInPeriod(s.id);
+    });
+    return count;
+  }, [students, getStudentPresentCountInPeriod]);
+
   const filteredStudents = useMemo(() => {
     return students
       .filter((s) => {
@@ -1040,10 +1179,13 @@ export function ClassManager({
           (s.className &&
             s.className.toLowerCase().includes(searchTerm.toLowerCase()));
         const matchClass = selectedClass ? s.className === selectedClass : true;
-        return matchSearch && matchClass;
+        const matchPeriodActive = filterOnlyActiveInPeriod
+          ? getStudentPeriodRecords(s.id).length > 0
+          : true;
+        return matchSearch && matchClass && matchPeriodActive;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [students, searchTerm, selectedClass]);
+  }, [students, searchTerm, selectedClass, filterOnlyActiveInPeriod, getStudentPeriodRecords]);
 
   const handleBulkAttendance = React.useCallback((status: 'present' | 'absent' | 'clear') => {
     if (filteredStudents.length === 0) return;
@@ -1195,12 +1337,78 @@ export function ClassManager({
     [drafts, selectedDay],
   );
 
+  const applyPeriodToDraft = useCallback((studentId: string) => {
+    const currentDraft = drafts[studentId];
+    if (currentDraft && (periodMode === 'custom' || periodMode === 'week')) {
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const sStr = periodMode === 'custom'
+        ? customStartDate
+        : `${weekRange.monday.getFullYear()}-${pad(weekRange.monday.getMonth() + 1)}-${pad(weekRange.monday.getDate())}`;
+      const eStr = periodMode === 'custom'
+        ? customEndDate
+        : `${weekRange.sunday.getFullYear()}-${pad(weekRange.sunday.getMonth() + 1)}-${pad(weekRange.sunday.getDate())}`;
+      
+      updateDraft(studentId, {
+        ...currentDraft,
+        periodType: periodMode,
+        startDate: sStr,
+        endDate: eStr,
+        periodTitle: activePeriodBounds.label,
+      });
+    }
+  }, [drafts, periodMode, customStartDate, customEndDate, weekRange, activePeriodBounds, updateDraft]);
+
+  const handleOpenStudentDraft = useCallback((studentId: string) => {
+    applyPeriodToDraft(studentId);
+    onEditDraft(studentId);
+  }, [applyPeriodToDraft, onEditDraft]);
+
+  const handleSelectStudentWithPeriod = useCallback((studentId: string) => {
+    applyPeriodToDraft(studentId);
+    onSelectStudent(studentId);
+  }, [applyPeriodToDraft, onSelectStudent]);
+
+  const handleQuickSelectRange = (days: number | 'thisMonth' | 'lastMonth' | 'today') => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const now = new Date();
+    if (days === 'today') {
+      const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      setCustomStartDate(todayStr);
+      setCustomEndDate(todayStr);
+    } else if (days === 'thisMonth') {
+      const startStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+      const endDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const endStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(endDays)}`;
+      setCustomStartDate(startStr);
+      setCustomEndDate(endStr);
+    } else if (days === 'lastMonth') {
+      const lastM = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const startStr = `${lastM.getFullYear()}-${pad(lastM.getMonth() + 1)}-01`;
+      const endDays = new Date(lastM.getFullYear(), lastM.getMonth() + 1, 0).getDate();
+      const endStr = `${lastM.getFullYear()}-${pad(lastM.getMonth() + 1)}-${pad(endDays)}`;
+      setCustomStartDate(startStr);
+      setCustomEndDate(endStr);
+    } else if (typeof days === 'number') {
+      const past = new Date(now);
+      past.setDate(now.getDate() - (days - 1));
+      const startStr = `${past.getFullYear()}-${pad(past.getMonth() + 1)}-${pad(past.getDate())}`;
+      const endStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      setCustomStartDate(startStr);
+      setCustomEndDate(endStr);
+    }
+  };
+
   const handleBatchDownload = async () => {
     if (!previewRef.current || filteredStudents.length === 0) return;
     setIsGeneratingBatch(true);
 
     const zip = new JSZip();
-    const folder = zip.folder(`PhieuHocTap_Thang${selectedMonth}_Lop`);
+    const folderName = periodMode === 'custom'
+      ? `PhieuHocTap_Tu_${customStartDate}_Den_${customEndDate}`
+      : periodMode === 'week'
+        ? `PhieuHocTap_Tuan_${String(weekRange.monday.getDate()).padStart(2, '0')}-${String(weekRange.monday.getMonth() + 1).padStart(2, '0')}`
+        : `PhieuHocTap_Thang${selectedMonth}_Lop`;
+    const folder = zip.folder(folderName);
 
     const batchCloneContainer = document.createElement("div");
     batchCloneContainer.style.position = "absolute";
@@ -1216,7 +1424,7 @@ export function ClassManager({
       }
 
       for (const student of filteredStudents) {
-        onSelectStudent(student.id);
+        handleSelectStudentWithPeriod(student.id);
         await new Promise((resolve) => setTimeout(resolve, 600));
 
         const element = previewRef.current;
@@ -1229,15 +1437,25 @@ export function ClassManager({
         );
         
         if (blob && folder) {
+          const fileSuffix = periodMode === 'custom'
+            ? `Tu_${customStartDate}_Den_${customEndDate}`
+            : periodMode === 'week'
+              ? `Tuan_${String(weekRange.monday.getDate()).padStart(2, '0')}-${String(weekRange.monday.getMonth() + 1).padStart(2, '0')}`
+              : `Thang${selectedMonth}`;
           folder.file(
-            `${student.name.replace(/\s+/g, "_")}_Thang${selectedMonth}.png`,
+            `${student.name.replace(/\s+/g, "_")}_${fileSuffix}.png`,
             blob,
           );
         }
       }
 
+      const periodFileSuffix = periodMode === 'custom'
+        ? `Tu_${customStartDate}_Den_${customEndDate}`
+        : periodMode === 'week'
+          ? `Tuan_${String(weekRange.monday.getDate()).padStart(2, '0')}-${String(weekRange.monday.getMonth() + 1).padStart(2, '0')}`
+          : `Thang_${selectedMonth}_${selectedYear}`;
       const zipBlob = await zip.generateAsync({ type: "blob" });
-      saveAs(zipBlob, `Danh_Sach_Phieu_Thang_${selectedMonth}.zip`);
+      saveAs(zipBlob, `Danh_Sach_Phieu_${periodFileSuffix}.zip`);
     } catch (err) {
       console.error("Lỗi ZIP hàng loạt:", err);
       alert("Đã xảy ra lỗi khi tạo file ZIP. Hãy tải từng file nếu hệ thống bị quá tải.");
@@ -1871,6 +2089,8 @@ export function ClassManager({
                       const isSelected = selectedStudentId === student.id;
                       const draft = drafts[student.id] || {};
       
+                      const studentPresentInPeriod = getStudentPresentCountInPeriod(student.id);
+
                       return (
                         <StudentRow
                           key={student.id}
@@ -1878,13 +2098,15 @@ export function ClassManager({
                           draft={draft}
                           record={record}
                           isSelected={isSelected}
-                          onSelect={onSelectStudent}
+                          onSelect={handleSelectStudentWithPeriod}
                           onToggleAttendance={toggleAttendance}
                           onCycleHomework={cycleHomework}
-                          onEditDraft={onEditDraft}
+                          onEditDraft={handleOpenStudentDraft}
                           onEditStudent={onEditStudent}
                           onDelete={handleDeleteStudent}
                           onShowStudentCard={handleShowStudentCard}
+                          presentDaysInPeriod={studentPresentInPeriod}
+                          periodMode={periodMode}
                         />
                       );
                     })}

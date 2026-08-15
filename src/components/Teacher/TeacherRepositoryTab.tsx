@@ -27,6 +27,7 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
     addResourceFolder, 
     updateResourceFolder, 
     deleteResourceFolder,
+    deleteAllResourceFolders,
     togglePinResource,
     toggleFavoriteResource,
     incrementResourceView,
@@ -1011,10 +1012,34 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
           {/* Folder Section (if any in current level) */}
           {visibleFolders.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between px-1">
+              <div className="flex items-center justify-between px-1 flex-wrap gap-2">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
                   Thư Mục Chuyên Đề ({visibleFolders.length})
                 </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDialog({
+                      isOpen: true,
+                      title: `Xóa tất cả (${visibleFolders.length}) thư mục`,
+                      message: `Bạn có chắc chắn muốn xóa nhanh tất cả ${visibleFolders.length} thư mục không?\n\nToàn bộ tài liệu bên trong các thư mục sẽ KHÔNG bị mất mà được bảo vệ an toàn và đưa ra kho lưu trữ chung.`,
+                      confirmLabel: 'Xóa tất cả thư mục',
+                      isDestructive: true,
+                      onConfirm: async () => {
+                        const count = visibleFolders.length;
+                        const idsToDelete = visibleFolders.map(f => f.id);
+                        await deleteAllResourceFolders(idsToDelete);
+                        if (currentFolderId) setCurrentFolderId(null);
+                        showToast(`Đã xóa nhanh toàn bộ ${count} thư mục thành công!`);
+                      }
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-700 rounded-xl text-xs font-bold border border-red-200 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                  title="Xóa tất cả các thư mục đang hiển thị"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Xóa tất cả thư mục ({visibleFolders.length})</span>
+                </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {visibleFolders.map((f) => {
