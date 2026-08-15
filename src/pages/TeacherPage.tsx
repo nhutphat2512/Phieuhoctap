@@ -10,6 +10,7 @@ import { OnlineClassTab } from "../components/Teacher/OnlineClassTab";
 import { PremiumTab } from "../components/Teacher/PremiumTab";
 import { ExamBuilderTab } from "../components/Teacher/ExamBuilderTab";
 import { SchoolTeachingTab } from "../components/Teacher/SchoolTeachingTab";
+import { TeacherRepositoryTab } from "../components/Teacher/TeacherRepositoryTab";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
 import CertificatePreview from "../components/Teacher/CertificatePreview";
@@ -76,7 +77,8 @@ import {
   Bot,
   Eye,
   EyeOff,
-  Send
+  Send,
+  FolderArchive
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -389,7 +391,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'repository'>('workspace');
   const [showMascot, setShowMascot] = useState<boolean>(() => {
     return localStorage.getItem('show_mascot') !== 'false';
   });
@@ -1061,6 +1063,42 @@ export default function TeacherPage() {
               </span>
             </div>
             <div className="space-y-1">
+              {/* Repository Tab */}
+              <button
+                id="repository-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('repository');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'repository'
+                    ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Kho Lưu Trữ Đề Thi & Giáo Án Thông Minh"
+              >
+                <FolderArchive className={`w-4 h-4 shrink-0 ${activeTab === 'repository' ? 'text-white' : 'text-emerald-500'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Kho Đề & Học Liệu
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400 animate-pulse"></span>
+                </span>
+              </button>
+
               {/* Exam Builder Tab */}
               <button
                 id="exam-tab-trigger"
@@ -1626,6 +1664,21 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <ScheduleTab />
+          </motion.main>
+        ) : activeTab === 'repository' ? (
+          <motion.main
+            key="repository-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <TeacherRepositoryTab 
+              onNavigateToExamBuilder={(initialContent, title) => {
+                setActiveTab('exam');
+              }}
+            />
           </motion.main>
         ) : activeTab === 'exam' ? (
           <motion.main
@@ -2854,7 +2907,7 @@ export default function TeacherPage() {
             setActiveTab('workspace');
             setIsMobileSidebarOpen(false);
           }}
-          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 ${
+          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 ${
             activeTab === 'workspace'
               ? "text-indigo-600 dark:text-indigo-400 font-black"
               : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
@@ -2875,7 +2928,7 @@ export default function TeacherPage() {
             setActiveTab('school');
             setIsMobileSidebarOpen(false);
           }}
-          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
             activeTab === 'school'
               ? "text-blue-600 dark:text-blue-400 font-black"
               : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
@@ -2889,14 +2942,36 @@ export default function TeacherPage() {
           <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Trường Học</span>
         </button>
 
-        {/* Tab 3: Đề AI */}
+        {/* Tab 3: Kho Đề & Học Liệu (NEW ON TASKBAR) */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('repository');
+            setIsMobileSidebarOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+            activeTab === 'repository'
+              ? "text-emerald-600 dark:text-emerald-400 font-black"
+              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
+          }`}
+        >
+          <div className={`p-1.5 rounded-xl transition-all relative ${
+            activeTab === 'repository' ? 'bg-emerald-50 dark:bg-emerald-950/70 shadow-xs' : ''
+          }`}>
+            <FolderArchive className={`w-5 h-5 ${activeTab === 'repository' ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-500'}`} />
+            <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          </div>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold text-emerald-600 dark:text-emerald-400">Kho Đề</span>
+        </button>
+
+        {/* Tab 4: Đề AI */}
         <button
           type="button"
           onClick={() => {
             setActiveTab('exam');
             setIsMobileSidebarOpen(false);
           }}
-          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
             activeTab === 'exam'
               ? "text-purple-600 dark:text-purple-400 font-black"
               : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
@@ -2910,14 +2985,14 @@ export default function TeacherPage() {
           <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Đề AI</span>
         </button>
 
-        {/* Tab 4: Lịch Dạy */}
+        {/* Tab 5: Lịch Dạy */}
         <button
           type="button"
           onClick={() => {
             setActiveTab('schedule');
             setIsMobileSidebarOpen(false);
           }}
-          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
             activeTab === 'schedule'
               ? "text-amber-600 dark:text-amber-400 font-black"
               : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
@@ -2931,11 +3006,11 @@ export default function TeacherPage() {
           <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lịch Dạy</span>
         </button>
 
-        {/* Tab 5: Tất Cả / Menu */}
+        {/* Tab 6: Tất Cả / Menu */}
         <button
           type="button"
           onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-          className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
+          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
             ['qr', 'online', 'dashboard', 'premium'].includes(activeTab) || isMobileSidebarOpen
               ? "text-indigo-600 dark:text-indigo-400 font-black"
               : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
@@ -2948,7 +3023,7 @@ export default function TeacherPage() {
           }`}>
             <Grid className="w-5 h-5" />
           </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Tất Cả</span>
+          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Thêm</span>
         </button>
       </nav>
 

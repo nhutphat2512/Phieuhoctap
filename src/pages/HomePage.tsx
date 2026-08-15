@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { useStore, User } from "../store";
+import { useStore, User, cleanFirestoreData, normalizeTeacherUser } from "../store";
 import DonateButton from "../components/DonateButton";
 import { AppInstallModal } from "../components/AppInstallModal";
 import { sha256Sync } from "../utils/hash";
@@ -106,7 +106,7 @@ export default function HomePage() {
             phone: '0909123456'
           };
           
-          await setDoc(doc(db, "teachers", demoUsername), demoUser);
+          await setDoc(doc(db, "teachers", demoUsername), cleanFirestoreData(normalizeTeacherUser(demoUser)));
         }
 
         // 2. Thêm học sinh mẫu nếu chưa có học sinh nào của giáo viên demo
@@ -207,14 +207,14 @@ export default function HomePage() {
             }
           };
 
-          await setDoc(doc(db, "user_data", 'u-demo-teacher'), {
+          await setDoc(doc(db, "user_data", 'u-demo-teacher'), cleanFirestoreData({
             students: demoStudents,
             drafts: demoDrafts,
             certificates: [],
             schedules: [],
             deletedIds: [],
             updatedAt: new Date().toISOString()
-          });
+          }));
         }
 
         const success = await login(demoUsername, hashedDemoPassword);

@@ -6,6 +6,10 @@ import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/
 import emailjs from '@emailjs/browser';
 import { sha256Sync } from '../utils/hash';
 import { EncryptionService } from '../services/encryptionService';
+import { ResourceCategory, FileType, ResourceFolder, ResourceItem } from '../types/resource';
+import { presetFolders, presetResources } from '../data/presetResources';
+
+export type { ResourceCategory, FileType, ResourceFolder, ResourceItem };
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -119,6 +123,30 @@ export function safeJsonStringify(obj: any): string {
   }
 }
 
+/**
+ * Loại bỏ tất cả các field có giá trị undefined trước khi đẩy vào Firestore.
+ * Tránh lỗi 'Function setDoc() called with invalid data. Unsupported field value: undefined'
+ */
+export function cleanFirestoreData<T>(obj: T): T {
+  if (obj === null || obj === undefined) return obj;
+  if (Array.isArray(obj)) {
+    return obj
+      .filter(item => item !== undefined)
+      .map(item => cleanFirestoreData(item)) as unknown as T;
+  }
+  if (typeof obj === 'object') {
+    const res: Record<string, any> = {};
+    for (const key of Object.keys(obj as any)) {
+      const val = (obj as any)[key];
+      if (val !== undefined) {
+        res[key] = cleanFirestoreData(val);
+      }
+    }
+    return res as T;
+  }
+  return obj;
+}
+
 export type UserRole = 'teacher' | 'admin';
 
 export interface User {
@@ -145,6 +173,51 @@ export interface User {
   hasUsedTrial?: boolean;
   trialDeviceId?: string;
   trialFingerprint?: string;
+}
+
+/**
+ * Chuẩn hóa đối tượng người dùng / giáo viên trước khi lưu Firestore.
+ * Đảm bảo tất cả các trường dữ liệu (như phone, email, address, className,...)
+ * đều có giá trị mặc định là chuỗi rỗng ('') hoặc cấu hình mặc định thay vì undefined.
+ */
+export function normalizeTeacherUser(partialUser: Partial<User>): User {
+  const normalizedUsername = (partialUser.username || partialUser.email || '').toLowerCase().trim();
+  const isSuperAdmin = normalizedUsername === 'admin@phieuhoctap.com' || normalizedUsername === 'nhutphat2512@gmail.com';
+  const role: UserRole = partialUser.role || (isSuperAdmin ? 'admin' : 'teacher');
+
+  return {
+    id: partialUser.id || Math.random().toString(36).substring(2, 9),
+    name: partialUser.name || (normalizedUsername ? normalizedUsername.split('@')[0] : 'Giáo viên'),
+    username: normalizedUsername,
+    email: partialUser.email !== undefined && partialUser.email !== null 
+      ? partialUser.email 
+      : (normalizedUsername.includes('@') ? normalizedUsername : ''),
+    password: partialUser.password || '',
+    role,
+    phone: partialUser.phone ?? '',
+    address: partialUser.address ?? '',
+    className: partialUser.className ?? '',
+    gender: partialUser.gender ?? 'other',
+    avatarUrl: partialUser.avatarUrl ?? '',
+    centerName: partialUser.centerName ?? 'Trung Tâm Học Tập',
+    centerSlogan: partialUser.centerSlogan ?? '',
+    bankConfig: {
+      bankId: partialUser.bankConfig?.bankId ?? '',
+      accountNo: partialUser.bankConfig?.accountNo ?? '',
+      accountName: partialUser.bankConfig?.accountName ?? ''
+    },
+    adminPermissions: Array.isArray(partialUser.adminPermissions) 
+      ? partialUser.adminPermissions 
+      : (role === 'admin' ? ['all'] : []),
+    isPremiumActive: partialUser.isPremiumActive ?? (role === 'admin' || isSuperAdmin),
+    premiumExpiresAt: partialUser.premiumExpiresAt ?? '',
+    onlineClassUrls: partialUser.onlineClassUrls ?? {},
+    trialStartedAt: partialUser.trialStartedAt ?? '',
+    trialExpiresAt: partialUser.trialExpiresAt ?? '',
+    hasUsedTrial: partialUser.hasUsedTrial ?? false,
+    trialDeviceId: partialUser.trialDeviceId ?? '',
+    trialFingerprint: partialUser.trialFingerprint ?? ''
+  };
 }
 
 export function getOrCreateDeviceId(): string {
@@ -323,12 +396,148 @@ export interface SecurityLog {
   ip?: string;
 }
 
+export interface EncryptionPolicy {
+  fieldLevelEncryptionEnabled: boolean;
+  algorithm: 'AES-256-CBC' | 'ChaCha20-Poly1305' | 'AES-GCM';
+  keyRotationIntervalDays: number;
+  encryptedFields: {
+    students: string[];
+    teachers: string[];
+    certificates: string[];
+  };
+  autoDecryptForAuthorizedRoles: boolean;
+}
+
+export interface RoleAccessPolicy {
+  admin: {
+    canManageTeachers: boolean;
+    canManageStudents: boolean;
+    canManageSystemConfig: boolean;
+    canManageSecurityPolicy: boolean;
+    canViewAuditLogs: boolean;
+    canExportData: boolean;
+    canManagePayments: boolean;
+    canForceResetData: boolean;
+    sessionTimeoutMinutes: number;
+    twoFactorRequired: boolean;
+  };
+  teacher: {
+    canViewOwnStudentsOnly: boolean;
+    canCreateCertificates: boolean;
+    canEditOwnProfile: boolean;
+    canAccessAI: boolean;
+    canExportOwnReports: boolean;
+    maxStudentsAllowed: number;
+    sessionTimeoutMinutes: number;
+  };
+  student: {
+    canViewOwnAttendance: boolean;
+    canViewOwnCertificates: boolean;
+    canSubmitFeedback: boolean;
+    sessionTimeoutMinutes: number;
+  };
+}
+
+export interface NetworkFirewallPolicy {
+  ipWhitelist: string[];
+  ipBlacklist: string[];
+  maxFailedLoginsBeforeLockout: number;
+  lockoutDurationMinutes: number;
+  enforceDeviceFingerprinting: boolean;
+  requireHttpsOnly: boolean;
+}
+
+export interface AuthSecurityPolicy {
+  allowGoogleSSO: boolean;
+  allowPasswordLogin: boolean;
+  allowMultipleSessions: boolean;
+  idleAutoLockMinutes: number;
+  passwordMinLength: number;
+  requireSpecialChars: boolean;
+}
+
+export interface SecurityPolicy {
+  id: string;
+  version: string;
+  lastUpdated: string;
+  updatedBy: string;
+  encryption: EncryptionPolicy;
+  accessControl: RoleAccessPolicy;
+  firewall: NetworkFirewallPolicy;
+  authPolicy: AuthSecurityPolicy;
+}
+
+export const defaultSecurityPolicy: SecurityPolicy = {
+  id: 'global',
+  version: '2026.1.0',
+  lastUpdated: new Date().toISOString(),
+  updatedBy: 'Hệ thống Quản trị',
+  encryption: {
+    fieldLevelEncryptionEnabled: true,
+    algorithm: 'AES-256-CBC',
+    keyRotationIntervalDays: 90,
+    encryptedFields: {
+      students: ['name', 'phone', 'parentName', 'pricePerSession'],
+      teachers: ['name', 'email', 'phone', 'address', 'bankConfig.accountNo'],
+      certificates: ['studentName', 'totalFee']
+    },
+    autoDecryptForAuthorizedRoles: true
+  },
+  accessControl: {
+    admin: {
+      canManageTeachers: true,
+      canManageStudents: true,
+      canManageSystemConfig: true,
+      canManageSecurityPolicy: true,
+      canViewAuditLogs: true,
+      canExportData: true,
+      canManagePayments: true,
+      canForceResetData: true,
+      sessionTimeoutMinutes: 120,
+      twoFactorRequired: false
+    },
+    teacher: {
+      canViewOwnStudentsOnly: true,
+      canCreateCertificates: true,
+      canEditOwnProfile: true,
+      canAccessAI: true,
+      canExportOwnReports: true,
+      maxStudentsAllowed: 500,
+      sessionTimeoutMinutes: 480
+    },
+    student: {
+      canViewOwnAttendance: true,
+      canViewOwnCertificates: true,
+      canSubmitFeedback: true,
+      sessionTimeoutMinutes: 60
+    }
+  },
+  firewall: {
+    ipWhitelist: ['113.161.42.18', '127.0.0.1'],
+    ipBlacklist: ['45.134.82.11', '185.220.101.5'],
+    maxFailedLoginsBeforeLockout: 5,
+    lockoutDurationMinutes: 15,
+    enforceDeviceFingerprinting: true,
+    requireHttpsOnly: true
+  },
+  authPolicy: {
+    allowGoogleSSO: true,
+    allowPasswordLogin: true,
+    allowMultipleSessions: true,
+    idleAutoLockMinutes: 30,
+    passwordMinLength: 6,
+    requireSpecialChars: false
+  }
+};
+
 interface AppState {
   currentUser: User | null;
   users: User[];
   students: Student[];
   certificates: Certificate[];
   schedules: Schedule[]; // 📅 NEW
+  resources: ResourceItem[]; // 📚 KHO HỌC LIỆU & ĐỀ THI
+  resourceFolders: ResourceFolder[]; // 📂 THƯ MỤC HỌC LIỆU
   drafts: Record<string, Partial<Certificate>>;
   config: SystemConfig;
   deletedIds: string[];
@@ -370,6 +579,18 @@ interface AppState {
   addSchedule: (schedule: Schedule) => void; // 📅 NEW
   updateSchedule: (schedule: Schedule) => void; // 📅 NEW
   deleteSchedule: (id: string) => void; // 📅 NEW
+  addResource: (item: ResourceItem) => Promise<void>; // 📚 NEW
+  updateResource: (item: ResourceItem) => Promise<void>; // 📚 NEW
+  deleteResource: (id: string, permanent?: boolean) => Promise<void>; // 📚 NEW
+  restoreResource: (id: string) => Promise<void>; // 📚 NEW
+  emptyTrash: () => Promise<void>; // 📚 NEW
+  addResourceFolder: (folder: ResourceFolder) => Promise<void>; // 📂 NEW
+  updateResourceFolder: (folder: ResourceFolder) => Promise<void>; // 📂 NEW
+  deleteResourceFolder: (id: string) => Promise<void>; // 📂 NEW
+  togglePinResource: (id: string) => void; // 📌 NEW
+  toggleFavoriteResource: (id: string) => void; // ⭐ NEW
+  incrementResourceView: (id: string) => void; // 👁️ NEW
+  incrementResourceDownload: (id: string) => void; // ⬇️ NEW
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   _executeSyncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   createPremiumPaymentLink: () => Promise<void>;
@@ -379,6 +600,9 @@ interface AppState {
   getLastLocalMutationTime: () => number;
   loginWithGoogle: () => Promise<User | null>;
   fetchSystemConfig: () => Promise<void>;
+  securityPolicy: SecurityPolicy;
+  updateSecurityPolicy: (policy: Partial<SecurityPolicy>) => Promise<void>;
+  fetchSecurityPolicy: () => Promise<SecurityPolicy>;
 }
 
 let lastLocalMutationTime = Date.now();
@@ -396,8 +620,8 @@ let nextPushStateNeeded = false;
 let pendingForceCleanData: any = null;
 
 const mockTeachers: User[] = [
-  { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'NGUYEN VAN A' } },
-  { id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'DOAN NHUT PHAT' } }
+  normalizeTeacherUser({ id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'NGUYEN VAN A' } }),
+  normalizeTeacherUser({ id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'DOAN NHUT PHAT' } })
 ];
 
 const mockStudents: Student[] = [];
@@ -410,10 +634,13 @@ export const useStore = create<AppState>()(
       students: mockStudents,
       certificates: [],
       schedules: [], // 📅 NEW
+      resources: presetResources, // 📚 KHO HỌC LIỆU & ĐỀ THI
+      resourceFolders: presetFolders, // 📂 THƯ MỤC HỌC LIỆU
       premiumRequests: [],
       drafts: {},
       deletedIds: [],
       adminNotifications: [],
+      securityPolicy: defaultSecurityPolicy,
 
       addAdminNotification: (notif) => {
         registerLocalMutation();
@@ -693,20 +920,25 @@ export const useStore = create<AppState>()(
             role = 'admin';
           }
 
-          const updatedUser: User = existingUser ? {
+          const updatedUser: User = normalizeTeacherUser(existingUser ? {
             ...existingUser,
             role,
-            avatarUrl: existingUser.avatarUrl || firebaseUser.photoURL || undefined
+            avatarUrl: existingUser.avatarUrl || firebaseUser.photoURL || ''
           } : {
             id: firebaseUser.uid,
             name: firebaseUser.displayName || email.split('@')[0],
             username: email,
             email: email,
             role,
-            avatarUrl: firebaseUser.photoURL || undefined,
+            avatarUrl: firebaseUser.photoURL || '',
             centerName: 'Trung Tâm Học Tập',
+            centerSlogan: '',
+            phone: '',
+            address: '',
+            className: '',
+            gender: 'other',
             isPremiumActive: role === 'admin'
-          };
+          });
           
           set((state) => ({
             currentUser: updatedUser,
@@ -714,7 +946,7 @@ export const useStore = create<AppState>()(
           }));
 
           // Asynchronous non-blocking persistence
-          setDoc(doc(db, "teachers", usernameNormalized), EncryptionService.encryptUser(updatedUser), { merge: true }).catch(e => console.error("Async setDoc teacher err:", e));
+          setDoc(doc(db, "teachers", usernameNormalized), cleanFirestoreData(EncryptionService.encryptUser(updatedUser)), { merge: true }).catch(e => console.error("Async setDoc teacher err:", e));
           get().syncWithServer(true).catch(e => console.error("Background sync error:", e));
 
           return updatedUser;
@@ -774,7 +1006,7 @@ export const useStore = create<AppState>()(
       addUser: async (user) => {
         registerLocalMutation();
         
-        let securedUser = { ...user };
+        let securedUser = normalizeTeacherUser(user);
         // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được phép tạo người dùng role 'admin'
         if (securedUser.role === 'admin') {
           const state = get();
@@ -794,7 +1026,7 @@ export const useStore = create<AppState>()(
 
         try {
           await Promise.all([
-            setDoc(userDocRef, EncryptionService.encryptUser(securedUser)),
+            setDoc(userDocRef, cleanFirestoreData(EncryptionService.encryptUser(securedUser))),
             setDoc(dataDocRef, {
               students: [],
               certificates: [],
@@ -820,7 +1052,7 @@ export const useStore = create<AppState>()(
       updateUser: (updated) => {
         registerLocalMutation();
         return set((state) => {
-          let securedUpdated = { ...updated };
+          let securedUpdated = normalizeTeacherUser(updated);
           const original = state.users.find(u => u.id === updated.id);
 
           // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được đổi role của tài khoản khác thành 'admin'
@@ -855,7 +1087,7 @@ export const useStore = create<AppState>()(
           
           // Securely update user profile in Firestore
           const userDocRef = doc(db, "teachers", securedUpdated.username.toLowerCase().trim());
-          setDoc(userDocRef, EncryptionService.encryptUser(securedUpdated)).catch(err => console.error("Error updating user profile in Firestore:", err));
+          setDoc(userDocRef, cleanFirestoreData(EncryptionService.encryptUser(securedUpdated))).catch(err => console.error("Error updating user profile in Firestore:", err));
           
           setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
           return { users: nextUsers, currentUser: nextCurrentUser };
@@ -999,6 +1231,128 @@ export const useStore = create<AppState>()(
         });
       },
 
+      addResource: async (item) => {
+        registerLocalMutation();
+        const state = get();
+        const teacherId = item.teacherId || state.currentUser?.id;
+        const itemWithTeacher = { ...item, teacherId };
+        const nextResources = [itemWithTeacher, ...(state.resources || [])];
+        set({ resources: nextResources });
+        get().addSecurityLog({
+          type: 'config_change',
+          level: 'info',
+          actor: state.currentUser?.name || 'Giáo viên',
+          title: 'Tải lên học liệu / đề thi mới',
+          details: `Đã thêm tài liệu "${item.title}" (${item.fileName}) vào kho lưu trữ.`
+        });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      updateResource: async (updated) => {
+        registerLocalMutation();
+        const state = get();
+        const nextResources = (state.resources || []).map(r => r.id === updated.id ? { ...updated, updatedAt: new Date().toISOString() } : r);
+        set({ resources: nextResources });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      deleteResource: async (id, permanent = false) => {
+        registerLocalMutation();
+        const state = get();
+        if (permanent) {
+          const nextResources = (state.resources || []).filter(r => r.id !== id);
+          const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+          set({ resources: nextResources, deletedIds: nextDeletedIds });
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+        } else {
+          // Chuyển vào thùng rác an toàn
+          const nextResources = (state.resources || []).map(r => r.id === id ? { ...r, isTrashed: true, trashedAt: new Date().toISOString() } : r);
+          set({ resources: nextResources });
+          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+        }
+      },
+
+      restoreResource: async (id) => {
+        registerLocalMutation();
+        const state = get();
+        const nextResources = (state.resources || []).map(r => r.id === id ? { ...r, isTrashed: false, trashedAt: undefined } : r);
+        set({ resources: nextResources });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      emptyTrash: async () => {
+        registerLocalMutation();
+        const state = get();
+        const trashedIds = (state.resources || []).filter(r => r.isTrashed).map(r => r.id);
+        const nextResources = (state.resources || []).filter(r => !r.isTrashed);
+        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), ...trashedIds]));
+        set({ resources: nextResources, deletedIds: nextDeletedIds });
+        get().addSecurityLog({
+          type: 'data_deleted',
+          level: 'danger',
+          actor: state.currentUser?.name || 'Giáo viên',
+          title: 'Dọn sạch thùng rác học liệu',
+          details: `Đã xóa vĩnh viễn ${trashedIds.length} tệp tài liệu trong thùng rác.`
+        });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      addResourceFolder: async (folder) => {
+        registerLocalMutation();
+        const state = get();
+        const teacherId = folder.teacherId || state.currentUser?.id;
+        const folderWithTeacher = { ...folder, teacherId };
+        const nextFolders = [...(state.resourceFolders || []), folderWithTeacher];
+        set({ resourceFolders: nextFolders });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      updateResourceFolder: async (updated) => {
+        registerLocalMutation();
+        const state = get();
+        const nextFolders = (state.resourceFolders || []).map(f => f.id === updated.id ? updated : f);
+        set({ resourceFolders: nextFolders });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      deleteResourceFolder: async (id) => {
+        registerLocalMutation();
+        const state = get();
+        const nextFolders = (state.resourceFolders || []).filter(f => f.id !== id);
+        const nextResources = (state.resources || []).map(r => r.folderId === id ? { ...r, folderId: null } : r);
+        const nextDeletedIds = Array.from(new Set([...(state.deletedIds || []), id]));
+        set({ resourceFolders: nextFolders, resources: nextResources, deletedIds: nextDeletedIds });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      togglePinResource: (id) => {
+        registerLocalMutation();
+        const state = get();
+        const nextResources = (state.resources || []).map(r => r.id === id ? { ...r, isPinned: !r.isPinned } : r);
+        set({ resources: nextResources });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      toggleFavoriteResource: (id) => {
+        registerLocalMutation();
+        const state = get();
+        const nextResources = (state.resources || []).map(r => r.id === id ? { ...r, isFavorite: !r.isFavorite } : r);
+        set({ resources: nextResources });
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      incrementResourceView: (id) => {
+        const state = get();
+        const nextResources = (state.resources || []).map(r => r.id === id ? { ...r, viewCount: (r.viewCount || 0) + 1 } : r);
+        set({ resources: nextResources });
+      },
+
+      incrementResourceDownload: (id) => {
+        const state = get();
+        const nextResources = (state.resources || []).map(r => r.id === id ? { ...r, downloadCount: (r.downloadCount || 0) + 1 } : r);
+        set({ resources: nextResources });
+      },
+
       updateConfig: async (config) => {
         registerLocalMutation();
         set({ config });
@@ -1011,7 +1365,7 @@ export const useStore = create<AppState>()(
           details: `Cập nhật cấu hình hệ thống (Gói VIP Premium: ${config.premiumPrice?.toLocaleString('vi-VN')} đ, MB Bank: ${config.premiumAccountNo})`
         });
         try {
-          await setDoc(doc(db, "system_config", "global"), config, { merge: true });
+          await setDoc(doc(db, "system_config", "global"), cleanFirestoreData(config), { merge: true });
         } catch (err) {
           console.error("Error writing system_config to Firestore:", err);
         }
@@ -1029,6 +1383,92 @@ export const useStore = create<AppState>()(
           }
         } catch (err) {
           console.error("Error fetching system configuration:", err);
+        }
+      },
+
+      updateSecurityPolicy: async (policyUpdates) => {
+        registerLocalMutation();
+        const current = get().securityPolicy || defaultSecurityPolicy;
+        const updatedPolicy: SecurityPolicy = {
+          ...current,
+          ...policyUpdates,
+          lastUpdated: new Date().toISOString(),
+          updatedBy: get().currentUser?.name || get().currentUser?.username || 'Super Admin',
+          encryption: { 
+            ...current.encryption, 
+            ...(policyUpdates.encryption || {}),
+            encryptedFields: {
+              ...current.encryption.encryptedFields,
+              ...(policyUpdates.encryption?.encryptedFields || {})
+            }
+          },
+          accessControl: { 
+            admin: { ...current.accessControl.admin, ...(policyUpdates.accessControl?.admin || {}) },
+            teacher: { ...current.accessControl.teacher, ...(policyUpdates.accessControl?.teacher || {}) },
+            student: { ...current.accessControl.student, ...(policyUpdates.accessControl?.student || {}) }
+          },
+          firewall: { 
+            ...current.firewall, 
+            ...(policyUpdates.firewall || {}) 
+          },
+          authPolicy: { 
+            ...current.authPolicy, 
+            ...(policyUpdates.authPolicy || {}) 
+          }
+        };
+
+        set({ securityPolicy: updatedPolicy });
+        get().addSecurityLog({
+          type: 'config_change',
+          level: 'warn',
+          actor: get().currentUser?.name || 'Admin',
+          title: 'Cập nhật Chính sách Bảo mật (Security Policy)',
+          details: `Đã cập nhật thiết lập mã hóa dữ liệu, ma trận phân quyền RBAC và kiểm soát truy cập trên Firestore`
+        });
+
+        try {
+          await setDoc(doc(db, "security_policy", "global"), cleanFirestoreData(updatedPolicy), { merge: true });
+        } catch (err) {
+          console.error("Error saving security_policy to Firestore:", err);
+        }
+        setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+      },
+
+      fetchSecurityPolicy: async () => {
+        try {
+          const snap = await getDoc(doc(db, "security_policy", "global"));
+          if (snap.exists()) {
+            const data = snap.data() as SecurityPolicy;
+            const merged: SecurityPolicy = {
+              ...defaultSecurityPolicy,
+              ...data,
+              encryption: {
+                ...defaultSecurityPolicy.encryption,
+                ...(data.encryption || {}),
+                encryptedFields: {
+                  ...defaultSecurityPolicy.encryption.encryptedFields,
+                  ...(data.encryption?.encryptedFields || {})
+                }
+              },
+              accessControl: {
+                admin: { ...defaultSecurityPolicy.accessControl.admin, ...(data.accessControl?.admin || {}) },
+                teacher: { ...defaultSecurityPolicy.accessControl.teacher, ...(data.accessControl?.teacher || {}) },
+                student: { ...defaultSecurityPolicy.accessControl.student, ...(data.accessControl?.student || {}) }
+              },
+              firewall: { ...defaultSecurityPolicy.firewall, ...(data.firewall || {}) },
+              authPolicy: { ...defaultSecurityPolicy.authPolicy, ...(data.authPolicy || {}) }
+            };
+            set({ securityPolicy: merged });
+            return merged;
+          } else {
+            // Khởi tạo tài liệu 'security_policy/global' lần đầu tiên
+            await setDoc(doc(db, "security_policy", "global"), cleanFirestoreData(defaultSecurityPolicy), { merge: true });
+            set({ securityPolicy: defaultSecurityPolicy });
+            return defaultSecurityPolicy;
+          }
+        } catch (err) {
+          console.warn("Error fetching security_policy from Firestore:", err);
+          return get().securityPolicy || defaultSecurityPolicy;
         }
       },
 
@@ -1332,6 +1772,8 @@ export const useStore = create<AppState>()(
             let allStudents: Student[] = [];
             let allCertificates: Certificate[] = [];
             let allSchedules: Schedule[] = [];
+            let allResources: ResourceItem[] = [];
+            let allResourceFolders: ResourceFolder[] = [];
             let allDrafts: Record<string, Partial<Certificate>> = {};
             let allDeletedIds: string[] = [];
             
@@ -1361,6 +1803,20 @@ export const useStore = create<AppState>()(
                   }
                 });
               }
+              if (Array.isArray(d.resources)) {
+                d.resources.forEach((res: ResourceItem) => {
+                  if (res && res.id) {
+                    allResources.push({ ...res, teacherId: res.teacherId || teacherId });
+                  }
+                });
+              }
+              if (Array.isArray(d.resourceFolders)) {
+                d.resourceFolders.forEach((f: ResourceFolder) => {
+                  if (f && f.id) {
+                    allResourceFolders.push({ ...f, teacherId: f.teacherId || teacherId });
+                  }
+                });
+              }
               if (d.drafts) Object.assign(allDrafts, d.drafts);
               if (Array.isArray(d.deletedIds)) allDeletedIds.push(...d.deletedIds);
             });
@@ -1377,15 +1833,15 @@ export const useStore = create<AppState>()(
             if (pushState) {
               const latestState = get();
               for (const req of (latestState.premiumRequests || [])) {
-                await setDoc(doc(db, "premium_requests", req.id), req, { merge: true });
+                await setDoc(doc(db, "premium_requests", req.id), cleanFirestoreData(req), { merge: true });
               }
               for (const u of (latestState.users || [])) {
                 if (u && u.username) {
-                  await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), u, { merge: true });
+                  await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(u)), { merge: true });
                 }
               }
 
-              // 🌟 ĐỒNG BỘ TOÀN BỘ HỌC SINH/PHIẾU/THỜI KHÓA BIỂU SANG DỮ LIỆU CÁC GIÁO VIÊN NẾU CÓ THAY ĐỔI TỪ ADMIN
+              // 🌟 ĐỒNG BỘ TOÀN BỘ HỌC SINH/PHIẾU/THỜI KHÓA BIỂU/HỌC LIỆU SANG DỮ LIỆU CÁC GIÁO VIÊN
               const teacherIds = new Set<string>();
               (latestState.users || []).forEach(u => u?.id && teacherIds.add(u.id));
               (latestState.students || []).forEach(s => s?.teacherId && teacherIds.add(s.teacherId));
@@ -1395,14 +1851,21 @@ export const useStore = create<AppState>()(
                 const tStudents = (latestState.students || []).filter(s => s && (s.teacherId === tId || (!s.teacherId && tId === state.currentUser?.id)));
                 const tCertificates = (latestState.certificates || []).filter(c => c && (c.teacherId === tId || (!c.teacherId && tId === state.currentUser?.id)));
                 const tSchedules = (latestState.schedules || []).filter(sch => sch && (sch.teacherId === tId || (!sch.teacherId && tId === state.currentUser?.id)));
+                const tResources = (latestState.resources || []).filter(res => res && (res.teacherId === tId || (!res.teacherId && tId === state.currentUser?.id)));
+                const tResourceFolders = (latestState.resourceFolders || []).filter(f => f && (f.teacherId === tId || (!f.teacherId && tId === state.currentUser?.id)));
                 
-                await setDoc(doc(db, "user_data", tId), {
-                  students: tStudents,
-                  certificates: tCertificates,
+                const encryptedStudents = tStudents.map(s => EncryptionService.encryptStudent(s));
+                const encryptedCerts = tCertificates.map(c => EncryptionService.encryptCertificate(c));
+
+                await setDoc(doc(db, "user_data", tId), cleanFirestoreData({
+                  students: encryptedStudents,
+                  certificates: encryptedCerts,
                   schedules: tSchedules,
+                  resources: tResources,
+                  resourceFolders: tResourceFolders,
                   deletedIds: latestState.deletedIds || [],
                   updatedAt: new Date().toISOString()
-                }, { merge: true });
+                }), { merge: true });
               }
             }
 
@@ -1430,12 +1893,28 @@ export const useStore = create<AppState>()(
                 mergedStudentsMap.set(s.id, s);
               }
             });
+
+            const mergedResourcesMap = new Map<string, ResourceItem>();
+            [...presetResources, ...allResources, ...(get().resources || [])].forEach(r => {
+              if (r && r.id && !allDeletedIds.includes(r.id)) {
+                mergedResourcesMap.set(r.id, r);
+              }
+            });
+
+            const mergedFoldersMap = new Map<string, ResourceFolder>();
+            [...presetFolders, ...allResourceFolders, ...(get().resourceFolders || [])].forEach(f => {
+              if (f && f.id && !allDeletedIds.includes(f.id)) {
+                mergedFoldersMap.set(f.id, f);
+              }
+            });
             
             set({
               users: Array.from(mergedUsersMap.values()),
               students: Array.from(mergedStudentsMap.values()),
               certificates: allCertificates,
               schedules: allSchedules,
+              resources: Array.from(mergedResourcesMap.values()),
+              resourceFolders: Array.from(mergedFoldersMap.values()),
               premiumRequests: allPremiumRequests,
               drafts: allDrafts,
               config: systemConfig
@@ -1460,6 +1939,8 @@ export const useStore = create<AppState>()(
               const myStudents = (latestState.students || []).filter(s => s && s.teacherId === userId);
               const myCertificates = (latestState.certificates || []).filter(c => c && c.teacherId === userId);
               const mySchedules = (latestState.schedules || []).filter(s => s && s.teacherId === userId);
+              const myResources = (latestState.resources || []).filter(r => r && (r.teacherId === userId || !r.teacherId));
+              const myResourceFolders = (latestState.resourceFolders || []).filter(f => f && (f.teacherId === userId || !f.teacherId));
               
               const myDrafts = { ...latestState.drafts };
               Object.keys(myDrafts).forEach(studentId => {
@@ -1476,23 +1957,25 @@ export const useStore = create<AppState>()(
                   students: encryptedStudents,
                   certificates: encryptedCerts,
                   schedules: mySchedules,
+                  resources: myResources,
+                  resourceFolders: myResourceFolders,
                   drafts: myDrafts,
                   deletedIds: latestState.deletedIds || [],
                   updatedAt: new Date().toISOString()
                 })
               );
               
-              await setDoc(docRef, cleanData, { merge: true });
+              await setDoc(docRef, cleanFirestoreData(cleanData), { merge: true });
               
               // Đồng bộ thông tin cá nhân của giáo viên đó lên tài khoản chính
               if (myProfile?.username) {
-                await setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), EncryptionService.encryptUser(myProfile), { merge: true });
+                await setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(myProfile)), { merge: true });
               }
               
               // Đồng bộ các yêu cầu premium của giáo viên đó lên Firestore
               const myPremiumRequests = (latestState.premiumRequests || []).filter(r => r.userId === userId);
               for (const req of myPremiumRequests) {
-                await setDoc(doc(db, "premium_requests", req.id), req, { merge: true });
+                await setDoc(doc(db, "premium_requests", req.id), cleanFirestoreData(req), { merge: true });
               }
               
             } else {
@@ -1539,6 +2022,12 @@ export const useStore = create<AppState>()(
                   const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter(s => s) : [];
                   const finalMySchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
                   
+                  const serverResources = Array.isArray(data.resources) ? data.resources.filter(r => r) : [];
+                  const finalMyResources = (serverResources.length > 0 ? serverResources : prev.resources || presetResources).filter(r => r && r.id && !mergedDeletedIds.includes(r.id));
+
+                  const serverFolders = Array.isArray(data.resourceFolders) ? data.resourceFolders.filter(f => f) : [];
+                  const finalMyFolders = (serverFolders.length > 0 ? serverFolders : prev.resourceFolders || presetFolders).filter(f => f && f.id && !mergedDeletedIds.includes(f.id));
+
                   const myPremiumRequestsInState = (prev.premiumRequests || []).filter(r => r && r.userId === userId);
                   const serverDrafts = data.drafts || {};
                   
@@ -1546,6 +2035,8 @@ export const useStore = create<AppState>()(
                     students: [...otherStudents, ...finalMyStudents],
                     certificates: [...otherCertificates, ...finalMyCertificates],
                     schedules: [...otherSchedules, ...finalMySchedules],
+                    resources: finalMyResources,
+                    resourceFolders: finalMyFolders,
                     premiumRequests: [...otherPremiumRequests, ...myPremiumRequestsInState],
                     drafts: serverDrafts,
                     currentUser: refreshedProfile,

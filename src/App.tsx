@@ -38,14 +38,16 @@ function RootRoute() {
 }
 
 function AppContent() {
-  const { theme, currentUser, updateUser, config, fetchSystemConfig } = useStore();
+  const { theme, currentUser, updateUser, config, fetchSystemConfig, fetchSecurityPolicy } = useStore();
   const location = useLocation();
 
-  // Load & listen to global system config realtime from Firestore
+  // Load & listen to global system config and security policy realtime from Firestore
   useEffect(() => {
-    let unsub: (() => void) | null = null;
+    let unsubConfig: (() => void) | null = null;
+    let unsubSecPolicy: (() => void) | null = null;
+
     try {
-      unsub = onSnapshot(doc(db, "system_config", "global"), (snap) => {
+      unsubConfig = onSnapshot(doc(db, "system_config", "global"), (snap) => {
         if (snap.exists()) {
           const data = snap.data();
           useStore.setState((prev) => ({
@@ -59,14 +61,44 @@ function AppContent() {
       console.error("Failed to setup realtime listener for config:", e);
     }
 
+    try {
+      unsubSecPolicy = onSnapshot(doc(db, "security_policy", "global"), (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as any;
+          useStore.setState((prev) => ({
+            securityPolicy: { 
+              ...prev.securityPolicy, 
+              ...data,
+              encryption: { ...prev.securityPolicy?.encryption, ...(data.encryption || {}) },
+              accessControl: { 
+                admin: { ...prev.securityPolicy?.accessControl?.admin, ...(data.accessControl?.admin || {}) },
+                teacher: { ...prev.securityPolicy?.accessControl?.teacher, ...(data.accessControl?.teacher || {}) },
+                student: { ...prev.securityPolicy?.accessControl?.student, ...(data.accessControl?.student || {}) }
+              },
+              firewall: { ...prev.securityPolicy?.firewall, ...(data.firewall || {}) },
+              authPolicy: { ...prev.securityPolicy?.authPolicy, ...(data.authPolicy || {}) }
+            }
+          }));
+        }
+      }, (err) => {
+        console.warn("Realtime security policy error:", err);
+      });
+    } catch (e) {
+      console.error("Failed to setup realtime listener for security policy:", e);
+    }
+
     if (typeof fetchSystemConfig === 'function') {
       fetchSystemConfig().catch((e) => console.error("Error fetching global config:", e));
     }
+    if (typeof fetchSecurityPolicy === 'function') {
+      fetchSecurityPolicy().catch((e) => console.error("Error fetching security policy:", e));
+    }
 
     return () => {
-      if (unsub) unsub();
+      if (unsubConfig) unsubConfig();
+      if (unsubSecPolicy) unsubSecPolicy();
     };
-  }, [fetchSystemConfig]);
+  }, [fetchSystemConfig, fetchSecurityPolicy]);
 
   // Automatically migrate logged-in demo user name to 'Thầy Ronaldo'
   useEffect(() => {

@@ -108,6 +108,30 @@ function generateKeystream(length: number, ivHex: string): number[] {
 
 export class EncryptionService {
   /**
+   * Loại bỏ toàn bộ các key có giá trị `undefined` đệ quy để Firestore không bao giờ bị lỗi
+   * 'Function setDoc() called with invalid data. Unsupported field value: undefined'
+   */
+  static cleanUndefined<T>(obj: T): T {
+    if (obj === null || obj === undefined) return obj;
+    if (Array.isArray(obj)) {
+      return obj
+        .filter(item => item !== undefined)
+        .map(item => this.cleanUndefined(item)) as unknown as T;
+    }
+    if (typeof obj === 'object') {
+      const res: Record<string, any> = {};
+      for (const key of Object.keys(obj as any)) {
+        const val = (obj as any)[key];
+        if (val !== undefined) {
+          res[key] = this.cleanUndefined(val);
+        }
+      }
+      return res as T;
+    }
+    return obj;
+  }
+
+  /**
    * Mã hóa chuỗi văn bản bất kỳ
    */
   static encryptText(plainText: string | undefined | null): string {
@@ -179,85 +203,109 @@ export class EncryptionService {
    * Mã hóa toàn bộ dữ liệu Học sinh trước khi ghi vào Firestore
    */
   static encryptStudent(student: Student): Student {
-    return {
-      ...student,
-      name: this.encryptText(student.name),
-      phone: student.phone ? this.encryptText(student.phone) : undefined,
-      parentName: student.parentName ? this.encryptText(student.parentName) : undefined,
-      // Lưu giữ giá trị mã hóa học phí trong thuộc tính mở rộng hoặc chuyển đổi
-      pricePerSession: student.pricePerSession
-    };
+    if (!student) return student;
+    const res: any = { ...student };
+    if (student.name) res.name = this.encryptText(student.name);
+    if (student.phone) res.phone = this.encryptText(student.phone);
+    if (student.parentName) res.parentName = this.encryptText(student.parentName);
+    return this.cleanUndefined(res);
   }
 
   /**
    * Giải mã dữ liệu Học sinh khi đọc từ Firestore hoặc hiển thị UI
    */
   static decryptStudent(student: Student): Student {
-    return {
-      ...student,
-      name: this.decryptText(student.name),
-      phone: student.phone ? this.decryptText(student.phone) : undefined,
-      parentName: student.parentName ? this.decryptText(student.parentName) : undefined,
-      pricePerSession: this.decryptNumber(student.pricePerSession, student.pricePerSession || 0)
-    };
+    if (!student) return student;
+    const res: any = { ...student };
+    if (student.name) res.name = this.decryptText(student.name);
+    if (student.phone) res.phone = this.decryptText(student.phone);
+    if (student.parentName) res.parentName = this.decryptText(student.parentName);
+    if (student.pricePerSession !== undefined) {
+      res.pricePerSession = this.decryptNumber(student.pricePerSession, student.pricePerSession || 0);
+    }
+    return res;
   }
 
   /**
    * Mã hóa toàn bộ thông tin Giáo viên/Người dùng trước khi lưu vào Firestore
+   * Đảm bảo tất cả các trường thông tin (phone, email, address,...) đều có giá trị mặc định là chuỗi rỗng thay vì undefined
    */
   static encryptUser(user: User): User {
-    return {
-      ...user,
-      name: this.encryptText(user.name),
-      email: user.email ? this.encryptText(user.email) : undefined,
-      phone: user.phone ? this.encryptText(user.phone) : undefined,
-      address: user.address ? this.encryptText(user.address) : undefined,
-      bankConfig: user.bankConfig ? {
-        ...user.bankConfig,
-        accountNo: this.encryptText(user.bankConfig.accountNo),
-        accountName: this.encryptText(user.bankConfig.accountName)
-      } : undefined
-    };
+    if (!user) return user;
+    const res: any = { ...user };
+    res.name = user.name ? this.encryptText(user.name) : '';
+    res.email = user.email ? this.encryptText(user.email) : '';
+    res.phone = user.phone ? this.encryptText(user.phone) : '';
+    res.address = user.address ? this.encryptText(user.address) : '';
+    res.className = user.className || '';
+    res.centerName = user.centerName || 'Trung Tâm Học Tập';
+    res.centerSlogan = user.centerSlogan || '';
+    res.avatarUrl = user.avatarUrl || '';
+    res.gender = user.gender || 'other';
+
+    if (user.bankConfig) {
+      res.bankConfig = {
+        bankId: user.bankConfig.bankId || '',
+        accountNo: user.bankConfig.accountNo ? this.encryptText(user.bankConfig.accountNo) : '',
+        accountName: user.bankConfig.accountName ? this.encryptText(user.bankConfig.accountName) : ''
+      };
+    } else {
+      res.bankConfig = {
+        bankId: '',
+        accountNo: '',
+        accountName: ''
+      };
+    }
+    return this.cleanUndefined(res);
   }
 
   /**
    * Giải mã thông tin Giáo viên khi hiển thị lên giao diện người dùng
    */
   static decryptUser(user: User): User {
-    return {
-      ...user,
-      name: this.decryptText(user.name),
-      email: user.email ? this.decryptText(user.email) : undefined,
-      phone: user.phone ? this.decryptText(user.phone) : undefined,
-      address: user.address ? this.decryptText(user.address) : undefined,
-      bankConfig: user.bankConfig ? {
-        ...user.bankConfig,
-        accountNo: this.decryptText(user.bankConfig.accountNo),
-        accountName: this.decryptText(user.bankConfig.accountName)
-      } : undefined
-    };
+    if (!user) return user;
+    const res: any = { ...user };
+    if (user.name) res.name = this.decryptText(user.name);
+    if (user.email) res.email = this.decryptText(user.email);
+    if (user.phone) res.phone = this.decryptText(user.phone);
+    if (user.address) res.address = this.decryptText(user.address);
+    if (user.bankConfig) {
+      res.bankConfig = {
+        bankId: user.bankConfig.bankId || '',
+        accountNo: user.bankConfig.accountNo ? this.decryptText(user.bankConfig.accountNo) : '',
+        accountName: user.bankConfig.accountName ? this.decryptText(user.bankConfig.accountName) : ''
+      };
+    }
+    res.phone = res.phone ?? '';
+    res.email = res.email ?? '';
+    res.address = res.address ?? '';
+    res.className = res.className ?? '';
+    res.centerName = res.centerName ?? 'Trung Tâm Học Tập';
+    res.centerSlogan = res.centerSlogan ?? '';
+    res.avatarUrl = res.avatarUrl ?? '';
+    return res;
   }
 
   /**
    * Mã hóa Phiếu báo học tập / Học phí trước khi lưu Firestore
    */
   static encryptCertificate(cert: Certificate): Certificate {
-    return {
-      ...cert,
-      studentName: this.encryptText(cert.studentName),
-      teacherName: this.encryptText(cert.teacherName)
-    };
+    if (!cert) return cert;
+    const res: any = { ...cert };
+    if (cert.studentName) res.studentName = this.encryptText(cert.studentName);
+    if (cert.teacherName) res.teacherName = this.encryptText(cert.teacherName);
+    return this.cleanUndefined(res);
   }
 
   /**
    * Giải mã Phiếu báo học tập để hiển thị UI
    */
   static decryptCertificate(cert: Certificate): Certificate {
-    return {
-      ...cert,
-      studentName: this.decryptText(cert.studentName),
-      teacherName: this.decryptText(cert.teacherName)
-    };
+    if (!cert) return cert;
+    const res: any = { ...cert };
+    if (cert.studentName) res.studentName = this.decryptText(cert.studentName);
+    if (cert.teacherName) res.teacherName = this.decryptText(cert.teacherName);
+    return res;
   }
 
   /**
@@ -276,7 +324,7 @@ export class EncryptionService {
       cloned.certificates = cloned.certificates.map((c: Certificate) => this.encryptCertificate(c));
     }
 
-    return cloned;
+    return this.cleanUndefined(cloned);
   }
 
   /**

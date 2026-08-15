@@ -581,7 +581,7 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
           <div className="flex gap-2 items-center">
             <select value={selectedDay} onChange={(e) => setSelectedDay(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{daysInMonthList.map(d => <option key={d} value={d}>Ngày {d}</option>)}</select>
             <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{Array.from({ length: 12 }, (_, i) => i + 1).map(m => <option key={m} value={m}>Tháng {m}</option>)}</select>
-            <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{[2025, 2026, 2027].map(y => <option key={y} value={y}>Năm {y}</option>)}</select>
+            <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="bg-slate-50 dark:bg-slate-950 border text-xs font-black rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-300">{[2024, 2025, 2026, 2027, 2028, 2029].map(y => <option key={y} value={y}>Năm {y}</option>)}</select>
           </div>
         </div>
       </div>

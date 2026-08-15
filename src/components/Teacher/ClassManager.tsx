@@ -40,7 +40,8 @@ import {
   Activity,
   CheckCircle2,
   XCircle,
-  MoreVertical
+  MoreVertical,
+  ChevronDown
 } from "lucide-react";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
@@ -1344,57 +1345,75 @@ export function ClassManager({
       {/* Controls */}
       <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-stretch md:items-end border border-slate-200 dark:border-slate-800 w-full">
         <div className="flex-1 grid grid-cols-3 gap-2 sm:gap-3 w-full min-w-0">
-          <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
-              Tháng
-            </label>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2.5 sm:pl-3 pr-5 sm:pr-6 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs"
-            >
-              {Array.from({ length: 12 }).map((_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  {String(i + 1).padStart(2, "0")}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
-              Năm
-            </label>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2.5 sm:pl-3 pr-5 sm:pr-6 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs"
-            >
-              {[
-                currentDate.getFullYear() - 1,
-                currentDate.getFullYear(),
-                currentDate.getFullYear() + 1,
-              ].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* 1. NGÀY */}
           <div className="min-w-0">
             <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
               Ngày
             </label>
-            <select
-              value={selectedDay}
-              onChange={(e) => setSelectedDay(Number(e.target.value))}
-              className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2.5 sm:pl-3 pr-5 sm:pr-6 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs"
-            >
-              {Array.from({ length: daysInMonth }).map((_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  {String(i + 1).padStart(2, "0")}
-                </option>
-              ))}
-            </select>
+            <div className="relative w-full">
+              <select
+                value={selectedDay}
+                onChange={(e) => setSelectedDay(Number(e.target.value))}
+                className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-7 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+              >
+                {Array.from({ length: daysInMonth }).map((_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {String(i + 1).padStart(2, "0")}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+            </div>
+          </div>
+
+          {/* 2. THÁNG */}
+          <div className="min-w-0">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
+              Tháng
+            </label>
+            <div className="relative w-full">
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+              >
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {String(i + 1).padStart(2, "0")}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+            </div>
+          </div>
+
+          {/* 3. NĂM */}
+          <div className="min-w-0">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
+              Năm
+            </label>
+            <div className="relative w-full">
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+              >
+                {[
+                  currentDate.getFullYear() - 3,
+                  currentDate.getFullYear() - 2,
+                  currentDate.getFullYear() - 1,
+                  currentDate.getFullYear(),
+                  currentDate.getFullYear() + 1,
+                  currentDate.getFullYear() + 2,
+                  currentDate.getFullYear() + 3,
+                ].map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
         </div>
         <div className="flex flex-row gap-2 shrink-0 w-full md:w-auto flex-wrap">

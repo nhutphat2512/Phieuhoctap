@@ -43,6 +43,11 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // 🔒 6. Chính sách bảo mật hệ thống & Cấu hình kiểm soát truy cập (Security Policy & Access Control)
+    match /security_policy/{policyId} {
+      allow read, write: if true;
+    }
+
     // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng
     match /{document=**} {
       allow read, write: if false;
