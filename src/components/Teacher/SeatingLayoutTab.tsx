@@ -10,7 +10,7 @@ import {
   StudentSessionAttitude
 } from '../../types/seating';
 import { playStarChime, playRollTick, playWinnerFanfare, playSoftBeep } from '../../utils/seatingAudio';
-import { isDevEnvironment } from '../../utils/env';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface SeatingLayoutTabProps {
   students: Student[];
@@ -20,13 +20,18 @@ interface SeatingLayoutTabProps {
 const STORAGE_KEY_PREFIX = 'pht_classroom_seating_v1_';
 const ATTITUDE_KEY_PREFIX = 'pht_session_attitude_v1_';
 
+export const DEFAULT_STUDENT_NAMES = [
+  'Nguyễn Hoàng Nam', 'Trần Thị Mai Anh', 'Lê Quốc Bảo', 'Phạm Minh Đức',
+  'Võ Ngọc Quỳnh', 'Đặng Gia Huy', 'Bùi Thu Trang', 'Hoàng Minh Khang',
+  'Ngô Phương Linh', 'Dương Nhật Minh', 'Vũ Hải Yến', 'Đỗ Anh Tuấn',
+  'Hồ Thanh Trúc', 'Lý Gia Hưng', 'Phan Bảo Ngọc', 'Trịnh Quốc Trung',
+  'Đoàn Khánh Linh', 'Mai Thanh Phong', 'Cao Sơn Tùng', 'Đinh Thảo Vy',
+  'Tô Vĩnh Phát', 'Lâm Thùy Chi', 'Lương Đức Anh', 'Nguyễn Hà My',
+  'Phan Minh Quân', 'Trần Bảo An', 'Lê Quỳnh Nga', 'Hoàng Gia Bảo'
+];
+
 export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProps) {
   const { updateDraft } = useStore();
-
-  // Environment & Coming-soon state
-  const isDev = isDevEnvironment();
-  const [simulateProdView, setSimulateProdView] = useState<boolean>(false);
-  const [isUnlockedInProd, setIsUnlockedInProd] = useState<boolean>(false);
 
   // 1. Classrooms list
   const classesList = useMemo(() => {
@@ -46,6 +51,35 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
   const classStudents = useMemo(() => {
     return students.filter((s) => (s.className || 'Lớp Mặc Định') === selectedClass);
   }, [students, selectedClass]);
+
+  // Student resolution helper: maps ID to real or realistic mock student
+  const getStudentById = (id: string | null | undefined): Student | null => {
+    if (!id) return null;
+    const found = students.find((s) => s.id === id);
+    if (found) return found;
+    if (id.startsWith('mock-stu-') || id.startsWith('sample-stu-') || id.startsWith('stu-')) {
+      const parts = id.split('-');
+      const numStr = parts[parts.length - 1];
+      const idx = Math.abs(parseInt(numStr, 10)) || 0;
+      const name = DEFAULT_STUDENT_NAMES[idx % DEFAULT_STUDENT_NAMES.length] || `Học Sinh ${idx + 1}`;
+      return ({
+        id,
+        name,
+        className: selectedClass,
+        gender: idx % 2 === 0 ? 'male' : 'female',
+        pricePerSession: 0,
+        paymentMethod: 'monthly',
+      } as unknown) as Student;
+    }
+    return ({
+      id,
+      name: id.length > 15 ? `Học Sinh ${id.slice(-4)}` : id,
+      className: selectedClass,
+      gender: 'other',
+      pricePerSession: 0,
+      paymentMethod: 'monthly',
+    } as unknown) as Student;
+  };
 
   // 2. Mode: 'live' (In-Class Attendance & Interactive Attitude) or 'edit' (Design Desk Layout)
   const [activeMode, setActiveMode] = useState<'live' | 'edit'>('live');
@@ -140,8 +174,8 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
 
   const activeStudentInDrawer = useMemo(() => {
     if (!selectedSeatDetail?.studentId) return null;
-    return students.find((s) => s.id === selectedSeatDetail.studentId) || null;
-  }, [selectedSeatDetail, students]);
+    return getStudentById(selectedSeatDetail.studentId);
+  }, [selectedSeatDetail, students, selectedClass]);
 
   // 6. Unassigned students tray
   const assignedStudentIds = useMemo(() => {
@@ -279,13 +313,21 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
       }
     }
 
-    // Refill seated students in order
+    // Refill seated students in order, then fill remaining empty seats with classStudents + mock names
+    const pool = [...seatedStudentIds, ...classStudents.map((s) => s.id)];
+    // Deduplicate
+    const uniquePool = Array.from(new Set(pool));
     let sIdx = 0;
+    let mockCounter = 0;
+
     newDesks.forEach((desk) => {
       for (let i = 0; i < desk.seatCapacity; i++) {
-        if (sIdx < seatedStudentIds.length) {
-          desk.seatStudentIds[i] = seatedStudentIds[sIdx];
+        if (sIdx < uniquePool.length) {
+          desk.seatStudentIds[i] = uniquePool[sIdx];
           sIdx++;
+        } else {
+          desk.seatStudentIds[i] = `mock-stu-${mockCounter}`;
+          mockCounter++;
         }
       }
     });
@@ -386,16 +428,10 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
   };
 
   const handleDeleteDesk = (deskId: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    const targetDesk = layout.desks.find((d) => d.id === deskId);
-    const seatedCount = targetDesk?.seatStudentIds.filter(Boolean).length || 0;
-
-    const confirmMsg = seatedCount > 0
-      ? `Bàn "${targetDesk?.label}" đang có ${seatedCount} học sinh. Xóa bàn này sẽ chuyển các em về danh sách Chưa Xếp Chỗ. Tiếp tục?`
-      : `Xóa bàn "${targetDesk?.label}"?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
     const newDesks = layout.desks.filter((d) => d.id !== deskId);
     saveLayout({
       ...layout,
@@ -559,19 +595,10 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
   };
 
   const handleDeleteGroup = (groupName: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    const desksInGroup = layout.desks.filter((d) => d.groupName === groupName);
-    const totalStudentsInGroup = desksInGroup.reduce(
-      (acc, d) => acc + d.seatStudentIds.filter(Boolean).length,
-      0
-    );
-
-    const msg = totalStudentsInGroup > 0
-      ? `Xóa "${groupName}" (${desksInGroup.length} bàn, ${totalStudentsInGroup} học sinh)? Các em sẽ được chuyển về danh sách Chưa Xếp Chỗ.`
-      : `Xóa "${groupName}" (${desksInGroup.length} bàn)?`;
-
-    if (!window.confirm(msg)) return;
-
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
     const newDesks = layout.desks.filter((d) => d.groupName !== groupName);
     saveLayout({
       ...layout,
@@ -614,7 +641,10 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
 
   // Helper: Remove student from seat
   const handleRemoveStudentFromSeat = (deskId: string, seatIndex: number, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
     const newDesks = layout.desks.map((d) => {
       if (d.id === deskId) {
         const nextSeats = [...d.seatStudentIds];
@@ -643,7 +673,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
     layout.desks.forEach((d) => {
       d.seatStudentIds.forEach((id, idx) => {
         if (id) {
-          const stu = students.find((s) => s.id === id);
+          const stu = getStudentById(id);
           if (stu) {
             seatedStudents.push({ desk: d, seatIndex: idx, student: stu });
           }
@@ -660,25 +690,29 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
     setPickedStudent(null);
 
     let counter = 0;
-    const totalSteps = 22 + Math.floor(Math.random() * 8);
-    let speed = 60;
+    const totalSteps = 24 + Math.floor(Math.random() * 8);
+    let speed = 45;
 
     const runStep = () => {
-      const randomItem = seatedStudents[Math.floor(Math.random() * seatedStudents.length)];
+      const randomIndex = Math.floor(Math.random() * seatedStudents.length);
+      const randomItem = seatedStudents[randomIndex];
       setSpotlightDeskId(randomItem.desk.id);
       setSpotlightSeatIndex(randomItem.seatIndex);
       playRollTick();
+      triggerHaptic('tick');
       counter++;
 
       if (counter < totalSteps) {
-        speed += 12;
+        speed += 10;
         setTimeout(runStep, speed);
       } else {
-        const winner = seatedStudents[Math.floor(Math.random() * seatedStudents.length)];
+        const winnerIndex = Math.floor(Math.random() * seatedStudents.length);
+        const winner = seatedStudents[winnerIndex];
         setSpotlightDeskId(winner.desk.id);
         setSpotlightSeatIndex(winner.seatIndex);
         setPickedStudent(winner.student);
         playWinnerFanfare();
+        triggerHaptic('success');
         setIsRandomPicking(false);
       }
     };
@@ -694,6 +728,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
   ) => {
     if (e) e.stopPropagation();
     playSoftBeep();
+    triggerHaptic('selection');
 
     updateStudentAttitude(studentId, (prev) => ({
       ...prev,
@@ -756,6 +791,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
       triggerFloatingStar(e, `+${count} Sao`);
     }
     playStarChime();
+    triggerHaptic('medium');
 
     updateStudentAttitude(studentId, (prev) => {
       const nextStars = Math.max(0, prev.stars + count);
@@ -770,6 +806,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
   // Toggle attitude badge
   const handleToggleBadge = (studentId: string, badge: AttitudeBadge) => {
     playSoftBeep();
+    triggerHaptic('light');
     updateStudentAttitude(studentId, (prev) => {
       const exists = prev.badges.includes(badge.id);
       const newBadges = exists
@@ -796,20 +833,23 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
     });
   };
 
-  // Auto assign unassigned students
-  const handleAutoAssign = () => {
+  // Auto fill all empty seats with class students or realistic sample names
+  const handleFillAllSeats = () => {
     const unassigned = [...unassignedStudents];
-    if (unassigned.length === 0) {
-      alert('Tất cả học sinh trong lớp đã có chỗ ngồi!');
-      return;
-    }
+    const pool = unassigned.length > 0 ? unassigned : [...classStudents];
+    let mockCounter = 0;
 
     const newDesks = layout.desks.map((desk) => {
       const newSeats = [...desk.seatStudentIds];
       for (let i = 0; i < desk.seatCapacity; i++) {
-        if (!newSeats[i] && unassigned.length > 0) {
-          const nextStu = unassigned.shift()!;
-          newSeats[i] = nextStu.id;
+        if (!newSeats[i]) {
+          if (pool.length > 0) {
+            const nextStu = pool.shift()!;
+            newSeats[i] = nextStu.id;
+          } else {
+            newSeats[i] = `mock-stu-${mockCounter}`;
+            mockCounter++;
+          }
         }
       }
       return { ...desk, seatStudentIds: newSeats };
@@ -823,11 +863,12 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
     playSoftBeep();
   };
 
+  const handleAutoAssign = () => {
+    handleFillAllSeats();
+  };
+
   // Reset/Clear all assignments
   const handleClearAllSeats = () => {
-    if (!window.confirm('Thầy cô có chắc chắn muốn xóa toàn bộ học sinh khỏi sơ đồ để xếp lại từ đầu?')) {
-      return;
-    }
     const newDesks = layout.desks.map((d) => ({
       ...d,
       seatStudentIds: Array(d.seatCapacity).fill(null),
@@ -837,6 +878,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
       desks: newDesks,
       updatedAt: new Date().toISOString(),
     });
+    playSoftBeep();
   };
 
   // Mark all seated students as "Present"
@@ -858,110 +900,8 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
   const totalStarsInClass = sessionList.reduce((acc, s) => acc + (s.stars || 0), 0);
 
   const activeSelectedStudentObj = useMemo(() => {
-    return activeSelectedStudentId ? students.find((s) => s.id === activeSelectedStudentId) : null;
-  }, [activeSelectedStudentId, students]);
-
-  // Show "Coming Soon / Đang Phát Triển" screen if deployed or simulating production (and not unlocked)
-  const isComingSoonActive = (!isDev || simulateProdView) && !isUnlockedInProd;
-
-  if (isComingSoonActive) {
-    return (
-      <div className="space-y-4">
-        {/* Dev Environment Notice & Simulator Bar */}
-        {isDev && (
-          <div className="bg-amber-500/10 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
-              <span className="font-black text-amber-600">[DEV]</span>
-              <span>
-                <strong>Môi Trường Google AI Studio:</strong> Đang xem thử giao diện <em>"Đang phát triển"</em> của bản Web khi Deploy.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSimulateProdView(false)}
-              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs cursor-pointer active:scale-95 transition-all shadow-xs shrink-0"
-            >
-              Quay Lại Chế Độ Thiết Kế ➔
-            </button>
-          </div>
-        )}
-
-        {/* Coming Soon Main Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xs text-center relative overflow-hidden">
-          <div className="max-w-2xl mx-auto space-y-6">
-            {/* Status Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-black uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-ping" />
-              Tính Năng Đang Phát Triển (Coming Soon)
-            </div>
-
-            {/* Title & Description */}
-            <div className="space-y-3">
-              <div className="w-16 h-16 rounded-3xl bg-indigo-600 text-white text-xl font-black flex items-center justify-center mx-auto shadow-lg shadow-indigo-600/20">
-                SƠ ĐỒ
-              </div>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                Sơ Đồ Bàn Học & Điểm Danh Trực Quan
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Hệ thống quản lý sơ đồ lớp học, kéo thả xếp chỗ ngồi thông minh và tương tác điểm danh trực quan tại bàn đang được hoàn thiện các khâu tối ưu cuối cùng.
-              </p>
-            </div>
-
-            {/* Upcoming Feature Highlights */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pt-2">
-              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 space-y-1">
-                <div className="font-black text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <span className="text-indigo-600 font-bold">+</span> Tùy Biến Bàn Học Tự Do
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  Tự do thêm bàn, đổi dãy, dời thứ tự bàn và chỉnh số ghế theo thực tế phòng học.
-                </p>
-              </div>
-
-              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 space-y-1">
-                <div className="font-black text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <span className="text-amber-500 font-bold">⚡</span> Kéo Thả & Xếp Chỗ 1 Chạm
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  Kéo thả học sinh vào ghế trống hoặc chạm chọn để xếp chỗ nhanh chóng.
-                </p>
-              </div>
-
-              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 space-y-1">
-                <div className="font-black text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <span className="text-emerald-600 font-bold">✓</span> Điểm Danh & Thưởng Sao
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  Đánh dấu Có mặt, Vắng, Muộn và tặng sao phát biểu trực tiếp trên từng bàn học.
-                </p>
-              </div>
-
-              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 space-y-1">
-                <div className="font-black text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <span className="text-purple-600 font-bold">[QUAY]</span> Gọi Học Sinh Ngẫu Nhiên
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  Vòng quay may mắn gọi tên học sinh lên bảng kiểm tra bài cũ kịch tính, sôi nổi.
-                </p>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsUnlockedInProd(true)}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer transition-all"
-              >
-                Mở Trải Nghiệm Bản Thử Nghiệm (BETA)
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+    return activeSelectedStudentId ? getStudentById(activeSelectedStudentId) : null;
+  }, [activeSelectedStudentId, students, selectedClass]);
 
   return (
     <div className="space-y-4 print:p-0 print:space-y-2">
@@ -1043,6 +983,16 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
               Tùy Chỉnh Sơ Đồ
             </button>
           </div>
+
+          {/* Fill All Seats Button */}
+          <button
+            type="button"
+            onClick={handleFillAllSeats}
+            className="px-3 py-1.5 rounded-xl font-black text-xs bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+            title="Tự động điền đầy đủ tên học sinh vào toàn bộ các chỗ ngồi trống"
+          >
+            ⚡ Điền Đầy Tên
+          </button>
 
           {/* Quick Attendance */}
           <button
@@ -1224,8 +1174,8 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
 
       {/* Main Grid: Classroom Layout (Left) + Unassigned Tray (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left: Classroom Layout Board */}
-        <div className="lg:col-span-9 space-y-4">
+        {/* Classroom Layout Board */}
+        <div className={`${activeMode === 'edit' || unassignedStudents.length > 0 ? 'lg:col-span-9' : 'lg:col-span-12'} space-y-4`}>
           {/* Blackboard / Teacher Podium Area */}
           <div className="bg-slate-900 text-slate-100 rounded-2xl p-3 sm:p-4 text-center shadow-xs border-2 border-slate-700 relative overflow-hidden">
             <div className="font-black tracking-widest text-xs uppercase text-slate-300">
@@ -1237,29 +1187,81 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
           {(() => {
             const groups = groupDesks(layout.desks);
             const numCols = groups.length;
-            const gridClass =
-              numCols === 1
-                ? 'grid-cols-1'
-                : numCols === 2
-                  ? 'grid-cols-1 md:grid-cols-2'
-                  : numCols === 3
-                    ? 'grid-cols-1 md:grid-cols-3'
-                    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
 
             return (
-              <div className={`grid ${gridClass} gap-4 items-start`}>
-                {groups.map((group) => {
-                  const isHoveredGroupEnd = hoveredGroupTarget === group.name;
+              <div className="space-y-3">
+                {/* Mobile Quick Row Navigator for easy 1-tap switching between columns on phones */}
+                {groups.length > 1 && (
+                  <div className="flex items-center justify-between gap-2 p-2 bg-slate-100/80 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs select-none">
+                    <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar py-0.5 min-w-0 flex-1 touch-auto">
+                      <span className="text-[10px] font-black uppercase text-slate-400 shrink-0 hidden sm:inline">
+                        Nhảy đến dãy:
+                      </span>
+                      {groups.map((grp, idx) => (
+                        <button
+                          key={grp.name}
+                          type="button"
+                          onClick={() => {
+                            const el = document.getElementById(`seating-group-${idx}`);
+                            if (el) {
+                              el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                            }
+                          }}
+                          className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-slate-700 dark:text-slate-200 hover:text-indigo-600 rounded-lg font-extrabold text-[11px] border border-slate-200/80 dark:border-slate-700 shadow-2xs cursor-pointer active:scale-95 transition-all shrink-0 whitespace-nowrap"
+                        >
+                          📍 {grp.name}
+                        </button>
+                      ))}
+                    </div>
 
-                  return (
-                    <div
-                      key={group.name}
-                      className={`bg-slate-100/50 dark:bg-slate-900/40 border rounded-2xl p-3 flex flex-col gap-3 transition-all ${
-                        isHoveredGroupEnd
-                          ? 'border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/30'
-                          : 'border-slate-200 dark:border-slate-800'
-                      }`}
-                    >
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const container = document.getElementById('seating-board-scroll-container');
+                          if (container) {
+                            container.scrollBy({ left: -280, behavior: 'smooth' });
+                          }
+                        }}
+                        className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer active:scale-90"
+                        title="Cuộn sang trái"
+                      >
+                        ◀
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const container = document.getElementById('seating-board-scroll-container');
+                          if (container) {
+                            container.scrollBy({ left: 280, behavior: 'smooth' });
+                          }
+                        }}
+                        className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer active:scale-90"
+                        title="Cuộn sang phải"
+                      >
+                        ▶
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div 
+                  id="seating-board-scroll-container"
+                  className="flex gap-4 items-start overflow-x-auto overscroll-x-contain pb-4 min-w-full touch-auto custom-scrollbar scroll-smooth"
+                >
+                  {groups.map((group, groupIndex) => {
+                    const isHoveredGroupEnd = hoveredGroupTarget === group.name;
+
+                    return (
+                      <div
+                        key={group.name}
+                        id={`seating-group-${groupIndex}`}
+                        className={`bg-slate-100/50 dark:bg-slate-900/40 border rounded-2xl p-3 flex flex-col gap-3 transition-all flex-1 min-w-[290px] sm:min-w-[320px] max-w-[420px] shrink-0 ${
+                          isHoveredGroupEnd
+                            ? 'border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/30'
+                            : 'border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
                       {/* Dãy Header */}
                       <div className="flex items-center justify-between gap-1 border-b border-slate-200 dark:border-slate-800 pb-2">
                         <div className="min-w-0">
@@ -1275,16 +1277,25 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              onClick={(e) => handleOpenRenameGroupModal(group.name, e)}
-                              className="px-1.5 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-black cursor-pointer"
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenRenameGroupModal(group.name, e);
+                              }}
+                              className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-black cursor-pointer shadow-2xs"
                               title="Đổi tên dãy này"
                             >
                               ✎ Sửa
                             </button>
                             <button
                               type="button"
-                              onClick={(e) => handleDeleteGroup(group.name, e)}
-                              className="w-6 h-6 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 text-slate-400 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-black flex items-center justify-center cursor-pointer"
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                handleDeleteGroup(group.name, e);
+                              }}
+                              className="w-6 h-6 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 text-slate-400 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-black flex items-center justify-center cursor-pointer shadow-2xs transition-colors"
                               title="Xóa cả dãy này"
                             >
                               ✕
@@ -1362,7 +1373,11 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                                     <div className="flex items-center gap-1">
                                       <button
                                         type="button"
-                                        onClick={(e) => handleMoveDesk(desk.id, 'up', e)}
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleMoveDesk(desk.id, 'up', e);
+                                        }}
                                         className="w-5 h-5 rounded flex items-center justify-center font-bold text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
                                         title="Dời lên"
                                       >
@@ -1370,7 +1385,11 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={(e) => handleMoveDesk(desk.id, 'down', e)}
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleMoveDesk(desk.id, 'down', e);
+                                        }}
                                         className="w-5 h-5 rounded flex items-center justify-center font-bold text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
                                         title="Dời xuống"
                                       >
@@ -1381,6 +1400,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                                       <div className="relative group/grp">
                                         <button
                                           type="button"
+                                          onMouseDown={(e) => e.stopPropagation()}
                                           className="w-5 h-5 rounded flex items-center justify-center font-bold text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
                                           title="Chuyển sang dãy khác"
                                         >
@@ -1394,7 +1414,11 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                                             <button
                                               key={gName}
                                               type="button"
-                                              onClick={(e) => handleMoveDeskToGroup(desk.id, gName, e)}
+                                              onMouseDown={(e) => e.stopPropagation()}
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleMoveDeskToGroup(desk.id, gName, e);
+                                              }}
                                               className={`text-left text-xs px-2 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                                                 desk.groupName === gName
                                                   ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
@@ -1409,7 +1433,11 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
 
                                       <button
                                         type="button"
-                                        onClick={(e) => handleOpenEditDeskModal(desk, e)}
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleOpenEditDeskModal(desk, e);
+                                        }}
                                         className="px-1.5 py-0.5 rounded text-[11px] font-bold text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
                                         title="Sửa tên bàn / số chỗ"
                                       >
@@ -1417,8 +1445,13 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={(e) => handleDeleteDesk(desk.id, e)}
-                                        className="w-5 h-5 rounded flex items-center justify-center font-bold text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          e.preventDefault();
+                                          handleDeleteDesk(desk.id, e);
+                                        }}
+                                        className="w-5 h-5 rounded flex items-center justify-center font-bold text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
                                         title="Xóa bàn này"
                                       >
                                         ✕
@@ -1430,7 +1463,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
 
                               {/* Seats Grid */}
                               <div
-                                className={`grid gap-2 ${
+                                className={`grid gap-2.5 ${
                                   desk.seatCapacity === 1
                                     ? 'grid-cols-1'
                                     : desk.seatCapacity === 3
@@ -1442,7 +1475,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                               >
                                 {Array.from({ length: desk.seatCapacity }).map((_, seatIdx) => {
                                   const studentId = desk.seatStudentIds[seatIdx];
-                                  const student = studentId ? students.find((s) => s.id === studentId) : null;
+                                  const student = studentId ? getStudentById(studentId) : null;
                                   const attitude = studentId ? sessionData[studentId] : null;
                                   const isSpotlightSeat = isSpotlightDesk && spotlightSeatIndex === seatIdx;
                                   const isDropHover =
@@ -1500,166 +1533,81 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                                           studentId: student?.id || null,
                                         });
                                       }}
-                                      className={`relative rounded-xl p-2 border transition-all cursor-pointer flex flex-col justify-between min-h-[90px] select-none ${
+                                      className={`relative rounded-xl p-2.5 border transition-all cursor-pointer flex items-center min-h-[64px] select-none ${
                                         isSpotlightSeat
                                           ? 'bg-purple-600 text-white border-purple-500 shadow-md scale-105 animate-pulse'
                                           : isDropHover
                                             ? 'bg-indigo-100 dark:bg-indigo-950 border-2 border-dashed border-indigo-500 ring-2 ring-indigo-500/40 scale-102'
                                             : student
                                               ? attitude?.attendanceStatus === 'absent'
-                                                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-900'
+                                                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 hover:border-rose-400'
                                                 : attitude?.attendanceStatus === 'late'
-                                                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-900'
+                                                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 hover:border-amber-400'
                                                   : attitude?.attendanceStatus === 'present'
-                                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-900'
-                                                    : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 hover:border-emerald-400'
+                                                    : 'bg-slate-50/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600'
                                               : 'bg-slate-100/60 dark:bg-slate-950/50 border-2 border-dashed border-slate-300 dark:border-slate-800 hover:bg-indigo-50/50 hover:border-indigo-400'
                                       }`}
                                     >
                                       {student ? (
                                         <>
-                                          {/* Seat Top: Initial Avatar + Name + Quick Remove Button */}
-                                          <div className="flex items-start justify-between gap-1 min-w-0">
-                                            <div className="flex items-center gap-1.5 min-w-0">
-                                              <div
-                                                className={`w-6 h-6 rounded-md flex items-center justify-center font-black text-xs shrink-0 ${
-                                                  attitude?.attendanceStatus === 'absent'
-                                                    ? 'bg-rose-200 text-rose-900'
-                                                    : attitude?.attendanceStatus === 'late'
-                                                      ? 'bg-amber-200 text-amber-900'
-                                                      : attitude?.attendanceStatus === 'present'
-                                                        ? 'bg-emerald-200 text-emerald-900'
-                                                        : 'bg-indigo-100 text-indigo-900'
+                                          <div className="flex items-center gap-2 min-w-0 flex-1 pr-4">
+                                            <div
+                                              className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 shadow-2xs ${
+                                                attitude?.attendanceStatus === 'absent'
+                                                  ? 'bg-rose-200 text-rose-900'
+                                                  : attitude?.attendanceStatus === 'late'
+                                                    ? 'bg-amber-200 text-amber-900'
+                                                    : attitude?.attendanceStatus === 'present'
+                                                      ? 'bg-emerald-200 text-emerald-900'
+                                                      : 'bg-indigo-100 dark:bg-indigo-900/80 text-indigo-700 dark:text-indigo-300'
+                                              }`}
+                                            >
+                                              {student.name.charAt(0).toUpperCase()}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                              <p
+                                                className={`text-xs font-bold leading-snug break-words ${
+                                                  isSpotlightSeat
+                                                    ? 'text-white'
+                                                    : 'text-slate-800 dark:text-slate-100'
                                                 }`}
+                                                title={student.name}
                                               >
-                                                {student.name.charAt(0).toUpperCase()}
-                                              </div>
-                                              <div className="min-w-0">
-                                                <p
-                                                  className={`text-xs font-black truncate leading-tight ${
-                                                    isSpotlightSeat
-                                                      ? 'text-white'
-                                                      : 'text-slate-800 dark:text-slate-100'
-                                                  }`}
-                                                  title={student.name}
-                                                >
-                                                  {student.name}
-                                                </p>
-                                                <span className="text-[9px] text-slate-400 font-bold block truncate">
+                                                {student.name}
+                                              </p>
+                                              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                                <span className="text-[10px] text-slate-400 font-medium shrink-0">
                                                   Ghế {seatIdx + 1}
                                                 </span>
+                                                {attitude && attitude.stars > 0 && (
+                                                  <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-1.5 py-0.2 rounded shrink-0">
+                                                    ⭐ +{attitude.stars}
+                                                  </span>
+                                                )}
                                               </div>
                                             </div>
-
-                                            {/* Quick Unseat button */}
-                                            <button
-                                              type="button"
-                                              onClick={(e) => handleRemoveStudentFromSeat(desk.id, seatIdx, e)}
-                                              className="text-slate-400 hover:text-rose-600 font-black text-xs px-1 rounded hover:bg-rose-50 cursor-pointer"
-                                              title="Bỏ xếp chỗ học sinh này"
-                                            >
-                                              ✕
-                                            </button>
                                           </div>
 
-                                          {/* Middle: Stars & Badges Display */}
-                                          <div className="flex items-center gap-1 flex-wrap my-1">
-                                            {attitude && attitude.stars > 0 && (
-                                              <span className="px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-black text-[10px]">
-                                                +{attitude.stars} Sao
-                                              </span>
-                                            )}
-                                            {attitude?.badges?.map((badgeId) => {
-                                              const badge = PRESET_ATTITUDE_BADGES.find((b) => b.id === badgeId);
-                                              return badge ? (
-                                                <span key={badgeId} title={badge.label} className="text-[10px] font-bold bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-slate-700 dark:text-slate-300">
-                                                  {badge.label}
-                                                </span>
-                                              ) : null;
-                                            })}
-                                          </div>
-
-                                          {/* Bottom: 1-Click Interactive Attendance & Plus Star Controls */}
-                                          <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                                            {/* Quick Attendance Buttons */}
-                                            <div className="flex items-center gap-1">
-                                              <button
-                                                type="button"
-                                                onClick={(e) =>
-                                                  handleSetAttendanceStatus(
-                                                    student.id,
-                                                    attitude?.attendanceStatus === 'present'
-                                                      ? 'unmarked'
-                                                      : 'present',
-                                                    e
-                                                  )
-                                                }
-                                                className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-black cursor-pointer transition-transform active:scale-90 ${
-                                                  attitude?.attendanceStatus === 'present'
-                                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 hover:bg-emerald-100 hover:text-emerald-700'
-                                                }`}
-                                                title="Có mặt"
-                                              >
-                                                ✓
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={(e) =>
-                                                  handleSetAttendanceStatus(
-                                                    student.id,
-                                                    attitude?.attendanceStatus === 'absent'
-                                                      ? 'unmarked'
-                                                      : 'absent',
-                                                    e
-                                                  )
-                                                }
-                                                className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-black cursor-pointer transition-transform active:scale-90 ${
-                                                  attitude?.attendanceStatus === 'absent'
-                                                    ? 'bg-rose-600 text-white shadow-xs'
-                                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 hover:bg-rose-100 hover:text-rose-700'
-                                                }`}
-                                                title="Vắng mặt"
-                                              >
-                                                ✕
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={(e) =>
-                                                  handleSetAttendanceStatus(
-                                                    student.id,
-                                                    attitude?.attendanceStatus === 'late'
-                                                      ? 'unmarked'
-                                                      : 'late',
-                                                    e
-                                                  )
-                                                }
-                                                className={`w-5 h-5 rounded flex items-center justify-center text-[9px] font-black cursor-pointer transition-transform active:scale-90 ${
-                                                  attitude?.attendanceStatus === 'late'
-                                                    ? 'bg-amber-500 text-white shadow-xs'
-                                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 hover:bg-amber-100 hover:text-amber-700'
-                                                }`}
-                                                title="Đi muộn"
-                                              >
-                                                M
-                                              </button>
-                                            </div>
-
-                                            {/* Quick +1 Star */}
-                                            <button
-                                              type="button"
-                                              onClick={(e) => handleAddStar(student.id, 1, e)}
-                                              className="px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-white font-black text-[10px] shadow-xs cursor-pointer active:scale-90 transition-all"
-                                              title="Thưởng +1 Sao phát biểu"
-                                            >
-                                              +1 Sao
-                                            </button>
-                                          </div>
+                                          {/* Quick Unseat button */}
+                                          <button
+                                            type="button"
+                                            onMouseDown={(e) => e.stopPropagation()}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              e.preventDefault();
+                                              handleRemoveStudentFromSeat(desk.id, seatIdx, e);
+                                            }}
+                                            className="absolute top-1.5 right-1.5 w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-100 dark:hover:bg-slate-800 font-black text-xs shrink-0 cursor-pointer transition-colors z-10"
+                                            title="Bỏ xếp chỗ học sinh này"
+                                          >
+                                            ✕
+                                          </button>
                                         </>
                                       ) : (
                                         /* Empty Seat Placeholder */
-                                        <div className="flex flex-col items-center justify-center h-full text-slate-400 dark:text-slate-500 py-3 text-center">
-                                          <span className="text-sm font-black">+</span>
+                                        <div className="flex items-center justify-center gap-1.5 w-full h-full text-slate-400 dark:text-slate-500 py-3 text-center">
+                                          <span className="text-sm font-black text-slate-400">+</span>
                                           <span className="text-[10px] font-bold">
                                             {activeSelectedStudentId ? 'Bấm để xếp vào' : `Ghế ${seatIdx + 1} trống`}
                                           </span>
@@ -1712,6 +1660,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
                     </div>
                   );
                 })}
+                </div>
               </div>
             );
           })()}
@@ -2245,9 +2194,17 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
               <h2 className="text-2xl font-black mt-1 text-white">
                 {pickedStudent.name}
               </h2>
-              <span className="text-xs text-purple-200 font-bold mt-0.5 block">
-                Lớp {pickedStudent.className}
-              </span>
+              <div className="flex items-center justify-center gap-2 text-xs text-purple-200 font-bold mt-1">
+                <span>Lớp {pickedStudent.className}</span>
+                {spotlightDeskId && (
+                  <>
+                    <span>•</span>
+                    <span className="text-amber-300">
+                      {layout.desks.find((d) => d.id === spotlightDeskId)?.label || 'Bàn học'} (Ghế {(spotlightSeatIndex ?? 0) + 1})
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 pt-2">
@@ -2307,6 +2264,21 @@ function loadLayoutForClass(className: string, classStudents: Student[]): ClassS
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.desks) && parsed.desks.length > 0) {
+        // If parsed layout has empty seats, prefill remaining with classStudents + mock names
+        const pool = [...classStudents];
+        let mockIdx = 0;
+        parsed.desks.forEach((desk: DeskPosition) => {
+          for (let i = 0; i < desk.seatCapacity; i++) {
+            if (!desk.seatStudentIds[i]) {
+              if (pool.length > 0) {
+                desk.seatStudentIds[i] = pool.shift()!.id;
+              } else {
+                desk.seatStudentIds[i] = `mock-stu-${mockIdx}`;
+                mockIdx++;
+              }
+            }
+          }
+        });
         return parsed;
       }
     }
@@ -2334,12 +2306,16 @@ function loadLayoutForClass(className: string, classStudents: Student[]): ClassS
     }
   }
 
-  // Pre-fill with existing class students
+  // Pre-fill all seats with class students + default mock names
   const studentQueue = [...classStudents];
+  let mockCount = 0;
   desks.forEach((desk) => {
     for (let i = 0; i < desk.seatCapacity; i++) {
       if (studentQueue.length > 0) {
         desk.seatStudentIds[i] = studentQueue.shift()!.id;
+      } else {
+        desk.seatStudentIds[i] = `mock-stu-${mockCount}`;
+        mockCount++;
       }
     }
   });

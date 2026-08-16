@@ -8,6 +8,7 @@ import AdminPage from "./pages/AdminPage";
 import StudentExamPage from "./pages/StudentExamPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
+import InteractiveGridBackground from "./components/InteractiveGridBackground";
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -133,36 +134,39 @@ function AppContent() {
   }
 
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/admin2512" element={<LoginPage />} />
-      
-      <Route
-        path="/admin"
-        element={
-          <AdminRoute>
-            <AdminPage />
-          </AdminRoute>
-        }
-      />
+    <div className="relative min-h-screen">
+      <InteractiveGridBackground />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin2512" element={<LoginPage />} />
+        
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminPage />
+            </AdminRoute>
+          }
+        />
 
-      <Route
-        path="/teacher"
-        element={
-          <TeacherRoute>
-            <TeacherPage />
-          </TeacherRoute>
-        }
-      />
+        <Route
+          path="/teacher"
+          element={
+            <TeacherRoute>
+              <TeacherPage />
+            </TeacherRoute>
+          }
+        />
 
-      {/* Online Exam Portal (EOS - Exam Online System) */}
-      <Route path="/eos" element={<StudentExamPage />} />
-      <Route path="/eos/:code" element={<StudentExamPage />} />
-      <Route path="/student-exam" element={<StudentExamPage />} />
-      <Route path="/student-exam/:code" element={<StudentExamPage />} />
-      <Route path="/" element={<HomePage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Online Exam Portal (EOS - Exam Online System) */}
+        <Route path="/eos" element={<StudentExamPage />} />
+        <Route path="/eos/:code" element={<StudentExamPage />} />
+        <Route path="/student-exam" element={<StudentExamPage />} />
+        <Route path="/student-exam/:code" element={<StudentExamPage />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
   );
 }
 

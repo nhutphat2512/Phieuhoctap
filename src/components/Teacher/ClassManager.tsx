@@ -101,9 +101,9 @@ const StudentRow = React.memo(
     return (
       <div
         className={cn(
-          "flex items-center p-2 sm:px-3 lg:px-3 border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer gap-2 sm:gap-3 w-full group relative",
+          "flex items-center p-2 sm:px-3 lg:px-3 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850 transition-colors cursor-pointer gap-2 sm:gap-3 w-full group relative",
           showDropdown ? "z-25" : "z-10",
-          isSelected && "bg-indigo-50/50 dark:bg-indigo-900/20"
+          isSelected && "bg-indigo-50/90 dark:bg-indigo-950/80"
         )}
         onClick={() => onSelect(student.id)}
       >
@@ -2020,20 +2020,20 @@ export function ClassManager({
       </div>
 
       {/* List Table - Thu gọn chiều rộng phù hợp, loại bỏ khoảng hở thừa bên phải */}
-      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-950 shadow-sm w-full max-w-2xl flex flex-col overflow-visible">
+      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-sm w-full max-w-2xl flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-500 bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 font-bold p-2 sm:px-3 gap-2 sm:gap-3 uppercase tracking-wider shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
+          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 font-bold p-2 sm:px-3 gap-2 sm:gap-3 uppercase tracking-wider shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
             <div className="flex-1 min-w-0 flex items-center gap-1.5 truncate">
               <span>Học sinh</span>
               {saveStatus === 'saving' && (
-                <span className="normal-case text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md animate-pulse">
+                <span className="normal-case text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/80 px-2 py-0.5 rounded-md animate-pulse">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping" />
                   Đang lưu...
                 </span>
               )}
               {saveStatus === 'saved' && (
-                <span className="normal-case text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md animate-fade-in">
+                <span className="normal-case text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded-md animate-fade-in">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Đã tự động lưu
                 </span>
@@ -2055,7 +2055,7 @@ export function ClassManager({
           </div>
 
           {/* Table Body */}
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-900/40 w-full flex flex-col min-w-0 shrink-0">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-900 w-full flex flex-col min-w-0 shrink-0">
             {filteredStudents.length === 0 ? (
               <div className="px-4 py-12 text-center text-slate-500 font-medium w-full">
                 Chưa có học sinh nào.
@@ -2065,7 +2065,7 @@ export function ClassManager({
                 ([className, classStudents]) => (
                   <React.Fragment key={className}>
                     {/* Header Nhóm Lớp phân ranh giới */}
-                    <div className="bg-slate-50/50 dark:bg-slate-800/30 px-3 py-2 flex items-center justify-start gap-3 border-b border-slate-100 dark:border-slate-800/80 w-full">
+                    <div className="bg-slate-50 dark:bg-slate-800/90 px-3 py-2 flex items-center justify-start gap-3 border-b border-slate-150 dark:border-slate-750 w-full">
                       <span className="font-bold text-slate-850 dark:text-slate-100 text-xs sm:text-sm truncate">
                         Lớp: {className} <span className="opacity-70 font-medium text-xs ml-1">({classStudents.length} học sinh)</span>
                       </span>

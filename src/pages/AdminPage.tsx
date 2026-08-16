@@ -172,6 +172,10 @@ export default function AdminPage() {
     markAllAdminNotificationsAsRead,
     clearAdminNotifications,
     deleteAdminNotification,
+    announcements,
+    addAnnouncement,
+    deleteAnnouncement,
+    toggleAnnouncementActive,
     premiumRequests,
     approvePremiumRequest,
     rejectPremiumRequest,
@@ -548,59 +552,45 @@ export default function AdminPage() {
   const unreadNotifCount = (adminNotifications || []).filter(n => !n.isRead).length;
 
   // Notifications State
-  const [announcements, setAnnouncements] = useState<Array<{
-    id: string;
-    title: string;
-    content: string;
-    type: 'info' | 'urgent' | 'feature' | 'policy';
-    target: 'all' | 'teachers' | 'students';
-    date: string;
-    active: boolean;
-  }>>([]);
   const [newAnnounceTitle, setNewAnnounceTitle] = useState('');
   const [newAnnounceContent, setNewAnnounceContent] = useState('');
   const [newAnnounceType, setNewAnnounceType] = useState<'info' | 'urgent' | 'feature' | 'policy'>('info');
   const [newAnnounceTarget, setNewAnnounceTarget] = useState<'all' | 'teachers' | 'students'>('teachers');
 
-  const handleCreateAnnouncement = () => {
+  const handleCreateAnnouncement = async () => {
     if (!newAnnounceTitle.trim() || !newAnnounceContent.trim()) {
       alert('Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo!');
       return;
     }
-    const newAnn = {
-      id: 'ann_' + Date.now(),
-      title: newAnnounceTitle.trim(),
-      content: newAnnounceContent.trim(),
-      type: newAnnounceType,
-      target: newAnnounceTarget,
-      date: new Date().toLocaleDateString('vi-VN') + ' ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      active: true
-    };
-    setAnnouncements(prev => [newAnn, ...prev]);
+    const title = newAnnounceTitle.trim();
+    const content = newAnnounceContent.trim();
+    const type = newAnnounceType;
+    const target = newAnnounceTarget;
 
-    if (typeof addAdminNotification === 'function') {
-      addAdminNotification({
-        title: `[Phát Sóng] ${newAnn.title}`,
-        message: newAnn.content,
-        type: 'system',
-        teacherName: currentUser?.name || 'Super Admin',
-        createdAt: newAnn.date
-      });
-    }
+    await addAnnouncement({
+      title,
+      content,
+      type,
+      target,
+      active: true,
+      author: currentUser?.name || 'Super Admin'
+    });
 
     setNewAnnounceTitle('');
     setNewAnnounceContent('');
-    addTechLog(`Gửi thông báo Broadcast mới: "${newAnn.title}" tới ${newAnn.target}.`, 'success');
-    logAuditActivity('BROADCAST_SEND', 'admin', `Phát sóng thông báo mới: "${newAnn.title}" tới đối tượng ${newAnn.target}`);
-    alert('Đã phát sóng thông báo thành công tới tất cả đối tượng đã chọn!');
+    addTechLog(`Gửi thông báo Broadcast mới: "${title}" tới ${target}.`, 'success');
+    logAuditActivity('BROADCAST_SEND', 'admin', `Phát sóng thông báo mới: "${title}" tới đối tượng ${target}`);
+    alert('Đã phát sóng thông báo thành công tới tất cả giáo viên và học sinh!');
   };
 
   const handleToggleAnnouncement = (id: string) => {
-    setAnnouncements(prev => prev.map(a => a.id === id ? { ...a, active: !a.active } : a));
+    toggleAnnouncementActive(id);
   };
 
   const handleDeleteAnnouncement = (id: string) => {
-    setAnnouncements(prev => prev.filter(a => a.id !== id));
+    if (confirm('Bạn có chắc chắn muốn xóa thông báo phát sóng này khỏi hệ thống?')) {
+      deleteAnnouncement(id);
+    }
   };
 
   // Audit Logs / Activity Logs State
@@ -1256,13 +1246,13 @@ export default function AdminPage() {
 
       {/* Sidebar */}
       <div 
-        className={`fixed md:sticky top-0 bottom-0 left-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-3xl border-r border-slate-200 dark:border-slate-800 flex flex-col z-50 md:z-10 shadow-2xl md:shadow-none transition-all duration-300 h-screen flex-shrink-0 ${
+        className={`fixed md:sticky top-0 bottom-0 left-0 bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl border-r border-slate-200/50 dark:border-slate-800/50 flex flex-col z-50 md:z-20 shadow-2xl md:shadow-none transition-all duration-300 h-screen max-h-screen flex-shrink-0 overflow-visible ${
           isSidebarCollapsed ? 'md:w-20' : 'md:w-72'
         } ${
           isSidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between relative min-h-[96px]">
+        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between relative min-h-[96px] shrink-0 overflow-visible">
           <div className={`flex items-center transition-all duration-300 ${
             isSidebarCollapsed ? "justify-center gap-0 w-full" : "gap-3"
           }`}>
@@ -1292,10 +1282,10 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-            className="hidden md:flex absolute top-1/2 -right-3.5 -translate-y-1/2 w-7 h-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full items-center justify-center text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 shadow-md hover:scale-110 active:scale-95 transition-all cursor-pointer z-50 pointer-events-auto"
+            className="hidden md:flex absolute top-1/2 -right-3.5 -translate-y-1/2 w-7 h-7 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-full items-center justify-center text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 shadow-md hover:shadow-lg hover:scale-110 active:scale-95 transition-all cursor-pointer z-50 pointer-events-auto shrink-0"
             title={isSidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
           >
-            {isSidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 shrink-0" /> : <ChevronLeft className="w-4 h-4 shrink-0" />}
           </button>
 
           <button 
@@ -1307,7 +1297,9 @@ export default function AdminPage() {
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-2">
+        <nav className={`flex-1 overflow-y-auto min-h-0 custom-scrollbar overscroll-contain touch-auto pb-10 ${
+          isSidebarCollapsed ? "p-2.5 space-y-2 flex flex-col items-center" : "p-3 sm:p-4 space-y-1.5"
+        }`}>
           {allowedNavItems.map((item) => {
             return (
               <button
@@ -1316,52 +1308,58 @@ export default function AdminPage() {
                   setActiveTab(item.id);
                   setIsSidebarOpen(false);
                 }}
-                className={`w-full flex items-center justify-between rounded-2xl text-sm font-bold transition-all relative cursor-pointer ${
-                  isSidebarCollapsed ? "p-3 justify-center" : "px-4 py-3.5"
+                className={`flex items-center text-sm font-bold transition-all relative cursor-pointer ${
+                  isSidebarCollapsed 
+                    ? "w-12 h-12 justify-center p-0 rounded-2xl" 
+                    : "w-full justify-between px-4 py-3 rounded-2xl"
                 } ${
                   activeTab === item.id 
-                    ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 translate-x-1' 
-                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-955 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-indigo-500 text-white shadow-md shadow-indigo-500/25' 
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
                 }`}
                 title={isSidebarCollapsed ? item.label : undefined}
               >
-                <div className="flex items-center gap-3.5">
-                  <item.icon className="w-5 h-5 shrink-0 animate-none" />
-                  <span className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-                    isSidebarCollapsed ? "opacity-0 w-0 pointer-events-none" : "opacity-100 w-auto"
-                  }`}>
-                    {item.label}
-                  </span>
-                </div>
+                {isSidebarCollapsed ? (
+                  <div className="flex items-center justify-center w-full h-full">
+                    <item.icon className="w-5 h-5 shrink-0 animate-none" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-3.5">
+                      <item.icon className="w-5 h-5 shrink-0 animate-none" />
+                      <span className="whitespace-nowrap">
+                        {item.label}
+                      </span>
+                    </div>
 
-                {!isSidebarCollapsed && (
-                  item.id === 'receipts' && certificates.filter(c => c.paymentStatus === 'unpaid').length > 0 ? (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      activeTab === 'receipts' ? 'bg-white text-indigo-600' : 'bg-amber-100 text-amber-700 dark:bg-amber-955 dark:text-amber-400'
-                    }`}>
-                      {certificates.filter(c => c.paymentStatus === 'unpaid').length}
-                    </span>
-                  ) : item.id === 'users' ? (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      activeTab === 'users' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}>
-                      {users.filter(u => u.role === 'teacher').length}
-                    </span>
-                  ) : item.id === 'notifications' && announcements.length > 0 ? (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      activeTab === 'notifications' ? 'bg-white text-indigo-600' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-955 dark:text-indigo-400'
-                    }`}>
-                      {announcements.length}
-                    </span>
-                  ) : item.id === 'technical' ? (
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Kỹ thuật hoạt động 100%" />
-                  ) : null
+                    {item.id === 'receipts' && certificates.filter(c => c.paymentStatus === 'unpaid').length > 0 ? (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        activeTab === 'receipts' ? 'bg-white text-indigo-600' : 'bg-amber-100 text-amber-700 dark:bg-amber-955 dark:text-amber-400'
+                      }`}>
+                        {certificates.filter(c => c.paymentStatus === 'unpaid').length}
+                      </span>
+                    ) : item.id === 'users' ? (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        activeTab === 'users' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}>
+                        {users.filter(u => u.role === 'teacher').length}
+                      </span>
+                    ) : item.id === 'notifications' && announcements.length > 0 ? (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        activeTab === 'notifications' ? 'bg-white text-indigo-600' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-955 dark:text-indigo-400'
+                      }`}>
+                        {announcements.length}
+                      </span>
+                    ) : item.id === 'technical' ? (
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Kỹ thuật hoạt động 100%" />
+                    ) : null}
+                  </>
                 )}
               </button>
             );
           })}
 
-          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80 my-3" />
+          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80 my-3 w-full" />
 
           <button
             onClick={() => {
@@ -1369,45 +1367,33 @@ export default function AdminPage() {
               setIsSidebarOpen(false);
             }}
             type="button"
-            className={`w-full flex items-center gap-3.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-955 rounded-2xl text-sm font-bold transition-all group cursor-pointer ${
-              isSidebarCollapsed ? "p-3 justify-center" : "px-4 py-3.5"
+            className={`flex items-center text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-955 rounded-2xl text-sm font-bold transition-all group cursor-pointer ${
+              isSidebarCollapsed ? "w-12 h-12 justify-center p-0" : "w-full gap-3.5 px-4 py-3.5"
             }`}
             title={isSidebarCollapsed ? "Đổi giao diện" : undefined}
           >
             {theme === 'dark' ? (
               <>
                 <Sun className="w-5 h-5 shrink-0 text-amber-500 group-hover:rotate-45 transition-transform" />
-                <span className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed ? "opacity-0 w-0 pointer-events-none" : "opacity-100 w-auto"
-                }`}>
-                  Giao diện sáng
-                </span>
+                {!isSidebarCollapsed && <span>Giao diện sáng</span>}
               </>
             ) : (
               <>
                 <Moon className="w-5 h-5 shrink-0 text-indigo-500 group-hover:-rotate-12 transition-transform" />
-                <span className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed ? "opacity-0 w-0 pointer-events-none" : "opacity-100 w-auto"
-                }`}>
-                  Giao diện tối
-                </span>
+                {!isSidebarCollapsed && <span>Giao diện tối</span>}
               </>
             )}
           </button>
 
           <button
             onClick={handleLogout}
-            className={`w-full flex items-center gap-3.5 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-450 hover:bg-rose-50 dark:hover:bg-rose-955/20 group rounded-2xl text-sm font-bold transition-all border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 cursor-pointer ${
-              isSidebarCollapsed ? "p-3 justify-center" : "px-4 py-3.5"
+            className={`flex items-center text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-450 hover:bg-rose-50 dark:hover:bg-rose-955/20 group rounded-2xl text-sm font-bold transition-all border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 cursor-pointer ${
+              isSidebarCollapsed ? "w-12 h-12 justify-center p-0" : "w-full gap-3.5 px-4 py-3.5"
             }`}
             title={isSidebarCollapsed ? "Đăng xuất" : undefined}
           >
             <LogOut className="w-5 h-5 shrink-0 group-hover:-translate-x-1 transition-transform" />
-            <span className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed ? "opacity-0 w-0 pointer-events-none" : "opacity-100 w-auto"
-                }`}>
-              Đăng xuất
-            </span>
+            {!isSidebarCollapsed && <span>Đăng xuất</span>}
           </button>
         </nav>
       </div>

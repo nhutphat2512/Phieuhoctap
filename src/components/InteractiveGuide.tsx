@@ -219,10 +219,10 @@ export default function InteractiveGuide() {
   const activeStepData = steps.find(s => s.id === activeStep) || steps[0];
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 rounded-3xl border border-slate-150 dark:border-slate-850 p-6 sm:p-8 shadow-sm">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-150 dark:border-slate-800 pb-5 mb-8">
+    <div className="bg-transparent rounded-3xl border border-slate-200/40 dark:border-slate-800/40 p-6 sm:p-8 shadow-none">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/30 dark:border-slate-800/30 pb-5 mb-8">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-full text-[10px] font-black uppercase tracking-wider mb-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-full text-[10px] font-black uppercase tracking-wider mb-2 border border-indigo-500/20">
             MÔ PHỎNG NGHIỆP VỤ
           </span>
           <h3 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -235,7 +235,7 @@ export default function InteractiveGuide() {
           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer shadow-xs ${
             isPlaying 
               ? "bg-indigo-600 text-white hover:bg-indigo-700" 
-              : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
+              : "bg-transparent border border-slate-200/50 dark:border-slate-800/50 text-slate-600 dark:text-slate-300 hover:bg-slate-500/10"
           }`}
         >
           {isPlaying ? (
@@ -263,8 +263,8 @@ export default function InteractiveGuide() {
                   onClick={() => handleTabChange(step.id)}
                   className={`w-full text-left p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
                     isSelected
-                      ? "bg-white dark:bg-slate-900 border-indigo-600 dark:border-indigo-500 shadow-md ring-1 ring-indigo-500/10"
-                      : "bg-slate-50/50 dark:bg-slate-950/20 border-slate-150 dark:border-slate-850 hover:bg-white dark:hover:bg-slate-900/40"
+                      ? "bg-indigo-500/10 border-indigo-600 dark:border-indigo-500 shadow-xs ring-1 ring-indigo-500/20"
+                      : "bg-transparent border-slate-200/40 dark:border-slate-800/40 hover:bg-slate-500/5"
                   }`}
                 >
                   <div className="flex flex-col gap-1.5">
@@ -274,8 +274,8 @@ export default function InteractiveGuide() {
                       </span>
                       <span className={`text-[8.5px] font-black px-1.5 py-0.5 rounded-full shrink-0 ${
                         isSelected 
-                          ? "bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400" 
-                          : "bg-slate-200/60 dark:bg-slate-800 text-slate-500"
+                          ? "bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-bold" 
+                          : "bg-transparent border border-slate-200/50 dark:border-slate-800/50 text-slate-500"
                       }`}>
                         {step.badge}
                       </span>

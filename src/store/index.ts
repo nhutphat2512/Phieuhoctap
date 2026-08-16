@@ -378,11 +378,22 @@ export interface Schedule {
   googleMeetUrl?: string;
 }
 
+export interface BroadcastAnnouncement {
+  id: string;
+  title: string;
+  content: string;
+  type: 'info' | 'urgent' | 'feature' | 'policy';
+  target: 'all' | 'teachers' | 'students';
+  date: string;
+  active: boolean;
+  author?: string;
+}
+
 export interface AdminNotification {
   id: string;
   title: string;
   message: string;
-  type: 'classroom_created' | 'config_changed' | 'system' | 'user_action';
+  type: 'classroom_created' | 'config_changed' | 'system' | 'user_action' | 'broadcast';
   teacherName?: string;
   createdAt: string;
   isRead: boolean;
@@ -554,6 +565,11 @@ interface AppState {
   markAllAdminNotificationsAsRead: () => void;
   clearAdminNotifications: () => void;
   deleteAdminNotification: (id: string) => void;
+  announcements: BroadcastAnnouncement[];
+  addAnnouncement: (ann: Omit<BroadcastAnnouncement, 'id' | 'date'> & { id?: string; date?: string }) => Promise<void>;
+  deleteAnnouncement: (id: string) => Promise<void>;
+  toggleAnnouncementActive: (id: string) => Promise<void>;
+  fetchAnnouncements: () => Promise<void>;
   googleAccessToken: string | null;
   setGoogleAccessToken: (token: string | null) => void;
   updateDraft: (studentId: string, updates: Partial<Certificate>) => void;
@@ -645,7 +661,124 @@ export const useStore = create<AppState>()(
       drafts: {},
       deletedIds: [],
       adminNotifications: [],
+      announcements: [],
       securityPolicy: defaultSecurityPolicy,
+
+      addAnnouncement: async (ann) => {
+        registerLocalMutation();
+        const newAnn: BroadcastAnnouncement = {
+          id: ann.id || 'ann_' + Date.now(),
+          title: ann.title.trim(),
+          content: ann.content.trim(),
+          type: ann.type || 'info',
+          target: ann.target || 'teachers',
+          date: ann.date || (new Date().toLocaleDateString('vi-VN') + ' ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })),
+          active: ann.active ?? true,
+          author: ann.author || get().currentUser?.name || 'Ban Quản Trị'
+        };
+        
+        const updatedAnnouncements = [newAnn, ...(get().announcements || []).filter(a => a.id !== newAnn.id)];
+        
+        // Also generate an AdminNotification item so teacher & student notification bells light up immediately
+        const notifItem: AdminNotification = {
+          id: 'notif_ann_' + newAnn.id,
+          title: `[Thông Báo ${newAnn.type === 'urgent' ? 'Khẩn Cấp' : newAnn.type === 'feature' ? 'Tính Năng Mới' : newAnn.type === 'policy' ? 'Quy Định' : 'Hệ Thống'}] ${newAnn.title}`,
+          message: newAnn.content,
+          type: 'broadcast',
+          teacherName: newAnn.author || 'Ban Quản Trị',
+          createdAt: newAnn.date,
+          isRead: false,
+          details: `Phát sóng tới: ${newAnn.target === 'all' ? 'Toàn bộ' : newAnn.target === 'teachers' ? 'Giáo viên' : 'Học sinh'}`
+        };
+        
+        const updatedNotifs = [notifItem, ...(get().adminNotifications || []).filter(n => n.id !== notifItem.id)];
+        
+        set({
+          announcements: updatedAnnouncements,
+          adminNotifications: updatedNotifs
+        });
+
+        try {
+          await setDoc(doc(db, "system_announcements", "broadcasts"), cleanFirestoreData({
+            items: updatedAnnouncements,
+            updatedAt: new Date().toISOString()
+          }), { merge: true });
+        } catch (e) {
+          console.warn("Error saving announcement to Firestore:", e);
+        }
+      },
+
+      deleteAnnouncement: async (id) => {
+        registerLocalMutation();
+        const updated = (get().announcements || []).filter(a => a.id !== id);
+        const updatedNotifs = (get().adminNotifications || []).filter(n => n.id !== 'notif_ann_' + id && n.id !== id);
+        set({
+          announcements: updated,
+          adminNotifications: updatedNotifs
+        });
+        try {
+          await setDoc(doc(db, "system_announcements", "broadcasts"), cleanFirestoreData({
+            items: updated,
+            updatedAt: new Date().toISOString()
+          }), { merge: true });
+        } catch (e) {
+          console.warn("Error deleting announcement from Firestore:", e);
+        }
+      },
+
+      toggleAnnouncementActive: async (id) => {
+        registerLocalMutation();
+        const updated = (get().announcements || []).map(a => a.id === id ? { ...a, active: !a.active } : a);
+        set({ announcements: updated });
+        try {
+          await setDoc(doc(db, "system_announcements", "broadcasts"), cleanFirestoreData({
+            items: updated,
+            updatedAt: new Date().toISOString()
+          }), { merge: true });
+        } catch (e) {
+          console.warn("Error toggling announcement in Firestore:", e);
+        }
+      },
+
+      fetchAnnouncements: async () => {
+        try {
+          const snap = await getDoc(doc(db, "system_announcements", "broadcasts"));
+          if (snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data.items)) {
+              const items: BroadcastAnnouncement[] = data.items;
+              const currentNotifs = get().adminNotifications || [];
+              const readNotifIds = new Set(currentNotifs.filter(n => n.isRead).map(n => n.id));
+
+              const newNotifs: AdminNotification[] = [];
+              items.forEach(ann => {
+                if (ann.active) {
+                  const notifId = 'notif_ann_' + ann.id;
+                  const isRead = readNotifIds.has(notifId);
+                  newNotifs.push({
+                    id: notifId,
+                    title: `[Thông Báo ${ann.type === 'urgent' ? 'Khẩn Cấp' : ann.type === 'feature' ? 'Tính Năng Mới' : ann.type === 'policy' ? 'Quy Định' : 'Hệ Thống'}] ${ann.title}`,
+                    message: ann.content,
+                    type: 'broadcast',
+                    teacherName: ann.author || 'Ban Quản Trị',
+                    createdAt: ann.date,
+                    isRead: isRead,
+                    details: `Phát sóng tới: ${ann.target === 'all' ? 'Toàn bộ' : ann.target === 'teachers' ? 'Giáo viên' : 'Học sinh'}`
+                  });
+                }
+              });
+
+              const otherNotifs = currentNotifs.filter(n => !n.id.startsWith('notif_ann_'));
+              set({
+                announcements: items,
+                adminNotifications: [...newNotifs, ...otherNotifs]
+              });
+            }
+          }
+        } catch (e) {
+          console.warn("Error fetching announcements:", e);
+        }
+      },
 
       addAdminNotification: (notif) => {
         registerLocalMutation();
@@ -1938,6 +2071,7 @@ export const useStore = create<AppState>()(
               config: systemConfig
             });
             
+            await get().fetchAnnouncements().catch(() => {});
           } else {
             // ==========================================
             // 🔒 LUỒNG ĐỒNG BỘ RIÊNG TƯ (STANDARD TEACHER)
@@ -1950,6 +2084,8 @@ export const useStore = create<AppState>()(
             if (configSnap.exists()) {
               systemConfig = { ...state.config, ...configSnap.data() };
             }
+            
+            await get().fetchAnnouncements().catch(() => {});
             
             if (pushState) {
               const latestState = get();
@@ -2089,7 +2225,9 @@ export const useStore = create<AppState>()(
         drafts: state.drafts,
         config: state.config,
         deletedIds: state.deletedIds,
-        theme: state.theme
+        theme: state.theme,
+        adminNotifications: state.adminNotifications,
+        announcements: state.announcements
       }),
       storage: {
         getItem: (name) => {
@@ -2163,6 +2301,49 @@ function setupRealtimeListeners() {
   });
   activeUnsubscribers = [];
   currentListeningUserId = targetId;
+
+  // 📢 Real-time Announcement Listener for all sessions (Teacher, Admin, Demo, Guest)
+  try {
+    const unsubAnnouncements = onSnapshot(doc(db, "system_announcements", "broadcasts"), (docSnap) => {
+      if (!docSnap.exists()) return;
+      const data = docSnap.data();
+      if (Array.isArray(data.items)) {
+        const items: BroadcastAnnouncement[] = data.items;
+        const state = useStore.getState();
+        const currentNotifs = state.adminNotifications || [];
+        const readNotifIds = new Set(currentNotifs.filter(n => n.isRead).map(n => n.id));
+
+        const newNotifs: AdminNotification[] = [];
+        items.forEach(ann => {
+          if (ann.active) {
+            const notifId = 'notif_ann_' + ann.id;
+            const isRead = readNotifIds.has(notifId);
+            newNotifs.push({
+              id: notifId,
+              title: `[Thông Báo ${ann.type === 'urgent' ? 'Khẩn Cấp' : ann.type === 'feature' ? 'Tính Năng Mới' : ann.type === 'policy' ? 'Quy Định' : 'Hệ Thống'}] ${ann.title}`,
+              message: ann.content,
+              type: 'broadcast',
+              teacherName: ann.author || 'Ban Quản Trị',
+              createdAt: ann.date,
+              isRead: isRead,
+              details: `Phát sóng tới: ${ann.target === 'all' ? 'Toàn bộ' : ann.target === 'teachers' ? 'Giáo viên' : 'Học sinh'}`
+            });
+          }
+        });
+
+        const otherNotifs = currentNotifs.filter(n => !n.id.startsWith('notif_ann_'));
+        useStore.setState({
+          announcements: items,
+          adminNotifications: [...newNotifs, ...otherNotifs]
+        });
+      }
+    }, (err) => {
+      console.warn("Realtime listener error on announcements:", err);
+    });
+    activeUnsubscribers.push(unsubAnnouncements);
+  } catch (e) {
+    console.warn("Realtime error setting up announcements snapshot:", e);
+  }
 
   if (!currentUser) return;
 

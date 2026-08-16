@@ -48,6 +48,15 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // 🔒 7. Thông báo phát sóng toàn hệ thống (Broadcast Announcements)
+    match /system_announcements/{annId} {
+      allow read, write: if true;
+    }
+
+    match /system_notifications/{notifId} {
+      allow read, write: if true;
+    }
+
     // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng
     match /{document=**} {
       allow read, write: if false;

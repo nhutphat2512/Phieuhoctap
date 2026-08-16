@@ -367,13 +367,13 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-300 relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 transition-colors duration-300 relative overflow-hidden font-sans">
       {/* Ambient background glows */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* Navigation Header */}
-      <nav className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-lg border-b border-slate-200/60 dark:border-slate-800/80 px-4 py-3 transition-colors">
+      <nav className="sticky top-0 z-50 bg-transparent border-b border-slate-200/30 dark:border-slate-800/30 px-4 py-3 transition-colors">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           {/* Logo Brand */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -381,7 +381,7 @@ export default function HomePage() {
               onClick={() => navigate("/")}
               className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group"
             >
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl overflow-hidden flex items-center justify-center bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs group-hover:scale-105 transition-transform shrink-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl overflow-hidden flex items-center justify-center bg-transparent border border-slate-200/60 dark:border-slate-800/60 shadow-xs group-hover:scale-105 transition-transform shrink-0">
                 <img src="/logo.png" alt="Logo" className="w-full h-full object-contain p-1" referrerPolicy="no-referrer" />
               </div>
               <div className="shrink-0">
@@ -399,7 +399,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-1.5 sm:p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0"
+              className="p-1.5 sm:p-2 bg-transparent hover:bg-slate-500/10 text-slate-600 dark:text-slate-300 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0 border border-slate-200/40 dark:border-slate-800/40"
               title="Chuyển chế độ Sáng/Tối"
             >
               {theme === "dark" ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-700" />}
@@ -526,24 +526,24 @@ export default function HomePage() {
 
         {/* Live Simulator Sandbox Column */}
         <div className="lg:col-span-6 relative w-full">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden">
+          <div className="bg-transparent border border-slate-200/50 dark:border-slate-800/50 rounded-3xl shadow-none overflow-hidden">
             {/* Header */}
-            <div className="bg-slate-100 dark:bg-slate-950 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="bg-transparent px-4 py-3 border-b border-slate-200/40 dark:border-slate-800/40 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
                 <span className="text-xs font-black uppercase text-slate-700 dark:text-slate-200 tracking-wider">
                   Trình Thử Nghiệm Tạo Phiếu Trực Quan
                 </span>
               </div>
-              <span className="text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-400 font-black px-2 py-0.5 rounded-md">
+              <span className="text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-black px-2 py-0.5 rounded-md border border-indigo-500/20">
                 Live Preview
               </span>
             </div>
 
-            <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5">
+            <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 bg-transparent">
               {/* Controls */}
               <div className="md:col-span-5 space-y-3">
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 border-b pb-1 flex items-center gap-1.5">
+                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 border-b border-slate-200/40 dark:border-slate-800/40 pb-1 flex items-center gap-1.5">
                   <Zap className="w-4 h-4 text-amber-500" />
                   <span>Điều chỉnh thông số</span>
                 </h4>
@@ -555,7 +555,7 @@ export default function HomePage() {
                     value={previewName}
                     onChange={(e) => setPreviewName(e.target.value)}
                     maxLength={25}
-                    className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full px-2.5 py-1.5 text-xs bg-transparent border border-slate-200/60 dark:border-slate-800/60 rounded-xl font-bold outline-none focus:ring-1 focus:ring-indigo-500"
                   />
                 </div>
 
@@ -569,8 +569,8 @@ export default function HomePage() {
                         onClick={() => handleSubjectChange(sub)}
                         className={`py-1 text-[10px] font-black rounded-lg border cursor-pointer transition-all ${
                           previewSubject === sub
-                            ? "bg-indigo-600 text-white border-indigo-600"
-                            : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+                            ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                            : "bg-transparent border-slate-200/50 dark:border-slate-800/50 text-slate-600 dark:text-slate-300 hover:bg-slate-500/10"
                         }`}
                       >
                         {sub}
@@ -614,7 +614,7 @@ export default function HomePage() {
                     <select
                       value={previewComment}
                       onChange={(e) => setPreviewComment(e.target.value)}
-                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[10px] font-bold rounded-xl outline-none"
+                      className="w-full px-2 py-1 bg-transparent border border-slate-200/60 dark:border-slate-800/60 text-[10px] font-bold rounded-xl outline-none"
                     >
                       {subjectPresets[previewSubject]?.comments.map((cm, idx) => (
                         <option key={idx} value={cm}>
@@ -627,9 +627,9 @@ export default function HomePage() {
               </div>
 
               {/* Preview Card */}
-              <div className="md:col-span-7 bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between text-left space-y-3">
+              <div className="md:col-span-7 bg-transparent p-4 rounded-2xl border border-slate-200/50 dark:border-slate-800/50 flex flex-col justify-between text-left space-y-3">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between border-b pb-2">
+                  <div className="flex items-center justify-between border-b border-slate-200/40 dark:border-slate-800/40 pb-2">
                     <span className="text-[10px] font-black text-slate-400 uppercase">PHIẾU KẾT QUẢ MẪU</span>
                     <span className="text-[9px] font-mono text-indigo-500 font-bold">#2026-DEMO</span>
                   </div>
@@ -639,11 +639,11 @@ export default function HomePage() {
                   </h3>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                    <div className="bg-transparent p-2 rounded-xl border border-slate-200/50 dark:border-slate-800/50 text-center">
                       <span className="text-[9px] text-slate-400 font-bold block">MÔN {previewSubject}</span>
                       <span className="text-base font-black text-indigo-600 dark:text-indigo-400">{previewScore}/10</span>
                     </div>
-                    <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                    <div className="bg-transparent p-2 rounded-xl border border-slate-200/50 dark:border-slate-800/50 text-center">
                       <span className="text-[9px] text-slate-400 font-bold block">BTVN</span>
                       <span className={`text-xs font-black ${previewHomework ? "text-emerald-500" : "text-rose-500"}`}>
                         {previewHomework ? "✓ Đạt" : "✗ Chưa làm"}
@@ -651,7 +651,7 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+                  <div className="bg-transparent p-2.5 rounded-xl border border-slate-200/50 dark:border-slate-800/50 text-xs">
                     <span className="text-[9px] font-black text-indigo-500 uppercase block mb-0.5">Lời phê:</span>
                     <p className="text-slate-600 dark:text-slate-300 italic font-medium leading-relaxed">
                       &ldquo;{previewComment}&rdquo;
@@ -659,17 +659,17 @@ export default function HomePage() {
                   </div>
 
                   {/* Demo Bank & VietQR Box */}
-                  <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white p-2.5 rounded-xl border border-indigo-500/30 flex items-center justify-between gap-2 shadow-sm">
+                  <div className="bg-transparent text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2 shadow-sm">
                     <div className="space-y-0.5 text-left">
                       <div className="flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        <span className="text-[9px] font-black text-indigo-300 uppercase tracking-wider">THÔNG TIN HỌC PHÍ (DEMO)</span>
+                        <span className="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">THÔNG TIN HỌC PHÍ (DEMO)</span>
                       </div>
-                      <p className="text-[11px] font-black text-white">
-                        MBBank: <span className="font-mono text-emerald-300">0374 527 815</span>
+                      <p className="text-[11px] font-black">
+                        MBBank: <span className="font-mono text-emerald-600 dark:text-emerald-400">0374 527 815</span>
                       </p>
-                      <p className="text-[9px] text-slate-300 font-medium">Chủ TK: NGUYEN VAN A (GV)</p>
-                      <p className="text-[9px] text-emerald-400 font-bold">Học phí: 500.000đ / tháng</p>
+                      <p className="text-[9px] text-slate-600 dark:text-slate-300 font-medium">Chủ TK: NGUYEN VAN A (GV)</p>
+                      <p className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold">Học phí: 500.000đ / tháng</p>
                     </div>
                     <div className="shrink-0 bg-white p-1 rounded-lg text-center shadow-md">
                       <img
@@ -713,7 +713,7 @@ export default function HomePage() {
       </section>
 
       {/* Footer Links with Real Functional Modals */}
-      <footer className="py-4 px-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-center">
+      <footer className="py-6 px-4 border-t border-slate-200/30 dark:border-slate-800/30 bg-transparent text-center">
         <div className="max-w-7xl mx-auto space-y-4">
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-bold text-slate-600 dark:text-slate-400">
             <a
@@ -757,7 +757,7 @@ export default function HomePage() {
             </button>
           </div>
 
-          <div className="text-xs font-black text-slate-700 dark:text-slate-200 bg-white/85 dark:bg-slate-900/85 px-3 py-1 rounded-full border border-slate-200/80 dark:border-slate-800/80 shadow-xs">
+          <div className="text-xs font-black text-slate-700 dark:text-slate-200 bg-transparent px-3 py-1 rounded-full border border-slate-200/40 dark:border-slate-800/40 shadow-xs inline-block">
             Phiếu Học Tập © 2026
           </div>
         </div>

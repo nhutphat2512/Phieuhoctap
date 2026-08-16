@@ -2,6 +2,10 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { setupGlobalHaptics } from "./utils/haptics";
+
+// Initialize tactile haptic vibration feedback for mobile buttons & interactions
+setupGlobalHaptics();
 
 // Unregister any legacy PWA Service Worker if present
 if ("serviceWorker" in navigator) {

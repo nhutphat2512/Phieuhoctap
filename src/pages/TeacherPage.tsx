@@ -75,6 +75,7 @@ import {
   Share2,
   School,
   Grid,
+  LayoutGrid,
   MoreHorizontal,
   Bot,
   Eye,
@@ -815,10 +816,10 @@ export default function TeacherPage() {
   if (!currentUser) return null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col lg:flex-row font-sans transition-colors duration-300">
+    <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 flex flex-col lg:flex-row font-sans transition-colors duration-300">
       
       {/* 📱 Mobile Top Header */}
-      <header className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 z-[48] transition-all shadow-xs h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 w-full shrink-0">
+      <header className="lg:hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-800/50 sticky top-0 z-[48] transition-all shadow-xs h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 w-full shrink-0">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -886,7 +887,7 @@ export default function TeacherPage() {
 
       {/* 🗺️ Left Sidebar Navigation Collapsible */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800/85 transition-all duration-300 shadow-xl lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl border-r border-slate-200/50 dark:border-slate-800/50 transition-all duration-300 shadow-xl lg:shadow-none ${
           isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${
           isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-72"
@@ -1213,62 +1214,39 @@ export default function TeacherPage() {
                 )}
               </button>
 
-              {/* Seating Layout Tab (Sơ Đồ Bàn Học) */}
-              {isDevEnvironment() ? (
-                <button
-                  id="seating-tab-trigger"
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('seating');
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
-                    activeTab === 'seating'
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 active:scale-98"
-                      : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
-                  } ${
-                    isSidebarCollapsed && !isMobileSidebarOpen
-                      ? "justify-center p-2.5 gap-0"
-                      : "px-3 py-2 gap-2.5"
-                  }`}
-                  title="Sơ Đồ Bàn Học & Điểm Danh (Chế độ thiết kế AI Studio)"
-                >
-                  <span className="w-4 h-4 shrink-0 font-black text-xs flex items-center justify-center text-indigo-500">
-                    [B]
+              {/* Seating Layout Tab (Sơ Đồ Bàn Học) - PUBLISHED */}
+              <button
+                id="seating-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('seating');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'seating'
+                    ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "px-3 py-2 gap-2.5"
+                }`}
+                title="Sơ Đồ Bàn Học & Điểm Danh Trực Quan"
+              >
+                <LayoutGrid className={`w-4 h-4 shrink-0 transition-colors ${
+                  activeTab === 'seating' ? 'text-white' : 'text-indigo-500'
+                }`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap flex items-center gap-1.5 ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  <span>Sơ Đồ Bàn Học</span>
+                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                    Mới
                   </span>
-                  <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap flex items-center gap-1.5 ${
-                    isSidebarCollapsed && !isMobileSidebarOpen
-                      ? "opacity-0 max-w-0"
-                      : "opacity-100 max-w-[200px]"
-                  }`}>
-                    <span>Sơ Đồ Bàn Học</span>
-                  </span>
-                </button>
-              ) : (
-                <div
-                  id="seating-tab-disabled"
-                  className={`w-full flex items-center rounded-xl text-xs font-bold text-slate-400 dark:text-slate-500 bg-slate-50/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800 select-none cursor-not-allowed relative opacity-70 ${
-                    isSidebarCollapsed && !isMobileSidebarOpen
-                      ? "justify-center p-2.5 gap-0"
-                      : "px-3 py-2 gap-2.5"
-                  }`}
-                  title="Tính năng Sơ Đồ Bàn Học đang được hoàn thiện và sắp ra mắt!"
-                >
-                  <span className="w-4 h-4 shrink-0 font-black text-xs flex items-center justify-center text-slate-400 dark:text-slate-600">
-                    [B]
-                  </span>
-                  <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap flex items-center gap-1.5 ${
-                    isSidebarCollapsed && !isMobileSidebarOpen
-                      ? "opacity-0 max-w-0"
-                      : "opacity-100 max-w-[200px]"
-                  }`}>
-                    <span>Sơ Đồ Bàn Học</span>
-                    <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                      Sắp Ra Mắt
-                    </span>
-                  </span>
-                </div>
-              )}
+                </span>
+              </button>
             </div>
           </div>
 

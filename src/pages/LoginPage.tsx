@@ -450,9 +450,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden font-sans text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col items-center justify-center py-8 sm:py-12 px-4 relative overflow-y-auto font-sans text-slate-900 dark:text-slate-100">
       
-      {/* Crisper background banner layer with gentle Ken Burns motion effect (decreased blur to 5px) */}
+      {/* Crisper background banner layer with gentle Ken Burns motion effect */}
       <motion.div 
         initial={{ scale: 1.02 }}
         animate={{ scale: [1.02, 1.06, 1.02] }}
@@ -518,33 +518,33 @@ export default function LoginPage() {
           </motion.div>
         ))}
       </div>
-      
+
       {/* Floating Back to Homepage Button */}
-      <div className="absolute top-6 left-6 z-50">
+      <div className="fixed top-4 left-4 sm:top-6 sm:left-6 z-50">
         <motion.button
           type="button"
           onClick={() => navigate("/")}
           whileHover={{ scale: 1.05, x: -2 }}
           whileTap={{ scale: 0.95 }}
-          className="py-2 px-3.5 rounded-full bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/20 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 shadow-sm transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs"
+          className="py-2 px-3 sm:px-3.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 shadow-md transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs"
           title="Quay về trang chủ"
         >
-          <ArrowLeft className="w-4 h-4 text-emerald-500" />
-          <span>Quay lại</span>
+          <ArrowLeft className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span className="whitespace-nowrap">Quay lại</span>
         </motion.button>
       </div>
 
       {/* Floating Theme Toggle */}
-      <div className="absolute top-6 right-6 z-50">
+      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-50">
         <motion.button
           type="button"
           onClick={toggleTheme}
           whileHover={{ scale: 1.1, rotate: 15 }}
           whileTap={{ scale: 0.9 }}
-          className="p-3 rounded-full bg-white/70 dark:bg-slate-900/50 backdrop-blur-md border border-white/20 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 shadow-sm transition-all flex items-center justify-center cursor-pointer"
+          className="p-2 sm:p-2.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 shadow-md transition-all flex items-center justify-center cursor-pointer shrink-0"
           title="Giao diện Sáng/Tối"
         >
-          {theme === 'dark' ? <Sun className="w-5 h-5 text-slate-400" /> : <Moon className="w-5 h-5 text-slate-500" />}
+          {theme === 'dark' ? <Sun className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-amber-400 shrink-0" /> : <Moon className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-slate-700 shrink-0" />}
         </motion.button>
       </div>
 
@@ -559,12 +559,12 @@ export default function LoginPage() {
         }}
         className="w-full max-w-[420px] relative z-10"
       >
-        <div className="mb-6 text-center flex flex-col items-center pt-8">
+        <div className="mb-4 text-center flex flex-col items-center pt-2 sm:pt-4">
           <div className="relative group inline-flex justify-center mb-0 shrink-0">
             <div className="absolute inset-2 bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 rounded-full blur-3xl opacity-100 animate-pulse"></div>
             <div className="absolute -inset-3 bg-gradient-to-r from-emerald-300/40 via-sky-200/55 to-indigo-200/25 rounded-full blur-2xl opacity-80"></div>
             <div className="absolute w-36 h-36 bg-cyan-100/30 rounded-full blur-xl mix-blend-overlay top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse"></div>
-            <div className="relative inline-flex items-center justify-center w-48 h-48 sm:w-60 sm:h-60 z-10 hover:scale-105 transition-transform duration-300">
+            <div className="relative inline-flex items-center justify-center w-36 h-36 sm:w-48 sm:h-48 z-10 hover:scale-105 transition-transform duration-300">
               <img 
                 src={`/logo.png?v=${Date.now()}`}
                 alt="Logo" 
@@ -575,7 +575,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl border border-white/40 dark:border-slate-800 p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200 apple-glass">
+        <div className="bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl border border-white/40 dark:border-slate-800 p-5 sm:p-6 md:p-8 rounded-3xl shadow-2xl transition-colors duration-200 apple-glass">
           {config?.maintenanceMode && (
             <div className="mb-6 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
@@ -708,9 +708,10 @@ export default function LoginPage() {
                     setForgotError('');
                     setForgotSuccess('');
                   }}
-                  className="w-full text-center text-xs font-extrabold text-indigo-500 hover:text-indigo-650 py-2 transition-colors cursor-pointer"
+                  className="w-full text-center text-xs font-extrabold text-indigo-500 hover:text-indigo-650 py-2 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  Quay lại đăng nhập
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>Quay lại đăng nhập</span>
                 </button>
               </motion.form>
             ) : successMsg ? (
@@ -807,7 +808,7 @@ export default function LoginPage() {
                   ) : (
                     <>
                       {isRegister ? 'Đăng Ký Ngay' : 'Đăng Nhập'} 
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
                     </>
                   )}
                 </motion.button>
@@ -857,7 +858,7 @@ export default function LoginPage() {
       </motion.div>
 
       {/* Footer */}
-      <footer className="absolute bottom-4 sm:bottom-6 left-0 right-0 text-center z-10 pointer-events-none">
+      <footer className="w-full text-center mt-6 sm:mt-8 pb-4 z-10 relative pointer-events-none">
         <span className="inline-block px-3.5 py-1 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md rounded-full border border-slate-200/80 dark:border-slate-800/80 shadow-xs text-slate-700 dark:text-slate-200 font-black text-xs tracking-wide">
           © 2026 Phiếu Học Tập. All rights reserved.
         </span>
