@@ -687,9 +687,9 @@ ${rawText}
     }
   });
 
-  // API Route: AI Quét - Soạn & Trích xuất Đề Thi Siêu Tốc (OCR & Exam Parser)
+  // API Route: AI Quét - Soạn & Trích xuất Đề Thi Siêu Tốc (OCR & Exam Parser - Hỗ trợ nhiều ảnh/tệp lên tới 5 tệp)
   app.post("/api/parse-exam", async (req, res) => {
-    const { fileBase64, mimeType, fileName, rawText, promptCustom } = req.body;
+    const { files, fileBase64, mimeType, fileName, rawText, promptCustom } = req.body;
 
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -708,69 +708,89 @@ ${rawText}
         }
       });
 
+      // Chuẩn hóa danh sách tệp đính kèm (hỗ trợ mảng files tối đa 5 tệp hoặc truyền đơn lẻ)
+      let inputFiles: Array<{ fileBase64: string; mimeType: string; fileName?: string }> = [];
+      if (Array.isArray(files) && files.length > 0) {
+        inputFiles = files.slice(0, 5);
+      } else if (fileBase64 && mimeType) {
+        inputFiles = [{ fileBase64, mimeType, fileName }];
+      }
+
       let contents: any[] = [];
+      let docxExtractedTexts: string[] = [];
+      let totalImageCount = 0;
 
-      // Image Upload (Camera snapshot or Image upload OCR)
-      if (fileBase64 && mimeType && mimeType.startsWith("image/")) {
-        contents.push({
-          inlineData: {
-            mimeType: mimeType,
-            data: fileBase64
-          }
-        });
-        contents.push({
-          text: `Bạn là Chuyên gia Khảo thí và Trợ lý AI Soạn Đề Thi thông minh. Hãy đọc hình ảnh đề thi/tài liệu này và trích xuất toàn bộ câu hỏi trắc nghiệm hoặc tự luận thành định dạng trắc nghiệm 4 lựa chọn (A, B, C, D). 
-          Nếu là bài tự luận hoặc hình ảnh chụp bài tập, hãy chuyển đổi câu hỏi đó thành trắc nghiệm chuẩn kèm đáp án đúng và lời giải chi tiết giải thích rõ ràng.
-          Yêu cầu bổ sung: ${promptCustom || "Trích xuất đầy đủ, chính xác toàn bộ câu hỏi trong ảnh."}`
-        });
-      }
-      // PDF File
-      else if (fileBase64 && mimeType && mimeType === "application/pdf") {
-        contents.push({
-          inlineData: {
-            mimeType: "application/pdf",
-            data: fileBase64
-          }
-        });
-        contents.push({
-          text: `Bạn là Chuyên gia Khảo thí và Trợ lý AI Soạn Đề Thi thông minh. Hãy đọc tệp PDF đề thi đính kèm và trích xuất toàn bộ các câu hỏi.
-          Xác định tiêu đề đề thi, môn học, lớp, thời gian làm bài, danh sách các câu hỏi trắc nghiệm kèm 4 lựa chọn A, B, C, D, đáp án đúng (chỉ số 0=A, 1=B, 2=C, 3=D), mức độ (Easy/Medium/Hard) và Lời giải chi tiết giải thích vì sao đáp án đó đúng.
-          Yêu cầu bổ sung: ${promptCustom || "Giữ nguyên tính chính xác của đề thi."}`
-        });
-      }
-      // Word (.docx) File
-      else if (fileBase64 && mimeType && mimeType.includes("officedocument.wordprocessingml")) {
-        try {
-          const buffer = Buffer.from(fileBase64, "base64");
-          const extractionResult = await mammoth.extractRawText({ buffer });
-          const extractedText = extractionResult.value;
+      if (inputFiles.length > 0) {
+        for (let i = 0; i < inputFiles.length; i++) {
+          const item = inputFiles[i];
+          if (!item.fileBase64 || !item.mimeType) continue;
 
-          if (!extractedText.trim()) {
-            return res.status(400).json({ error: "Không tìm thấy nội dung văn bản nào trong tệp Word này." });
+          // Ảnh chụp / Scan đề thi (JPG, PNG, WEBP, HEIC...)
+          if (item.mimeType.startsWith("image/")) {
+            totalImageCount++;
+            contents.push({
+              inlineData: {
+                mimeType: item.mimeType,
+                data: item.fileBase64
+              }
+            });
           }
-
-          contents.push({
-            text: `Bạn là Chuyên gia Khảo thí AI Soạn Đề Thi. Hãy phân tích văn bản đề thi trích xuất từ tệp Word dưới đây:
----
-${extractedText}
----
-Hãy phân tích thành cấu trúc đề thi gồm tiêu đề, môn học, lớp, thời gian, danh sách câu hỏi trắc nghiệm (với 4 đáp án A, B, C, D), chỉ số đáp án đúng (0 cho A, 1 cho B, 2 cho C, 3 cho D), mức độ khó và lời giải chi tiết.`
-          });
-        } catch (docxErr: any) {
-          return res.status(500).json({ error: `Lỗi đọc tệp Word: ${docxErr.message || docxErr}` });
+          // Tệp tài liệu PDF
+          else if (item.mimeType === "application/pdf") {
+            contents.push({
+              inlineData: {
+                mimeType: "application/pdf",
+                data: item.fileBase64
+              }
+            });
+          }
+          // Tệp Word (.docx)
+          else if (item.mimeType.includes("officedocument.wordprocessingml")) {
+            try {
+              const buffer = Buffer.from(item.fileBase64, "base64");
+              const extractionResult = await mammoth.extractRawText({ buffer });
+              const extractedText = extractionResult.value;
+              if (extractedText && extractedText.trim()) {
+                docxExtractedTexts.push(`[Nội dung tệp Word ${item.fileName || `Tệp ${i + 1}`}]:\n${extractedText.trim()}`);
+              }
+            } catch (docxErr: any) {
+              console.warn("Lỗi đọc tệp docx:", docxErr);
+            }
+          }
+          // Tệp văn bản thuần (.txt)
+          else if (item.mimeType.startsWith("text/") || item.mimeType === "text/plain") {
+            try {
+              const decodedText = Buffer.from(item.fileBase64, "base64").toString("utf-8");
+              if (decodedText.trim()) {
+                docxExtractedTexts.push(`[Nội dung tệp Text ${item.fileName || `Tệp ${i + 1}`}]:\n${decodedText.trim()}`);
+              }
+            } catch (txtErr) {
+              console.warn("Lỗi đọc tệp txt:", txtErr);
+            }
+          }
         }
       }
-      // Raw text input or Prompt
-      else if (rawText) {
-        contents.push({
-          text: `Bạn là Chuyên gia Khảo thí AI Soạn Đề Thi. Hãy đọc đoạn văn bản/đề thi thô dưới đây và chuẩn hóa thành danh sách câu hỏi trắc nghiệm hoàn chỉnh:
----
-${rawText}
----
-Xác định tiêu đề đề thi, môn học, lớp, thời gian làm bài, danh sách câu hỏi kèm 4 lựa chọn A, B, C, D, đáp án đúng (index 0, 1, 2, 3) và Lời giải chi tiết.`
-        });
-      } else {
-        return res.status(400).json({ error: "Vui lòng tải lên ảnh chụp đề thi, tệp PDF, tệp Word hoặc dán văn bản đề thi." });
+
+      const promptInstruction = `Bạn là Chuyên gia Khảo thí và Trợ lý AI Soạn Đề Thi thông minh hàng đầu.
+Nhiệm vụ của bạn là đọc và phân tích toàn bộ ${inputFiles.length > 0 ? `${inputFiles.length} hình ảnh / tệp tài liệu đề thi đính kèm (theo đúng thứ tự các trang)` : "nội dung văn bản được cung cấp"}.
+
+HÃY THỰC HIỆN CÁC BƯỚC SAU:
+1. Nhận diện ký tự quang học (Multimodal OCR) cực kỳ chuẩn xác từ các trang ảnh / tệp đề thi (bao gồm công thức Toán học, Vật Lý, Hóa Học, bảng biểu, hình vẽ mô tả hoặc chữ viết in/viết tay).
+2. Trích xuất toàn bộ câu hỏi trắc nghiệm hoặc tự luận từ TẤT CẢ CÁC TRANG/HÌNH ẢNH theo đúng thứ tự logic xuyên suốt toàn bộ đề thi (không bỏ sót bất kỳ câu hỏi nào).
+3. Chuẩn hóa mỗi câu hỏi thành cấu trúc trắc nghiệm 4 lựa chọn rõ ràng:
+   - options: mảng 4 phương án [A, B, C, D]
+   - correctAnswer: chỉ số đáp án đúng (0 = A, 1 = B, 2 = C, 3 = D)
+   - explanation: lời giải chi tiết giải thích rõ ràng từng bước tại sao chọn đáp án đó
+   - difficulty: mức độ nhận thức ("Easy" - Nhận biết, "Medium" - Thông hiểu, "Hard" - Vận dụng cao)
+4. Xác định tiêu đề đề thi chuẩn, môn học, khối lớp và thời lượng thi dự kiến (phút).
+${docxExtractedTexts.length > 0 ? `\n--- VĂN BẢN TRÍCH XUẤT TỪ TỆP ĐÍNH KÈM ---\n${docxExtractedTexts.join("\n\n")}\n--- HẾT VĂN BẢN ĐÍNH KÈM ---` : ""}
+${rawText ? `\n--- VĂN BẢN / ĐỀ THI DO NGƯỜI DÙNG CUNG CẤP ---\n${rawText}\n--- HẾT ---` : ""}
+${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${promptCustom}` : ""}`;
+
+      contents.push({ text: promptInstruction });
+
+      if (contents.length === 0 || (inputFiles.length === 0 && !rawText && docxExtractedTexts.length === 0)) {
+        return res.status(400).json({ error: "Vui lòng tải lên ít nhất 1 ảnh đề thi (hỗ trợ tối đa 5 ảnh/tệp), tệp PDF, Word hoặc dán nội dung đề thi." });
       }
 
       const response = await ai.models.generateContent({

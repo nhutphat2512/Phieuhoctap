@@ -1,10 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Quicksand", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Times New Roman", Times, "STIX Two Text", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --color-primary: #4f46e5; /* Premium Indigo */
   --color-secondary: #0ea5e9; /* Sleek Sky Blue */
   --color-accent: #0d9488; /* Sophisticated Teal */
@@ -31,6 +33,46 @@
   100% { transform: translate(0px, 0px) scale(1); }
 }
 
+:root {
+  --season-primary: #4f46e5;
+  --season-secondary: #7c3aed;
+  --season-accent: #06b6d4;
+  --season-glow-1: rgba(79, 70, 229, 0.12);
+  --season-glow-2: rgba(124, 58, 237, 0.08);
+}
+
+[data-season="spring"] {
+  --season-primary: #e11d48;
+  --season-secondary: #ec4899;
+  --season-accent: #10b981;
+  --season-glow-1: rgba(244, 63, 94, 0.14);
+  --season-glow-2: rgba(16, 185, 129, 0.10);
+}
+
+[data-season="summer"] {
+  --season-primary: #0284c7;
+  --season-secondary: #06b6d4;
+  --season-accent: #f59e0b;
+  --season-glow-1: rgba(14, 165, 233, 0.14);
+  --season-glow-2: rgba(245, 158, 11, 0.10);
+}
+
+[data-season="autumn"] {
+  --season-primary: #d97706;
+  --season-secondary: #ea580c;
+  --season-accent: #dc2626;
+  --season-glow-1: rgba(217, 119, 6, 0.15);
+  --season-glow-2: rgba(234, 88, 12, 0.10);
+}
+
+[data-season="winter"] {
+  --season-primary: #4f46e5;
+  --season-secondary: #7c3aed;
+  --season-accent: #06b6d4;
+  --season-glow-1: rgba(79, 70, 229, 0.14);
+  --season-glow-2: rgba(124, 58, 237, 0.10);
+}
+
 body {
   font-family: var(--font-sans);
   overflow-x: hidden;
@@ -41,9 +83,41 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+[data-season="spring"] body {
+  background-color: #fff9fb;
+}
+
+[data-season="summer"] body {
+  background-color: #f8fcff;
+}
+
+[data-season="autumn"] body {
+  background-color: #fdfbf7;
+}
+
+[data-season="winter"] body {
+  background-color: #f8fafc;
+}
+
 .dark body {
   background-color: #060814;
   color: #f1f5f9;
+}
+
+.dark[data-season="spring"] body {
+  background-color: #0d0609;
+}
+
+.dark[data-season="summer"] body {
+  background-color: #040913;
+}
+
+.dark[data-season="autumn"] body {
+  background-color: #0f0905;
+}
+
+.dark[data-season="winter"] body {
+  background-color: #060814;
 }
 
 @media print {

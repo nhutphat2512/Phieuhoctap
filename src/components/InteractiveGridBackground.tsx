@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useStore } from '../store';
+import { getEffectiveSeasonConfig } from '../utils/themeSeasons';
 
 interface Dot {
   baseX: number;
@@ -24,7 +25,7 @@ interface Ripple {
 
 export default function InteractiveGridBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { theme } = useStore();
+  const { theme, seasonTheme, config } = useStore();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -32,6 +33,8 @@ export default function InteractiveGridBackground() {
 
     const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
     if (!ctx) return;
+
+    const currentSeasonConfig = getEffectiveSeasonConfig(seasonTheme || 'winter', config?.customSeasonColors);
 
     let animationFrameId: number;
     let isPageVisible = true;
@@ -209,18 +212,17 @@ export default function InteractiveGridBackground() {
           continue;
         }
 
-        // Soft expanding shockwave ring
-        const ringAlpha = rip.life * (isDark ? 0.09 : 0.07);
+        // Soft expanding shockwave ring with seasonal hue
+        const ringAlpha = rip.life * (isDark ? 0.12 : 0.09);
+        const ripRgb = isDark ? currentSeasonConfig.rippleRgbDark : currentSeasonConfig.rippleRgbLight;
         ctx.beginPath();
         ctx.arc(rip.x, rip.y, rip.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = isDark
-          ? `rgba(129, 140, 248, ${ringAlpha})`
-          : `rgba(99, 102, 241, ${ringAlpha})`;
+        ctx.strokeStyle = `rgba(${ripRgb.r}, ${ripRgb.g}, ${ripRgb.b}, ${ringAlpha})`;
         ctx.lineWidth = 1.5 * rip.life;
         ctx.stroke();
       }
 
-      // 2. Draw soft, gentle ambient cursor spotlight
+      // 2. Draw soft, gentle ambient cursor spotlight with season color
       if (mouse.active && mouse.x > -100 && mouse.y > -100) {
         const spotRadius = mouse.radius * 1.25;
         const radial = ctx.createRadialGradient(
@@ -232,13 +234,14 @@ export default function InteractiveGridBackground() {
           spotRadius
         );
 
+        const glowRgb = isDark ? currentSeasonConfig.canvasRgbDark : currentSeasonConfig.canvasRgbLight;
         if (isDark) {
-          radial.addColorStop(0, 'rgba(99, 102, 241, 0.08)');
-          radial.addColorStop(0.5, 'rgba(14, 165, 233, 0.03)');
+          radial.addColorStop(0, `rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.10)`);
+          radial.addColorStop(0.5, `rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.03)`);
           radial.addColorStop(1, 'rgba(15, 23, 42, 0)');
         } else {
-          radial.addColorStop(0, 'rgba(99, 102, 241, 0.06)');
-          radial.addColorStop(0.5, 'rgba(14, 165, 233, 0.02)');
+          radial.addColorStop(0, `rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.08)`);
+          radial.addColorStop(0.5, `rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.02)`);
           radial.addColorStop(1, 'rgba(255, 255, 255, 0)');
         }
 
@@ -323,10 +326,11 @@ export default function InteractiveGridBackground() {
         let fillStyle: string;
         if (energized > 0) {
           currentRadius = 1.0 + energized * 1.4; // Max ~2.4px
+          const dotRgb = isDark ? currentSeasonConfig.canvasRgbDark : currentSeasonConfig.canvasRgbLight;
           if (isDark) {
-            fillStyle = `rgba(129, 140, 248, ${0.12 + energized * 0.28})`;
+            fillStyle = `rgba(${dotRgb.r}, ${dotRgb.g}, ${dotRgb.b}, ${0.14 + energized * 0.32})`;
           } else {
-            fillStyle = `rgba(99, 102, 241, ${0.14 + energized * 0.24})`;
+            fillStyle = `rgba(${dotRgb.r}, ${dotRgb.g}, ${dotRgb.b}, ${0.16 + energized * 0.28})`;
           }
         } else {
           fillStyle = isDark
@@ -356,7 +360,7 @@ export default function InteractiveGridBackground() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       cancelAnimationFrame(animationFrameId);
     };
-  }, [theme]);
+  }, [theme, seasonTheme, config?.customSeasonColors]);
 
   return (
     <div className="fixed inset-0 pointer-events-none z-[1] overflow-hidden select-none">

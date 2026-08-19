@@ -8,8 +8,9 @@ import { sha256Sync } from '../utils/hash';
 import { EncryptionService } from '../services/encryptionService';
 import { ResourceCategory, FileType, ResourceFolder, ResourceItem } from '../types/resource';
 import { presetFolders, presetResources } from '../data/presetResources';
+import { SeasonTheme, SeasonTwoColors, SeasonThemeCustomMap } from '../utils/themeSeasons';
 
-export type { ResourceCategory, FileType, ResourceFolder, ResourceItem };
+export type { ResourceCategory, FileType, ResourceFolder, ResourceItem, SeasonTheme, SeasonTwoColors, SeasonThemeCustomMap };
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -26,7 +27,7 @@ export const db = getFirestore(app);
 export const auth = getAuth(app);
 
 export function safeJsonStringify(obj: any): string {
-  const seenObjects = new WeakMap<any, any>();
+  const seenObjects = new WeakSet<any>();
 
   function safeClone(value: any): any {
     if (value === null || value === undefined) {
@@ -63,9 +64,9 @@ export function safeJsonStringify(obj: any): string {
       return value.toISOString();
     }
 
-    // Cycle detection across whole object graph
+    // Cycle detection across whole object graph: drop cycle to prevent infinite recursion and circular structure
     if (seenObjects.has(value)) {
-      return seenObjects.get(value);
+      return undefined;
     }
 
     const isArray = Array.isArray(value);
@@ -76,9 +77,10 @@ export function safeJsonStringify(obj: any): string {
       return undefined;
     }
 
+    seenObjects.add(value);
+
     if (isArray) {
       const clonedArr: any[] = [];
-      seenObjects.set(value, clonedArr);
       for (let i = 0; i < value.length; i++) {
         try {
           const item = safeClone(value[i]);
@@ -92,7 +94,6 @@ export function safeJsonStringify(obj: any): string {
 
     // Plain object
     const clonedObj: Record<string, any> = {};
-    seenObjects.set(value, clonedObj);
     try {
       const keys = Object.keys(value);
       for (const key of keys) {
@@ -116,7 +117,16 @@ export function safeJsonStringify(obj: any): string {
 
   try {
     const cleaned = safeClone(obj);
-    return JSON.stringify(cleaned);
+    const stringifySeen = new WeakSet();
+    return JSON.stringify(cleaned, (_k, v) => {
+      if (typeof v === 'object' && v !== null) {
+        if (stringifySeen.has(v)) {
+          return undefined;
+        }
+        stringifySeen.add(v);
+      }
+      return v;
+    });
   } catch (error) {
     console.error("Zustand representation serialization failed:", error);
     return "{}";
@@ -127,19 +137,27 @@ export function safeJsonStringify(obj: any): string {
  * Loại bỏ tất cả các field có giá trị undefined trước khi đẩy vào Firestore.
  * Tránh lỗi 'Function setDoc() called with invalid data. Unsupported field value: undefined'
  */
-export function cleanFirestoreData<T>(obj: T): T {
+export function cleanFirestoreData<T>(obj: T, seen = new WeakSet<any>()): T {
   if (obj === null || obj === undefined) return obj;
-  if (Array.isArray(obj)) {
-    return obj
-      .filter(item => item !== undefined)
-      .map(item => cleanFirestoreData(item)) as unknown as T;
-  }
   if (typeof obj === 'object') {
+    if (seen.has(obj as any)) {
+      return undefined as unknown as T;
+    }
+    seen.add(obj as any);
+    if (Array.isArray(obj)) {
+      return obj
+        .filter(item => item !== undefined)
+        .map(item => cleanFirestoreData(item, seen))
+        .filter(item => item !== undefined) as unknown as T;
+    }
     const res: Record<string, any> = {};
     for (const key of Object.keys(obj as any)) {
       const val = (obj as any)[key];
       if (val !== undefined) {
-        res[key] = cleanFirestoreData(val);
+        const cleaned = cleanFirestoreData(val, seen);
+        if (cleaned !== undefined) {
+          res[key] = cleaned;
+        }
       }
     }
     return res as T;
@@ -361,6 +379,7 @@ export interface SystemConfig {
   payosApiKey?: string;
   payosChecksumKey?: string;
   maintenanceMode?: boolean;
+  customSeasonColors?: Partial<SeasonThemeCustomMap>;
 }
 
 export interface Schedule {
@@ -591,6 +610,11 @@ interface AppState {
   resetData: () => Promise<void>; 
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+  seasonTheme: SeasonTheme;
+  setSeasonTheme: (season: SeasonTheme) => void;
+  customSeasonColors?: Partial<SeasonThemeCustomMap>;
+  setSeasonCustomColors: (colors: Partial<SeasonThemeCustomMap>) => void;
+  resetSeasonCustomColors: (season?: SeasonTheme) => void;
   premiumRequests: PremiumRequest[];
   addPremiumRequest: (req: PremiumRequest) => void;
   approvePremiumRequest: (id: string) => void;
@@ -1678,6 +1702,45 @@ export const useStore = create<AppState>()(
 
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
+      seasonTheme: 'winter',
+      setSeasonTheme: (season: SeasonTheme) => {
+        try {
+          localStorage.setItem('phieu_season_theme', season);
+          document.documentElement.setAttribute('data-season', season);
+        } catch (e) {}
+        set({ seasonTheme: season });
+      },
+      customSeasonColors: undefined,
+      setSeasonCustomColors: (colors) => {
+        set((state) => {
+          const nextColors = { ...(state.customSeasonColors || {}), ...colors };
+          const nextConfig = { ...state.config, customSeasonColors: nextColors };
+          return {
+            customSeasonColors: nextColors,
+            config: nextConfig
+          };
+        });
+        const currentConfig = get().config;
+        get().updateConfig({ ...currentConfig, customSeasonColors: get().customSeasonColors });
+      },
+      resetSeasonCustomColors: (season) => {
+        set((state) => {
+          let nextColors: Partial<SeasonThemeCustomMap> | undefined = { ...(state.customSeasonColors || {}) };
+          if (season) {
+            delete nextColors[season];
+            if (Object.keys(nextColors).length === 0) nextColors = undefined;
+          } else {
+            nextColors = undefined;
+          }
+          const nextConfig = { ...state.config, customSeasonColors: nextColors };
+          return {
+            customSeasonColors: nextColors,
+            config: nextConfig
+          };
+        });
+        const currentConfig = get().config;
+        get().updateConfig({ ...currentConfig, customSeasonColors: get().customSeasonColors });
+      },
 
       createPremiumPaymentLink: async () => {
         const state = get();
@@ -2226,6 +2289,8 @@ export const useStore = create<AppState>()(
         config: state.config,
         deletedIds: state.deletedIds,
         theme: state.theme,
+        seasonTheme: state.seasonTheme,
+        customSeasonColors: state.customSeasonColors,
         adminNotifications: state.adminNotifications,
         announcements: state.announcements
       }),

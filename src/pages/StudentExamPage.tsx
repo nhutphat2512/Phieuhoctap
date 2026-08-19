@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 import { useStore, db } from "../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { MathText } from "../components/Common/MathText";
+import ThemeSeasonSwitcher from "../components/ThemeSeasonSwitcher";
 
 interface SanitizedQuestion {
   id: string;
@@ -1390,25 +1392,8 @@ export default function StudentExamPage() {
             </>
           )}
 
-          {/* Light / Dark Mode Toggle Button */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="p-2 sm:px-3 sm:py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold border border-slate-200 dark:border-slate-700 shadow-sm"
-            title={theme === "dark" ? "Chuyển sang Chế độ Sáng" : "Chuyển sang Chế độ Tối"}
-          >
-            {theme === "dark" ? (
-              <>
-                <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="hidden sm:inline text-[11px]">Sáng</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span className="hidden sm:inline text-[11px]">Tối</span>
-              </>
-            )}
-          </button>
+          {/* 4 Seasons Theme & Dark/Light Mode Switcher */}
+          <ThemeSeasonSwitcher />
 
           {/* Back to Home Button */}
           <button
@@ -1908,7 +1893,9 @@ export default function StudentExamPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-relaxed">{q.question}</p>
+                            <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-relaxed">
+                              <MathText text={q.question} />
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -1925,7 +1912,9 @@ export default function StudentExamPage() {
                                 key={optIdx}
                                 className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                               >
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{opt}</span>
+                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                  <MathText text={opt} />
+                                </span>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <button
                                     type="button"
@@ -1996,7 +1985,7 @@ export default function StudentExamPage() {
                               >
                                 <span>
                                   <strong className={isSelected ? "text-amber-200 mr-2" : "text-amber-600 dark:text-amber-400 mr-2"}>{letters[optIdx]}.</strong>
-                                  {opt}
+                                  <MathText text={opt} />
                                 </span>
                                 {isSelected && <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />}
                               </button>

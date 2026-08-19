@@ -308,13 +308,34 @@ export class EncryptionService {
     return res;
   }
 
+  private static safeCloneObject(obj: any, seen = new WeakSet<any>()): any {
+    if (obj === null || obj === undefined) return obj;
+    if (typeof obj !== 'object') return obj;
+    if (seen.has(obj)) return undefined;
+    seen.add(obj);
+    if (Array.isArray(obj)) {
+      return obj.map(item => this.safeCloneObject(item, seen)).filter(item => item !== undefined);
+    }
+    const res: Record<string, any> = {};
+    for (const key of Object.keys(obj)) {
+      const val = obj[key];
+      if (val !== undefined && typeof val !== 'function') {
+        const cloned = this.safeCloneObject(val, seen);
+        if (cloned !== undefined) {
+          res[key] = cloned;
+        }
+      }
+    }
+    return res;
+  }
+
   /**
    * Tự động quét và mã hóa đối tượng payload chung trước khi setDoc
    */
   static encryptPayloadForStorage(payload: any): any {
     if (!payload || typeof payload !== 'object') return payload;
 
-    const cloned = JSON.parse(JSON.stringify(payload));
+    const cloned = this.safeCloneObject(payload);
     
     if (Array.isArray(cloned.students)) {
       cloned.students = cloned.students.map((s: Student) => this.encryptStudent(s));
@@ -333,7 +354,7 @@ export class EncryptionService {
   static decryptPayloadFromStorage(payload: any): any {
     if (!payload || typeof payload !== 'object') return payload;
 
-    const cloned = JSON.parse(JSON.stringify(payload));
+    const cloned = this.safeCloneObject(payload);
 
     if (Array.isArray(cloned.students)) {
       cloned.students = cloned.students.map((s: Student) => this.decryptStudent(s));

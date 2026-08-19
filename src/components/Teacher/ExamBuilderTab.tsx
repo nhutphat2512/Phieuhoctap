@@ -44,10 +44,23 @@ import {
   Crown,
   Lock,
   ShieldAlert,
-  ExternalLink
+  ExternalLink,
+  Image as ImageIcon,
+  ZoomIn,
+  CheckCheck
 } from "lucide-react";
 import { isUserPremium, useStore, db } from "../../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { MathText } from "../Common/MathText";
+
+export interface ScanFileItem {
+  id: string;
+  file: File;
+  previewUrl: string | null;
+  name: string;
+  size: number;
+  type: string;
+}
 
 export interface GradedQuestion {
   questionNo: string;
@@ -276,9 +289,10 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     localStorage.setItem("ai_studio_current_exam", JSON.stringify(exam));
   }, [exam]);
 
-  // Scan & Parsing State
-  const [scanFile, setScanFile] = useState<File | null>(null);
-  const [filePreview, setFilePreview] = useState<string | null>(null);
+  // Scan & Parsing State (Supports multiple images/files up to 5 files)
+  const [scanFiles, setScanFiles] = useState<ScanFileItem[]>([]);
+  const [selectedPreviewImage, setSelectedPreviewImage] = useState<string | null>(null);
+  const [isDragOverScan, setIsDragOverScan] = useState(false);
   const [rawTextPrompt, setRawTextPrompt] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgressMsg, setScanProgressMsg] = useState("");
@@ -875,49 +889,98 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     showToast("Đã thay đổi trạng thái khóa vị trí câu hỏi!");
   };
 
-  // Handle File Input Change
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setScanFile(file);
-      if (file.type.startsWith("image/")) {
-        setFilePreview(URL.createObjectURL(file));
-      } else {
-        setFilePreview(null);
-      }
+  // Helper to add files with limit of 5
+  const addFilesToScanList = (incomingFiles: FileList | File[]) => {
+    const filesArray = Array.from(incomingFiles);
+    if (filesArray.length === 0) return;
+
+    const remainingSlots = 5 - scanFiles.length;
+    if (remainingSlots <= 0) {
+      showToast("⚠️ Đã đạt giới hạn tối đa 5 ảnh / tệp đề thi cho 1 lần quét AI!");
+      return;
+    }
+
+    const allowedFiles = filesArray.slice(0, remainingSlots);
+    const newItems: ScanFileItem[] = allowedFiles.map((file, idx) => ({
+      id: "scan-" + Date.now() + "-" + idx + "-" + Math.random().toString(36).substring(2, 6),
+      file,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      previewUrl: file.type.startsWith("image/") ? URL.createObjectURL(file) : null
+    }));
+
+    setScanFiles(prev => [...prev, ...newItems]);
+
+    if (filesArray.length > remainingSlots) {
+      showToast(`ℹ️ Đã chọn ${remainingSlots} tệp hợp lệ (tối đa 5 tệp / ảnh cho 1 lần quét).`);
+    } else {
+      showToast(`Đã thêm ${allowedFiles.length} tệp vào danh sách quét.`);
     }
   };
 
-  // AI SCAN & PARSE EXAM
+  // Handle Multi-file Input Change
+  const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      addFilesToScanList(e.target.files);
+      e.target.value = "";
+    }
+  };
+
+  const removeScanFile = (id: string) => {
+    setScanFiles(prev => {
+      const target = prev.find(item => item.id === id);
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter(item => item.id !== id);
+    });
+  };
+
+  const clearAllScanFiles = () => {
+    scanFiles.forEach(f => {
+      if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+    });
+    setScanFiles([]);
+  };
+
+  // AI SCAN & PARSE EXAM (Hỗ trợ quét đa ảnh/tệp lên tới 5 tệp với Gemini OCR)
   const handleScanExam = async () => {
-    if (!scanFile && !rawTextPrompt.trim()) {
-      showToast("Vui lòng chọn tệp ảnh/PDF/Word hoặc dán văn bản đề thi!");
+    if (scanFiles.length === 0 && !rawTextPrompt.trim()) {
+      showToast("Vui lòng tải lên ít nhất 1 ảnh/tệp đề thi (tối đa 5 tệp) hoặc dán văn bản đề thi!");
       return;
     }
 
     setIsScanning(true);
-    setScanProgressMsg("Đang kết nối Gemini AI quét tài liệu...");
+    setScanProgressMsg("Đang chuẩn bị tệp và kết nối Gemini AI Multimodal OCR...");
 
     try {
-      let bodyData: any = { rawText: rawTextPrompt.trim() };
+      let filesPayload: Array<{ fileBase64: string; mimeType: string; fileName: string }> = [];
 
-      if (scanFile) {
-        setScanProgressMsg(`Đang xử lý tệp: ${scanFile.name}...`);
-        const base64 = await fileToBase64(scanFile);
-        bodyData = {
-          fileBase64: base64,
-          mimeType: scanFile.type,
-          fileName: scanFile.name,
-          promptCustom: rawTextPrompt.trim()
-        };
+      if (scanFiles.length > 0) {
+        setScanProgressMsg(`Đang đọc và mã hóa ${scanFiles.length} trang ảnh/tệp đề thi...`);
+        filesPayload = await Promise.all(
+          scanFiles.map(async (item) => {
+            const base64 = await fileToBase64(item.file);
+            return {
+              fileBase64: base64,
+              mimeType: item.file.type || (item.file.name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : item.file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+              fileName: item.name
+            };
+          })
+        );
       }
 
-      setScanProgressMsg("AI đang phân tích từng câu hỏi, đáp án & lời giải...");
+      setScanProgressMsg(`AI Gemini đang quét OCR ${scanFiles.length > 0 ? `${scanFiles.length} trang ảnh / tệp` : ""} và trích xuất câu hỏi, đáp án...`);
 
       const response = await fetch("/api/parse-exam", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyData)
+        body: JSON.stringify({
+          files: filesPayload,
+          rawText: rawTextPrompt.trim(),
+          promptCustom: rawTextPrompt.trim()
+        })
       });
 
       const contentType = response.headers.get("content-type") || "";
@@ -926,7 +989,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         resData = await response.json();
       } else {
         const text = await response.text();
-        throw new Error(text.includes("GEMINI_API_KEY") ? "Thiếu GEMINI_API_KEY trong cấu hình hệ thống" : "Máy chủ không trả về JSON hợp lệ.");
+        throw new Error(text.includes("GEMINI_API_KEY") ? "Thiếu GEMINI_API_KEY trong cấu hình hệ thống (Secrets)" : "Máy chủ không trả về JSON hợp lệ.");
       }
 
       if (!response.ok || resData.error) {
@@ -954,13 +1017,13 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
         setExam(newExam);
         setActiveSubTab("edit");
-        showToast(`Thành công! AI đã trích xuất được ${newExam.questions.length} câu hỏi!`);
+        showToast(`🎉 Thành công! AI đã quét và trích xuất hoàn tất ${newExam.questions.length} câu hỏi!`);
       } else {
         showToast("Không tìm thấy câu hỏi trắc nghiệm nào trong tài liệu này.");
       }
     } catch (err: any) {
       console.error(err);
-      showToast(`Lỗi: ${err.message || "Không thể kết nối AI."}`);
+      showToast(`❌ Lỗi: ${err.message || "Không thể kết nối AI."}`);
     } finally {
       setIsScanning(false);
       setScanProgressMsg("");
@@ -1574,50 +1637,180 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
-            {/* File & Camera Upload Card */}
+            {/* File & Camera Upload Card (Supports Multiple Images & Documents up to 5 Files) */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
-              <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-                  <Camera className="w-5 h-5" />
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                    <ImageIcon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-sm">Tải Ảnh & Tệp Đề Thi (AI Multimodal OCR)</h3>
+                    <p className="text-[11px] text-slate-400 font-medium">Hỗ trợ tải lên ảnh chụp (JPG, PNG), PDF, Word (tối đa 5 tệp cùng lúc)</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-sm">Chụp ảnh / Upload Tệp Đề Thi</h3>
-                  <p className="text-[11px] text-slate-400 font-medium">Hỗ trợ ảnh chụp camera (.jpg, .png), tệp PDF hoặc tệp Word (.docx)</p>
-                </div>
+                <span className={`px-2.5 py-1 text-[11px] font-black rounded-full transition-all ${
+                  scanFiles.length > 0
+                    ? "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                }`}>
+                  {scanFiles.length}/5 tệp
+                </span>
               </div>
+
+              {/* Hidden File Input */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFilesChange}
+                accept="image/*,.pdf,.docx,.txt"
+                multiple
+                className="hidden"
+              />
 
               {/* Upload Dropzone */}
               <div
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-indigo-200 dark:border-slate-700 hover:border-indigo-500 rounded-2xl p-6 text-center cursor-pointer transition-all bg-indigo-50/20 dark:bg-slate-950/40 hover:bg-indigo-50/50 group"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOverScan(true);
+                }}
+                onDragLeave={() => setIsDragOverScan(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragOverScan(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    addFilesToScanList(e.dataTransfer.files);
+                  }
+                }}
+                className={`border-2 border-dashed rounded-2xl p-5 text-center transition-all group ${
+                  isDragOverScan
+                    ? "border-indigo-500 bg-indigo-100/50 dark:bg-indigo-950/60 scale-[1.01]"
+                    : "border-indigo-200 dark:border-slate-700 hover:border-indigo-400 bg-indigo-50/20 dark:bg-slate-950/40"
+                }`}
               >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileChange}
-                  accept="image/*,.pdf,.docx,.txt"
-                  className="hidden"
-                />
-
-                {filePreview ? (
-                  <div className="space-y-3">
-                    <img src={filePreview} alt="Preview" className="max-h-48 mx-auto rounded-xl shadow-md border object-contain" />
-                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 block">Nhấp để chọn ảnh khác</span>
-                  </div>
-                ) : scanFile ? (
-                  <div className="space-y-2 py-4">
-                    <FileCheck className="w-10 h-10 text-emerald-500 mx-auto" />
-                    <p className="text-xs font-black text-slate-700 dark:text-slate-200">{scanFile.name}</p>
-                    <span className="text-[10px] text-slate-400">({(scanFile.size / 1024 / 1024).toFixed(2)} MB)</span>
-                  </div>
-                ) : (
-                  <div className="space-y-3 py-4">
+                {scanFiles.length === 0 ? (
+                  <div className="space-y-3 py-3">
                     <div className="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center mx-auto text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform">
                       <Upload className="w-6 h-6" />
                     </div>
                     <div>
-                      <p className="text-xs font-black text-slate-700 dark:text-slate-200">Kéo thả hoặc Nhấp để tải tệp đề thi</p>
-                      <span className="text-[10px] text-slate-400">Hình ảnh đề thi, PDF, tệp Word hoặc file TXT</span>
+                      <p className="text-xs font-black text-slate-700 dark:text-slate-200">Kéo thả ảnh đề thi hoặc nhấp để chọn tệp</p>
+                      <span className="text-[10px] text-slate-400">Chọn 1 đến 5 ảnh chụp đề thi (Trang 1, Trang 2...), tài liệu PDF hoặc Word</span>
+                    </div>
+
+                    <div className="flex items-center justify-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md shadow-indigo-500/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+                      >
+                        <ImageIcon className="w-4 h-4" />
+                        <span>Chọn ảnh / Tệp đề thi (Tối đa 5)</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Header Controls for File List */}
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        Đã chọn {scanFiles.length}/5 tệp đề thi
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {scanFiles.length < 5 && (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold rounded-lg transition-all flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Thêm ảnh/tệp</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={clearAllScanFiles}
+                          className="px-2 py-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-[11px] font-bold rounded-lg transition-all cursor-pointer"
+                        >
+                          Xóa tất cả
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Thumbnails Gallery Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {scanFiles.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="relative group/card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden p-2 text-left shadow-xs hover:border-indigo-400 transition-all"
+                        >
+                          {/* Page Number Badge */}
+                          <span className="absolute top-2 left-2 z-10 bg-indigo-600/90 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-sm">
+                            Trang {idx + 1}
+                          </span>
+
+                          {/* Delete Button */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeScanFile(item.id);
+                            }}
+                            className="absolute top-2 right-2 z-10 w-5 h-5 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-md transition-all cursor-pointer opacity-90 group-hover/card:opacity-100"
+                            title="Xóa tệp này"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+
+                          {/* Preview Box */}
+                          <div
+                            onClick={() => item.previewUrl && setSelectedPreviewImage(item.previewUrl)}
+                            className="w-full h-24 bg-slate-100 dark:bg-slate-950 rounded-lg flex items-center justify-center overflow-hidden cursor-pointer relative"
+                          >
+                            {item.previewUrl ? (
+                              <>
+                                <img
+                                  src={item.previewUrl}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover group-hover/card:scale-105 transition-transform"
+                                />
+                                <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/card:opacity-100 transition-opacity flex items-center justify-center">
+                                  <ZoomIn className="w-5 h-5 text-white drop-shadow" />
+                                </div>
+                              </>
+                            ) : (
+                              <div className="text-center p-2">
+                                <FileText className="w-6 h-6 text-indigo-500 mx-auto mb-1" />
+                                <span className="text-[9px] font-bold text-slate-500 uppercase">
+                                  {item.name.split(".").pop()}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-1.5">
+                            <p className="text-[11px] font-black text-slate-700 dark:text-slate-200 truncate" title={item.name}>
+                              {item.name}
+                            </p>
+                            <span className="text-[9px] text-slate-400 font-medium">
+                              {(item.size / 1024 / 1024).toFixed(2)} MB
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Add Slot Card if < 5 */}
+                      {scanFiles.length < 5 && (
+                        <div
+                          onClick={() => fileInputRef.current?.click()}
+                          className="border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 rounded-xl p-3 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-50/50 dark:bg-slate-950/30 hover:bg-indigo-50/30 transition-all h-[130px] group/add"
+                        >
+                          <Plus className="w-5 h-5 text-indigo-500 group-hover/add:scale-110 transition-transform mb-1" />
+                          <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Thêm ảnh/tệp</span>
+                          <span className="text-[9px] text-slate-400">Còn {5 - scanFiles.length} vị trí</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1629,10 +1822,10 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   Dán đề thi dạng văn bản hoặc Lời dặn AI (Tuỳ chọn)
                 </label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   value={rawTextPrompt}
                   onChange={(e) => setRawTextPrompt(e.target.value)}
-                  placeholder="Dán nội dung câu hỏi đề thi vào đây, hoặc ghi lời dặn AI (ví dụ: Hãy trích xuất 10 câu trắc nghiệm Toán 9 từ ảnh trên...)"
+                  placeholder="Dán nội dung câu hỏi đề thi vào đây, hoặc ghi lời dặn AI (ví dụ: Hãy trích xuất câu hỏi từ trang 1 đến 5, bổ sung lời giải chi tiết từng bước...)"
                   className="w-full bg-slate-50 focus:bg-white dark:bg-slate-950 dark:focus:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs font-medium outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100"
                 />
               </div>
@@ -1652,10 +1845,48 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>AI Quét & Trích Xuất Đề Thi Ngay</span>
+                    <span>
+                      {scanFiles.length > 0
+                        ? `AI Quét & Trích Xuất Đề Thi (${scanFiles.length} tệp)`
+                        : "AI Quét & Trích Xuất Đề Thi Ngay"}
+                    </span>
                   </>
                 )}
               </button>
+
+              {/* Lightbox / High-res Image Preview Modal */}
+              <AnimatePresence>
+                {selectedPreviewImage && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={() => setSelectedPreviewImage(null)}
+                    className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                  >
+                    <motion.div
+                      initial={{ scale: 0.9 }}
+                      animate={{ scale: 1 }}
+                      exit={{ scale: 0.9 }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden p-2 border border-slate-700"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPreviewImage(null)}
+                        className="absolute top-4 right-4 z-10 p-2 bg-slate-800/80 hover:bg-slate-700 text-white rounded-full transition-all cursor-pointer"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                      <img
+                        src={selectedPreviewImage}
+                        alt="Enlarged preview"
+                        className="max-h-[85vh] w-auto mx-auto object-contain rounded-xl"
+                      />
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* AI Question Generator Card with Bloom Taxonomy Matrix */}
@@ -1849,7 +2080,9 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                       </span>
                     )}
 
-                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{q.question}</span>
+                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                      <MathText text={q.question} />
+                    </span>
 
                     {/* Bloom Level Badge */}
                     <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 shrink-0">
@@ -1902,7 +2135,9 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                           key={optIdx}
                           className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
                         >
-                          <span>{opt}</span>
+                          <span>
+                            <MathText text={opt} />
+                          </span>
                           <span
                             className={`px-2.5 py-0.5 rounded-md font-black text-[10px] ${
                               isTrue ? "bg-emerald-500/20 text-emerald-600" : "bg-rose-500/20 text-rose-600"
@@ -1919,7 +2154,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                     <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-extrabold flex items-center justify-between">
                       <span>Đáp số đúng / Từ khóa ngắn:</span>
                       <span className="font-black text-sm text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border">
-                        {q.shortAnswerKey || "Chưa nhập đáp số"}
+                        <MathText text={q.shortAnswerKey || "Chưa nhập đáp số"} />
                       </span>
                     </div>
                   </div>
@@ -1940,7 +2175,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                         >
                           <span>
                             <strong className="mr-1.5">{letters[optIdx]}.</strong>
-                            {opt}
+                            <MathText text={opt} />
                           </span>
                           {isCorrect && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
                         </div>
@@ -1953,7 +2188,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                 {q.explanation && (
                   <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-855">
                     <strong className="text-indigo-600 dark:text-indigo-400 mr-1">Lời giải:</strong>
-                    {q.explanation}
+                    <MathText text={q.explanation} />
                   </div>
                 )}
               </div>
@@ -2290,14 +2525,16 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   <div key={idx} className="space-y-1.5">
                     <p className="font-bold">
                       <span>Câu {idx + 1}: </span>
-                      {q.question}
+                      <MathText text={q.question} />
                     </p>
 
                     {qType === "true_false" ? (
                       <div className="space-y-1 pl-4 text-xs font-medium">
                         {(q.options || []).map((opt, optIdx) => (
                           <div key={optIdx} className="flex items-center justify-between">
-                            <span>{opt}</span>
+                            <span>
+                              <MathText text={opt} />
+                            </span>
                             <span className="font-bold text-[10px] border border-slate-800 px-2 py-0.5 rounded ml-2 whitespace-nowrap">
                               [ ĐÚNG  /  SAI ]
                             </span>
@@ -2316,7 +2553,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                           const letters = ["A", "B", "C", "D"];
                           return (
                             <div key={optIdx}>
-                              <strong>{letters[optIdx]}.</strong> {opt}
+                              <strong>{letters[optIdx]}.</strong> <MathText text={opt} />
                             </div>
                           );
                         })}

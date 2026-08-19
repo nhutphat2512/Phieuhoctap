@@ -4,6 +4,7 @@ import { useStore, User } from '../store';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, Eye, EyeOff, UserPlus, LogIn, ArrowRight, Sun, Moon, Mail, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Turnstile } from '../components/Turnstile';
+import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
 
@@ -534,18 +535,9 @@ export default function LoginPage() {
         </motion.button>
       </div>
 
-      {/* Floating Theme Toggle */}
+      {/* Floating Theme & Season Toggle */}
       <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <motion.button
-          type="button"
-          onClick={toggleTheme}
-          whileHover={{ scale: 1.1, rotate: 15 }}
-          whileTap={{ scale: 0.9 }}
-          className="p-2 sm:p-2.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 shadow-md transition-all flex items-center justify-center cursor-pointer shrink-0"
-          title="Giao diện Sáng/Tối"
-        >
-          {theme === 'dark' ? <Sun className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-amber-400 shrink-0" /> : <Moon className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-slate-700 shrink-0" />}
-        </motion.button>
+        <ThemeSeasonSwitcher />
       </div>
 
       <motion.div 

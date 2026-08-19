@@ -6,6 +6,8 @@ import DonateButton from "../components/DonateButton";
 import { AppInstallModal } from "../components/AppInstallModal";
 import { sha256Sync } from "../utils/hash";
 import InteractiveGuide from "../components/InteractiveGuide";
+import ThemeSeasonSwitcher from "../components/ThemeSeasonSwitcher";
+import { SEASON_THEMES } from "../utils/themeSeasons";
 import {
   Sparkles,
   BookOpen,
@@ -39,9 +41,11 @@ import {
 } from "lucide-react";
 
 export default function HomePage() {
-  const { theme, toggleTheme, currentUser } = useStore();
+  const { theme, toggleTheme, seasonTheme, currentUser } = useStore();
   const navigate = useNavigate();
   const [isDemoLoading, setIsDemoLoading] = useState(false);
+
+  const currentSeasonConfig = SEASON_THEMES[seasonTheme || 'winter'] || SEASON_THEMES.winter;
 
   // Modal States for Footer & Quick Actions
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
@@ -395,26 +399,18 @@ export default function HomePage() {
 
           {/* Action Header Nav Items */}
           <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-            {/* Theme switch */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="p-1.5 sm:p-2 bg-transparent hover:bg-slate-500/10 text-slate-600 dark:text-slate-300 rounded-xl transition-all cursor-pointer active:scale-95 shrink-0 border border-slate-200/40 dark:border-slate-800/40"
-              title="Chuyển chế độ Sáng/Tối"
-            >
-              {theme === "dark" ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-700" />}
-            </button>
+            {/* 4 Seasons Theme & Dark/Light Mode Switcher */}
+            <ThemeSeasonSwitcher />
 
             {currentUser ? (
               <button
                 type="button"
                 onClick={() => navigate(currentUser.role === "admin" ? "/admin" : "/teacher")}
-                className="px-2 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] sm:text-xs rounded-xl shadow-md cursor-pointer transition-all active:scale-95 flex items-center gap-1 shrink-0 whitespace-nowrap"
+                className="px-2 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] sm:text-xs rounded-xl shadow-md cursor-pointer transition-all active:scale-95 shrink-0 whitespace-nowrap"
               >
                 <span className="hidden md:inline whitespace-nowrap">Vào Bảng Điều Khiển</span>
                 <span className="hidden sm:inline md:hidden whitespace-nowrap">Bảng Điều Khiển</span>
                 <span className="inline sm:hidden whitespace-nowrap">Bảng ĐK</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             ) : (
               <>
@@ -422,14 +418,9 @@ export default function HomePage() {
                   type="button"
                   onClick={handleDemoLogin}
                   disabled={isDemoLoading}
-                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-95 shrink-0 whitespace-nowrap"
+                  className="hidden md:flex items-center px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-extrabold text-xs rounded-xl cursor-pointer transition-all active:scale-95 shrink-0 whitespace-nowrap"
                 >
-                  {isDemoLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse shrink-0" />
-                  )}
-                  <span className="whitespace-nowrap">Dùng thử Demo</span>
+                  <span className="whitespace-nowrap">{isDemoLoading ? 'Đang chuẩn bị...' : 'Dùng thử Demo'}</span>
                 </button>
 
                 <button
@@ -457,13 +448,11 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="relative px-4 pt-3 pb-6 md:py-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
         <div className="lg:col-span-6 space-y-4 text-left">
-          <div className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/60 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs px-3 py-1 rounded-full uppercase tracking-wider shadow-xs">
-            <GraduationCap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Giải Pháp Quản Lý Lớp Dạy Thêm & Báo Bài Chuyên Nghiệp</span>
-          </div>
-
-          <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight whitespace-nowrap">
-            Quản Lý Lớp Dạy Thêm
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+            <span className="block whitespace-normal sm:whitespace-nowrap">Giải Pháp Quản Lý</span>
+            <span className={`block whitespace-normal sm:whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r ${currentSeasonConfig.gradientText}`}>
+              Lớp Học Chuyên Nghiệp
+            </span>
           </h1>
 
           <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm font-medium leading-relaxed max-w-2xl">
@@ -474,10 +463,9 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className="px-6 py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-indigo-600/25 active:scale-95 flex items-center gap-2 cursor-pointer transition-all hover:scale-102"
+              className={`px-6 py-3.5 bg-gradient-to-r ${currentSeasonConfig.gradientButton} hover:${currentSeasonConfig.gradientButtonHover} text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg active:scale-95 cursor-pointer transition-all hover:scale-102`}
             >
               <span>Vào Lớp Học Ngay</span>
-              <ArrowRight className="w-4 h-4" />
             </button>
 
             {!currentUser && (
@@ -485,23 +473,17 @@ export default function HomePage() {
                 type="button"
                 onClick={handleDemoLogin}
                 disabled={isDemoLoading}
-                className="px-5 py-3.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-extrabold text-xs sm:text-sm rounded-2xl active:scale-95 flex items-center gap-2 cursor-pointer transition-all"
+                className="px-5 py-3.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-extrabold text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all"
               >
-                {isDemoLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4 text-amber-500 animate-bounce" />
-                )}
-                <span>Dùng Thử Nhanh Demo</span>
+                <span>{isDemoLoading ? 'Đang chuẩn bị Demo...' : 'Dùng Thử Nhanh Demo'}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setIsStudentExamModalOpen(true)}
-              className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-emerald-600/20"
+              className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-emerald-600/20"
             >
-              <BookOpen className="w-4 h-4" />
               <span>Vào Phòng Thi (Học Sinh)</span>
             </button>
 
@@ -543,8 +525,7 @@ export default function HomePage() {
             <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 bg-transparent">
               {/* Controls */}
               <div className="md:col-span-5 space-y-3">
-                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 border-b border-slate-200/40 dark:border-slate-800/40 pb-1 flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-amber-500" />
+                <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 border-b border-slate-200/40 dark:border-slate-800/40 pb-1">
                   <span>Điều chỉnh thông số</span>
                 </h4>
 

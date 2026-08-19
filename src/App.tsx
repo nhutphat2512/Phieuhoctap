@@ -9,6 +9,7 @@ import StudentExamPage from "./pages/StudentExamPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
+import { applySeasonCssVariables } from "./utils/themeSeasons";
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -39,7 +40,7 @@ function RootRoute() {
 }
 
 function AppContent() {
-  const { theme, currentUser, updateUser, config, fetchSystemConfig, fetchSecurityPolicy } = useStore();
+  const { theme, seasonTheme, currentUser, updateUser, config, fetchSystemConfig, fetchSecurityPolicy } = useStore();
   const location = useLocation();
 
   // Load & listen to global system config and security policy realtime from Firestore
@@ -110,7 +111,7 @@ function AppContent() {
     }
   }, [currentUser, updateUser]);
 
-  // Load and apply system theme on initial mount
+  // Load and apply system theme & season on initial mount and when changed
   useEffect(() => {
     const root = window.document.documentElement;
     if (theme === "dark") {
@@ -118,7 +119,11 @@ function AppContent() {
     } else {
       root.classList.remove("dark");
     }
-  }, [theme]);
+    const currentSeason = seasonTheme || 'winter';
+    root.setAttribute("data-season", currentSeason);
+    const customColors = config?.customSeasonColors;
+    applySeasonCssVariables(currentSeason, customColors);
+  }, [theme, seasonTheme, config?.customSeasonColors]);
 
   // Intercept and show maintenance screen if enabled across ALL devices
   const isMaintenanceActive = !!config?.maintenanceMode;

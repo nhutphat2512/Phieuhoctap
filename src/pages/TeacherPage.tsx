@@ -24,6 +24,7 @@ import { StudentModal } from "../components/StudentModal";
 import { CombinedReceiptModal } from "../components/Teacher/CombinedReceiptModal";
 import ZaloBatchSenderModal from "../components/Teacher/ZaloBatchSenderModal";
 import { AppInstallModal } from "../components/AppInstallModal";
+import ThemeSeasonSwitcher from "../components/ThemeSeasonSwitcher";
 import { addLog } from "../lib/logger";
 import { useNavigate, useSearchParams } from "react-router-dom"; // 🌟 ĐÃ THÊM: useSearchParams để bắt link thành công
 import { jsPDF } from "jspdf";
@@ -862,12 +863,7 @@ export default function TeacherPage() {
             )}
           </button>
 
-          <button
-            onClick={toggleTheme}
-            className="p-1.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-500 dark:text-slate-455 cursor-pointer"
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-slate-600" />}
-          </button>
+          <ThemeSeasonSwitcher />
 
           <button
             onClick={() => {
