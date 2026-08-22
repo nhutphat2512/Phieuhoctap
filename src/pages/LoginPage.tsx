@@ -59,13 +59,6 @@ export default function LoginPage() {
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
 
-  // Email OTP Verification state
-  const [isOtpStep, setIsOtpStep] = useState(false);
-  const [otpInput, setOtpInput] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState('');
-  const [otpExpiresAt, setOtpExpiresAt] = useState<number>(0);
-  const [otpCooldown, setOtpCooldown] = useState<number>(0);
-  
   // Forgot Password state
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [forgotUsername, setForgotUsername] = useState('');
@@ -84,23 +77,11 @@ export default function LoginPage() {
   const { login, addUser, checkRegistrationUniqueness, theme, syncWithServer, config } = useStore();
   const navigate = useNavigate();
 
-  // OTP Resend Countdown Timer
-  useEffect(() => {
-    let timer: any;
-    if (otpCooldown > 0) {
-      timer = setInterval(() => {
-        setOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
-      }, 1000);
-    }
-    return () => clearInterval(timer);
-  }, [otpCooldown]);
-
   // Reset verification token on form transition
   useEffect(() => {
     setTurnstileToken(null);
     setError('');
     setForgotError('');
-    setIsOtpStep(false);
   }, [isRegister, isForgotPassword]);
 
   // 🚀 Phục hồi / tải tất cả tài khoản từ đám mây ngay khi người dùng mở trang Đăng Nhập
@@ -282,7 +263,7 @@ export default function LoginPage() {
     }
   };
 
-  // 📝 BƯỚC 1: KIỂM TRA ĐẦY ĐỦ THÔNG TIN, KIỂM TRA DUY NHẤT (1 SĐT, 1 GMAIL) & PHÁT MÃ OTP
+  // 📝 ĐĂNG KÝ TÀI KHOẢN TRỰC TIẾP (1 SĐT, 1 GMAIL DUY NHẤT)
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -354,51 +335,6 @@ export default function LoginPage() {
         return;
       }
 
-      // 📧 PHÁT MÃ XÁC THỰC 6 CHỮ SỐ ĐẾN GMAIL
-      const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      setGeneratedOtp(newOtp);
-      setOtpExpiresAt(Date.now() + 5 * 60 * 1000); // Mã có hiệu lực 5 phút
-      setOtpCooldown(60); // 60s cooldown gửi lại
-      setOtpInput('');
-      setIsOtpStep(true);
-      setIsLoading(false);
-
-      console.log(`[AUTH OTP DISPATCH] Mã kích hoạt tài khoản gửi về ${cleanEmail}: ${newOtp}`);
-    } catch (err) {
-      console.error("Lỗi kiểm tra đăng ký:", err);
-      setError('Lỗi kiểm tra tính duy nhất của tài khoản. Vui lòng thử lại.');
-      setIsLoading(false);
-    }
-  };
-
-  // 📧 BƯỚC 2: XÁC THỰC MÃ OTP VÀ HOÀN TẤT TẠO TÀI KHOẢN
-  const handleVerifyOtpAndCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    const cleanOtp = otpInput.trim().replace(/[^0-9]/g, '');
-
-    if (!cleanOtp) {
-      setError('Vui lòng nhập mã xác nhận 6 chữ số');
-      return;
-    }
-
-    if (Date.now() > otpExpiresAt) {
-      setError('Mã xác nhận đã hết hạn (sau 5 phút). Vui lòng nhấn "Gửi lại mã mới".');
-      return;
-    }
-
-    if (cleanOtp !== generatedOtp) {
-      setError('Mã xác nhận không chính xác. Vui lòng kiểm tra lại hòm thư Gmail.');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const cleanName = regName.trim();
-      const cleanUsername = regUsername.toLowerCase().trim().replace(/\s+/g, '');
-      const cleanEmail = regEmail.toLowerCase().trim();
-      const cleanPhone = regPhone.replace(/[^0-9]/g, '');
       const securePasswordHash = await hashPassword(regPassword.trim());
 
       const newUser: User = {
@@ -417,30 +353,20 @@ export default function LoginPage() {
       };
 
       await addUser(newUser);
-      setSuccessMsg('Xác thực Gmail thành công! Tài khoản đã được kích hoạt.');
+      setSuccessMsg('Đăng ký tài khoản thành công! Đang chuyển hướng...');
 
       const success = await login(cleanUsername, securePasswordHash);
       if (success) {
         setTimeout(() => navigate('/teacher'), 800);
       } else {
-        setError('Tạo tài khoản thành công nhưng không thể đăng nhập tự động. Vui lòng đăng nhập thủ công.');
+        setError('Tạo tài khoản thành công! Vui lòng chuyển sang tab Đăng Nhập để tiếp tục.');
         setIsLoading(false);
       }
     } catch (err) {
-      console.error("Lỗi hoàn tất tạo tài khoản:", err);
+      console.error("Lỗi đăng ký tài khoản:", err);
       setError('Đã xảy ra lỗi khi tạo tài khoản. Vui lòng thử lại.');
       setIsLoading(false);
     }
-  };
-
-  const handleResendOtp = () => {
-    if (otpCooldown > 0) return;
-    const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(newOtp);
-    setOtpExpiresAt(Date.now() + 5 * 60 * 1000);
-    setOtpCooldown(60);
-    setError('');
-    console.log(`[AUTH OTP RE-DISPATCH] Mã kích hoạt mới gửi về ${regEmail}: ${newOtp}`);
   };
 
   const handleGoogleSignIn = async () => {
@@ -563,7 +489,7 @@ export default function LoginPage() {
           )}
 
           {/* Navigation Tabs */}
-          {!successMsg && !isForgotPassword && !isOtpStep && (
+          {!successMsg && !isForgotPassword && (
             <div className="flex bg-slate-100 dark:bg-slate-950/60 p-1 rounded-2xl mb-5 border border-slate-200/60 dark:border-slate-800/60">
               <motion.button
                 onClick={() => { setIsRegister(false); setError(''); }}
@@ -595,100 +521,7 @@ export default function LoginPage() {
           )}
 
           <AnimatePresence mode="wait">
-            {/* VIEW 1: EMAIL OTP VERIFICATION */}
-            {isOtpStep ? (
-              <motion.form 
-                key="otp-step"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                onSubmit={handleVerifyOtpAndCreateUser}
-                className="space-y-4"
-              >
-                <div className="text-center space-y-2 pb-1">
-                  <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mx-auto border border-indigo-200/60 dark:border-indigo-800/60 shadow-sm">
-                    <Mail className="w-6 h-6 animate-bounce" />
-                  </div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
-                    Xác Thực Mã Kích Hoạt Gmail
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Hệ thống đã gửi mã xác nhận 6 chữ số đến Gmail: <strong className="text-indigo-600 dark:text-indigo-400">{regEmail}</strong>
-                  </p>
-                </div>
-
-                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 rounded-2xl p-3 text-[11.5px] text-amber-800 dark:text-amber-300 leading-normal flex items-start gap-2">
-                  <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <span>Vui lòng kiểm tra hộp thư đến (hoặc hòm thư Rác / Spam) để lấy mã xác thực kích hoạt tài khoản.</span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest px-1">
-                    Nhập mã xác nhận (6 chữ số)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={otpInput}
-                    onChange={(e) => {
-                      setOtpInput(e.target.value.replace(/[^0-9]/g, ''));
-                      setError('');
-                    }}
-                    placeholder="VD: 123456"
-                    className="w-full text-center tracking-[0.5em] font-mono text-2xl font-black bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500"
-                    autoFocus
-                    required
-                  />
-                </div>
-
-                {error && (
-                  <motion.p initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-rose-600 dark:text-rose-400 text-xs font-bold text-center bg-rose-50 dark:bg-rose-950/30 border border-rose-200 py-2.5 px-3 rounded-xl">
-                    {error}
-                  </motion.p>
-                )}
-
-                <motion.button
-                  type="submit"
-                  disabled={isLoading || otpInput.length < 6}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl py-3.5 text-sm transition-all flex items-center justify-center gap-2 shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isLoading ? (
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Xác Nhận & Kích Hoạt Tài Khoản</span>
-                    </>
-                  )}
-                </motion.button>
-
-                <div className="flex items-center justify-between pt-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsOtpStep(false);
-                      setError('');
-                    }}
-                    className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 font-semibold cursor-pointer flex items-center gap-1"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Sửa thông tin</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={otpCooldown > 0}
-                    className="text-indigo-600 dark:text-indigo-400 hover:underline font-bold disabled:opacity-50 disabled:no-underline cursor-pointer flex items-center gap-1"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${otpCooldown > 0 ? '' : 'animate-spin'}`} />
-                    <span>{otpCooldown > 0 ? `Gửi lại mã (${otpCooldown}s)` : 'Gửi lại mã mới'}</span>
-                  </button>
-                </div>
-              </motion.form>
-            ) : isForgotPassword ? (
+            {isForgotPassword ? (
               /* VIEW 2: FORGOT PASSWORD */
               <motion.form 
                 key="forgot"
@@ -919,11 +752,6 @@ export default function LoginPage() {
                         />
                       </div>
                     </div>
-
-                    <div className="bg-teal-500/10 dark:bg-teal-950/40 border border-teal-500/20 dark:border-teal-800/40 rounded-xl p-2.5 text-[11px] text-teal-800 dark:text-teal-300 flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                      <span>Hệ thống sẽ gửi mã OTP 6 số về Gmail để xác thực kích hoạt tài khoản.</span>
-                    </div>
                   </>
                 ) : (
                   /* LOGIN FIELDS */
@@ -1001,7 +829,7 @@ export default function LoginPage() {
                     <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
                   ) : (
                     <>
-                      <span>{isRegister ? 'Tiếp tục & Nhận mã xác thực OTP' : 'Đăng Nhập Hệ Thống'}</span>
+                      <span>{isRegister ? 'Hoàn Tất Đăng Ký Tài Khoản' : 'Đăng Nhập Hệ Thống'}</span>
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
                     </>
                   )}
