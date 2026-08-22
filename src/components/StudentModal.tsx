@@ -6,7 +6,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
   const { students, addStudent, updateStudent, users, currentUser } = useStore();
   
   const teachers = React.useMemo(() => {
-    return (users || []).filter(u => u && u.role === 'teacher' && u.username !== 'admin@phieuhoctap.com');
+    return (users || []).filter(u => u && u.role === 'teacher' && u.username !== 'nhutphat2512@gmail.com');
   }, [users]);
 
   const [selectedTeacherId, setSelectedTeacherId] = useState('');

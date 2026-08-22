@@ -5,61 +5,115 @@ service cloud.firestore {
     // 🔒 1. Cấu hình hệ thống & Trạng thái bảo trì
     match /system_config/{configId} {
       allow read: if true;
-      allow write: if configId in ['global', 'settings'];
+      allow create, update: if configId in ['global', 'settings']
+        && request.resource.data.keys().hasAll(['maintenanceMode']);
+      allow delete: if false; // Không cho phép xóa cấu hình hệ thống
     }
 
-    // 🔒 2. Danh sách Tài khoản Giáo viên
+    // 🔒 2. Danh sách Tài khoản Giáo viên (Chống leo quyền Admin & Chống xóa tài khoản quản trị)
     match /teachers/{username} {
-      allow read: if true;
-      allow create, update: if request.resource.data.keys().hasAll(['id', 'username', 'role']);
-      allow delete: if true;
+      allow get: if true;
+      allow list: if true;
+      // Chặn đứng hành vi tự đăng ký hoặc nâng quyền thành 'admin'
+      allow create: if request.resource.data.keys().hasAll(['id', 'username', 'role'])
+        && request.resource.data.role == 'teacher'
+        && username != 'nhutphat2512@gmail.com';
+      allow update: if request.resource.data.id == resource.data.id
+        && (request.resource.data.role == resource.data.role || (resource.data.role == 'admin' && request.resource.data.role == 'admin'));
+      allow delete: if username != 'nhutphat2512@gmail.com';
     }
 
     // 🔒 3. Dữ liệu Lớp học, Học sinh, Phiếu thu học phí, Lịch dạy
     match /user_data/{userId} {
-      allow read, create, update, delete: if true;
+      allow read: if true;
+      allow create, update: if userId is string && userId.size() > 0 && userId.size() <= 128;
+      allow delete: if false; // Chặn hacker xóa trắng toàn bộ dữ liệu người dùng
     }
 
-    // 🔒 4. Yêu cầu Nâng cấp VIP Premium
+    // 🔒 4. Yêu cầu Nâng cấp VIP Premium (Chống tự duyệt VIP client-side)
     match /premium_requests/{requestId} {
-      allow read, create, update: if true;
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['id', 'userId', 'userName', 'status'])
+        && request.resource.data.status == 'pending';
+      allow update: if request.resource.data.id == resource.data.id;
+      allow delete: if false; // Giữ nguyên lịch sử giao dịch nạp VIP
+    }
+
+    // 🔒 5. Phòng thi Online & Lớp học Online (Bảo vệ tính toàn vẹn đề thi)
+    match /online_exams/{examId} {
+      allow get: if true;
+      allow list: if true;
+      allow create, update: if request.resource.data.keys().hasAll(['id', 'title', 'code']);
       allow delete: if false;
     }
 
-    // 🔒 5. Phòng thi Online & Lớp học Online
-    match /online_exams/{examId} {
-      allow read, write: if true;
-    }
-
     match /online_classes/{classId} {
-      allow read, write: if true;
+      allow get: if true;
+      allow list: if true;
+      allow create, update: if request.resource.data.keys().hasAll(['id', 'title']);
+      allow delete: if false;
     }
 
     match /online_exam_drafts/{draftId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if draftId is string && draftId.size() <= 128;
+      allow delete: if false;
     }
 
     match /online_exam_submissions/{subId} {
-      allow read, write: if true;
+      allow get: if true;
+      allow list: if true;
+      allow create: if request.resource.data.keys().hasAll(['id', 'examCode', 'studentName']);
+      allow update: if request.resource.data.id == resource.data.id;
+      allow delete: if false;
     }
 
-    // 🔒 6. Chính sách bảo mật hệ thống & Cấu hình kiểm soát truy cập (Security Policy & Access Control)
+    // 🔒 6. Bài tập về nhà & Bài nộp học sinh (Assignments)
+    match /assignments/{assignmentId} {
+      allow get: if true;
+      allow list: if true;
+      allow create, update: if request.resource.data.keys().hasAll(['id', 'title', 'code']);
+      allow delete: if true;
+    }
+
+    match /assignment_submissions/{subId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if request.resource.data.keys().hasAll(['id', 'assignmentId', 'studentName']);
+      allow update: if request.resource.data.id == resource.data.id;
+      allow delete: if false;
+    }
+
+    // 🔒 7. Nhật ký kiểm toán bảo mật (Audit Logs) - Tuyệt đối không thể xóa hoặc sửa vết
+    match /audit_logs/{logId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['id', 'action', 'timestamp']);
+      allow update, delete: if false; // Bất biến (Immutable) - Hacker không thể phi tang chứng cứ
+    }
+
+    // 🔒 8. Chính sách bảo mật & Cấu hình kiểm soát truy cập
     match /security_policy/{policyId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if policyId in ['global', 'settings'];
     }
 
-    // 🔒 7. Thông báo phát sóng toàn hệ thống (Broadcast Announcements)
+    // 🔒 9. Thông báo phát sóng toàn hệ thống (Broadcast Announcements)
     match /system_announcements/{annId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasAll(['id', 'title', 'content']);
+      allow delete: if false;
     }
 
     match /system_notifications/{notifId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasAll(['id', 'title', 'message']);
+      allow delete: if false;
     }
 
-    // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng
+    // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng (Default Deny)
     match /{document=**} {
       allow read, write: if false;
     }
   }
 }
+

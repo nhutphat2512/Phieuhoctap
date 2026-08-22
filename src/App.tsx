@@ -6,6 +6,7 @@ import LoginPage from "./pages/LoginPage";
 import TeacherPage from "./pages/TeacherPage";
 import AdminPage from "./pages/AdminPage";
 import StudentExamPage from "./pages/StudentExamPage";
+import StudentHomeworkPage from "./pages/StudentHomeworkPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
@@ -15,7 +16,7 @@ import { applySeasonCssVariables } from "./utils/themeSeasons";
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { currentUser } = useStore();
   if (!currentUser) return <Navigate to="/login?admin=true" replace />;
-  const isSuper = currentUser.username === "admin@phieuhoctap.com" || currentUser.username === "nhutphat2512@gmail.com" || currentUser.role === "admin";
+  const isSuper = currentUser.username === "nhutphat2512@gmail.com" || currentUser.role === "admin";
   if (!isSuper) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
@@ -102,15 +103,6 @@ function AppContent() {
     };
   }, [fetchSystemConfig, fetchSecurityPolicy]);
 
-  // Automatically migrate logged-in demo user name to 'Thầy Ronaldo'
-  useEffect(() => {
-    if (currentUser && currentUser.username === 'giao_vien_demo' && currentUser.name !== 'Thầy Ronaldo') {
-      const updatedUser = { ...currentUser, name: 'Thầy Ronaldo' };
-      updateUser(updatedUser);
-      useStore.setState({ currentUser: updatedUser });
-    }
-  }, [currentUser, updateUser]);
-
   // Load and apply system theme & season on initial mount and when changed
   useEffect(() => {
     const root = window.document.documentElement;
@@ -127,7 +119,7 @@ function AppContent() {
 
   // Intercept and show maintenance screen if enabled across ALL devices
   const isMaintenanceActive = !!config?.maintenanceMode;
-  const isAdminUser = currentUser && (currentUser.username === 'admin@phieuhoctap.com' || currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin');
+  const isAdminUser = currentUser && (currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin');
   const currentPath = location.pathname;
   
   // Require secret admin path /admin2512 or ?admin=true parameter for unauthenticated access during maintenance mode
@@ -163,11 +155,26 @@ function AppContent() {
           }
         />
 
-        {/* Online Exam Portal (EOS - Exam Online System) */}
+        {/* Online Exam Portal (EOS - Exam Online System / Phòng thi) */}
         <Route path="/eos" element={<StudentExamPage />} />
         <Route path="/eos/:code" element={<StudentExamPage />} />
+        <Route path="/phong-thi" element={<StudentExamPage />} />
+        <Route path="/phong-thi/:code" element={<StudentExamPage />} />
+        <Route path="/exam" element={<StudentExamPage />} />
+        <Route path="/exam/:code" element={<StudentExamPage />} />
+        <Route path="/thi" element={<StudentExamPage />} />
+        <Route path="/thi/:code" element={<StudentExamPage />} />
         <Route path="/student-exam" element={<StudentExamPage />} />
         <Route path="/student-exam/:code" element={<StudentExamPage />} />
+
+        {/* Online Homework & Assignment Portal (/quiz, /homework, /bai-tap) */}
+        <Route path="/quiz" element={<StudentHomeworkPage />} />
+        <Route path="/quiz/:code" element={<StudentHomeworkPage />} />
+        <Route path="/homework" element={<StudentHomeworkPage />} />
+        <Route path="/homework/:code" element={<StudentHomeworkPage />} />
+        <Route path="/bai-tap" element={<StudentHomeworkPage />} />
+        <Route path="/bai-tap/:code" element={<StudentHomeworkPage />} />
+
         <Route path="/" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

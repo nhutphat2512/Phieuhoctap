@@ -187,7 +187,7 @@ html, body {
   background: #334155;
 }
 
-/* Enhanced Touch Scrolling for mobile devices */
+/* Enhanced Touch Scrolling & Overflow for mobile devices */
 .overflow-y-auto,
 .overflow-x-auto,
 .overflow-auto,
@@ -198,24 +198,72 @@ html, body {
   -webkit-overflow-scrolling: touch;
 }
 
-/* All table containers and long scroll areas have touch scrolling enabled */
-table,
-.table-container,
-.table-responsive,
-div:has(> table),
-div:has(> .table) {
+/* Global Data Table & Mobile Overflow-X Rules */
+.overflow-x-auto {
+  overflow-x: auto !important;
+  overflow-y: visible;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  position: relative;
+  max-width: 100%;
+  padding-bottom: 2px;
 }
 
-/* Ensure table container cards scroll vertically and horizontally seamlessly on touch */
-@media (max-width: 1024px) {
-  .overflow-x-auto:has(table),
-  .overflow-y-auto:has(table),
-  div:has(> table) {
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    max-height: 80vh;
+/* Ensure data tables on mobile maintain readable columns and clear action buttons */
+@media (max-width: 768px) {
+  .overflow-x-auto table,
+  .table-responsive table,
+  div:has(> table) > table {
+    min-width: 620px;
   }
+
+  /* Table action buttons on mobile must not wrap or be compressed */
+  table th:last-child,
+  table td:last-child {
+    white-space: nowrap;
+    min-width: max-content;
+  }
+
+  table button,
+  table a,
+  table input[type="checkbox"] {
+    position: relative;
+    z-index: 5;
+    touch-action: manipulation;
+  }
+}
+
+/* Z-Index Layering Hierarchy to prevent elements from covering action buttons */
+.z-table-header {
+  z-index: 10;
+}
+
+.z-table-sticky-col {
+  z-index: 15;
+}
+
+.z-dropdown,
+.z-popover {
+  z-index: 50;
+}
+
+.z-modal-backdrop {
+  z-index: 90;
+}
+
+.z-modal-dialog {
+  z-index: 100;
+}
+
+.z-toast-notification {
+  z-index: 110;
+}
+
+/* All table containers have smooth touch scrolling enabled */
+table,
+.table-container,
+.table-responsive {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Hide physical scrollbars cleanly on mobile devices while maintaining touch-swipe capability */

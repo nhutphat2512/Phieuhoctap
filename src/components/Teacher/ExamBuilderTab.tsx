@@ -388,9 +388,11 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
           questions: activeVariantQuestions
         });
         const host = window.location.origin;
-        const shareLink = roomResult.shareUrl || `${host}/eos?code=${roomResult.roomCode}`;
+        // Default official link for students
+        const officialShareLink = `https://www.phieuhoctap.online/quiz/${roomResult.roomCode}`;
+        const devShareLink = `${host}/eos?code=${roomResult.roomCode}`;
         setCreatedOnlineExamCode(roomResult.roomCode);
-        setCreatedShareUrl(shareLink);
+        setCreatedShareUrl(officialShareLink);
         showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${roomResult.roomCode}`);
         fetchMonitoringData(roomResult.roomCode);
         return;
@@ -475,10 +477,10 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
       setCreatedOnlineExamCode(finalExamCode);
       const host = window.location.origin;
-      const shareLink = `${host}/eos?code=${finalExamCode}`;
-      setCreatedShareUrl(shareLink);
+      const officialShareLink = `https://www.phieuhoctap.online/quiz/${finalExamCode}`;
+      setCreatedShareUrl(officialShareLink);
 
-      addLog("success", `Khởi tạo phòng thi online thành công hoàn tất!`, `Link thí sinh: ${shareLink}`);
+      addLog("success", `Khởi tạo phòng thi online thành công hoàn tất!`, `Link thí sinh: ${officialShareLink}`);
       showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${finalExamCode}`);
       fetchMonitoringData(finalExamCode);
     } catch (err: any) {
@@ -2835,26 +2837,41 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="p-6 bg-gradient-to-br from-slate-900 to-indigo-950 border-2 border-indigo-500/50 text-white rounded-3xl space-y-4 shadow-2xl"
+                className="p-6 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 border-2 border-indigo-500/50 text-white rounded-3xl space-y-4 shadow-2xl"
               >
                 <div className="flex items-center justify-between border-b border-indigo-800/80 pb-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 text-emerald-400" />
-                    <h4 className="font-black text-sm text-white uppercase tracking-wider">
-                      PHÒNG THI ĐÃ SẴN SÀNG NHẬN HỌC SINH!
-                    </h4>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                      <CheckCircle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-white uppercase tracking-wider">
+                        PHÒNG THI ĐÃ SẴN SÀNG NHẬN HỌC SINH!
+                      </h4>
+                      <p className="text-[11px] text-indigo-300">
+                        Bảo mật đáp án & chống gian lận thời gian thực
+                      </p>
+                    </div>
                   </div>
-                  <span className="text-xs bg-indigo-900 border border-indigo-700 text-indigo-300 font-black px-3 py-1 rounded-full uppercase">
+                  <span className="text-xs bg-indigo-900/80 border border-indigo-700 text-indigo-300 font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider">
                     MÃ: {createdOnlineExamCode}
                   </span>
+                </div>
+
+                {/* Security info banner */}
+                <div className="p-3 bg-emerald-950/50 border border-emerald-800/60 rounded-2xl text-xs text-emerald-200 flex items-start gap-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="leading-relaxed">
+                    <strong>Bảo mật đề & phòng thi:</strong> Đáp án chính xác được mã hóa và bảo vệ độc quyền trên hệ thống. Học sinh vào thi bằng link hoặc mã phòng thi trực tuyến an toàn.
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
                   {/* Share Link Column */}
                   <div className="md:col-span-6 space-y-2">
-                    <label className="font-bold text-slate-300 block">
-                      1. Đường Link Gửi Học Sinh (Nhấp để học sinh vào thi ngay):
-                    </label>
+                    <div className="flex items-center justify-between font-bold text-slate-300">
+                      <span>1. Đường Link Gửi Học Sinh (Vào thi ngay):</span>
+                    </div>
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
@@ -2906,7 +2923,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                     </label>
                     <button
                       type="button"
-                      onClick={() => window.open(createdShareUrl, '_blank')}
+                      onClick={() => window.open(`${window.location.origin}/eos?code=${createdOnlineExamCode}`, '_blank')}
                       className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-lg active:scale-95 uppercase tracking-wider"
                       title="Mở đề thi trong tab mới để trải nghiệm giao diện học sinh mà không ảnh hưởng Bảng điều khiển"
                     >
@@ -2921,7 +2938,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
                     <span>
-                      💡 <strong>Hướng dẫn:</strong> Giáo viên gửi Link hoặc Mã phòng <strong>{createdOnlineExamCode}</strong> cho học sinh qua Zalo / Facebook / Messenger. Học sinh có thể click link trực tiếp HOẶC bấm <strong>"Vào Phòng Thi"</strong> ngay trên Trang chủ website!
+                      💡 <strong>Hướng dẫn:</strong> Giáo viên gửi Link <strong>{createdShareUrl}</strong> hoặc Mã phòng <strong>{createdOnlineExamCode}</strong> cho học sinh qua Zalo / Facebook / Messenger. Học sinh có thể click link trực tiếp HOẶC bấm <strong>"Vào Phòng Thi"</strong> ngay trên Trang chủ!
                     </span>
                   </div>
                 </div>

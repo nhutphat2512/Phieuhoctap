@@ -153,7 +153,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
       const entry = await auditLogService.logAction({
         adminId: currentAdmin?.id || currentUser?.id || 'adm_test_01',
         adminName: currentAdmin?.name || currentUser?.name || 'Super Admin',
-        adminEmail: currentAdmin?.email || currentUser?.email || 'admin@phieutoan.edu.vn',
+        adminEmail: currentAdmin?.email || currentUser?.email || 'admin@system.local',
         adminRole: currentAdmin?.role || currentUser?.role || 'Super Admin',
         action: testActionName.toUpperCase(),
         category: testCategory,
@@ -700,7 +700,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
                   <div className="grid grid-cols-2 gap-2 text-slate-700 dark:text-slate-300">
                     <div><strong>Họ tên:</strong> {selectedLog.adminName}</div>
                     <div><strong>Vai trò:</strong> {selectedLog.adminRole}</div>
-                    <div><strong>Email:</strong> {selectedLog.adminEmail || 'admin@phieutoan.edu.vn'}</div>
+                    <div><strong>Email:</strong> {selectedLog.adminEmail || 'admin@system.local'}</div>
                     <div><strong>ID Quản trị:</strong> {selectedLog.adminId}</div>
                   </div>
                 </div>

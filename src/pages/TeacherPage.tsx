@@ -12,6 +12,7 @@ import { ExamBuilderTab } from "../components/Teacher/ExamBuilderTab";
 import { SchoolTeachingTab } from "../components/Teacher/SchoolTeachingTab";
 import { TeacherRepositoryTab } from "../components/Teacher/TeacherRepositoryTab";
 import { SeatingLayoutTab } from "../components/Teacher/SeatingLayoutTab";
+import { AssignmentManagerTab } from "../components/Teacher/AssignmentManagerTab";
 import { isDevEnvironment } from "../utils/env";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
@@ -82,7 +83,9 @@ import {
   Eye,
   EyeOff,
   Send,
-  FolderArchive
+  FolderArchive,
+  FileCheck,
+  CheckSquare
 } from "lucide-react";
 
 export default function TeacherPage() {
@@ -233,7 +236,7 @@ export default function TeacherPage() {
       throw new Error(`[CREATE_ROOM_FAILED]: Khởi tạo phòng thi không thành công. Vui lòng thử lại.`);
     }
 
-    return { success: true, roomCode: code, shareUrl: `${window.location.origin}/eos?code=${code}` };
+    return { success: true, roomCode: code, shareUrl: `https://www.phieuhoctap.online/quiz/${code}` };
   };
 
   // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web (State-based Modal & Toast)
@@ -395,7 +398,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'seating' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'repository'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'seating' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'repository' | 'assignment'>('workspace');
   const [showMascot, setShowMascot] = useState<boolean>(() => {
     return localStorage.getItem('show_mascot') !== 'false';
   });
@@ -991,7 +994,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Giảng Dạy Trường Học: Sổ điểm TT22/27, Giáo án 5512, Sổ đầu bài"
               >
@@ -1027,7 +1030,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Quản lý Lớp học trực tuyến (Google Meet / Zoom)"
               >
@@ -1077,7 +1080,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Kho Lưu Trữ Đề Thi & Giáo Án Thông Minh"
               >
@@ -1113,7 +1116,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Soạn Đề & Trộn Đề Thi AI Siêu Tốc"
               >
@@ -1135,6 +1138,43 @@ export default function TeacherPage() {
                 </span>
               </button>
 
+              {/* Assignment & Homework Tab (GIAO & CHẤM BÀI TẬP) */}
+              <button
+                id="assignment-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('assignment');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'assignment'
+                    ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "pl-3 pr-6 py-2 gap-2.5"
+                }`}
+                title="Giao bài tập & Học sinh làm bài online"
+              >
+                <FileCheck className={`w-4 h-4 shrink-0 ${activeTab === 'assignment' ? 'text-white' : 'text-indigo-500'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Giao & Chấm Bài Tập
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
+                </span>
+              </button>
+
               {/* Schedule Tab */}
               <button
                 id="schedule-tab-trigger"
@@ -1150,7 +1190,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Lên lịch dạy & chuông nhắc nhở"
               >
@@ -1186,7 +1226,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Bàn Điểm Danh Học Viên QR"
               >
@@ -1302,7 +1342,7 @@ export default function TeacherPage() {
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "px-3 py-2 gap-2.5"
+                    : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
                 title="Đăng ký & Quản lý Gói VIP"
               >
@@ -1729,6 +1769,17 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <ExamBuilderTab createRoom={createRoom} />
+          </motion.main>
+        ) : activeTab === 'assignment' ? (
+          <motion.main
+            key="assignment-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <AssignmentManagerTab />
           </motion.main>
         ) : activeTab === 'online' ? (
           <motion.main

@@ -5,15 +5,58 @@ import { PayOS } from "@payos/node";
 import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store";
 
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  // JSON and urlencoded body parsers with limits for document uploads
-  app.use(express.json({ limit: "20mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "20mb" }));
+  // 🛡️ SECURITY HEADERS: Helmet protection (configured to not conflict with Vite SPA / iframe preview)
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" }
+    })
+  );
+
+  // 🛡️ RATE LIMITING: Prevent DDoS, brute-forcing & API quota exhaustion
+  const globalApiLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    max: 120, // max 120 requests per IP per minute for general APIs
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Bạn đã gửi quá nhiều yêu cầu đến hệ thống. Vui lòng chờ giây lát và thử lại sau 1 phút." }
+  });
+
+  const aiApiLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    max: 20, // max 20 AI generation requests per minute
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Hệ thống AI đang nhận nhiều yêu cầu. Vui lòng thử lại sau 1 phút." }
+  });
+
+  const joinExamLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    max: 30, // max 30 room code lookups / minute (stops brute force code guessing)
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Bạn đã thử nhập mã phòng quá nhiều lần. Vui lòng đợi 1 phút trước khi thử lại." }
+  });
+
+  // Apply rate limiter to all API endpoints
+  app.use("/api/", globalApiLimiter);
+  app.use("/api/generate-questions", aiApiLimiter);
+  app.use("/api/parse-exam", aiApiLimiter);
+  app.use("/api/parse-student-list", aiApiLimiter);
+  app.use("/api/online-exam/join", joinExamLimiter);
+
+  // JSON and urlencoded body parsers with calibrated limits to prevent buffer exhaustion DoS
+  app.use(express.json({ limit: "10mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
   // API Route: Unified /api/create-payment used by useStore()
   app.post("/api/create-payment", async (req, res) => {

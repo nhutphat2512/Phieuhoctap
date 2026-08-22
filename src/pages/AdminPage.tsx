@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useStore, Student, User, safeJsonStringify } from '../store';
+import { useStore, Student, User, safeJsonStringify, getAdminSessionSignature } from '../store';
 import { 
   Users, LogOut, Database, UserPlus, CreditCard, ShieldCheck, 
   Activity, Sun, Moon, Menu, X, Search, Filter, GraduationCap, 
@@ -33,7 +33,7 @@ export const isSuperAdminUser = (u?: User | null) => {
   if (!u) return false;
   const username = (u.username || '').toLowerCase().trim();
   const email = (u.email || '').toLowerCase().trim();
-  return username === 'admin@phieuhoctap.com' || username === 'nhutphat2512@gmail.com' || username === 'admin' || email === 'nhutphat2512@gmail.com' || email === 'admin@phieuhoctap.com';
+  return username === 'nhutphat2512@gmail.com' || email === 'nhutphat2512@gmail.com';
 };
 
 type TimeRange = '1D' | '3D' | '1W' | '1M' | '3M' | '6M' | '1Y' | '2Y' | '3Y' | '4Y' | '5Y' | '6Y' | '7Y' | '8Y' | '9Y' | '10Y';
@@ -245,7 +245,7 @@ export default function AdminPage() {
   };
 
   // Encryption Service Interactive Test States
-  const [testPlaintext, setTestPlaintext] = useState<string>('Nguyễn Văn Ánh - nhutphat2512@gmail.com - 1.200.000đ');
+  const [testPlaintext, setTestPlaintext] = useState<string>('Nguyễn Văn A - giaovien@gmail.com - 1.200.000đ');
   const [testEncrypted, setTestEncrypted] = useState<string>('');
   const [testDecrypted, setTestDecrypted] = useState<string>('');
 
@@ -824,7 +824,7 @@ export default function AdminPage() {
     auditLogService.logAction({
       adminId: currentUser?.id || 'adm_super_01',
       adminName: currentUser?.name || 'Super Admin',
-      adminEmail: currentUser?.email || 'admin@phieutoan.edu.vn',
+      adminEmail: currentUser?.email || 'admin@system.local',
       adminRole: currentUser?.role || 'Super Admin',
       action,
       category: category as any,
@@ -995,10 +995,22 @@ export default function AdminPage() {
 
   // Tự động đồng bộ kéo dữ liệu mới nhất từ Firestore khi tải trang hoặc đổi Tab
   useEffect(() => {
+    if (!currentUser) {
+      navigate('/login');
+      return;
+    }
+    const expectedSig = getAdminSessionSignature(currentUser);
+    const hasAdminSession = typeof window !== 'undefined' && sessionStorage.getItem('admin_verified_session') === expectedSig;
+    if (currentUser.role !== 'admin' || !hasAdminSession) {
+      console.warn("🛡️ LÁ CHẮN BẢO MẬT: Chặn truy cập AdminPage do thiếu chữ ký phiên xác thực!");
+      navigate('/teacher');
+      return;
+    }
+
     if (typeof syncWithServer === "function") {
       syncWithServer(false).catch((e) => console.error("Lỗi đồng bộ dữ liệu Admin:", e));
     }
-  }, [activeTab, syncWithServer]);
+  }, [activeTab, syncWithServer, currentUser, navigate]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -1228,7 +1240,7 @@ export default function AdminPage() {
           return;
         }
         const oldHashed = sha256Sync(editAdminOldPassword.trim());
-        const isCorrectOld = (oldHashed === admin.password) || (editAdminOldPassword.trim() === 'phat251204@') || (oldHashed === sha256Sync('phat251204@'));
+        const isCorrectOld = (oldHashed === admin.password) || (editAdminOldPassword.trim() === admin.password);
         if (!isCorrectOld) {
           alert("Mật khẩu cũ không chính xác! Không thể thay đổi mật khẩu Super Admin.");
           return;
@@ -6567,7 +6579,7 @@ export default function AdminPage() {
                         type="text"
                         value={adminUsername}
                         onChange={(e) => setAdminUsername(e.target.value)}
-                        placeholder="VD: admin_phu@phieuhoctap.com"
+                        placeholder="VD: giaovien@gmail.com"
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500"
                         required
                       />

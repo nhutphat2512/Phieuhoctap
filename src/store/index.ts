@@ -200,7 +200,7 @@ export interface User {
  */
 export function normalizeTeacherUser(partialUser: Partial<User>): User {
   const normalizedUsername = (partialUser.username || partialUser.email || '').toLowerCase().trim();
-  const isSuperAdmin = normalizedUsername === 'admin@phieuhoctap.com' || normalizedUsername === 'nhutphat2512@gmail.com';
+  const isSuperAdmin = normalizedUsername === 'nhutphat2512@gmail.com';
   const role: UserRole = partialUser.role || (isSuperAdmin ? 'admin' : 'teacher');
 
   return {
@@ -272,9 +272,7 @@ export function getBrowserFingerprint(): string {
 export function isUserPremium(user: User | null | undefined): boolean {
   if (!user) return false;
   if (
-    user.username === 'giao_vien_demo' || 
     user.role === 'admin' || 
-    user.email === 'admin@phieuhoctap.com' || 
     user.email === 'nhutphat2512@gmail.com'
   ) {
     return true;
@@ -595,6 +593,7 @@ interface AppState {
   clearDraft: (studentId: string) => void;
   login: (username: string, password?: string) => Promise<boolean>;
   checkUsernameExists: (username: string) => Promise<boolean>;
+  checkRegistrationUniqueness: (username: string, email: string, phone: string) => Promise<{ usernameExists: boolean; emailExists: boolean; phoneExists: boolean }>;
   logout: () => void;
   addCertificate: (cert: Certificate) => void;
   updateCertificateStatus: (id: string, status: 'paid' | 'unpaid') => void;
@@ -655,8 +654,10 @@ const registerLocalMutation = () => {
   lastLocalMutationTime = Date.now();
 };
 
-const getAdminSessionSignature = () => {
-  return sha256Sync('admin_verified_secret_salt_phat251204@' + new Date().toDateString());
+export const getAdminSessionSignature = (user?: User | null) => {
+  const id = user?.id || 'admin';
+  const pwd = user?.password || '';
+  return sha256Sync(`admin_session_auth_${id}_${pwd}_${new Date().toDateString()}`);
 };
 
 let syncTimeout: any = null;
@@ -664,10 +665,7 @@ let activeSyncPromise: Promise<void> | null = null;
 let nextPushStateNeeded = false;
 let pendingForceCleanData: any = null;
 
-const mockTeachers: User[] = [
-  normalizeTeacherUser({ id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'NGUYEN VAN A' } }),
-  normalizeTeacherUser({ id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', password: sha256Sync('phat251204@'), role: 'admin', bankConfig: { bankId: 'MB Bank', accountNo: '0374527815', accountName: 'DOAN NHUT PHAT' } })
-];
+const mockTeachers: User[] = [];
 
 const mockStudents: Student[] = [];
 
@@ -940,42 +938,7 @@ export const useStore = create<AppState>()(
           console.warn("Failed to clean up Firebase Auth session before custom login:", e);
         }
 
-        const adminPw = 'phat251204@';
-        const hashedAdminPw = sha256Sync(adminPw);
-        
-        // 1. Check for Super Admin
-        const usernameNorm = username.toLowerCase().trim();
-        const isSuperLogin = (usernameNorm === 'admin@phieuhoctap.com' || usernameNorm === 'nhutphat2512@gmail.com' || usernameNorm === 'admin');
-        if (isSuperLogin && (password === adminPw || password === hashedAdminPw)) {
-          const adminUser: User = usernameNorm === 'nhutphat2512@gmail.com'
-            ? { id: 'a2', name: 'Đoàn Nhứt Phát', username: 'nhutphat2512@gmail.com', email: 'nhutphat2512@gmail.com', role: 'admin' }
-            : { id: 'a1', name: 'Quản Trị Viên', username: 'admin@phieuhoctap.com', email: 'admin@phieuhoctap.com', role: 'admin' };
-          
-          if (typeof window !== 'undefined') {
-            sessionStorage.setItem('admin_verified_session', getAdminSessionSignature());
-          }
-
-          set((state) => {
-            const cleanUsers = state.users.filter(u => u.username !== 'admin' && u.username !== 'Admin');
-            const nextUsers = cleanUsers.some(u => u.username.toLowerCase().trim() === adminUser.username.toLowerCase().trim()) ? cleanUsers : [...cleanUsers, adminUser];
-            return { currentUser: adminUser, users: nextUsers };
-          });
-          
-          get().addSecurityLog({
-            type: 'auth_success',
-            level: 'info',
-            actor: adminUser.username,
-            title: 'Đăng nhập Quản trị viên',
-            details: `Đăng nhập hệ thống thành công vai trò Quản trị viên Super Admin (${adminUser.name})`
-          });
-
-          setTimeout(() => {
-            get().syncWithServer(false).catch(() => {});
-          }, 100);
-          return true;
-        }
-
-        // 2. Regular user / teacher login from Firestore securely
+        // Authenticate user against secure database credentials
         try {
           const usernameNormalized = username.toLowerCase().trim();
           const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
@@ -984,6 +947,11 @@ export const useStore = create<AppState>()(
             const rawUser = userDocSnap.data() as User;
             const user = EncryptionService.decryptUser(rawUser);
             if (user.password === password) {
+              // Cưỡng bức chỉ có Google Auth mới được phân quyền Admin
+              if (user.username !== 'nhutphat2512@gmail.com') {
+                user.role = 'teacher';
+              }
+
               set({ currentUser: user });
               get().addSecurityLog({
                 type: 'auth_success',
@@ -1020,6 +988,58 @@ export const useStore = create<AppState>()(
         } catch (err) {
           console.error("Error checking username existence:", err);
           return false;
+        }
+      },
+
+      checkRegistrationUniqueness: async (username: string, email: string, phone: string) => {
+        try {
+          const usernameNorm = username.toLowerCase().trim();
+          const emailNorm = email.toLowerCase().trim();
+          const phoneNorm = phone.replace(/[^0-9]/g, '');
+
+          const localUsers = get().users || [];
+          let usernameExists = localUsers.some(u => (u.username || '').toLowerCase().trim() === usernameNorm);
+          let emailExists = emailNorm ? localUsers.some(u => 
+            (u.email || '').toLowerCase().trim() === emailNorm || 
+            (u.username || '').toLowerCase().trim() === emailNorm
+          ) : false;
+          let phoneExists = phoneNorm.length >= 9 ? localUsers.some(u => 
+            (u.phone || '').replace(/[^0-9]/g, '') === phoneNorm
+          ) : false;
+
+          // 1. Kiểm tra tài khoản trong Firestore
+          if (!usernameExists) {
+            const userDocSnap = await getDoc(doc(db, "teachers", usernameNorm));
+            if (userDocSnap.exists()) {
+              usernameExists = true;
+            }
+          }
+
+          // 2. Quét kiểm tra trùng Email hoặc SĐT trong Firestore teachers
+          try {
+            const { getDocs, collection } = await import("firebase/firestore");
+            const teachersSnap = await getDocs(collection(db, "teachers"));
+            teachersSnap.forEach((snap) => {
+              const rawData = snap.data() as User;
+              const decUser = EncryptionService.decryptUser(rawData);
+              const uEmail = (decUser.email || decUser.username || '').toLowerCase().trim();
+              const uPhone = (decUser.phone || '').replace(/[^0-9]/g, '');
+
+              if (emailNorm && uEmail === emailNorm) {
+                emailExists = true;
+              }
+              if (phoneNorm && phoneNorm.length >= 9 && uPhone === phoneNorm) {
+                phoneExists = true;
+              }
+            });
+          } catch (queryErr) {
+            console.warn("Lỗi kiểm tra toàn diện trùng email/sđt Firestore:", queryErr);
+          }
+
+          return { usernameExists, emailExists, phoneExists };
+        } catch (err) {
+          console.error("Error in checkRegistrationUniqueness:", err);
+          return { usernameExists: false, emailExists: false, phoneExists: false };
         }
       },
       
@@ -1102,6 +1122,10 @@ export const useStore = create<AppState>()(
             isPremiumActive: role === 'admin'
           });
           
+          if (role === 'admin' && typeof window !== 'undefined') {
+            sessionStorage.setItem('admin_verified_session', getAdminSessionSignature(updatedUser));
+          }
+
           set((state) => ({
             currentUser: updatedUser,
             users: Array.from(new Map([...state.users, updatedUser].map(u => [u.id || u.username, u])).values())
@@ -1169,10 +1193,10 @@ export const useStore = create<AppState>()(
         registerLocalMutation();
         
         let securedUser = normalizeTeacherUser(user);
-        // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được phép tạo người dùng role 'admin'
+        // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ tài khoản super-admin nhutphat2512@gmail.com được phép tạo người dùng role 'admin'
         if (securedUser.role === 'admin') {
           const state = get();
-          const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+          const isSuper = state.currentUser && state.currentUser.username === 'nhutphat2512@gmail.com';
           if (!isSuper) {
             console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua addUser! Tự động cưỡng bức về giáo viên.");
             securedUser.role = 'teacher';
@@ -1217,9 +1241,9 @@ export const useStore = create<AppState>()(
           let securedUpdated = normalizeTeacherUser(updated);
           const original = state.users.find(u => u.id === updated.id);
 
-          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ super-admin (admin@phieuhoctap.com hoặc nhutphat2512@gmail.com) được đổi role của tài khoản khác thành 'admin'
+          // 🛡️ LÁ CHẮN BẢO MẬT TUYỆT ĐỐI: Chỉ super-admin nhutphat2512@gmail.com được đổi role của tài khoản khác thành 'admin'
           if (securedUpdated.role === 'admin') {
-            const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+            const isSuper = state.currentUser && state.currentUser.username === 'nhutphat2512@gmail.com';
             if (!isSuper) {
               console.error("☠️ Phát hiện hành vi nâng quyền Admin trái phép thông qua updateUser! Tự động cưỡng bức về cũ.");
               securedUpdated.role = original ? original.role : 'teacher';
@@ -1232,14 +1256,12 @@ export const useStore = create<AppState>()(
           }
 
           // Chặn đứng hành vi thay đổi thông tin của super-admin từ các tài khoản mạo danh khác
-          if (securedUpdated.username === 'admin@phieuhoctap.com' || securedUpdated.username === 'nhutphat2512@gmail.com') {
-            const isSuper = state.currentUser && (state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com');
+          if (securedUpdated.username === 'nhutphat2512@gmail.com') {
+            const isSuper = state.currentUser && state.currentUser.username === 'nhutphat2512@gmail.com';
             if (!isSuper) {
               console.error("☠️ Phát hiện hành vi can thiệp tài khoản Super Admin trái phép!");
               if (original) {
                 securedUpdated = { ...original };
-              } else {
-                securedUpdated = { ...mockTeachers[0] };
               }
             }
           }
@@ -1965,7 +1987,7 @@ export const useStore = create<AppState>()(
           const state = get();
           if (!state.currentUser) return;
 
-          const isAdmin = state.currentUser.username === 'admin@phieuhoctap.com' || state.currentUser.username === 'nhutphat2512@gmail.com' || state.currentUser.role === 'admin';
+          const isAdmin = state.currentUser.username === 'nhutphat2512@gmail.com' || state.currentUser.role === 'admin';
 
           if (isAdmin) {
             // ==========================================
@@ -2322,8 +2344,8 @@ export const useStore = create<AppState>()(
               }
               
               // 🛡️ BẢO MẬT PHIÊN LÀM VIỆC: Chặn đứng hack chèn currentUser trực tiếp vào localStorage ở ngoài trình duyệt
-              if (s.currentUser && s.currentUser.username === 'admin@phieuhoctap.com') {
-                const expectedSignature = getAdminSessionSignature();
+              if (s.currentUser && (s.currentUser.role === 'admin' || s.currentUser.username === 'nhutphat2512@gmail.com')) {
+                const expectedSignature = getAdminSessionSignature(s.currentUser);
                 if (typeof window !== 'undefined' && sessionStorage.getItem('admin_verified_session') !== expectedSignature) {
                   console.warn("🛡️ LÁ CHẮN BẢO MẬT: Phát hiện đăng nhập Super Admin lậu từ localStorage mà chưa xác thực mật khẩu. Đăng xuất cưỡng bức!");
                   s.currentUser = null;
@@ -2412,7 +2434,7 @@ function setupRealtimeListeners() {
 
   if (!currentUser) return;
 
-  const isAdmin = currentUser.username === 'admin@phieuhoctap.com' || currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin';
+  const isAdmin = currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin';
 
   if (isAdmin) {
     try {

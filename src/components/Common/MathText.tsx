@@ -1,5 +1,6 @@
 import React from "react";
 import katex from "katex";
+import DOMPurify from "dompurify";
 
 interface MathTextProps {
   text: string;
@@ -28,6 +29,22 @@ export function normalizeMathText(input: string): string {
   return s;
 }
 
+// Safe sanitizer helper for KaTeX HTML output
+const sanitizeMathHtml = (html: string): string => {
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { mathMl: true, html: true },
+    ALLOWED_TAGS: [
+      'span', 'math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub',
+      'msubsup', 'mfrac', 'msqrt', 'mroot', 'mtable', 'mtr', 'mtd', 'annotation',
+      'svg', 'path', 'line', 'polygon', 'text'
+    ],
+    ALLOWED_ATTR: [
+      'class', 'style', 'aria-hidden', 'viewBox', 'width', 'height', 'fill',
+      'd', 'xmlns', 'encoding', 'accent', 'columnalign', 'rowalign'
+    ]
+  });
+};
+
 /**
  * Component to safely and beautifully render both standard Vietnamese text
  * and Mathematical formulas (LaTeX $...$, $$...$$, fractions, powers, roots, etc.)
@@ -47,12 +64,13 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
       try {
         const renderedHtml = katex.renderToString(normalized, {
           throwOnError: false,
-          displayMode: !inline
+          displayMode: !inline,
+          trust: false // 🔒 STRICT SECURITY: Block JavaScript / URI protocol injections in LaTeX
         });
         return (
           <span
             className={`math-rendered font-normal ${className}`}
-            dangerouslySetInnerHTML={{ __html: renderedHtml }}
+            dangerouslySetInnerHTML={{ __html: sanitizeMathHtml(renderedHtml) }}
           />
         );
       } catch {
@@ -100,14 +118,15 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
     try {
       const renderedHtml = katex.renderToString(formula, {
         throwOnError: false,
-        displayMode: isBlock
+        displayMode: isBlock,
+        trust: false // 🔒 STRICT SECURITY: Prevent LaTeX XSS
       });
 
       parts.push(
         <span
           key={`math-${match.index}`}
           className="math-rendered inline-block align-middle px-0.5"
-          dangerouslySetInnerHTML={{ __html: renderedHtml }}
+          dangerouslySetInnerHTML={{ __html: sanitizeMathHtml(renderedHtml) }}
         />
       );
     } catch {

@@ -98,7 +98,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       expiresAtVal = undefined;
     }
 
-    const isSuperAdmin = currentUser?.username === 'admin@phieuhoctap.com' || currentUser?.username === 'nhutphat2512@gmail.com' || currentUser?.username === 'admin' || currentUser?.email === 'nhutphat2512@gmail.com' || currentUser?.email === 'admin@phieuhoctap.com';
+    const isSuperAdmin = currentUser?.username === 'nhutphat2512@gmail.com' || currentUser?.email === 'nhutphat2512@gmail.com';
     if (existingUser?.role === 'admin' && !isSuperAdmin) {
       setError("Bạn không có quyền chỉnh sửa tài khoản Admin này!");
       return;
@@ -216,11 +216,11 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as "teacher" | "admin")}
-                disabled={currentUser?.username !== 'admin@phieuhoctap.com'}
+                disabled={currentUser?.username !== 'nhutphat2512@gmail.com' && currentUser?.email !== 'nhutphat2512@gmail.com'}
                 className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-550/30 text-slate-900 dark:text-slate-100 font-semibold disabled:opacity-75 disabled:cursor-not-allowed"
               >
                 <option value="teacher">Giáo viên (Teacher)</option>
-                {currentUser?.username === 'admin@phieuhoctap.com' && (
+                {(currentUser?.username === 'nhutphat2512@gmail.com' || currentUser?.email === 'nhutphat2512@gmail.com') && (
                   <option value="admin">Quản trị viên (Admin)</option>
                 )}
               </select>

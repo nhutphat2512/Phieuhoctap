@@ -79,7 +79,13 @@ export default function StudentExamPage() {
     }
     if (!code) {
       const pathParts = location.pathname.split("/").filter(Boolean);
-      if (pathParts.length >= 2 && (pathParts[0] === "eos" || pathParts[0] === "student-exam")) {
+      if (pathParts.length >= 2 && (
+        pathParts[0] === "eos" ||
+        pathParts[0] === "phong-thi" ||
+        pathParts[0] === "exam" ||
+        pathParts[0] === "thi" ||
+        pathParts[0] === "student-exam"
+      )) {
         code = pathParts[1];
       }
     }
