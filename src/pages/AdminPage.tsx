@@ -188,6 +188,7 @@ export default function AdminPage() {
     securityLogs,
     clearSecurityLogs,
     syncWithServer,
+    resetAllProAccounts,
     securityPolicy,
     updateSecurityPolicy,
     fetchSecurityPolicy
@@ -1157,6 +1158,31 @@ export default function AdminPage() {
     };
     updateUser(updated);
     alert(`Đã ${isCurrentlyActive ? "hủy" : "cấp"} thành công quyền Premium cho giáo viên "${teacher.name}"!`);
+  };
+
+  const handleResetAllProAccounts = async () => {
+    const isConfirmed = window.confirm(
+      "⚠️ CẢNH BÁO XÁC NHẬN:\n\nBạn có chắc chắn muốn XOÁ VÀ THU HỒI TOÀN BỘ quyền Pro / VIP của TẤT CẢ tài khoản giáo viên về gói Cơ bản?\n\n• Toàn bộ tài khoản giáo viên sẽ bị thu hồi gói Pro và trở về gói Miễn Phí (Cơ bản).\n• Tài khoản Quản trị viên Super Admin được giữ nguyên.\n• Giáo viên chỉ có Pro khi: (1) Tự đăng ký mua gói, hoặc (2) Được Quản trị viên cấp quyền trực tiếp.\n\nNhấn OK để thực hiện ngay lập tức."
+    );
+    if (!isConfirmed) return;
+
+    try {
+      await resetAllProAccounts();
+      if (typeof addAdminNotification === "function") {
+        addAdminNotification({
+          title: "Đã thu hồi toàn bộ tài khoản Pro",
+          message: "Toàn bộ tài khoản giáo viên đã được chuyển về gói Miễn Phí (Cơ bản).",
+          type: "config_changed",
+          teacherName: currentUser?.name || "Super Admin",
+          details: "Reset tất cả tài khoản Pro theo chính sách hệ thống"
+        });
+      }
+      logAuditActivity('UPDATE_CONFIG', 'config', 'Xóa & Thu hồi toàn bộ quyền Pro/VIP của tất cả tài khoản giáo viên');
+      alert("Đã xóa và thu hồi toàn bộ quyền Pro/VIP của tất cả tài khoản giáo viên thành công!");
+    } catch (err) {
+      console.error("Lỗi khi reset tài khoản Pro:", err);
+      alert("Đã có lỗi xảy ra trong quá trình thu hồi quyền Pro!");
+    }
   };
 
   // Comment bank state and logic
@@ -3463,12 +3489,22 @@ export default function AdminPage() {
                    <h2 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Quản Lý <span className="text-teal-600 dark:text-teal-400">Giáo Viên</span></h2>
                    <p className="text-slate-500 dark:text-slate-400 font-medium">Danh sách các tài khoản giáo viên đang hoạt động.</p>
                  </div>
-                 <button 
-                   onClick={() => { setSelectedUserId(undefined); setIsUserModalOpen(true); }}
-                   className="bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-2xl flex items-center justify-center gap-3 text-sm shadow-md transition-all active:scale-95 cursor-pointer animate-none"
-                 >
-                   <UserPlus className="w-5 h-5" /> Thêm tài khoản mới
-                 </button>
+                 <div className="flex flex-wrap items-center gap-3">
+                   <button 
+                     type="button"
+                     onClick={handleResetAllProAccounts}
+                     className="bg-rose-50 dark:bg-rose-955/30 hover:bg-rose-100 dark:hover:bg-rose-955/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 font-extrabold py-3 px-5 rounded-2xl flex items-center justify-center gap-2 text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                     title="Xoá và thu hồi quyền Pro của tất cả tài khoản về gói Cơ bản"
+                   >
+                     <ShieldAlert className="w-4 h-4" /> Thu hồi tất cả Pro
+                   </button>
+                   <button 
+                     onClick={() => { setSelectedUserId(undefined); setIsUserModalOpen(true); }}
+                     className="bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-2xl flex items-center justify-center gap-3 text-sm shadow-md transition-all active:scale-95 cursor-pointer animate-none"
+                   >
+                     <UserPlus className="w-5 h-5" /> Thêm tài khoản mới
+                   </button>
+                 </div>
                </div>
                
                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -6863,6 +6899,16 @@ export default function AdminPage() {
                   <p className="text-slate-500 dark:text-slate-400 font-medium">
                     Thiết lập mức giá, tài khoản thanh toán và cấp/hủy quyền Premium trực tiếp cho tài khoản Giáo viên.
                   </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button 
+                    type="button"
+                    onClick={handleResetAllProAccounts}
+                    className="bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold py-3 px-5 rounded-2xl flex items-center justify-center gap-2 text-xs shadow-md transition-all cursor-pointer border border-rose-500"
+                    title="Xoá và thu hồi toàn bộ quyền VIP/Pro của tất cả tài khoản giáo viên về gói Cơ bản"
+                  >
+                    <ShieldAlert className="w-4 h-4" /> Thu hồi toàn bộ quyền Pro
+                  </button>
                 </div>
               </div>
 

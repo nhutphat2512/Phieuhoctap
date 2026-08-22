@@ -346,9 +346,9 @@ export default function LoginPage() {
         password: securePasswordHash,
         role: 'teacher',
         isPremiumActive: false,
-        trialStartedAt: new Date().toISOString(),
-        trialExpiresAt: new Date(Date.now() + 3 * 86400000).toISOString(),
-        hasUsedTrial: true,
+        trialStartedAt: '',
+        trialExpiresAt: '',
+        hasUsedTrial: false,
         centerName: `Lớp Học ${cleanName}`
       };
 

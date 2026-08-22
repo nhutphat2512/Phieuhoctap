@@ -527,8 +527,7 @@ export default function TeacherPage() {
   const teacherStudents = useMemo(() => {
     if (!currentUser) return [];
     if (currentUser.role === 'admin') return students;
-    const assigned = students.filter((s) => !s.teacherId || s.teacherId === currentUser.id);
-    return assigned.length > 0 ? assigned : students;
+    return students.filter((s) => s.teacherId === currentUser.id);
   }, [students, currentUser]);
 
   const classesList = useMemo(() => {

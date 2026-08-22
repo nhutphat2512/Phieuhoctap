@@ -219,7 +219,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
         setPhone('');
         setParentName('');
         setClassName(initialClass);
-        setSelectedTeacherId(forceTeacherId || (teachers.length > 0 ? teachers[0].id : ''));
+        setSelectedTeacherId(forceTeacherId || currentUser?.id || (teachers.length > 0 ? teachers[0].id : ''));
         
         const peer = students?.find(s => s.className === initialClass && (!forceTeacherId || s.teacherId === forceTeacherId));
         if (peer) {
@@ -299,7 +299,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
         return;
       }
 
-      const resolvedTeacherId = forceTeacherId || selectedTeacherId || (users.find(u => u.role === 'teacher')?.id) || currentUser?.id;
+      const resolvedTeacherId = forceTeacherId || selectedTeacherId || currentUser?.id || (users.find(u => u.role === 'teacher')?.id);
 
       studentsParsed.forEach((s) => {
         const newStudent: Student = {
@@ -319,7 +319,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
     } else {
       if (!name.trim()) return;
 
-      const resolvedTeacherId = forceTeacherId || selectedTeacherId || (users.find(u => u.role === 'teacher')?.id) || currentUser?.id;
+      const resolvedTeacherId = forceTeacherId || selectedTeacherId || currentUser?.id || (users.find(u => u.role === 'teacher')?.id);
 
       if (studentId) {
         const existing = students.find(st => st.id === studentId);

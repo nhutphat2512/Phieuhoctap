@@ -129,10 +129,9 @@ export function CombinedReceiptModal({ isOpen, onClose, preSelectedStudentIds }:
 
   // Filter students belonging to this teacher
   const teacherStudents = useMemo(() => {
-    if (!students) return [];
-    if (!currentUser) return students;
+    if (!students || !currentUser) return [];
     if (currentUser.role === 'admin') return students;
-    return students.filter(s => !s.teacherId || s.teacherId === currentUser.id);
+    return students.filter(s => s.teacherId === currentUser.id);
   }, [students, currentUser]);
 
   // Group students by phone or parentName to detect siblings automatically with smart graph clustering

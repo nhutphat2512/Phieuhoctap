@@ -227,7 +227,7 @@ export function normalizeTeacherUser(partialUser: Partial<User>): User {
     adminPermissions: Array.isArray(partialUser.adminPermissions) 
       ? partialUser.adminPermissions 
       : (role === 'admin' ? ['all'] : []),
-    isPremiumActive: partialUser.isPremiumActive ?? (role === 'admin' || isSuperAdmin),
+    isPremiumActive: (role === 'admin' || isSuperAdmin) ? true : (partialUser.isPremiumActive === true),
     premiumExpiresAt: partialUser.premiumExpiresAt ?? '',
     onlineClassUrls: partialUser.onlineClassUrls ?? {},
     trialStartedAt: partialUser.trialStartedAt ?? '',
@@ -641,6 +641,7 @@ interface AppState {
   startFreeTrial: () => Promise<void>;
   checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
   activatePremiumUserManually: (userId: string) => Promise<boolean>;
+  resetAllProAccounts: () => Promise<void>;
   getLastLocalMutationTime: () => number;
   loginWithGoogle: () => Promise<User | null>;
   fetchSystemConfig: () => Promise<void>;
@@ -952,7 +953,13 @@ export const useStore = create<AppState>()(
                 user.role = 'teacher';
               }
 
-              set({ currentUser: user });
+              set({ 
+                currentUser: user,
+                students: user.role === 'admin' ? get().students : [],
+                certificates: user.role === 'admin' ? get().certificates : [],
+                schedules: user.role === 'admin' ? get().schedules : [],
+                drafts: user.role === 'admin' ? get().drafts : {}
+              });
               get().addSecurityLog({
                 type: 'auth_success',
                 level: 'info',
@@ -1935,6 +1942,76 @@ export const useStore = create<AppState>()(
         return true;
       },
 
+      resetAllProAccounts: async () => {
+        registerLocalMutation();
+        const state = get();
+        
+        const isSuper = (u: User | null | undefined) => {
+          if (!u) return false;
+          const un = (u.username || u.email || '').toLowerCase().trim();
+          return un === 'nhutphat2512@gmail.com' || u.role === 'admin';
+        };
+
+        const updatedUsers = (state.users || []).map(u => {
+          if (isSuper(u)) {
+            return u;
+          }
+          return {
+            ...u,
+            isPremiumActive: false,
+            premiumExpiresAt: '',
+            trialStartedAt: '',
+            trialExpiresAt: '',
+            hasUsedTrial: false
+          };
+        });
+
+        let updatedCurrentUser = state.currentUser;
+        if (updatedCurrentUser && !isSuper(updatedCurrentUser)) {
+          updatedCurrentUser = {
+            ...updatedCurrentUser,
+            isPremiumActive: false,
+            premiumExpiresAt: '',
+            trialStartedAt: '',
+            trialExpiresAt: '',
+            hasUsedTrial: false
+          };
+        }
+
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('pht_trial_claimed_local');
+        }
+
+        set({
+          users: updatedUsers,
+          currentUser: updatedCurrentUser
+        });
+
+        get().addSecurityLog({
+          type: 'config_change',
+          level: 'danger',
+          actor: state.currentUser?.name || state.currentUser?.username || 'Super Admin',
+          title: 'Thu hồi toàn bộ quyền Pro / VIP hệ thống',
+          details: 'Đã thiết lập lại toàn bộ tài khoản giáo viên về gói Cơ bản. Giáo viên chỉ kích hoạt Pro khi tự nâng cấp hoặc được Admin cấp quyền thủ công.'
+        });
+
+        try {
+          for (const u of updatedUsers) {
+            if (u && u.username && !isSuper(u)) {
+              await setDoc(
+                doc(db, "teachers", u.username.toLowerCase().trim()),
+                cleanFirestoreData(EncryptionService.encryptUser(u)),
+                { merge: true }
+              );
+            }
+          }
+        } catch (err) {
+          console.error("Error writing reset teachers to firestore:", err);
+        }
+
+        await get().syncWithServer(true, { users: updatedUsers });
+      },
+
       // 🌟 ĐÃ KHÔI PHỤC TOÀN BỘ 100% CƠ CHẾ MERGE HAI CHIỀU GỐC + KHÓA CHẶT QUYỀN SUPER ADMIN
       syncWithServer: async (pushState = true, forceCleanData = null) => {
         if (forceCleanData && (forceCleanData as any).isCriticalRestore) {
@@ -2243,11 +2320,6 @@ export const useStore = create<AppState>()(
                   const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
                   const mergedDeletedIds = Array.from(new Set([ ...(prev.deletedIds || []), ...cloudDeletedIds ]));
                   
-                  const otherStudents = (prev.students || []).filter(s => s && s.teacherId !== userId);
-                  const otherCertificates = (prev.certificates || []).filter(c => c && c.teacherId !== userId);
-                  const otherSchedules = (prev.schedules || []).filter(s => s && s.teacherId !== userId);
-                  const otherPremiumRequests = (prev.premiumRequests || []).filter(r => r && r.userId !== userId);
-                  
                   const serverStudents = Array.isArray(data.students) 
                     ? data.students.filter(s => s).map((s: Student) => EncryptionService.decryptStudent(s)) 
                     : [];
@@ -2271,12 +2343,12 @@ export const useStore = create<AppState>()(
                   const serverDrafts = data.drafts || {};
                   
                   return {
-                    students: [...otherStudents, ...finalMyStudents],
-                    certificates: [...otherCertificates, ...finalMyCertificates],
-                    schedules: [...otherSchedules, ...finalMySchedules],
+                    students: finalMyStudents,
+                    certificates: finalMyCertificates,
+                    schedules: finalMySchedules,
                     resources: finalMyResources,
                     resourceFolders: finalMyFolders,
-                    premiumRequests: [...otherPremiumRequests, ...myPremiumRequestsInState],
+                    premiumRequests: myPremiumRequestsInState,
                     drafts: serverDrafts,
                     currentUser: refreshedProfile,
                     config: systemConfig,
@@ -2287,6 +2359,10 @@ export const useStore = create<AppState>()(
               } else {
                 set((prev) => ({ 
                   currentUser: refreshedProfile, 
+                  students: [],
+                  certificates: [],
+                  schedules: [],
+                  drafts: {},
                   config: systemConfig, 
                   users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id || u.username, u])).values())
                 }));
@@ -2471,23 +2547,23 @@ function setupRealtimeListeners() {
           const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
           const mergedDeletedIds = Array.from(new Set([ ...(currentState.deletedIds || []), ...cloudDeletedIds ]));
 
-          const otherStudents = (currentState.students || []).filter(s => s && s.teacherId !== userId);
-          const otherCertificates = (currentState.certificates || []).filter(c => c && c.teacherId !== userId);
-          const otherSchedules = (currentState.schedules || []).filter(s => s && s.teacherId !== userId);
-
-          const serverStudents = Array.isArray(data.students) ? data.students.filter(s => s) : [];
+          const serverStudents = Array.isArray(data.students) 
+            ? data.students.filter(s => s).map((s: Student) => EncryptionService.decryptStudent(s)) 
+            : [];
           const finalMyStudents = serverStudents.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
 
-          const serverCertificates = Array.isArray(data.certificates) ? data.certificates.filter(c => c) : [];
+          const serverCertificates = Array.isArray(data.certificates) 
+            ? data.certificates.filter(c => c).map((c: Certificate) => EncryptionService.decryptCertificate(c)) 
+            : [];
           const finalMyCertificates = serverCertificates.filter(c => c && c.id && !mergedDeletedIds.includes(c.id));
 
           const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter(s => s) : [];
           const finalMySchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
 
           useStore.setState({
-            students: [...otherStudents, ...finalMyStudents],
-            certificates: [...otherCertificates, ...finalMyCertificates],
-            schedules: [...otherSchedules, ...finalMySchedules],
+            students: finalMyStudents,
+            certificates: finalMyCertificates,
+            schedules: finalMySchedules,
             deletedIds: mergedDeletedIds,
             drafts: data.drafts || currentState.drafts
           });

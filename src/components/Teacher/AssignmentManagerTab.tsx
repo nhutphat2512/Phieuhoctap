@@ -72,11 +72,14 @@ export function AssignmentManagerTab({ onOpenStudentPortal }: AssignmentManagerT
   // Extract distinct classes
   const classList = useMemo(() => {
     const set = new Set<string>();
-    (students || []).forEach(s => {
+    const teacherStudents = currentUser?.role === 'admin'
+      ? (students || [])
+      : (students || []).filter(s => s.teacherId === currentUser?.id);
+    teacherStudents.forEach(s => {
       if (s.className) set.add(s.className.trim());
     });
     return Array.from(set).sort();
-  }, [students]);
+  }, [students, currentUser]);
 
   // Load assignments
   const loadData = async () => {

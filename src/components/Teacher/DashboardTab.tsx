@@ -108,7 +108,7 @@ export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
     // 2. Synthesize drafts from active students so chart updates in real-time
     const myStudents = currentUser.role === 'admin'
       ? (students || [])
-      : (students || []).filter(s => s.teacherId === currentUser.id || !s.teacherId);
+      : (students || []).filter(s => s.teacherId === currentUser.id);
 
     myStudents.forEach(st => {
       const draft = drafts[st.id];
