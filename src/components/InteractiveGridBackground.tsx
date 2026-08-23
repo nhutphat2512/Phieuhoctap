@@ -25,16 +25,19 @@ interface Ripple {
 
 export default function InteractiveGridBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { theme, seasonTheme, config } = useStore();
+  const theme = useStore((s) => s.theme);
+  const seasonTheme = useStore((s) => s.seasonTheme);
+  const customColors = useStore((s) => s.config?.customSeasonColors);
+
+  const themeRef = useRef({ theme, seasonTheme, customColors });
+  themeRef.current = { theme, seasonTheme, customColors };
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
-
-    const currentSeasonConfig = getEffectiveSeasonConfig(seasonTheme || 'winter', config?.customSeasonColors);
 
     let animationFrameId: number;
     let isPageVisible = true;
@@ -71,6 +74,7 @@ export default function InteractiveGridBackground() {
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.scale(dpr, dpr);
 
       cols = Math.ceil(width / spacing) + 2;
@@ -199,7 +203,9 @@ export default function InteractiveGridBackground() {
 
       ctx.clearRect(0, 0, width, height);
 
-      const isDark = theme === 'dark' || document.documentElement.classList.contains('dark');
+      const currentConfig = themeRef.current;
+      const isDark = currentConfig.theme === 'dark' || document.documentElement.classList.contains('dark');
+      const currentSeasonConfig = getEffectiveSeasonConfig(currentConfig.seasonTheme || 'winter', currentConfig.customColors);
 
       // 1. Update and render Ripples with subtle, non-intrusive alpha
       for (let r = ripples.length - 1; r >= 0; r--) {
@@ -360,7 +366,7 @@ export default function InteractiveGridBackground() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       cancelAnimationFrame(animationFrameId);
     };
-  }, [theme, seasonTheme, config?.customSeasonColors]);
+  }, []);
 
   return (
     <div className="fixed inset-0 pointer-events-none z-[1] overflow-hidden select-none">

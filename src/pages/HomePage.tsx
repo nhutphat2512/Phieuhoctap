@@ -297,7 +297,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className={`px-6 py-3.5 bg-gradient-to-r ${currentSeasonConfig.gradientButton} hover:${currentSeasonConfig.gradientButtonHover} text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg active:scale-95 cursor-pointer transition-all hover:scale-102`}
+              className={`px-6 py-3.5 bg-gradient-to-r ${currentSeasonConfig.gradientButton} hover:${currentSeasonConfig.gradientButtonHover} text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg active:scale-95 cursor-pointer transition-all hover:scale-102 btn-pulse-indigo animate-subtle-pulse`}
             >
               <span>Vào Lớp Học Ngay</span>
             </button>
@@ -313,7 +313,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setIsStudentExamModalOpen(true)}
-              className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-emerald-600/20"
+              className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-emerald-600/20 btn-pulse-emerald"
             >
               <span>Vào Phòng Thi (Học Sinh)</span>
             </button>

@@ -10,6 +10,7 @@ import StudentHomeworkPage from "./pages/StudentHomeworkPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
+import { TopProgressBar } from "./components/Common/GlobalLoadingIndicator";
 import { applySeasonCssVariables } from "./utils/themeSeasons";
 
 // Protected Route for Admin users
@@ -41,7 +42,11 @@ function RootRoute() {
 }
 
 function AppContent() {
-  const { theme, seasonTheme, currentUser, updateUser, config, fetchSystemConfig, fetchSecurityPolicy } = useStore();
+  const theme = useStore((s) => s.theme);
+  const seasonTheme = useStore((s) => s.seasonTheme);
+  const currentUser = useStore((s) => s.currentUser);
+  const updateUser = useStore((s) => s.updateUser);
+  const config = useStore((s) => s.config);
   const location = useLocation();
 
   // Load & listen to global system config and security policy realtime from Firestore
@@ -90,20 +95,27 @@ function AppContent() {
       console.error("Failed to setup realtime listener for security policy:", e);
     }
 
-    if (typeof fetchSystemConfig === 'function') {
-      fetchSystemConfig().catch((e) => console.error("Error fetching global config:", e));
-    }
-    if (typeof fetchSecurityPolicy === 'function') {
-      fetchSecurityPolicy().catch((e) => console.error("Error fetching security policy:", e));
-    }
-
     return () => {
       if (unsubConfig) unsubConfig();
       if (unsubSecPolicy) unsubSecPolicy();
     };
-  }, [fetchSystemConfig, fetchSecurityPolicy]);
+  }, []);
 
   // Load and apply system theme & season on initial mount and when changed
+  useEffect(() => {
+    if (currentUser) {
+      const uName = (currentUser.username || currentUser.email || '').toLowerCase().trim();
+      if (uName === 'nhutphat2512@gmail.com' && (currentUser.name !== 'Đoàn Nhựt Phát' || currentUser.role !== 'admin' || !currentUser.isPremiumActive)) {
+        updateUser({
+          ...currentUser,
+          name: 'Đoàn Nhựt Phát',
+          role: 'admin',
+          isPremiumActive: true
+        });
+      }
+    }
+  }, [currentUser?.username, currentUser?.email, currentUser?.name, currentUser?.role, currentUser?.isPremiumActive, updateUser]);
+
   useEffect(() => {
     const root = window.document.documentElement;
     if (theme === "dark") {
@@ -132,6 +144,7 @@ function AppContent() {
 
   return (
     <div className="relative min-h-screen">
+      <TopProgressBar />
       <InteractiveGridBackground />
       <Routes>
         <Route path="/login" element={<LoginPage />} />

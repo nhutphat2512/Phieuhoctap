@@ -1837,7 +1837,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                 type="button"
                 disabled={isScanning}
                 onClick={handleScanExam}
-                className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-xs rounded-2xl shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
+                className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-xs rounded-2xl shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50 btn-pulse-indigo animate-subtle-pulse"
               >
                 {isScanning ? (
                   <>

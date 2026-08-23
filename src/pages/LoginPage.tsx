@@ -11,7 +11,6 @@ import {
   Mail, 
   ArrowLeft, 
   AlertCircle, 
-  Phone, 
   CheckCircle2, 
   ShieldCheck, 
   RefreshCw, 
@@ -54,7 +53,6 @@ export default function LoginPage() {
   const [regName, setRegName] = useState('');
   const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
@@ -103,7 +101,7 @@ export default function LoginPage() {
 
     if (forgotStep === 1) {
       if (!forgotUsername.trim() || !forgotName.trim()) {
-        setForgotError('Vui lòng nhập đầy đủ tài khoản và tên hiển thị.');
+        setForgotError('Vui lòng nhập đầy đủ tài khoản và họ tên hiển thị.');
         return;
       }
       
@@ -133,7 +131,7 @@ export default function LoginPage() {
         const cleanInputName = forgotName.trim().toLowerCase().replace(/\s+/g, '');
         
         if (cleanDbName !== cleanInputName) {
-          setForgotError('Tên hiển thị không chính xác so với tài khoản đã đăng ký.');
+          setForgotError('Họ tên hiển thị không chính xác so với tài khoản đã đăng ký.');
           setIsLoading(false);
           return;
         }
@@ -141,7 +139,8 @@ export default function LoginPage() {
         setForgotStep(2);
         setForgotSuccess('Xác minh chính xác! Hãy nhập mật khẩu mới của bạn bên dưới.');
       } catch (err) {
-        setForgotError('Đã xảy ra lỗi kết nối với máy chủ.');
+        console.error("Lỗi xác minh tài khoản quên mật khẩu:", err);
+        setForgotError('Đã xảy ra lỗi kết nối với máy chủ. Vui lòng thử lại.');
       } finally {
         setIsLoading(false);
       }
@@ -151,7 +150,7 @@ export default function LoginPage() {
         setForgotError(pwdValidation.error || 'Mật khẩu mới không hợp lệ.');
         return;
       }
-      
+
       setIsLoading(true);
       try {
         const { getDoc, doc, getFirestore } = await import("firebase/firestore");
@@ -169,7 +168,7 @@ export default function LoginPage() {
         const hashedPassword = await hashPassword(forgotNewPassword.trim());
         const { updateUser } = useStore.getState();
         
-        updateUser({
+        await updateUser({
           ...foundUser,
           password: hashedPassword
         });
@@ -263,7 +262,7 @@ export default function LoginPage() {
     }
   };
 
-  // 📝 ĐĂNG KÝ TÀI KHOẢN TRỰC TIẾP (1 SĐT, 1 GMAIL DUY NHẤT)
+  // 📝 ĐĂNG KÝ TÀI KHOẢN TRỰC TIẾP (1 GMAIL DUY NHẤT)
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -271,9 +270,8 @@ export default function LoginPage() {
     const cleanName = regName.trim();
     const cleanUsername = regUsername.toLowerCase().trim().replace(/\s+/g, '');
     const cleanEmail = regEmail.toLowerCase().trim();
-    const cleanPhone = regPhone.replace(/[^0-9]/g, '');
 
-    if (!cleanName || !cleanUsername || !cleanEmail || !cleanPhone || !regPassword) {
+    if (!cleanName || !cleanUsername || !cleanEmail || !regPassword) {
       setError('Vui lòng điền đầy đủ tất cả các trường thông tin');
       return;
     }
@@ -286,12 +284,6 @@ export default function LoginPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(cleanEmail)) {
       setError('Địa chỉ Gmail / Email không đúng định dạng (VD: giaovien@gmail.com)');
-      return;
-    }
-
-    const phoneRegex = /^(0[3|5|7|8|9])[0-9]{8}$/;
-    if (!phoneRegex.test(cleanPhone)) {
-      setError('Số điện thoại không hợp lệ (Vui lòng nhập 10 số, bắt đầu bằng 03, 05, 07, 08, 09)');
       return;
     }
 
@@ -314,8 +306,8 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // 🔒 KIỂM TRA TÍNH DUY NHẤT: Mỗi tài khoản chỉ được dùng 1 SĐT, 1 Gmail
-      const uniqueness = await checkRegistrationUniqueness(cleanUsername, cleanEmail, cleanPhone);
+      // 🔒 KIỂM TRA TÍNH DUY NHẤT: Mỗi tài khoản chỉ được dùng 1 Gmail
+      const uniqueness = await checkRegistrationUniqueness(cleanUsername, cleanEmail);
 
       if (uniqueness.usernameExists) {
         setError('Tên tài khoản này đã được sử dụng. Vui lòng chọn tên đăng nhập khác.');
@@ -329,12 +321,6 @@ export default function LoginPage() {
         return;
       }
 
-      if (uniqueness.phoneExists) {
-        setError('Số điện thoại này đã được đăng ký cho một tài khoản khác. Mỗi tài khoản chỉ được dùng 1 SĐT duy nhất.');
-        setIsLoading(false);
-        return;
-      }
-
       const securePasswordHash = await hashPassword(regPassword.trim());
 
       const newUser: User = {
@@ -342,7 +328,7 @@ export default function LoginPage() {
         name: cleanName,
         username: cleanUsername,
         email: cleanEmail,
-        phone: cleanPhone,
+        phone: '',
         password: securePasswordHash,
         role: 'teacher',
         isPremiumActive: false,
@@ -411,43 +397,34 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center py-8 sm:py-12 px-4 relative overflow-y-auto font-sans text-slate-900 dark:text-slate-100">
       
-      {/* Background banner layer with gentle motion effect */}
-      <motion.div 
-        initial={{ scale: 1.02 }}
-        animate={{ scale: [1.02, 1.06, 1.02] }}
-        transition={{ 
-          duration: 30, 
-          repeat: Infinity, 
-          ease: "easeInOut" 
-        }}
-        className="absolute inset-0 bg-cover bg-[position:center_20%] md:bg-[position:center_30%] bg-no-repeat blur-[5px] transition-all duration-500 animate-fade-in bg-[url('/login_banner_vertical.png')] lg:bg-[url('/login_banner.png')] lg:bg-center"
+      {/* Background banner layer with clean, crisp, static rendering */}
+      <div 
+        className="absolute inset-0 bg-cover bg-[position:center_20%] md:bg-[position:center_30%] bg-no-repeat blur-[3px] bg-[url('/login_banner_vertical.png')] lg:bg-[url('/login_banner.png')] lg:bg-center pointer-events-none"
       />
 
       {/* Gentle responsive tint overlay */}
       <div 
-        className={`absolute inset-0 transition-colors duration-500 ${
+        className={`absolute inset-0 pointer-events-none transition-colors duration-300 ${
           theme === 'dark' 
-            ? 'bg-slate-950/75' 
-            : 'bg-black/15'
+            ? 'bg-slate-950/80' 
+            : 'bg-slate-900/35'
         }`}
       />
 
       {/* Elegant vignette overlay */}
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_45%,rgba(0,0,0,0.25))]" />
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_45%,rgba(0,0,0,0.3))]" />
 
       {/* Floating Back to Homepage Button */}
       <div className="fixed top-4 left-4 sm:top-6 sm:left-6 z-50">
-        <motion.button
+        <button
           type="button"
           onClick={() => navigate("/")}
-          whileHover={{ scale: 1.05, x: -2 }}
-          whileTap={{ scale: 0.95 }}
-          className="py-2 px-3 sm:px-3.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 shadow-md transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs"
+          className="py-2 px-3 sm:px-3.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 shadow-md active:scale-95 transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs"
           title="Quay về trang chủ"
         >
           <ArrowLeft className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span className="whitespace-nowrap">Quay lại</span>
-        </motion.button>
+        </button>
       </div>
 
       {/* Floating Theme & Season Toggle */}
@@ -455,34 +432,42 @@ export default function LoginPage() {
         <ThemeSeasonSwitcher />
       </div>
 
-      <motion.div 
-        initial={{ y: 35, opacity: 0, scale: 0.96 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        transition={{ 
-          type: "spring", 
-          stiffness: 90, 
-          damping: 18,
-          duration: 0.55 
-        }}
-        className={`w-full ${isRegister ? 'max-w-[480px]' : 'max-w-[430px]'} relative z-10 my-4 transition-all duration-300`}
-      >
-        <div className="mb-3 text-center flex flex-col items-center pt-2">
-          <div className="relative group inline-flex justify-center mb-0 shrink-0">
-            <div className="absolute inset-2 bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 rounded-full blur-3xl opacity-100 animate-pulse"></div>
-            <div className="relative inline-flex items-center justify-center w-28 h-28 sm:w-34 sm:h-34 z-10 hover:scale-105 transition-transform duration-300">
+      {/* Main Authentication Card */}
+      <div className="w-full max-w-[450px] relative z-10 my-4">
+        {/* Brand Header */}
+        <div className="mb-4 text-center flex flex-col items-center pt-2">
+          {/* Logo with Vibrant Radiant Glow */}
+          <div className="relative group inline-flex justify-center mb-2 shrink-0">
+            {/* Luminous Multilayer Glow */}
+            <div className="absolute -inset-3 bg-gradient-to-r from-teal-300 via-cyan-300 to-indigo-400 dark:from-teal-400 dark:via-cyan-400 dark:to-indigo-500 rounded-full blur-2xl opacity-90 animate-pulse pointer-events-none"></div>
+            <div className="absolute -inset-1 bg-white/40 dark:bg-teal-400/20 rounded-full blur-md pointer-events-none"></div>
+            
+            {/* Bright Crystal Glass Container for Maximum Clarity */}
+            <div className="relative inline-flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 z-10 p-2.5 sm:p-3 rounded-3xl bg-white/95 dark:bg-slate-900/90 border border-white/80 dark:border-teal-400/40 shadow-2xl shadow-teal-500/30 ring-4 ring-teal-400/30 hover:scale-105 transition-all duration-300 backdrop-blur-md">
               <img 
-                src={`/logo.png?v=${Date.now()}`}
+                src="/logo.png" 
                 alt="Logo" 
-                className="w-full h-full object-contain relative z-10"
-                style={{ filter: "url(#remove-white)" }}
+                className="w-full h-full object-contain relative z-10 filter brightness-105 contrast-105 drop-shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
+                referrerPolicy="no-referrer"
               />
             </div>
           </div>
+
+          {/* Glowing Title & Radiant Tagline */}
+          <div className="flex flex-col items-center">
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wider uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] [text-shadow:_0_2px_12px_rgba(0,0,0,0.95),_0_0_25px_rgba(45,212,191,0.6)]">
+              PHIẾU HỌC TẬP
+            </h1>
+            <p className="text-[11px] sm:text-xs font-bold text-emerald-100 mt-1.5 px-4 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-emerald-500/30 shadow-lg shadow-black/40">
+              Hệ thống tạo & chấm phiếu học tập trực tuyến
+            </p>
+          </div>
         </div>
 
-        <div className="bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border border-white/40 dark:border-slate-800 p-5 sm:p-6 rounded-3xl shadow-2xl transition-colors duration-200">
+        {/* Card Box */}
+        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6 rounded-3xl shadow-xl transition-colors duration-200">
           {config?.maintenanceMode && (
-            <div className="mb-5 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2">
+            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
               <span>Hệ thống đang bảo trì. Cổng đăng nhập dành riêng cho Quản trị viên (Admin).</span>
             </div>
@@ -490,33 +475,31 @@ export default function LoginPage() {
 
           {/* Navigation Tabs */}
           {!successMsg && !isForgotPassword && (
-            <div className="flex bg-slate-100 dark:bg-slate-950/60 p-1 rounded-2xl mb-5 border border-slate-200/60 dark:border-slate-800/60">
-              <motion.button
+            <div className="grid grid-cols-2 bg-slate-100 dark:bg-slate-950/70 p-1 rounded-2xl mb-5 border border-slate-200/60 dark:border-slate-800/60">
+              <button
                 onClick={() => { setIsRegister(false); setError(''); }}
                 type="button"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-2 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
                   !isRegister 
                     ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/50 dark:border-slate-700/50' 
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <LogIn className="w-4 h-4" /> Đăng nhập
-              </motion.button>
-              <motion.button
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span>Đăng nhập</span>
+              </button>
+              <button
                 onClick={() => { setIsRegister(true); setError(''); }}
                 type="button"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-2 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
                   isRegister 
                     ? 'bg-white dark:bg-slate-800 text-teal-600 dark:text-teal-400 shadow-sm border border-slate-200/50 dark:border-slate-700/50' 
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <UserPlus className="w-4 h-4" /> Đăng ký mới
-              </motion.button>
+                <UserPlus className="w-4 h-4 shrink-0" />
+                <span>Đăng ký mới</span>
+              </button>
             </div>
           )}
 
@@ -525,91 +508,107 @@ export default function LoginPage() {
               /* VIEW 2: FORGOT PASSWORD */
               <motion.form 
                 key="forgot"
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
+                exit={{ opacity: 0, y: -8 }}
                 onSubmit={handleRecover} 
-                className="space-y-4"
+                className="space-y-3.5"
               >
                 <div className="text-center space-y-1 pb-1">
-                  <h3 className="text-base font-bold text-slate-800 dark:text-white">
-                    {forgotStep === 1 ? 'Khôi phục mật khẩu' : 'Thiết lập mật khẩu mới'}
+                  <h3 className="text-base font-bold text-slate-800 dark:text-white flex items-center justify-center gap-2">
+                    <KeyRound className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    <span>{forgotStep === 1 ? 'Khôi phục mật khẩu tài khoản' : 'Thiết lập mật khẩu mới'}</span>
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {forgotStep === 1 
-                      ? 'Nhập tên tài khoản và họ tên đã đăng ký để xác minh.' 
+                      ? 'Nhập tên tài khoản và họ tên giáo viên đã đăng ký để xác minh.' 
                       : 'Nhập mật khẩu mới an toàn cho tài khoản.'}
                   </p>
                 </div>
 
                 {forgotStep === 1 ? (
-                  <>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest px-1">Tài khoản</label>
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <AtSign className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                        <span>Tên đăng nhập</span>
+                      </label>
                       <input
-                        type="text" value={forgotUsername} onChange={(e) => { setForgotUsername(e.target.value); setForgotError(''); }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        placeholder="Nhập tên tài khoản" required
+                        type="text" 
+                        value={forgotUsername} 
+                        onChange={(e) => { setForgotUsername(e.target.value); setForgotError(''); }}
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                        placeholder="VD: thaynguyenvana" 
+                        required
                       />
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest px-1">Họ và tên giáo viên</label>
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <UserIcon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                        <span>Họ và tên giáo viên</span>
+                      </label>
                       <input
-                        type="text" value={forgotName} onChange={(e) => { setForgotName(e.target.value); setForgotError(''); }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        placeholder="VD: Nguyễn Văn A" required
+                        type="text" 
+                        value={forgotName} 
+                        onChange={(e) => { setForgotName(e.target.value); setForgotError(''); }}
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                        placeholder="Nhập họ tên chính xác khi đăng ký" 
+                        required
                       />
                     </div>
-                  </>
+                  </div>
                 ) : (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest px-1">Mật khẩu mới</label>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                      <Lock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>Mật khẩu mới</span>
+                    </label>
                     <div className="relative">
                       <input
                         type={showForgotNewPassword ? 'text' : 'password'}
                         value={forgotNewPassword}
                         onChange={(e) => { setForgotNewPassword(e.target.value); setForgotError(''); }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
                         placeholder="Tối thiểu 6 ký tự" required
                       />
                       <button 
                         type="button" onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 flex items-center justify-center cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex items-center justify-center cursor-pointer"
                       >
-                        {showForgotNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                        {showForgotNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
                 )}
 
-                <Turnstile onVerify={setTurnstileToken} theme={theme === 'dark' ? 'dark' : 'light'} />
+                <div className="pt-1 flex justify-center">
+                  <Turnstile onVerify={setTurnstileToken} theme={theme === 'dark' ? 'dark' : 'light'} />
+                </div>
 
                 {forgotError && (
-                  <p className="text-rose-600 text-xs font-bold text-center bg-rose-50 py-2.5 px-3 rounded-xl border border-rose-250">
+                  <p className="text-rose-600 dark:text-rose-400 text-xs font-bold text-center bg-rose-50 dark:bg-rose-950/20 py-2.5 px-3 rounded-xl border border-rose-200 dark:border-rose-900/40">
                     {forgotError}
                   </p>
                 )}
 
                 {forgotSuccess && (
-                  <p className="text-emerald-700 text-xs font-bold text-center bg-emerald-50 py-2.5 px-3 rounded-xl border border-emerald-250">
+                  <p className="text-emerald-700 dark:text-emerald-300 text-xs font-bold text-center bg-emerald-50 dark:bg-emerald-950/20 py-2.5 px-3 rounded-xl border border-emerald-200 dark:border-emerald-900/40">
                     {forgotSuccess}
                   </p>
                 )}
 
-                <motion.button
+                <button
                   type="submit"
                   disabled={isLoading}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 text-sm transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-60"
+                  className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold rounded-xl py-3 text-sm transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                 >
                   {isLoading ? (
                     <div className="w-5 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    forgotStep === 1 ? 'Xác minh thông tin' : 'Cập nhật mật khẩu mới'
+                    forgotStep === 1 ? 'Xác thực tài khoản' : 'Cập nhật mật khẩu mới'
                   )}
-                </motion.button>
+                </button>
 
                 <button
                   type="button"
@@ -619,7 +618,7 @@ export default function LoginPage() {
                     setForgotError('');
                     setForgotSuccess('');
                   }}
-                  className="w-full text-center text-xs font-bold text-indigo-600 hover:text-indigo-700 py-2 cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full text-center text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline py-1.5 cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Quay lại đăng nhập</span>
@@ -628,93 +627,81 @@ export default function LoginPage() {
             ) : successMsg ? (
               /* VIEW 3: SUCCESS STATE */
               <motion.div 
-                initial={{ scale: 0.9, opacity: 0 }} 
+                initial={{ scale: 0.95, opacity: 0 }} 
                 animate={{ scale: 1, opacity: 1 }} 
-                exit={{ scale: 0.9, opacity: 0 }}
+                exit={{ scale: 0.95, opacity: 0 }}
                 className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 px-6 py-10 rounded-2xl text-center shadow-inner space-y-3"
               >
-                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-10 h-10 rounded-full border-2 border-emerald-500 border-t-transparent mx-auto" />
+                <div className="w-10 h-10 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin mx-auto" />
                 <p className="font-bold text-sm">{successMsg}</p>
               </motion.div>
             ) : (
               /* VIEW 4: LOGIN OR REGISTER FORM */
               <motion.form 
                 key={isRegister ? 'register' : 'login'}
-                initial={{ x: isRegister ? 15 : -15, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={{ x: isRegister ? -15 : 15, opacity: 0 }}
-                transition={{ duration: 0.25 }}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
                 onSubmit={isRegister ? handleRegister : handleLogin} 
-                className="space-y-3" 
+                className="space-y-3.5" 
                 autoComplete="off"
               >
                 {isRegister ? (
                   /* REGISTER FIELDS */
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
-                          <UserIcon className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                          <span>Họ và tên giáo viên</span>
-                        </label>
-                        <input
-                          type="text" 
-                          value={regName} 
-                          onChange={(e) => { setRegName(e.target.value); setError(''); }}
-                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                          placeholder="VD: Thầy Nguyễn Văn A" 
-                          required
-                        />
-                      </div>
+                  <div className="space-y-3">
+                    {/* Họ và tên */}
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <UserIcon className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span>Họ và tên giáo viên</span>
+                      </label>
+                      <input
+                        type="text" 
+                        value={regName} 
+                        onChange={(e) => { setRegName(e.target.value); setError(''); }}
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                        placeholder="VD: Thầy Nguyễn Văn A" 
+                        required
+                      />
+                    </div>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
-                          <AtSign className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                          <span>Tên tài khoản</span>
-                        </label>
-                        <input
-                          type="text" 
-                          value={regUsername} 
-                          onChange={(e) => { setRegUsername(e.target.value.toLowerCase().replace(/\s+/g, '')); setError(''); }}
-                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                          placeholder="VD: thaynguyenvana" 
-                          required
-                        />
-                      </div>
+                    {/* Tên tài khoản */}
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <AtSign className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span>Tên tài khoản (viết liền, không dấu)</span>
+                      </label>
+                      <input
+                        type="text" 
+                        value={regUsername} 
+                        onChange={(e) => { setRegUsername(e.target.value.toLowerCase().replace(/\s+/g, '')); setError(''); }}
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                        placeholder="VD: thaynguyenvana" 
+                        required
+                      />
+                    </div>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
-                          <Mail className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                          <span>Địa chỉ Gmail</span>
-                        </label>
-                        <input
-                          type="email" 
-                          value={regEmail} 
-                          onChange={(e) => { setRegEmail(e.target.value.toLowerCase().trim()); setError(''); }}
-                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                          placeholder="giaovien@gmail.com" 
-                          required
-                        />
-                      </div>
+                    {/* Địa chỉ Gmail */}
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <Mail className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span>Địa chỉ Gmail</span>
+                      </label>
+                      <input
+                        type="email" 
+                        value={regEmail} 
+                        onChange={(e) => { setRegEmail(e.target.value.toLowerCase().trim()); setError(''); }}
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                        placeholder="VD: giaovien@gmail.com" 
+                        required
+                      />
+                    </div>
 
+                    {/* Mật khẩu & Xác nhận mật khẩu - 2 Cột Cân Đối */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
-                          <Phone className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                          <span>Số điện thoại</span>
-                        </label>
-                        <input
-                          type="tel" 
-                          value={regPhone} 
-                          onChange={(e) => { setRegPhone(e.target.value.replace(/[^0-9]/g, '')); setError(''); }}
-                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                          placeholder="0901234567" 
-                          maxLength={11}
-                          required
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
                           <Lock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                           <span>Mật khẩu</span>
                         </label>
@@ -723,14 +710,14 @@ export default function LoginPage() {
                             type={showRegPassword ? 'text' : 'password'} 
                             value={regPassword} 
                             onChange={(e) => { setRegPassword(e.target.value); setError(''); }}
-                            className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 pr-8 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                            className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
                             placeholder="Tối thiểu 6 ký tự" 
                             required
                           />
                           <button 
                             type="button" 
                             onClick={() => setShowRegPassword(!showRegPassword)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
                           >
                             {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -738,7 +725,7 @@ export default function LoginPage() {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                           <span>Xác nhận mật khẩu</span>
                         </label>
@@ -746,25 +733,28 @@ export default function LoginPage() {
                           type={showRegPassword ? 'text' : 'password'} 
                           value={regPasswordConfirm} 
                           onChange={(e) => { setRegPasswordConfirm(e.target.value); setError(''); }}
-                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                          placeholder="Khớp mật khẩu" 
+                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
+                          placeholder="Nhập lại mật khẩu" 
                           required
                         />
                       </div>
                     </div>
-                  </>
+                  </div>
                 ) : (
                   /* LOGIN FIELDS */
-                  <>
+                  <div className="space-y-3">
                     <div className="space-y-1">
                       <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
                         <UserIcon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                         <span>Tài khoản hoặc Gmail</span>
                       </label>
                       <input
-                        type="text" value={username} onChange={(e) => { setUsername(e.target.value); setError(''); }}
+                        type="text" 
+                        value={username} 
+                        onChange={(e) => { setUsername(e.target.value); setError(''); }}
                         className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
-                        placeholder="Nhập tên đăng nhập hoặc Gmail" required
+                        placeholder="Nhập tên đăng nhập hoặc Gmail" 
+                        required
                       />
                     </div>
                     
@@ -789,72 +779,72 @@ export default function LoginPage() {
                       </div>
                       <div className="relative">
                         <input
-                          type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                          type={showPassword ? 'text' : 'password'} 
+                          value={password} 
+                          onChange={(e) => { setPassword(e.target.value); setError(''); }}
                           className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
-                          placeholder="Nhập mật khẩu của bạn" required
+                          placeholder="Nhập mật khẩu của bạn" 
+                          required
                         />
                         <button 
-                          type="button" onClick={() => setShowPassword(!showPassword)}
+                          type="button" 
+                          onClick={() => setShowPassword(!showPassword)}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex items-center justify-center cursor-pointer"
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
-                  </>
+                  </div>
                 )}
                 
-                <div className="pt-0.5">
+                <div className="pt-1 flex justify-center">
                   <Turnstile onVerify={setTurnstileToken} theme={theme === 'dark' ? 'dark' : 'light'} />
                 </div>
 
                 {error && (
-                  <motion.p initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-rose-600 dark:text-rose-400 text-xs font-bold text-center bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 py-2 px-3 rounded-xl">
+                  <p className="text-rose-600 dark:text-rose-400 text-xs font-bold text-center bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 py-2.5 px-3 rounded-xl">
                     {error}
-                  </motion.p>
+                  </p>
                 )}
 
-                <motion.button
+                <button
                   type="submit"
                   disabled={isLoading}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  className={`w-full mt-1 group relative overflow-hidden font-bold rounded-xl py-3 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-md cursor-pointer text-white text-sm ${
+                  className={`w-full mt-1 font-bold rounded-xl py-3 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed shadow-md cursor-pointer text-white text-sm active:scale-[0.99] animate-subtle-pulse ${
                     isRegister 
-                      ? 'bg-teal-600 hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500 shadow-teal-500/20' 
-                      : 'bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 shadow-indigo-500/20'
+                      ? 'bg-teal-600 hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500 shadow-teal-500/20 btn-pulse-emerald' 
+                      : 'bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 shadow-indigo-500/20 btn-pulse-indigo'
                   }`}
                 >
                   {isLoading ? (
-                    <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
-                      <span>{isRegister ? 'Hoàn Tất Đăng Ký Tài Khoản' : 'Đăng Nhập Hệ Thống'}</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
+                      <span>{isRegister ? 'Đăng Ký Tài Khoản' : 'Đăng Nhập Hệ Thống'}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
                     </>
                   )}
-                </motion.button>
+                </button>
 
                 {/* Hoặc Đăng nhập bằng Gmail */}
                 {!isRegister && (
                   <>
-                    <div className="flex items-center my-2.5">
+                    <div className="flex items-center my-3">
                       <div className="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
                       <span className="px-3 text-[10px] text-slate-400 dark:text-slate-500 font-extrabold uppercase tracking-widest">Hoặc</span>
                       <div className="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
                     </div>
 
-                    <motion.button
+                    <button
                       type="button"
                       onClick={handleGoogleSignIn}
                       disabled={isLoading}
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.99 }}
-                      className="w-full bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold rounded-xl py-2.5 border border-slate-200 dark:border-slate-800 shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-75 cursor-pointer text-xs sm:text-sm"
+                      className="w-full bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold rounded-xl py-2.5 border border-slate-200 dark:border-slate-800 shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-75 cursor-pointer text-xs sm:text-sm active:scale-[0.99]"
                     >
                       <Mail className="w-4 h-4 text-rose-500" />
-                      Đăng nhập nhanh bằng Gmail
-                    </motion.button>
+                      <span>Đăng nhập nhanh bằng Gmail</span>
+                    </button>
                   </>
                 )}
 
@@ -862,7 +852,7 @@ export default function LoginPage() {
             )}
           </AnimatePresence>
         </div>
-      </motion.div>
+      </div>
 
       {/* Footer */}
       <footer className="w-full text-center mt-4 sm:mt-6 pb-4 z-10 relative pointer-events-none">

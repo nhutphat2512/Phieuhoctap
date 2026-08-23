@@ -8,6 +8,8 @@ import mammoth from "mammoth";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store";
+import { generateSecure6DigitOtp, checkRateLimit, recordOtpSend, verifyOtpCode } from "./src/server/otpService";
+import { sendOtpVerificationEmail } from "./src/server/mailSender";
 
 async function startServer() {
   const app = express();
@@ -144,6 +146,90 @@ async function startServer() {
       return res.status(400).json({ error: 'Tham số không hợp lệ' });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =========================================================================
+  // 🛡️ SECURE 0-COST EMAIL OTP & ANTI-SPAM AUTHENTICATION ENGINE
+  // =========================================================================
+  app.post("/api/auth/send-otp", async (req, res) => {
+    try {
+      const { email, name, purpose } = req.body;
+      const normalizedEmail = (email || '').trim().toLowerCase();
+      const validPurposes = ['register', 'forgot_password'];
+
+      if (!normalizedEmail || !normalizedEmail.includes('@') || !normalizedEmail.includes('.')) {
+        return res.status(400).json({ error: "Địa chỉ Email không hợp lệ." });
+      }
+
+      if (!purpose || !validPurposes.includes(purpose)) {
+        return res.status(400).json({ error: "Mục đích xác thực không hợp lệ." });
+      }
+
+      // Check anti-spam rate limiter
+      const limitCheck = checkRateLimit(normalizedEmail);
+      if (!limitCheck.allowed) {
+        return res.status(429).json({ 
+          error: limitCheck.message || "Bạn đã yêu cầu gửi mã quá nhanh.",
+          waitSeconds: limitCheck.waitSeconds
+        });
+      }
+
+      // Generate cryptographically secure 6-digit OTP
+      const otpCode = generateSecure6DigitOtp();
+
+      // Record in memory store with 5-minute expiry & max 5 tries
+      recordOtpSend(normalizedEmail, otpCode, purpose);
+
+      // Trigger high-deliverability email dispatch
+      const sendResult = await sendOtpVerificationEmail({
+        toEmail: normalizedEmail,
+        recipientName: (name || '').trim() || 'Thầy/Cô',
+        otpCode,
+        purpose
+      });
+
+      console.log(`[AUTH-OTP] Generated and sent OTP for ${normalizedEmail} (purpose: ${purpose})`);
+
+      return res.json({ 
+        status: "ok", 
+        message: "Mã OTP xác thực gồm 6 chữ số đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư đến (hoặc thư rác).",
+        cooldownSeconds: 60,
+        expiresInMinutes: 5
+      });
+    } catch (error: any) {
+      console.error("[AUTH-OTP] Error in /api/auth/send-otp:", error);
+      return res.status(500).json({ error: "Lỗi hệ thống khi gửi mã xác thực. Vui lòng thử lại sau." });
+    }
+  });
+
+  app.post("/api/auth/verify-otp", async (req, res) => {
+    try {
+      const { email, code, purpose } = req.body;
+      const normalizedEmail = (email || '').trim().toLowerCase();
+      const cleanCode = (code || '').trim();
+
+      if (!normalizedEmail || !cleanCode) {
+        return res.status(400).json({ error: "Vui lòng cung cấp đầy đủ email và mã OTP." });
+      }
+
+      const verifyResult = verifyOtpCode(normalizedEmail, cleanCode, purpose);
+
+      if (!verifyResult.success) {
+        return res.status(400).json({ 
+          error: verifyResult.message,
+          remainingAttempts: verifyResult.remainingAttempts 
+        });
+      }
+
+      return res.json({ 
+        status: "ok", 
+        message: "Xác thực mã OTP thành công!",
+        verified: true 
+      });
+    } catch (error: any) {
+      console.error("[AUTH-OTP] Error in /api/auth/verify-otp:", error);
+      return res.status(500).json({ error: "Lỗi xác minh mã OTP." });
     }
   });
 

@@ -274,7 +274,7 @@ export function DashboardTab({ onSwitchToPremiumTab }: DashboardTabProps) {
 
         <button
           onClick={() => setIsCombinedModalOpen(true)}
-          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-2xl flex items-center gap-2 shadow-md hover:shadow-indigo-500/20 active:scale-95 transition-all shrink-0 cursor-pointer"
+          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-2xl flex items-center gap-2 shadow-md hover:shadow-indigo-500/20 active:scale-95 transition-all shrink-0 cursor-pointer btn-pulse-indigo animate-subtle-pulse"
         >
           <Users className="w-4 h-4" />
           <span>Tính Phiếu Gộp Gia Đình</span>

@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "VerificationCode": {
+      "title": "VerificationCode",
+      "description": "Stores secure 6-digit OTP verification codes with expiration timestamp for registration and password resets",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Email address of recipient" },
+        "hashedOtp": { "type": "string", "description": "SHA-256 hashed OTP code" },
+        "purpose": { "type": "string", "enum": ["register", "forgot_password"], "description": "Purpose of verification code" },
+        "recipientName": { "type": "string", "description": "Display name of recipient" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when the code was created" },
+        "expiresAt": { "type": "string", "format": "date-time", "description": "Timestamp when the code expires" },
+        "expiresAtMillis": { "type": "number", "description": "Expiration time in milliseconds" },
+        "attempts": { "type": "number", "description": "Failed attempt count" },
+        "maxAttempts": { "type": "number", "description": "Maximum allowed attempts before invalidation" },
+        "verified": { "type": "boolean", "description": "Whether the code has been verified" },
+        "lastSentAtMillis": { "type": "number", "description": "Timestamp of last send in milliseconds" }
+      },
+      "required": ["email", "hashedOtp", "purpose", "expiresAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Teacher account document",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "username": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["teacher", "admin"] }
+      },
+      "required": ["id", "username", "role"]
+    }
+  },
+  "firestore": {
+    "/verification_codes/{email}": {
+      "schema": { "$ref": "#/entities/VerificationCode" },
+      "description": "Stores active OTP codes for email verification with expiration timestamps"
+    },
+    "/teachers/{username}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Registered teacher profiles and credentials"
+    }
+  }
+}

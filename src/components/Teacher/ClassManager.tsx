@@ -1637,7 +1637,7 @@ export function ClassManager({
         <div className="flex flex-row gap-2 shrink-0 w-full md:w-auto flex-wrap">
           <button
             onClick={() => onAddNewStudent(selectedClass || undefined)}
-            className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+            className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-indigo"
           >
             <Plus className="w-4 h-4" /> Thêm HS
           </button>
@@ -1650,7 +1650,7 @@ export function ClassManager({
                 setScanning(true);
               }
             }}
-            className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
+            className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-emerald"
             title="Điểm danh bằng quét mã QR của thẻ học viên tại cửa"
           >
             <QrCode className="w-4 h-4" /> Điểm danh QR

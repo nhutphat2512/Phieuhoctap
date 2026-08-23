@@ -203,9 +203,13 @@ export function normalizeTeacherUser(partialUser: Partial<User>): User {
   const isSuperAdmin = normalizedUsername === 'nhutphat2512@gmail.com';
   const role: UserRole = partialUser.role || (isSuperAdmin ? 'admin' : 'teacher');
 
+  const defaultName = isSuperAdmin 
+    ? (partialUser.name && !['nhutphat2512', 'nhutphat2512@gmail.com', 'admin'].includes(partialUser.name.toLowerCase().trim()) ? partialUser.name : 'Đoàn Nhựt Phát')
+    : (partialUser.name || (normalizedUsername ? normalizedUsername.split('@')[0] : 'Giáo viên'));
+
   return {
     id: partialUser.id || Math.random().toString(36).substring(2, 9),
-    name: partialUser.name || (normalizedUsername ? normalizedUsername.split('@')[0] : 'Giáo viên'),
+    name: defaultName,
     username: normalizedUsername,
     email: partialUser.email !== undefined && partialUser.email !== null 
       ? partialUser.email 
@@ -227,7 +231,7 @@ export function normalizeTeacherUser(partialUser: Partial<User>): User {
     adminPermissions: Array.isArray(partialUser.adminPermissions) 
       ? partialUser.adminPermissions 
       : (role === 'admin' ? ['all'] : []),
-    isPremiumActive: (role === 'admin' || isSuperAdmin) ? true : (partialUser.isPremiumActive === true),
+    isPremiumActive: isSuperAdmin ? true : (partialUser.isPremiumActive === true),
     premiumExpiresAt: partialUser.premiumExpiresAt ?? '',
     onlineClassUrls: partialUser.onlineClassUrls ?? {},
     trialStartedAt: partialUser.trialStartedAt ?? '',
@@ -271,10 +275,8 @@ export function getBrowserFingerprint(): string {
 
 export function isUserPremium(user: User | null | undefined): boolean {
   if (!user) return false;
-  if (
-    user.role === 'admin' || 
-    user.email === 'nhutphat2512@gmail.com'
-  ) {
+  const username = (user.username || user.email || '').toLowerCase().trim();
+  if (username === 'nhutphat2512@gmail.com') {
     return true;
   }
 
@@ -593,7 +595,7 @@ interface AppState {
   clearDraft: (studentId: string) => void;
   login: (username: string, password?: string) => Promise<boolean>;
   checkUsernameExists: (username: string) => Promise<boolean>;
-  checkRegistrationUniqueness: (username: string, email: string, phone: string) => Promise<{ usernameExists: boolean; emailExists: boolean; phoneExists: boolean }>;
+  checkRegistrationUniqueness: (username: string, email: string, phone?: string) => Promise<{ usernameExists: boolean; emailExists: boolean; phoneExists: boolean }>;
   logout: () => void;
   addCertificate: (cert: Certificate) => void;
   updateCertificateStatus: (id: string, status: 'paid' | 'unpaid') => void;
@@ -635,6 +637,9 @@ interface AppState {
   toggleFavoriteResource: (id: string) => void; // ⭐ NEW
   incrementResourceView: (id: string) => void; // 👁️ NEW
   incrementResourceDownload: (id: string) => void; // ⬇️ NEW
+  isSyncing: boolean;
+  setIsSyncing: (val: boolean) => void;
+  isHydrated: boolean;
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   _executeSyncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   createPremiumPaymentLink: () => Promise<void>;
@@ -686,6 +691,9 @@ export const useStore = create<AppState>()(
       adminNotifications: [],
       announcements: [],
       securityPolicy: defaultSecurityPolicy,
+      isSyncing: false,
+      isHydrated: true,
+      setIsSyncing: (val: boolean) => set({ isSyncing: val }),
 
       addAnnouncement: async (ann) => {
         registerLocalMutation();
@@ -849,38 +857,7 @@ export const useStore = create<AppState>()(
       googleAccessToken: null,
       setGoogleAccessToken: (token: string | null) => set({ googleAccessToken: token }),
       
-      securityLogs: [
-        {
-          id: 'sec-1',
-          type: 'auth_success',
-          level: 'info',
-          actor: 'nhutphat2512@gmail.com',
-          title: 'Đăng nhập thành công',
-          details: 'Xác thực Google Auth thành công với vai trò Quản trị viên Super Admin',
-          timestamp: new Date(Date.now() - 1000 * 60 * 15).toLocaleString('vi-VN'),
-          ip: '113.190.22.10'
-        },
-        {
-          id: 'sec-2',
-          type: 'fee_change',
-          level: 'warn',
-          actor: 'Đoàn Nhứt Phát',
-          title: 'Cập nhật giá gói hệ thống',
-          details: 'Cập nhật giá gói VIP Premium và thông tin ngân hàng thanh toán',
-          timestamp: new Date(Date.now() - 1000 * 60 * 120).toLocaleString('vi-VN'),
-          ip: '113.190.22.10'
-        },
-        {
-          id: 'sec-3',
-          type: 'auth_failed',
-          level: 'warn',
-          actor: 'guest_teacher',
-          title: 'Đăng nhập sai mật khẩu',
-          details: 'Cảnh báo: Đăng nhập thất bại (Mật khẩu không khớp hoặc tài khoản không tồn tại)',
-          timestamp: new Date(Date.now() - 1000 * 60 * 300).toLocaleString('vi-VN'),
-          ip: '42.112.98.15'
-        }
-      ],
+      securityLogs: [],
 
       addSecurityLog: (log) => {
         registerLocalMutation();
@@ -948,8 +925,14 @@ export const useStore = create<AppState>()(
             const rawUser = userDocSnap.data() as User;
             const user = EncryptionService.decryptUser(rawUser);
             if (user.password === password) {
-              // Cưỡng bức chỉ có Google Auth mới được phân quyền Admin
-              if (user.username !== 'nhutphat2512@gmail.com') {
+              // Bảo lưu quyền admin nếu tài khoản được Super Admin cấp role 'admin' trong Firestore
+              const isAdmin = user.role === 'admin' || user.username === 'nhutphat2512@gmail.com';
+              if (isAdmin) {
+                user.role = 'admin';
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem('admin_verified_session', getAdminSessionSignature(user));
+                }
+              } else {
                 user.role = 'teacher';
               }
 
@@ -965,9 +948,9 @@ export const useStore = create<AppState>()(
                 level: 'info',
                 actor: user.username,
                 title: 'Đăng nhập thành công',
-                details: `Giáo viên ${user.name} đăng nhập thành công vào hệ thống.`
+                details: `${user.role === 'admin' ? 'Quản trị viên' : 'Giáo viên'} ${user.name} đăng nhập thành công vào hệ thống.`
               });
-              // Force pull the user's private data doc
+              // Force pull data
               setTimeout(() => get().syncWithServer(false).catch(() => {}), 100);
               return true;
             }
@@ -998,7 +981,7 @@ export const useStore = create<AppState>()(
         }
       },
 
-      checkRegistrationUniqueness: async (username: string, email: string, phone: string) => {
+      checkRegistrationUniqueness: async (username: string, email: string, phone: string = '') => {
         try {
           const usernameNorm = username.toLowerCase().trim();
           const emailNorm = email.toLowerCase().trim();
@@ -1949,7 +1932,7 @@ export const useStore = create<AppState>()(
         const isSuper = (u: User | null | undefined) => {
           if (!u) return false;
           const un = (u.username || u.email || '').toLowerCase().trim();
-          return un === 'nhutphat2512@gmail.com' || u.role === 'admin';
+          return un === 'nhutphat2512@gmail.com';
         };
 
         const updatedUsers = (state.users || []).map(u => {
@@ -1962,7 +1945,7 @@ export const useStore = create<AppState>()(
             premiumExpiresAt: '',
             trialStartedAt: '',
             trialExpiresAt: '',
-            hasUsedTrial: false
+            hasUsedTrial: true
           };
         });
 
@@ -1974,7 +1957,7 @@ export const useStore = create<AppState>()(
             premiumExpiresAt: '',
             trialStartedAt: '',
             trialExpiresAt: '',
-            hasUsedTrial: false
+            hasUsedTrial: true
           };
         }
 
@@ -2063,6 +2046,7 @@ export const useStore = create<AppState>()(
           }
           const state = get();
           if (!state.currentUser) return;
+          set({ isSyncing: true });
 
           const isAdmin = state.currentUser.username === 'nhutphat2512@gmail.com' || state.currentUser.role === 'admin';
 
@@ -2371,6 +2355,8 @@ export const useStore = create<AppState>()(
           }
         } catch (e: any) {
           console.warn("Firestore sync note:", e?.message || e);
+        } finally {
+          set({ isSyncing: false });
         }
       }
     }),

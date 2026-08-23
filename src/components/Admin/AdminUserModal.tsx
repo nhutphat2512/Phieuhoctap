@@ -19,30 +19,38 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
   const [centerName, setCenterName] = useState("");
   const [centerSlogan, setCenterSlogan] = useState("");
   const [error, setError] = useState("");
-
-  const existingUser = userId ? users.find((u) => u.id === userId) : undefined;
+  const [hasInitialized, setHasInitialized] = useState(false);
 
   useEffect(() => {
-    if (existingUser) {
-      setName(existingUser.name || "");
-      setUsername(existingUser.username || "");
-      setPassword(existingUser.password || "");
-      setRole(existingUser.role || "teacher");
-      setIsPremiumActive(existingUser.isPremiumActive || false);
-      setCenterName(existingUser.centerName || "");
-      setCenterSlogan(existingUser.centerSlogan || "");
-      setError("");
-    } else {
-      setName("");
-      setUsername("");
-      setPassword("");
-      setRole("teacher");
-      setIsPremiumActive(false);
-      setCenterName("");
-      setCenterSlogan("");
-      setError("");
+    if (!isOpen) {
+      setHasInitialized(false);
+      return;
     }
-  }, [existingUser, isOpen]);
+
+    if (isOpen && !hasInitialized) {
+      const userToEdit = userId ? users.find((u) => u.id === userId) : undefined;
+      if (userToEdit) {
+        setName(userToEdit.name || "");
+        setUsername(userToEdit.username || "");
+        setPassword(userToEdit.password || "");
+        setRole(userToEdit.role || "teacher");
+        setIsPremiumActive(Boolean(userToEdit.isPremiumActive));
+        setCenterName(userToEdit.centerName || "");
+        setCenterSlogan(userToEdit.centerSlogan || "");
+        setError("");
+      } else {
+        setName("");
+        setUsername("");
+        setPassword("");
+        setRole("teacher");
+        setIsPremiumActive(false);
+        setCenterName("");
+        setCenterSlogan("");
+        setError("");
+      }
+      setHasInitialized(true);
+    }
+  }, [isOpen, userId, hasInitialized, users]);
 
   if (!isOpen) return null;
 
@@ -59,7 +67,9 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       return;
     }
 
-    // Check check username conflict
+    const targetUser = userId ? users.find((u) => u.id === userId) : undefined;
+
+    // Check username conflict
     const isConflict = users.some(
       (u) => u.username.trim().toLowerCase() === username.trim().toLowerCase() && u.id !== userId
     );
@@ -70,8 +80,8 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
     }
 
     let finalPassword = password;
-    if (!existingUser || password !== existingUser.password) {
-      if (!existingUser && !password.trim()) {
+    if (!targetUser || password !== targetUser.password) {
+      if (!targetUser && !password.trim()) {
         setError("Vui lòng nhập mật khẩu.");
         return;
       }
@@ -87,7 +97,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       }
     }
 
-    let expiresAtVal = existingUser?.premiumExpiresAt;
+    let expiresAtVal = targetUser?.premiumExpiresAt;
     if (isPremiumActive) {
       if (!expiresAtVal) {
         const date = new Date();
@@ -99,7 +109,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
     }
 
     const isSuperAdmin = currentUser?.username === 'nhutphat2512@gmail.com' || currentUser?.email === 'nhutphat2512@gmail.com';
-    if (existingUser?.role === 'admin' && !isSuperAdmin) {
+    if (targetUser?.role === 'admin' && !isSuperAdmin) {
       setError("Bạn không có quyền chỉnh sửa tài khoản Admin này!");
       return;
     }
@@ -109,7 +119,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       return;
     }
 
-    const finalRole = isSuperAdmin ? role : (existingUser?.role || "teacher");
+    const finalRole = isSuperAdmin ? role : (targetUser?.role || "teacher");
 
     const userData: User = {
       id: userId || Math.random().toString(36).substr(2, 9),
@@ -228,21 +238,29 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
 
             <div className="space-y-1.5">
               <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block">
-                Quyền Premium QR
+                Quyền Premium VIP
               </label>
-              <div className="flex items-center h-[42px] px-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl">
-                <label className="flex items-center gap-2 cursor-pointer w-full">
-                  <input
-                    type="checkbox"
-                    checked={isPremiumActive}
-                    onChange={(e) => setIsPremiumActive(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-indigo-650 focus:ring-indigo-550"
-                  />
-                  <span className="text-xs font-bold text-slate-705 dark:text-slate-300 flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-gold-400" />
-                    Premium VIP
-                  </span>
-                </label>
+              <div 
+                onClick={() => setIsPremiumActive(!isPremiumActive)}
+                className={`flex items-center justify-between h-[42px] px-3.5 border rounded-xl cursor-pointer transition-all duration-200 select-none ${
+                  isPremiumActive 
+                    ? 'bg-amber-500/10 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700/70 text-amber-900 dark:text-amber-200' 
+                    : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-black">
+                  <ShieldCheck className={`w-4 h-4 ${isPremiumActive ? 'text-amber-500' : 'text-slate-400'}`} />
+                  <span>VIP Pro</span>
+                </div>
+                
+                {/* Switch button */}
+                <div className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                  isPremiumActive ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-700'
+                }`}>
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                    isPremiumActive ? 'translate-x-4' : 'translate-x-0'
+                  }`} />
+                </div>
               </div>
             </div>
           </div>

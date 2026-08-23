@@ -110,6 +110,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 🔒 10. Mã xác thực Email OTP (Chỉ Server / Cloud Function quản trị mới có quyền)
+    match /verification_codes/{email} {
+      allow read, write: if false; // Bảo mật tuyệt đối: Chỉ Cloud Functions / Admin SDK được truy cập
+    }
+
+    match /verification_requests/{requestId} {
+      allow create: if request.resource.data.keys().hasAll(['email', 'purpose'])
+        && request.resource.data.purpose in ['register', 'forgot_password'];
+      allow read, update, delete: if false;
+    }
+
     // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng (Default Deny)
     match /{document=**} {
       allow read, write: if false;
