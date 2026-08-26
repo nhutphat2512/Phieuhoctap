@@ -10,7 +10,8 @@ import {
   Siren, Wrench, ShieldCheck as ShieldCheckIcon, CalendarClock, Bell, Megaphone, Check, Eye, Trash,
   Settings, Monitor, Smartphone, Sliders, Image, Send, Activity as ActivityIcon, Mail,
   BookOpen, Award, BarChart3, Headset, HelpCircle, DollarSign, Save, Palette,
-  Laptop, Tablet, QrCode, Fingerprint, Ban, Power, CheckCheck, Copy, Scan, AlertTriangle, FileSpreadsheet, EyeOff
+  Laptop, Tablet, QrCode, Fingerprint, Ban, Power, CheckCheck, Copy, Scan, AlertTriangle, FileSpreadsheet, EyeOff,
+  ArrowUpDown, Calendar
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -630,8 +631,8 @@ export default function AdminPage() {
   // 6. Trung Tâm Bảo Mật & IP Firewall & Security Policy
   const [secPolicySubTab, setSecPolicySubTab] = useState<'encryption' | 'rbac' | 'auth' | 'firewall' | 'sessions' | 'scanner' | 'dlp' | 'exam_shield'>('encryption');
   const [isSavingSecPolicy, setIsSavingSecPolicy] = useState(false);
-  const [ipWhitelist, setIpWhitelist] = useState<string[]>(['113.190.22.10', '14.225.208.5', '127.0.0.1']);
-  const [ipBlacklist, setIpBlacklist] = useState<string[]>(['103.45.12.99', '185.220.101.5']);
+  const [ipWhitelist, setIpWhitelist] = useState<string[]>(['127.0.0.1']);
+  const [ipBlacklist, setIpBlacklist] = useState<string[]>([]);
   const [newIpInput, setNewIpInput] = useState('');
   const [ipTargetList, setIpTargetList] = useState<'white' | 'black'>('white');
   const [isEmergencyLockdown, setIsEmergencyLockdown] = useState<boolean>(false);
@@ -656,66 +657,18 @@ export default function AdminPage() {
     {
       id: 'sess_cur',
       userId: currentUser?.id || 'admin_master',
-      userName: currentUser?.name || 'Super Admin',
-      userRole: 'Admin',
-      email: currentUser?.email || 'nhutphat2512@gmail.com',
-      ip: '113.161.42.18',
-      location: 'TP. Hồ Chí Minh, VN',
-      device: 'Windows 11 • Chrome 128.0 (TLS 1.3)',
+      userName: currentUser?.name || 'Quản Trị Viên',
+      userRole: currentUser?.role === 'admin' ? 'Super Admin' : (currentUser?.role || 'Admin'),
+      email: currentUser?.email || 'admin@edu.vn',
+      ip: 'Trình duyệt hiện tại',
+      location: 'Việt Nam',
+      device: typeof navigator !== 'undefined' ? (navigator.userAgent.includes('Mac') ? 'macOS • Safari/Chrome' : navigator.userAgent.includes('Windows') ? 'Windows • Chrome/Edge' : 'Trình duyệt Web') : 'Web Client',
       deviceType: 'desktop',
       loginTime: 'Hôm nay, ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       lastActive: 'Vừa xong',
       isCurrent: true,
       status: 'active',
-      riskScore: 2
-    },
-    {
-      id: 'sess_teacher_1',
-      userId: 'tc_1',
-      userName: 'Thầy Nguyễn Văn Nam',
-      userRole: 'Giáo viên',
-      email: 'nam.nv@edu.vn',
-      ip: '14.225.208.5',
-      location: 'Hà Nội, VN',
-      device: 'MacOS Sonoma • Safari 17.5',
-      deviceType: 'desktop',
-      loginTime: 'Hôm nay, 08:30',
-      lastActive: '4 phút trước',
-      isCurrent: false,
-      status: 'active',
-      riskScore: 5
-    },
-    {
-      id: 'sess_teacher_2',
-      userId: 'tc_2',
-      userName: 'Cô Trần Thị Hương',
-      userRole: 'Giáo viên',
-      email: 'huong.tran@gmail.com',
-      ip: '171.244.38.92',
-      location: 'Đà Nẵng, VN',
-      device: 'iOS 18 • Safari Mobile (iPhone 15 Pro)',
-      deviceType: 'mobile',
-      loginTime: 'Hôm qua, 20:15',
-      lastActive: '28 phút trước',
-      isCurrent: false,
-      status: 'idle',
-      riskScore: 8
-    },
-    {
-      id: 'sess_suspicious',
-      userId: 'tc_unknown',
-      userName: 'Phiên Bot / Crawler lạ',
-      userRole: 'Khách',
-      email: 'unknown_bot@scanner.net',
-      ip: '185.220.101.5',
-      location: 'Frankfurt, DE (Tor Node)',
-      device: 'Linux x86_64 • Python Requests 2.31',
-      deviceType: 'desktop',
-      loginTime: 'Hôm nay, 03:12',
-      lastActive: 'Đã bị Tường lửa cô lập',
-      isCurrent: false,
-      status: 'flagged',
-      riskScore: 95
+      riskScore: 0
     }
   ]);
   const [sessionSearch, setSessionSearch] = useState('');
@@ -814,12 +767,7 @@ export default function AdminPage() {
     'SEC-3320-ZZ88',
     'SEC-6691-QQ12'
   ]);
-  const [securityEvents] = useState([
-    { id: 'sec_1', type: 'FAILED_LOGIN', ip: '103.45.12.99', user: 'admin_test', time: '29/07/2026 01:10', status: 'Blocked' },
-    { id: 'sec_2', type: 'ADMIN_LOGIN', ip: '113.190.22.10', user: currentUser?.name || 'SuperAdmin', time: '29/07/2026 00:45', status: 'Success' },
-    { id: 'sec_3', type: 'CONFIG_UPDATE', ip: '113.190.22.10', user: currentUser?.name || 'SuperAdmin', time: '28/07/2026 23:15', status: 'Success' },
-    { id: 'sec_4', type: 'RATE_LIMIT_EXCEEDED', ip: '185.220.101.5', user: 'Unknown API Bot', time: '28/07/2026 19:30', status: 'Challenged' }
-  ]);
+  const [securityEvents] = useState<Array<{ id: string; type: string; ip: string; user: string; time: string; status: string }>>([]);
 
   // In-App Admin Notification Dropdown & Filter States
   const [isNotifDropdownOpen, setIsNotifDropdownOpen] = useState(false);
@@ -882,16 +830,7 @@ export default function AdminPage() {
     details: string;
     ip: string;
     status: 'success' | 'failed';
-  }>>([
-    { id: 'aud_1', time: '29/07/2026 08:32:15', adminName: currentUser?.name || 'Super Admin', action: 'LOGIN', category: 'admin', details: 'Đăng nhập hệ thống quản trị Super Admin', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_2', time: '28/07/2026 16:45:00', adminName: currentUser?.name || 'Super Admin', action: 'APPROVE_PREMIUM', category: 'admin', details: 'Duyệt kích hoạt gói VIP Premium cho Giáo viên Thầy Nguyễn Văn A (#RECEIPT_9928)', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_3', time: '28/07/2026 15:12:00', adminName: currentUser?.name || 'Super Admin', action: 'CLASS_CREATE', category: 'classroom', details: 'Tạo danh sách lớp học mới "Toán 12A1 - Ôn thi THPT QG" cho Thầy Nguyễn Văn A', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_4', time: '28/07/2026 14:10:22', adminName: currentUser?.name || 'Super Admin', action: 'UPDATE_CONFIG', category: 'config', details: 'Thay đổi cấu hình cổng thanh toán Premium 49k & Bật tính năng Trợ lý AI', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_5', time: '27/07/2026 16:30:10', adminName: currentUser?.name || 'Super Admin', action: 'STUDENT_IMPORT', category: 'classroom', details: 'Đồng bộ danh sách 35 học sinh & tự động khởi tạo mã QR điểm danh lớp 11B2', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_6', time: '27/07/2026 14:05:44', adminName: currentUser?.name || 'Super Admin', action: 'BROADCAST_SEND', category: 'admin', details: 'Phát sóng thông báo toàn hệ thống: "Cập nhật cấu trúc đề thi GDPT 2026+"', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_7', time: '27/07/2026 11:20:05', adminName: currentUser?.name || 'Super Admin', action: 'BACKUP_DB', category: 'system', details: 'Xuất bản sao lưu cơ sở dữ liệu định kỳ (.json)', ip: '113.161.42.18', status: 'success' },
-    { id: 'aud_8', time: '26/07/2026 09:15:30', adminName: currentUser?.name || 'Super Admin', action: 'ADMIN_PERM_UPDATE', category: 'admin', details: 'Cấp quyền Quản lý học sinh & Phiếu thu cho Admin phụ "Cô Trần Thị B"', ip: '113.161.42.18', status: 'success' },
-  ]);
+  }>>([]);
 
   const logAuditActivity = (
     action: string,
@@ -903,29 +842,29 @@ export default function AdminPage() {
     const newLog = {
       id: 'aud_' + Date.now(),
       time: new Date().toLocaleDateString('vi-VN') + ' ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      adminName: currentUser?.name || 'Super Admin',
+      adminName: currentUser?.name || 'Quản trị viên',
       action,
       category: category as any,
       details,
-      ip: '113.161.42.18',
+      ip: 'Trình duyệt hiện tại',
       status: 'success' as const
     };
     setAuditLogs(prev => [newLog, ...prev]);
 
     // Push in real-time to Firestore 'audit_logs' collection
     auditLogService.logAction({
-      adminId: currentUser?.id || 'adm_super_01',
-      adminName: currentUser?.name || 'Super Admin',
+      adminId: currentUser?.id || 'adm_current',
+      adminName: currentUser?.name || 'Quản trị viên',
       adminEmail: currentUser?.email || 'admin@system.local',
-      adminRole: currentUser?.role || 'Super Admin',
+      adminRole: currentUser?.role || 'Admin',
       action,
       category: category as any,
       severity,
       details,
       targetResource,
-      ip: '113.161.42.18',
-      location: 'Hà Nội, VN',
-      userAgent: navigator.userAgent,
+      ip: 'Trình duyệt hiện tại',
+      location: 'Việt Nam',
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       status: 'success'
     }).catch(err => console.warn('Realtime Firestore audit log write error:', err));
   };
@@ -1150,6 +1089,66 @@ export default function AdminPage() {
   
   // State quản lý ID xóa biệt lập
   const [deletingTeacherId, setDeletingTeacherId] = useState<string | undefined>(undefined);
+
+  // Teacher directory search & sorting states (Mặc định: Mới nhất đến cũ nhất)
+  const [teacherSearch, setTeacherSearch] = useState('');
+  const [teacherSortBy, setTeacherSortBy] = useState<'newest' | 'oldest' | 'name_asc' | 'students_desc' | 'vip_only'>('newest');
+  const [teacherVipFilter, setTeacherVipFilter] = useState<'all' | 'vip' | 'free'>('all');
+
+  const filteredAndSortedTeachers = useMemo(() => {
+    const list = users.filter(u => u && u.role === 'teacher' && !isSuperAdminUser(u));
+    const query = teacherSearch.toLowerCase().trim();
+
+    const filtered = list.filter(u => {
+      if (teacherVipFilter === 'vip' && !u.isPremiumActive) return false;
+      if (teacherVipFilter === 'free' && u.isPremiumActive) return false;
+      if (!query) return true;
+      const name = (u.name || '').toLowerCase();
+      const username = (u.username || '').toLowerCase();
+      const center = (u.centerName || '').toLowerCase();
+      const phone = (u.phone || '').toLowerCase();
+      const email = (u.email || '').toLowerCase();
+      return name.includes(query) || username.includes(query) || center.includes(query) || phone.includes(query) || email.includes(query);
+    });
+
+    return [...filtered].sort((a, b) => {
+      const getCreatedTime = (u: User) => {
+        if (typeof u.createdTimestamp === 'number' && u.createdTimestamp > 0) return u.createdTimestamp;
+        if (u.createdAt) {
+          const t = new Date(u.createdAt).getTime();
+          if (!isNaN(t) && t > 0) return t;
+        }
+        if (u.trialStartedAt) {
+          const t = new Date(u.trialStartedAt).getTime();
+          if (!isNaN(t) && t > 0) return t;
+        }
+        const idx = users.findIndex(x => x && x.id === u.id);
+        return idx >= 0 ? idx : 0;
+      };
+
+      if (teacherSortBy === 'newest') {
+        return getCreatedTime(b) - getCreatedTime(a);
+      }
+      if (teacherSortBy === 'oldest') {
+        return getCreatedTime(a) - getCreatedTime(b);
+      }
+      if (teacherSortBy === 'name_asc') {
+        return (a.name || '').localeCompare(b.name || '', 'vi');
+      }
+      if (teacherSortBy === 'students_desc') {
+        const aCount = students.filter(s => s && (s.teacherId === a.id || s.teacherId === a.username)).length;
+        const bCount = students.filter(s => s && (s.teacherId === b.id || s.teacherId === b.username)).length;
+        return bCount - aCount;
+      }
+      if (teacherSortBy === 'vip_only') {
+        const aV = a.isPremiumActive ? 1 : 0;
+        const bV = b.isPremiumActive ? 1 : 0;
+        if (bV !== aV) return bV - aV;
+        return getCreatedTime(b) - getCreatedTime(a);
+      }
+      return getCreatedTime(b) - getCreatedTime(a);
+    });
+  }, [users, teacherSearch, teacherVipFilter, teacherSortBy, students]);
 
   // Student directory states
   const [studentSearch, setStudentSearch] = useState('');
@@ -3575,120 +3574,261 @@ export default function AdminPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="max-w-6xl mx-auto space-y-8 animate-none"
+              className="max-w-6xl mx-auto space-y-6 animate-none"
             >
+               {/* Header & Main Actions */}
                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
                  <div>
-                   <h2 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">Quản Lý <span className="text-teal-600 dark:text-teal-400">Giáo Viên</span></h2>
-                   <p className="text-slate-500 dark:text-slate-400 font-medium">Danh sách các tài khoản giáo viên đang hoạt động.</p>
+                   <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2 flex items-center gap-3">
+                     Quản Lý <span className="text-teal-600 dark:text-teal-400">Giáo Viên</span>
+                     <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-955 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                       {users.filter(u => u && u.role === 'teacher' && !isSuperAdminUser(u)).length} tài khoản
+                     </span>
+                   </h2>
+                   <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">
+                     Danh sách tài khoản giáo viên, tự động sắp xếp theo thứ tự mới tạo đến cũ nhất.
+                   </p>
                  </div>
                  <div className="flex flex-wrap items-center gap-3">
                    <button 
                      type="button"
                      onClick={handleResetAllProAccounts}
-                     className="bg-rose-50 dark:bg-rose-955/30 hover:bg-rose-100 dark:hover:bg-rose-955/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 font-extrabold py-3 px-5 rounded-2xl flex items-center justify-center gap-2 text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                     className="bg-rose-50 dark:bg-rose-955/30 hover:bg-rose-100 dark:hover:bg-rose-955/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 font-extrabold py-3 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
                      title="Xoá và thu hồi quyền Pro của tất cả tài khoản về gói Cơ bản"
                    >
                      <ShieldAlert className="w-4 h-4" /> Thu hồi tất cả Pro
                    </button>
                    <button 
                      onClick={() => { setSelectedUserId(undefined); setIsUserModalOpen(true); }}
-                     className="bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-2xl flex items-center justify-center gap-3 text-sm shadow-md transition-all active:scale-95 cursor-pointer animate-none"
+                     className="bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold py-3 px-5 rounded-2xl flex items-center justify-center gap-2 text-sm shadow-md transition-all active:scale-95 cursor-pointer animate-none"
                    >
-                     <UserPlus className="w-5 h-5" /> Thêm tài khoản mới
+                     <UserPlus className="w-4 h-4" /> Thêm giáo viên mới
                    </button>
                  </div>
                </div>
-               
-               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                 {/* 🛡️ GIA CỐ BẢO MẬT: Ẩn hoàn toàn admin ra khỏi danh sách hiển thị */}
-                 {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).map((u, i) => (
-                   <motion.div 
-                     initial={{ opacity: 0, scale: 0.95 }}
-                     animate={{ opacity: 1, scale: 1 }}
-                     transition={{ delay: i * 0.05 }}
-                     key={u.id} 
-                     className="bg-white dark:bg-slate-900 p-6 rounded-[28px] border border-slate-200 dark:border-slate-850 shadow-xl flex flex-col gap-6 group hover:border-slate-300 dark:hover:border-slate-705 transition-all hover:-translate-y-1"
-                   >
-                     <div className="flex items-start justify-between">
-                       <div className="flex items-center gap-4 overflow-hidden">
-                         <div className="w-14 h-14 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-indigo-100 dark:border-indigo-900/30 flex-shrink-0">
-                            <GraduationCap className="w-7 h-7" />
-                          </div>
-                         <div className="overflow-hidden">
-                           <h3 className="font-bold text-slate-900 dark:text-white text-lg truncate">{u.name}</h3>
-                           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                             {u.centerName || u.className || "Giáo viên độc lập"}
-                           </p>
-                         </div>
-                       </div>
-                       <button
-                         type="button"
-                         onClick={() => handleTogglePremium(u)}
-                         className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wider uppercase border transition-all cursor-pointer shrink-0 ${
-                           u.isPremiumActive
-                             ? 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800'
-                             : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                         }`}
-                         title="Bấm để bật/tắt VIP Premium"
-                       >
-                         {u.isPremiumActive ? '⭐ VIP' : 'Thường'}
-                       </button>
-                     </div>
-                     
-                     <div className="bg-slate-50 dark:bg-slate-955 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-850 flex flex-col gap-2.5 text-xs">
-                        <div className="flex justify-between items-center">
-                           <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Tài khoản (Username)</span>
-                           <span className="text-slate-900 dark:text-slate-200 font-mono font-bold">{u.username}</span>
-                        </div>
-                        <div className="h-px bg-slate-200/60 dark:bg-slate-800/80" />
-                        <div className="flex justify-between items-center">
-                           <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Số học sinh</span>
-                           <span className="text-indigo-600 dark:text-indigo-400 font-extrabold text-sm">
-                             {students.filter(s => s && (s.teacherId === u.id || s.teacherId === u.username)).length} học sinh
-                           </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                           <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Số phiếu học phí</span>
-                           <span className="text-teal-600 dark:text-teal-400 font-extrabold text-sm">
-                             {certificates.filter(c => c && (c.teacherId === u.id || c.teacherId === u.username)).length} phiếu
-                           </span>
-                        </div>
-                     </div>
 
-                     <div className="flex justify-end gap-3 mt-auto">
-                        <button 
-                           onClick={() => { setSelectedUserId(u.id); setIsUserModalOpen(true); }}
-                           className="flex-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-sm bg-slate-50 dark:bg-slate-955 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 py-3 rounded-xl transition-colors text-center cursor-pointer"
-                        >
-                           Chỉnh sửa
-                        </button>
-                        
-                        <button 
-                           onClick={() => {
-                             if (deletingTeacherId === u.id) {
-                               handleForceDeleteTeacher(u.id);
-                             } else {
-                               setDeletingTeacherId(u.id);
-                             }
-                           }}
-                           className={`flex-1 font-bold text-sm border py-3 rounded-xl transition-all text-center cursor-pointer ${
-                             deletingTeacherId === u.id 
-                               ? 'bg-rose-600 text-white border-rose-600 animate-pulse' 
-                               : 'text-rose-600 dark:text-rose-450 bg-rose-50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/40 border-rose-200 dark:border-rose-900/40'
+               {/* 🔍 Filter & Sort Controls Toolbar */}
+               <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                 <div className="relative flex-1">
+                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                   <input
+                     type="text"
+                     value={teacherSearch}
+                     onChange={(e) => setTeacherSearch(e.target.value)}
+                     placeholder="Tìm theo tên giáo viên, username, trung tâm, số điện thoại..."
+                     className="w-full pl-10 pr-9 py-2.5 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition-all"
+                   />
+                   {teacherSearch && (
+                     <button
+                       onClick={() => setTeacherSearch('')}
+                       className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+                     >
+                       <X className="w-3.5 h-3.5" />
+                     </button>
+                   )}
+                 </div>
+
+                 <div className="flex flex-wrap items-center gap-2.5">
+                   {/* VIP Status Filter Tabs */}
+                   <div className="flex items-center bg-slate-100 dark:bg-slate-955 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold">
+                     <button
+                       onClick={() => setTeacherVipFilter('all')}
+                       className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                         teacherVipFilter === 'all'
+                           ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                           : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                       }`}
+                     >
+                       Tất cả ({users.filter(u => u && u.role === 'teacher' && !isSuperAdminUser(u)).length})
+                     </button>
+                     <button
+                       onClick={() => setTeacherVipFilter('vip')}
+                       className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                         teacherVipFilter === 'vip'
+                           ? 'bg-amber-500 text-white shadow-xs'
+                           : 'text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400'
+                       }`}
+                     >
+                       ⭐ VIP ({users.filter(u => u && u.role === 'teacher' && !isSuperAdminUser(u) && u.isPremiumActive).length})
+                     </button>
+                     <button
+                       onClick={() => setTeacherVipFilter('free')}
+                       className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                         teacherVipFilter === 'free'
+                           ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                           : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                       }`}
+                     >
+                       Thường ({users.filter(u => u && u.role === 'teacher' && !isSuperAdminUser(u) && !u.isPremiumActive).length})
+                     </button>
+                   </div>
+
+                   {/* Sắp xếp dropdown */}
+                   <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-955 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800">
+                     <ArrowUpDown className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                     <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider hidden sm:inline">Sắp xếp:</span>
+                     <select
+                       value={teacherSortBy}
+                       onChange={(e) => setTeacherSortBy(e.target.value as any)}
+                       className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer pr-1"
+                     >
+                       <option value="newest" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                         🕒 Mới tạo nhất (Mới → Cũ)
+                       </option>
+                       <option value="oldest" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                         ⏳ Cũ nhất trước (Cũ → Mới)
+                       </option>
+                       <option value="name_asc" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                         🔤 Tên giáo viên (A → Z)
+                       </option>
+                       <option value="students_desc" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                         👥 Nhiều học sinh nhất
+                       </option>
+                       <option value="vip_only" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                         ⭐ Tài khoản VIP lên đầu
+                       </option>
+                     </select>
+                   </div>
+                 </div>
+               </div>
+
+               {/* Teacher Cards Grid */}
+               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                 {/* 🛡️ Danh sách đã sắp xếp từ mới đến cũ */}
+                 {filteredAndSortedTeachers.map((u, i) => {
+                   const studentCount = students.filter(s => s && (s.teacherId === u.id || s.teacherId === u.username)).length;
+                   const certCount = certificates.filter(c => c && (c.teacherId === u.id || c.teacherId === u.username)).length;
+                   
+                   // Format creation date
+                   let formattedDate = '';
+                   if (u.createdAt) {
+                     try {
+                       const d = new Date(u.createdAt);
+                       if (!isNaN(d.getTime())) {
+                         formattedDate = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                       }
+                     } catch (_) {}
+                   } else if (typeof u.createdTimestamp === 'number' && u.createdTimestamp > 0) {
+                     try {
+                       const d = new Date(u.createdTimestamp);
+                       formattedDate = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                     } catch (_) {}
+                   }
+
+                   return (
+                     <motion.div 
+                       initial={{ opacity: 0, scale: 0.95 }}
+                       animate={{ opacity: 1, scale: 1 }}
+                       transition={{ delay: Math.min(i * 0.04, 0.3) }}
+                       key={u.id} 
+                       className="bg-white dark:bg-slate-900 p-6 rounded-[28px] border border-slate-200 dark:border-slate-850 shadow-xl flex flex-col gap-5 group hover:border-teal-300 dark:hover:border-teal-705 transition-all hover:-translate-y-1 relative overflow-hidden"
+                     >
+                       {/* Top bar with Avatar, Name, VIP status */}
+                       <div className="flex items-start justify-between gap-3">
+                         <div className="flex items-center gap-3.5 overflow-hidden flex-1">
+                           <div className="w-13 h-13 bg-teal-50 dark:bg-teal-955 text-teal-600 dark:text-teal-400 rounded-2xl flex items-center justify-center text-xl shadow-inner border border-teal-100 dark:border-teal-900/30 shrink-0">
+                              <GraduationCap className="w-7 h-7" />
+                           </div>
+                           <div className="overflow-hidden flex-1">
+                             <div className="flex items-center gap-2">
+                               <h3 className="font-bold text-slate-900 dark:text-white text-base truncate">{u.name}</h3>
+                               {i === 0 && teacherSortBy === 'newest' && (
+                                 <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-955 dark:text-emerald-300 text-[9px] font-black uppercase shrink-0">
+                                   Mới nhất
+                                 </span>
+                               )}
+                             </div>
+                             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                               {u.centerName || u.className || "Giáo viên độc lập"}
+                             </p>
+                           </div>
+                         </div>
+                         <button
+                           type="button"
+                           onClick={() => handleTogglePremium(u)}
+                           className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wider uppercase border transition-all cursor-pointer shrink-0 ${
+                             u.isPremiumActive
+                               ? 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800 shadow-xs'
+                               : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                            }`}
-                        >
-                            {deletingTeacherId === u.id ? 'Xác nhận xóa' : 'Xóa'}
-                        </button>
-                     </div>
-                   </motion.div>
-                 ))}
+                           title="Bấm để bật/tắt VIP Premium"
+                         >
+                           {u.isPremiumActive ? '⭐ VIP' : 'Thường'}
+                         </button>
+                       </div>
+                       
+                       {/* Stats and Info Box */}
+                       <div className="bg-slate-50 dark:bg-slate-955 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-850 flex flex-col gap-2.5 text-xs">
+                          <div className="flex justify-between items-center">
+                             <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Tài khoản (Username)</span>
+                             <span className="text-slate-900 dark:text-slate-200 font-mono font-bold">{u.username}</span>
+                          </div>
+                          
+                          {formattedDate && (
+                            <div className="flex justify-between items-center">
+                               <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider flex items-center gap-1">
+                                 <Clock className="w-2.5 h-2.5 text-slate-400" /> Ngày tạo
+                               </span>
+                               <span className="text-slate-700 dark:text-slate-300 font-semibold">{formattedDate}</span>
+                            </div>
+                          )}
+
+                          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80" />
+                          <div className="flex justify-between items-center">
+                             <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Số học sinh</span>
+                             <span className="text-indigo-600 dark:text-indigo-400 font-extrabold text-sm">
+                               {studentCount} học sinh
+                             </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                             <span className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">Số phiếu học phí</span>
+                             <span className="text-teal-600 dark:text-teal-400 font-extrabold text-sm">
+                               {certCount} phiếu
+                             </span>
+                          </div>
+                       </div>
+
+                       {/* Action Buttons */}
+                       <div className="flex justify-end gap-3 mt-auto">
+                          <button 
+                             onClick={() => { setSelectedUserId(u.id); setIsUserModalOpen(true); }}
+                             className="flex-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-xs bg-slate-50 dark:bg-slate-955 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 py-2.5 rounded-xl transition-colors text-center cursor-pointer"
+                          >
+                             Chỉnh sửa
+                          </button>
+                          
+                          <button 
+                             onClick={() => {
+                               if (deletingTeacherId === u.id) {
+                                 handleForceDeleteTeacher(u.id);
+                               } else {
+                                 setDeletingTeacherId(u.id);
+                               }
+                             }}
+                             className={`flex-1 font-bold text-xs border py-2.5 rounded-xl transition-all text-center cursor-pointer ${
+                               deletingTeacherId === u.id 
+                                 ? 'bg-rose-600 text-white border-rose-600 animate-pulse' 
+                                 : 'text-rose-600 dark:text-rose-450 bg-rose-50 dark:bg-rose-955/20 hover:bg-rose-100 dark:hover:bg-rose-955/40 border-rose-200 dark:border-rose-900/40'
+                             }`}
+                          >
+                              {deletingTeacherId === u.id ? 'Xác nhận xóa' : 'Xóa'}
+                          </button>
+                       </div>
+                     </motion.div>
+                   );
+                 })}
                  
-                 {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u)).length === 0 && (
-                   <div className="col-span-full py-20 text-center">
-                     <div className="w-20 h-20 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400 flex items-center justify-center"><FileText className="w-8 h-8" /></div>
-                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">Chưa có giáo viên nào</h3>
-                     <p className="text-slate-500 dark:text-slate-400 mt-2">Hãy nhấn "Thêm tài khoản mới" để bắt đầu.</p>
+                 {filteredAndSortedTeachers.length === 0 && (
+                   <div className="col-span-full py-16 text-center">
+                     <div className="w-16 h-16 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
+                       <FileText className="w-7 h-7" />
+                     </div>
+                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                       {teacherSearch ? 'Không tìm thấy giáo viên phù hợp' : 'Chưa có tài khoản giáo viên nào'}
+                     </h3>
+                     <p className="text-slate-500 dark:text-slate-400 mt-1 text-xs">
+                       {teacherSearch ? 'Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc.' : 'Hãy nhấn "Thêm giáo viên mới" để bắt đầu.'}
+                     </p>
                    </div>
                  )}
                </div>

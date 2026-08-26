@@ -191,6 +191,8 @@ export interface User {
   hasUsedTrial?: boolean;
   trialDeviceId?: string;
   trialFingerprint?: string;
+  createdAt?: string;
+  createdTimestamp?: number;
 }
 
 /**
@@ -238,7 +240,11 @@ export function normalizeTeacherUser(partialUser: Partial<User>): User {
     trialExpiresAt: partialUser.trialExpiresAt ?? '',
     hasUsedTrial: partialUser.hasUsedTrial ?? false,
     trialDeviceId: partialUser.trialDeviceId ?? '',
-    trialFingerprint: partialUser.trialFingerprint ?? ''
+    trialFingerprint: partialUser.trialFingerprint ?? '',
+    createdAt: partialUser.createdAt || new Date().toISOString(),
+    createdTimestamp: typeof partialUser.createdTimestamp === 'number' && partialUser.createdTimestamp > 0 
+      ? partialUser.createdTimestamp 
+      : (partialUser.createdAt ? new Date(partialUser.createdAt).getTime() : Date.now())
   };
 }
 
@@ -547,8 +553,8 @@ export const defaultSecurityPolicy: SecurityPolicy = {
     }
   },
   firewall: {
-    ipWhitelist: ['113.161.42.18', '127.0.0.1'],
-    ipBlacklist: ['45.134.82.11', '185.220.101.5'],
+    ipWhitelist: [],
+    ipBlacklist: [],
     maxFailedLoginsBeforeLockout: 5,
     lockoutDurationMinutes: 15,
     enforceDeviceFingerprinting: true,
@@ -1049,9 +1055,6 @@ export const useStore = create<AppState>()(
       loginWithGoogle: async () => {
         try {
           const provider = new GoogleAuthProvider();
-          provider.setCustomParameters({
-            prompt: 'select_account'
-          });
           
           const result = await signInWithPopup(auth, provider);
           const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -1071,13 +1074,16 @@ export const useStore = create<AppState>()(
           
           // Fast lookup in existing local store users first
           const storeState = get();
-          let existingUser: User | null = storeState.users?.find(u => u.username?.toLowerCase().trim() === usernameNormalized || u.email?.toLowerCase().trim() === usernameNormalized) || null;
+          let existingUser: User | null = storeState.users?.find(u => 
+            (u.username || '').toLowerCase().trim() === usernameNormalized || 
+            (u.email || '').toLowerCase().trim() === usernameNormalized
+          ) || null;
 
           // Non-blocking / fast-timeout Firestore check if not cached locally
           if (!existingUser) {
             try {
               const fetchPromise = getDoc(doc(db, "teachers", usernameNormalized));
-              const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 800));
+              const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 500));
               const userDocSnap = await Promise.race([fetchPromise, timeoutPromise]);
               if (userDocSnap && userDocSnap.exists()) {
                 existingUser = EncryptionService.decryptUser(userDocSnap.data() as User);
@@ -1091,6 +1097,9 @@ export const useStore = create<AppState>()(
           if (usernameNormalized === 'nhutphat2512@gmail.com') {
             role = 'admin';
           }
+
+          const nowIso = new Date().toISOString();
+          const nowTs = Date.now();
 
           const updatedUser: User = normalizeTeacherUser(existingUser ? {
             ...existingUser,
@@ -1109,7 +1118,9 @@ export const useStore = create<AppState>()(
             address: '',
             className: '',
             gender: 'other',
-            isPremiumActive: role === 'admin'
+            isPremiumActive: role === 'admin',
+            createdAt: nowIso,
+            createdTimestamp: nowTs
           });
           
           if (role === 'admin' && typeof window !== 'undefined') {
@@ -1121,9 +1132,9 @@ export const useStore = create<AppState>()(
             users: Array.from(new Map([...state.users, updatedUser].map(u => [u.id || u.username, u])).values())
           }));
 
-          // Asynchronous non-blocking persistence
+          // Asynchronous non-blocking persistence and sync
           setDoc(doc(db, "teachers", usernameNormalized), cleanFirestoreData(EncryptionService.encryptUser(updatedUser)), { merge: true }).catch(e => console.error("Async setDoc teacher err:", e));
-          get().syncWithServer(true).catch(e => console.error("Background sync error:", e));
+          get().syncWithServer(false).catch(e => console.error("Background sync error:", e));
 
           return updatedUser;
         } catch (error) {
@@ -2054,7 +2065,14 @@ export const useStore = create<AppState>()(
             // ==========================================
             // 🛡️ LUỒNG ĐỒNG BỘ CHO QUẢN TRỊ VIÊN (ADMIN)
             // ==========================================
-            const teachersSnap = await getDocs(collection(db, "teachers"));
+            // Parallelize top-level Firestore fetches
+            const [teachersSnap, userDataSnap, premiumSnap, configSnap] = await Promise.all([
+              getDocs(collection(db, "teachers")),
+              getDocs(collection(db, "user_data")),
+              getDocs(collection(db, "premium_requests")),
+              getDoc(doc(db, "system_config", "global"))
+            ]);
+
             const allUsers = teachersSnap.docs.map(d => {
               const raw = d.data() as User;
               const data = EncryptionService.decryptUser(raw);
@@ -2063,8 +2081,6 @@ export const useStore = create<AppState>()(
               if (!data.role) data.role = 'teacher';
               return data;
             });
-            
-            const userDataSnap = await getDocs(collection(db, "user_data"));
             
             let allStudents: Student[] = [];
             let allCertificates: Certificate[] = [];
@@ -2118,23 +2134,22 @@ export const useStore = create<AppState>()(
               if (Array.isArray(d.deletedIds)) allDeletedIds.push(...d.deletedIds);
             });
             
-            const premiumSnap = await getDocs(collection(db, "premium_requests"));
             const allPremiumRequests = premiumSnap.docs.map(d => d.data() as PremiumRequest);
             
             let systemConfig = state.config;
-            const configSnap = await getDoc(doc(db, "system_config", "global"));
             if (configSnap.exists()) {
               systemConfig = { ...state.config, ...configSnap.data() };
             }
             
             if (pushState) {
               const latestState = get();
+              const pushOps: Promise<any>[] = [];
               for (const req of (latestState.premiumRequests || [])) {
-                await setDoc(doc(db, "premium_requests", req.id), cleanFirestoreData(req), { merge: true });
+                pushOps.push(setDoc(doc(db, "premium_requests", req.id), cleanFirestoreData(req), { merge: true }));
               }
               for (const u of (latestState.users || [])) {
                 if (u && u.username) {
-                  await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(u)), { merge: true });
+                  pushOps.push(setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(u)), { merge: true }));
                 }
               }
 
@@ -2154,16 +2169,19 @@ export const useStore = create<AppState>()(
                 const encryptedStudents = tStudents.map(s => EncryptionService.encryptStudent(s));
                 const encryptedCerts = tCertificates.map(c => EncryptionService.encryptCertificate(c));
 
-                await setDoc(doc(db, "user_data", tId), cleanFirestoreData({
-                  students: encryptedStudents,
-                  certificates: encryptedCerts,
-                  schedules: tSchedules,
-                  resources: tResources,
-                  resourceFolders: tResourceFolders,
-                  deletedIds: latestState.deletedIds || [],
-                  updatedAt: new Date().toISOString()
-                }), { merge: true });
+                pushOps.push(
+                  setDoc(doc(db, "user_data", tId), cleanFirestoreData({
+                    students: encryptedStudents,
+                    certificates: encryptedCerts,
+                    schedules: tSchedules,
+                    resources: tResources,
+                    resourceFolders: tResourceFolders,
+                    deletedIds: latestState.deletedIds || [],
+                    updatedAt: new Date().toISOString()
+                  }), { merge: true })
+                );
               }
+              await Promise.all(pushOps);
             }
 
             // Hợp nhất danh sách Users & Students giữa server & local state
@@ -2225,14 +2243,6 @@ export const useStore = create<AppState>()(
             const userId = state.currentUser.id;
             const docRef = doc(db, "user_data", userId);
             
-            let systemConfig = state.config;
-            const configSnap = await getDoc(doc(db, "system_config", "global"));
-            if (configSnap.exists()) {
-              systemConfig = { ...state.config, ...configSnap.data() };
-            }
-            
-            await get().fetchAnnouncements().catch(() => {});
-            
             if (pushState) {
               const latestState = get();
               const myProfile = latestState.currentUser || state.currentUser;
@@ -2265,21 +2275,35 @@ export const useStore = create<AppState>()(
                 })
               );
               
-              await setDoc(docRef, cleanFirestoreData(cleanData), { merge: true });
-              
-              // Đồng bộ thông tin cá nhân của giáo viên đó lên tài khoản chính
+              const pushOps: Promise<any>[] = [
+                setDoc(docRef, cleanFirestoreData(cleanData), { merge: true })
+              ];
+
               if (myProfile?.username) {
-                await setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(myProfile)), { merge: true });
+                pushOps.push(
+                  setDoc(doc(db, "teachers", myProfile.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(myProfile)), { merge: true })
+                );
               }
-              
-              // Đồng bộ các yêu cầu premium của giáo viên đó lên Firestore
+
               const myPremiumRequests = (latestState.premiumRequests || []).filter(r => r.userId === userId);
               for (const req of myPremiumRequests) {
-                await setDoc(doc(db, "premium_requests", req.id), cleanFirestoreData(req), { merge: true });
+                pushOps.push(setDoc(doc(db, "premium_requests", req.id), cleanFirestoreData(req), { merge: true }));
               }
-              
+
+              await Promise.all(pushOps);
             } else {
-              const profileSnap = await getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim()));
+              // Concurrently fetch global config, teacher profile and user data in 1 round trip
+              const [configSnap, profileSnap, docSnap] = await Promise.all([
+                getDoc(doc(db, "system_config", "global")),
+                getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim())),
+                getDoc(docRef)
+              ]);
+
+              let systemConfig = state.config;
+              if (configSnap.exists()) {
+                systemConfig = { ...state.config, ...configSnap.data() };
+              }
+
               let refreshedProfile = state.currentUser;
               if (profileSnap.exists()) {
                 const serverData = EncryptionService.decryptUser(profileSnap.data() as User);
@@ -2296,7 +2320,6 @@ export const useStore = create<AppState>()(
                 return;
               }
               
-              const docSnap = await getDoc(docRef);
               if (docSnap.exists()) {
                 const data = docSnap.data();
                 

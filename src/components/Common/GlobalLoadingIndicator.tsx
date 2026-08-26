@@ -5,64 +5,10 @@ import { Cloud, CloudOff, RefreshCw, CheckCircle2 } from "lucide-react";
 import { useStore } from "../../store";
 
 /**
- * Top Slim Loading Bar (like YouTube / GitHub / NProgress)
- * Triggers on route changes and active background sync operations.
+ * Top Slim Loading Bar (disabled per user preference)
  */
 export function TopProgressBar() {
-  const location = useLocation();
-  const isSyncing = useStore((s) => s.isSyncing);
-  const [progress, setProgress] = useState(0);
-  const [isVisible, setIsVisible] = useState(false);
-
-  // Trigger brief top bar progress animation on route change
-  useEffect(() => {
-    setIsVisible(true);
-    setProgress(30);
-
-    const t1 = setTimeout(() => setProgress(75), 100);
-    const t2 = setTimeout(() => setProgress(100), 280);
-    const t3 = setTimeout(() => {
-      setIsVisible(false);
-      setProgress(0);
-    }, 450);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
-  }, [location.pathname, location.search]);
-
-  // Also show top bar if background syncing is happening
-  useEffect(() => {
-    if (isSyncing) {
-      setIsVisible(true);
-      setProgress(60);
-    } else {
-      if (progress > 0) {
-        setProgress(100);
-        const timer = setTimeout(() => {
-          setIsVisible(false);
-          setProgress(0);
-        }, 300);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [isSyncing]);
-
-  if (!isVisible && progress === 0) return null;
-
-  return (
-    <div className="fixed top-0 left-0 right-0 h-[3px] z-[99999] pointer-events-none overflow-hidden">
-      <div
-        className="h-full bg-gradient-to-r from-teal-500 via-emerald-400 to-indigo-500 transition-all duration-200 ease-out shadow-[0_0_8px_rgba(20,184,166,0.6)]"
-        style={{
-          width: `${progress}%`,
-          opacity: isVisible ? 1 : 0
-        }}
-      />
-    </div>
-  );
+  return null;
 }
 
 /**

@@ -23,6 +23,7 @@ export interface AuditLogEntry {
   status: AuditLogStatus;
   metadata?: Record<string, any>;
   isSyncedWithFirestore?: boolean;
+  isSample?: boolean;
 }
 
 export interface AuditLogFilterOptions {

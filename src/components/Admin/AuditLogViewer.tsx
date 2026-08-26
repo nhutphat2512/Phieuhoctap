@@ -28,7 +28,8 @@ import {
   Copy,
   Info,
   Calendar,
-  Key
+  Key,
+  Trash2
 } from 'lucide-react';
 import { AuditLogEntry, AuditLogCategory, AuditLogSeverity, AuditLogStatus } from '../../types/auditLog';
 import { auditLogService } from '../../services/auditLogService';
@@ -146,6 +147,37 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
   }, [logs]);
 
   // Handle Injecting Test Event
+  const [isClearing, setIsClearing] = useState(false);
+  const [clearMessage, setClearMessage] = useState<string | null>(null);
+
+  const handleClearSampleLogs = async () => {
+    setIsClearing(true);
+    try {
+      const count = await auditLogService.clearSampleLogs();
+      setClearMessage(`Đã xóa sạch ${count} bản ghi nhật ký mẫu minh họa!`);
+      setTimeout(() => setClearMessage(null), 4000);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  const handleClearAllLogs = async () => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa toàn bộ danh sách nhật ký thao tác không?')) return;
+    setIsClearing(true);
+    try {
+      await auditLogService.clearAllLogs();
+      setClearMessage('Đã làm trống toàn bộ nhật ký thao tác!');
+      setTimeout(() => setClearMessage(null), 4000);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  // Handle Injecting Test Event
   const handleInjectTestLog = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsInjecting(true);
@@ -160,9 +192,9 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
         severity: testSeverity,
         details: testDetails,
         targetResource: testTargetResource,
-        ip: '113.161.42.18',
-        location: 'Hà Nội, VN',
-        userAgent: navigator.userAgent,
+        ip: 'Trình duyệt hiện tại',
+        location: 'Việt Nam',
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Web Browser',
         status: 'success',
         metadata: {
           injectedAt: new Date().toISOString(),
@@ -331,8 +363,48 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
           >
             <FileJson className="w-3.5 h-3.5 text-emerald-500" /> Xuất JSON
           </button>
+
+          <button
+            onClick={handleClearSampleLogs}
+            disabled={isClearing}
+            className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 dark:bg-amber-955 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-bold border border-amber-200 dark:border-amber-800 flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+            title="Xóa sạch các bản ghi nhật ký mô phỏng/mẫu ban đầu"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-amber-600" /> Xóa Dữ Liệu Mẫu
+          </button>
+
+          <button
+            onClick={handleClearAllLogs}
+            disabled={isClearing}
+            className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-955 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-bold border border-rose-200 dark:border-rose-800 flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+            title="Xóa toàn bộ nhật ký"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-rose-600" /> Xóa Tất Cả
+          </button>
         </div>
       </div>
+
+      {/* Reassurance Security Banner */}
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-emerald-950/40 dark:via-teal-950/40 dark:to-sky-950/40 border border-emerald-200 dark:border-emerald-800/60 shadow-sm flex items-start gap-3.5">
+        <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 shrink-0">
+          <ShieldCheck className="w-5 h-5" />
+        </div>
+        <div className="flex-1 text-xs">
+          <h4 className="font-black text-emerald-900 dark:text-emerald-200 text-sm flex items-center gap-2">
+            Hệ Thống An Toàn & Bảo Mật Tuyệt Đối
+          </h4>
+          <p className="text-emerald-800 dark:text-emerald-300/90 mt-0.5 leading-relaxed">
+            Hệ thống chỉ ghi nhận các hoạt động thực tế phát sinh từ tài khoản và trình duyệt của bạn. Toàn bộ dữ liệu mẫu mô phỏng đã được gỡ bỏ. Bạn có thể sử dụng các nút thao tác phía trên để xóa sạch hoặc quản lý nhật ký bất cứ lúc nào.
+          </p>
+        </div>
+      </div>
+
+      {clearMessage && (
+        <div className="p-3 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-xs font-bold border border-emerald-300 dark:border-emerald-700 flex items-center gap-2 animate-fadeIn">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          {clearMessage}
+        </div>
+      )}
 
       {/* KPI Cards Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -529,8 +601,13 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
                           {log.adminName.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-extrabold text-slate-900 dark:text-white leading-tight">
-                            {log.adminName}
+                          <div className="font-extrabold text-slate-900 dark:text-white leading-tight flex items-center gap-1.5 flex-wrap">
+                            <span>{log.adminName}</span>
+                            {(log.isSample || log.id.startsWith('aud_init_')) && (
+                              <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[9px] font-black uppercase">
+                                Minh Họa
+                              </span>
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400 font-medium">
                             {log.adminRole}

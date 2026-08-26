@@ -10,7 +10,6 @@ import StudentHomeworkPage from "./pages/StudentHomeworkPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
-import { TopProgressBar } from "./components/Common/GlobalLoadingIndicator";
 import { applySeasonCssVariables } from "./utils/themeSeasons";
 
 // Protected Route for Admin users
@@ -144,7 +143,6 @@ function AppContent() {
 
   return (
     <div className="relative min-h-screen">
-      <TopProgressBar />
       <InteractiveGridBackground />
       <Routes>
         <Route path="/login" element={<LoginPage />} />

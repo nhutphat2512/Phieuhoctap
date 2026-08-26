@@ -82,13 +82,6 @@ export default function LoginPage() {
     setForgotError('');
   }, [isRegister, isForgotPassword]);
 
-  // 🚀 Phục hồi / tải tất cả tài khoản từ đám mây ngay khi người dùng mở trang Đăng Nhập
-  useEffect(() => {
-    if (typeof syncWithServer === 'function') {
-      syncWithServer(false).catch((e) => console.error('Error fetching cloud users on mount:', e));
-    }
-  }, [syncWithServer]);
-
   const handleRecover = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotError('');
@@ -242,7 +235,7 @@ export default function LoginPage() {
           return;
         }
         setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập Admin thành công...' : 'Đăng nhập Giáo viên thành công...');
-        setTimeout(() => navigate(isSuperOrAdmin ? '/admin' : '/teacher'), 800);
+        navigate(isSuperOrAdmin ? '/admin' : '/teacher', { replace: true });
       } else {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
@@ -343,7 +336,7 @@ export default function LoginPage() {
 
       const success = await login(cleanUsername, securePasswordHash);
       if (success) {
-        setTimeout(() => navigate('/teacher'), 800);
+        navigate('/teacher', { replace: true });
       } else {
         setError('Tạo tài khoản thành công! Vui lòng chuyển sang tab Đăng Nhập để tiếp tục.');
         setIsLoading(false);
@@ -370,7 +363,7 @@ export default function LoginPage() {
           return;
         }
         setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập admin thành công...' : 'Đăng nhập Gmail thành công...');
-        setTimeout(() => navigate(isSuperOrAdmin ? '/admin' : '/teacher'), 150);
+        navigate(isSuperOrAdmin ? '/admin' : '/teacher', { replace: true });
       } else {
         setIsLoading(false);
       }

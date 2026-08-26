@@ -121,6 +121,9 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
 
     const finalRole = isSuperAdmin ? role : (targetUser?.role || "teacher");
 
+    const nowIso = new Date().toISOString();
+    const nowTs = Date.now();
+
     const userData: User = {
       id: userId || Math.random().toString(36).substr(2, 9),
       name: name.trim(),
@@ -131,6 +134,8 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
       premiumExpiresAt: expiresAtVal,
       centerName: centerName.trim() || undefined,
       centerSlogan: centerSlogan.trim() || undefined,
+      createdAt: userId ? (targetUser?.createdAt || nowIso) : nowIso,
+      createdTimestamp: userId ? (targetUser?.createdTimestamp || (targetUser?.createdAt ? new Date(targetUser.createdAt).getTime() : nowTs)) : nowTs,
     };
 
     if (userId) {

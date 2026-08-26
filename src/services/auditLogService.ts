@@ -4,127 +4,12 @@ import { AuditLogEntry, AuditLogCategory, AuditLogSeverity, AuditLogStatus } fro
 
 export const AUDIT_COLLECTION = 'audit_logs';
 
-export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
-  {
-    id: 'aud_init_1',
-    timestamp: Date.now() - 1000 * 60 * 5,
-    timeFormatted: new Date(Date.now() - 1000 * 60 * 5).toLocaleString('vi-VN'),
-    adminId: 'adm_super_01',
-    adminName: 'Super Admin',
-    adminEmail: 'admin@system.local',
-    adminRole: 'Super Admin',
-    action: 'SECURITY_LOCKDOWN_STATUS_CHECK',
-    category: 'security',
-    severity: 'low',
-    details: 'Kiểm tra trạng thái toàn vẹn tường lửa Firestore & chế độ phòng thủ cấp cao',
-    targetResource: 'security_policy/global',
-    ip: '113.161.42.18',
-    location: 'Hà Nội, VN',
-    userAgent: 'Chrome 128 / macOS Sonoma',
-    status: 'success',
-    metadata: { checksPassed: 6, score: 99 }
-  },
-  {
-    id: 'aud_init_2',
-    timestamp: Date.now() - 1000 * 60 * 32,
-    timeFormatted: new Date(Date.now() - 1000 * 60 * 32).toLocaleString('vi-VN'),
-    adminId: 'adm_super_01',
-    adminName: 'Super Admin',
-    adminEmail: 'admin@system.local',
-    adminRole: 'Super Admin',
-    action: 'UPDATE_SECURITY_POLICY',
-    category: 'security',
-    severity: 'high',
-    details: 'Cập nhật chính sách mã hóa AES-256 Firestore & Bật chế độ nhận diện thiết bị Fingerprint',
-    targetResource: 'security_policy',
-    ip: '113.161.42.18',
-    location: 'Hà Nội, VN',
-    userAgent: 'Chrome 128 / macOS Sonoma',
-    status: 'success',
-    metadata: { algorithm: 'AES-256-GCM', autoKeyRotationDays: 90 }
-  },
-  {
-    id: 'aud_init_3',
-    timestamp: Date.now() - 1000 * 60 * 120,
-    timeFormatted: new Date(Date.now() - 1000 * 60 * 120).toLocaleString('vi-VN'),
-    adminId: 'adm_super_01',
-    adminName: 'Super Admin',
-    adminEmail: 'admin@system.local',
-    adminRole: 'Super Admin',
-    action: 'APPROVE_PREMIUM_UPGRADE',
-    category: 'admin',
-    severity: 'medium',
-    details: 'Duyệt kích hoạt gói VIP Premium Giáo viên (#RECEIPT_9928)',
-    targetResource: 'teacher_sub_u_demo_teacher',
-    ip: '113.161.42.18',
-    location: 'Hà Nội, VN',
-    userAgent: 'Chrome 128 / macOS',
-    status: 'success',
-    metadata: { plan: 'Lifetime Pro', amount: 49000 }
-  },
-  {
-    id: 'aud_init_4',
-    timestamp: Date.now() - 1000 * 60 * 360,
-    timeFormatted: new Date(Date.now() - 1000 * 60 * 360).toLocaleString('vi-VN'),
-    adminId: 'adm_super_01',
-    adminName: 'Super Admin',
-    adminEmail: 'admin@system.local',
-    adminRole: 'Super Admin',
-    action: 'DLP_WATERMARK_ENFORCED',
-    category: 'security',
-    severity: 'medium',
-    details: 'Kích hoạt chính sách chống rò rỉ đề thi DLP Watermark tự động cho toàn bộ kỳ thi',
-    targetResource: 'exam_dlp_rules',
-    ip: '113.161.42.18',
-    location: 'Hà Nội, VN',
-    userAgent: 'Chrome 128 / macOS',
-    status: 'success',
-    metadata: { watermarkTemplate: '[GV: TÊN_GIÁO_VIÊN] • [IP] • [BẢN QUYỀN]' }
-  },
-  {
-    id: 'aud_init_5',
-    timestamp: Date.now() - 1000 * 60 * 720,
-    timeFormatted: new Date(Date.now() - 1000 * 60 * 720).toLocaleString('vi-VN'),
-    adminId: 'adm_super_01',
-    adminName: 'Super Admin',
-    adminEmail: 'admin@system.local',
-    adminRole: 'Super Admin',
-    action: 'FIREWALL_IP_BLOCK',
-    category: 'security',
-    severity: 'critical',
-    details: 'Tường lửa tự động chặn IP 192.241.220.10 do vượt ngưỡng 10 lần thử đăng nhập sai',
-    targetResource: 'firewall_blacklist',
-    ip: '192.241.220.10',
-    location: 'Frankfurt, DE (Tor Exit)',
-    userAgent: 'Python-requests/2.31',
-    status: 'warning',
-    metadata: { failedAttempts: 10, lockoutMinutes: 60 }
-  },
-  {
-    id: 'aud_init_6',
-    timestamp: Date.now() - 1000 * 60 * 1440,
-    timeFormatted: new Date(Date.now() - 1000 * 60 * 1440).toLocaleString('vi-VN'),
-    adminId: 'adm_super_01',
-    adminName: 'Super Admin',
-    adminEmail: 'admin@system.local',
-    adminRole: 'Super Admin',
-    action: 'ADMIN_RBAC_ROLE_CHANGE',
-    category: 'admin',
-    severity: 'high',
-    details: 'Cấp quyền Quản lý đề thi & Khóa phòng thi cho Quản trị viên phụ',
-    targetResource: 'users/adm_sub_02',
-    ip: '113.161.42.18',
-    location: 'Hà Nội, VN',
-    userAgent: 'Edge 127 / Windows 11',
-    status: 'success',
-    metadata: { targetUser: 'Cô Trần Thị B', role: 'admin_deputy' }
-  }
-];
+export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [];
 
 class AuditLogService {
   private listeners: Array<(logs: AuditLogEntry[]) => void> = [];
   private unsubscribeFirestore: (() => void) | null = null;
-  private memoryLogs: AuditLogEntry[] = [...INITIAL_AUDIT_LOGS];
+  private memoryLogs: AuditLogEntry[] = [];
 
   /**
    * Subscribe to real-time audit logs from Firestore 'audit_logs' collection
@@ -165,7 +50,8 @@ class AuditLogService {
                   userAgent: data.userAgent || navigator.userAgent,
                   status: data.status || 'success',
                   metadata: data.metadata || {},
-                  isSyncedWithFirestore: true
+                  isSyncedWithFirestore: true,
+                  isSample: data.isSample || doc.id.startsWith('aud_init_')
                 } as AuditLogEntry;
               });
 
@@ -182,8 +68,9 @@ class AuditLogService {
               this.memoryLogs = merged;
               this.notifyListeners();
             } else {
-              // Firestore is empty -> seed initial logs to Firestore for a rich initial state
-              this.seedInitialLogs();
+              // Firestore is completely clean - no fake seed to avoid false alarms
+              this.memoryLogs = [];
+              this.notifyListeners();
             }
           },
           (error) => {
@@ -221,7 +108,8 @@ class AuditLogService {
       id: logId,
       timestamp,
       timeFormatted,
-      isSyncedWithFirestore: false
+      isSyncedWithFirestore: false,
+      isSample: false
     };
 
     // Update memory first for instant UI response
@@ -248,17 +136,50 @@ class AuditLogService {
   }
 
   /**
-   * Seed initial logs to Firestore if collection is fresh
+   * Clear all sample/mock initial logs from Firestore and memory
    */
-  private async seedInitialLogs() {
+  public async clearSampleLogs(): Promise<number> {
+    const sampleLogs = this.memoryLogs.filter(l => l.isSample || l.id.startsWith('aud_init_'));
+    let deletedCount = 0;
+
     try {
-      for (const log of INITIAL_AUDIT_LOGS) {
+      const batch = writeBatch(db);
+      for (const log of sampleLogs) {
         const docRef = doc(db, AUDIT_COLLECTION, log.id);
-        await setDoc(docRef, { ...log, isSyncedWithFirestore: true }, { merge: true });
+        batch.delete(docRef);
+        deletedCount++;
+      }
+      if (sampleLogs.length > 0) {
+        await batch.commit();
       }
     } catch (e) {
-      console.warn('Failed to seed initial audit logs to Firestore:', e);
+      console.warn('Failed to batch delete sample logs from Firestore:', e);
     }
+
+    this.memoryLogs = this.memoryLogs.filter(l => !l.isSample && !l.id.startsWith('aud_init_'));
+    this.notifyListeners();
+    return deletedCount;
+  }
+
+  /**
+   * Clear all logs (with confirmation)
+   */
+  public async clearAllLogs(): Promise<void> {
+    try {
+      const batch = writeBatch(db);
+      for (const log of this.memoryLogs) {
+        const docRef = doc(db, AUDIT_COLLECTION, log.id);
+        batch.delete(docRef);
+      }
+      if (this.memoryLogs.length > 0) {
+        await batch.commit();
+      }
+    } catch (e) {
+      console.warn('Failed to clear all logs from Firestore:', e);
+    }
+
+    this.memoryLogs = [];
+    this.notifyListeners();
   }
 
   /**
