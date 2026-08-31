@@ -93,8 +93,7 @@ service cloud.firestore {
 
     // 🔒 8. Chính sách bảo mật & Cấu hình kiểm soát truy cập
     match /security_policy/{policyId} {
-      allow read: if true;
-      allow write: if policyId in ['global', 'settings'];
+      allow read, write: if true;
     }
 
     // 🔒 9. Thông báo phát sóng toàn hệ thống (Broadcast Announcements)

@@ -1,8 +1,8 @@
-export type SeasonTheme = 'spring' | 'summer' | 'autumn' | 'winter';
+export type SeasonTheme = 'festive_vn' | 'spring' | 'summer' | 'autumn' | 'winter';
 
 export interface SeasonTwoColors {
-  primary: string;   // Màu chủ đạo (ví dụ: #f43f5e)
-  secondary: string; // Màu điểm nhấn (ví dụ: #10b981)
+  primary: string;   // Màu chủ đạo (ví dụ: #DA251D)
+  secondary: string; // Màu điểm nhấn (ví dụ: #FFCD00)
   name?: string;     // Tên phối màu (tùy chọn)
 }
 
@@ -42,6 +42,11 @@ export interface SeasonConfig {
 }
 
 export const DEFAULT_SEASON_COLORS: SeasonThemeCustomMap = {
+  festive_vn: {
+    primary: '#DA251D',
+    secondary: '#FFCD00',
+    name: 'Cờ Đỏ Sao Vàng & Vàng Kim'
+  },
   spring: {
     primary: '#f43f5e',
     secondary: '#10b981',
@@ -65,6 +70,12 @@ export const DEFAULT_SEASON_COLORS: SeasonThemeCustomMap = {
 };
 
 export const SEASON_PRESETS: Record<SeasonTheme, SeasonPresetPair[]> = {
+  festive_vn: [
+    { name: 'Cờ Đỏ & Sao Vàng (Mặc định)', primary: '#DA251D', secondary: '#FFCD00' },
+    { name: 'Hào Khí & Ánh Vàng Rực Rỡ', primary: '#DC2626', secondary: '#F59E0B' },
+    { name: 'Đỏ Thắm Lễ Hội & Hổ Phách', primary: '#BE123C', secondary: '#FBBF24' },
+    { name: 'Quốc Kỳ & Ngôi Sao Sáng', primary: '#B91C1C', secondary: '#FEF08A' },
+  ],
   spring: [
     { name: 'Hoa Đào & Lộc Biếc (Mặc định)', primary: '#f43f5e', secondary: '#10b981' },
     { name: 'Mai Vàng & Chồi Non', primary: '#eab308', secondary: '#22c55e' },
@@ -99,7 +110,7 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   }
   const num = parseInt(fullHex, 16);
   if (isNaN(num) || fullHex.length !== 6) {
-    return { r: 79, g: 70, b: 229 }; // Fallback indigo
+    return { r: 218, g: 37, b: 29 }; // Fallback Red VN
   }
   return {
     r: (num >> 16) & 255,
@@ -117,7 +128,7 @@ export function getEffectiveSeasonColors(
   season: SeasonTheme,
   customMap?: Partial<SeasonThemeCustomMap> | null
 ): SeasonTwoColors {
-  const defaultColors = DEFAULT_SEASON_COLORS[season] || DEFAULT_SEASON_COLORS.winter;
+  const defaultColors = DEFAULT_SEASON_COLORS[season] || DEFAULT_SEASON_COLORS.festive_vn || DEFAULT_SEASON_COLORS.winter;
   if (!customMap || !customMap[season]) {
     return defaultColors;
   }
@@ -130,6 +141,32 @@ export function getEffectiveSeasonColors(
 }
 
 export const SEASON_THEMES: Record<SeasonTheme, SeasonConfig> = {
+  festive_vn: {
+    id: 'festive_vn',
+    name: 'Lễ Hội Việt Nam',
+    subTitle: 'Cờ Đỏ & Sao Vàng',
+    emoji: '🇻🇳',
+    description: 'Sắc đỏ cờ Tổ quốc hào hùng hòa cùng ánh sao vàng rạng rỡ, mang đậm không khí lễ hội non sông và niềm tự hào Việt Nam.',
+    previewColors: ['#DA251D', '#FFCD00'],
+    primaryColor: '#DA251D',
+    secondaryColor: '#FFCD00',
+    gradientText: 'from-red-600 via-rose-600 to-amber-500 dark:from-red-400 dark:via-rose-300 dark:to-amber-300',
+    gradientButton: 'from-red-600 to-amber-500',
+    gradientButtonHover: 'from-red-700 to-amber-600',
+    glowColor1Light: 'rgba(218, 37, 29, 0.16)',
+    glowColor2Light: 'rgba(255, 205, 0, 0.14)',
+    glowColor1Dark: 'rgba(218, 37, 29, 0.24)',
+    glowColor2Dark: 'rgba(255, 205, 0, 0.18)',
+    accentBorderLight: 'border-red-200/90',
+    accentBorderDark: 'dark:border-red-800/60',
+    accentBgLight: 'bg-red-50/80',
+    accentBgDark: 'dark:bg-red-950/40',
+    badgeClass: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800/60',
+    canvasRgbLight: { r: 218, g: 37, b: 29 },
+    canvasRgbDark: { r: 239, g: 68, b: 68 },
+    rippleRgbLight: { r: 218, g: 37, b: 29 },
+    rippleRgbDark: { r: 255, g: 205, b: 0 },
+  },
   spring: {
     id: 'spring',
     name: 'Mùa Xuân',
@@ -240,7 +277,7 @@ export function getEffectiveSeasonConfig(
   season: SeasonTheme,
   customMap?: Partial<SeasonThemeCustomMap> | null
 ): SeasonConfig {
-  const baseConfig = SEASON_THEMES[season] || SEASON_THEMES.winter;
+  const baseConfig = SEASON_THEMES[season] || SEASON_THEMES.festive_vn || SEASON_THEMES.winter;
   const colors = getEffectiveSeasonColors(season, customMap);
   const primaryRgb = hexToRgb(colors.primary);
   const secondaryRgb = hexToRgb(colors.secondary);

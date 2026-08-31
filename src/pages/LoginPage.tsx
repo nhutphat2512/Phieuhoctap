@@ -50,12 +50,21 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   
   // Register form state
+  const [regRole, setRegRole] = useState<'teacher' | 'parent'>('teacher');
   const [regName, setRegName] = useState('');
   const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
+
+  // Read URL query params
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('role') === 'parent') {
+      setRegRole('parent');
+    }
+  }, [location.search]);
 
   // Forgot Password state
   const [isForgotPassword, setIsForgotPassword] = useState(false);
@@ -229,13 +238,21 @@ export default function LoginPage() {
         sessionStorage.removeItem('login_lockout_until');
         const user = useStore.getState().currentUser;
         const isSuperOrAdmin = user?.username === 'nhutphat2512@gmail.com' || user?.role === 'admin';
+        const isParent = user?.role === 'parent';
         if (config?.maintenanceMode && !isSuperOrAdmin) {
           setError('Hệ thống hiện đang bảo trì. Chỉ Quản trị viên mới có thể đăng nhập lúc này.');
           setIsLoading(false);
           return;
         }
-        setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập Admin thành công...' : 'Đăng nhập Giáo viên thành công...');
-        navigate(isSuperOrAdmin ? '/admin' : '/teacher', { replace: true });
+        setSuccessMsg(
+          isSuperOrAdmin 
+            ? 'Đăng nhập Admin thành công...' 
+            : isParent 
+            ? 'Đăng nhập Cổng Phụ Huynh thành công...' 
+            : 'Đăng nhập Giáo viên thành công...'
+        );
+        const destination = isSuperOrAdmin ? '/admin' : isParent ? '/parent' : '/teacher';
+        navigate(destination, { replace: true });
       } else {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
@@ -323,12 +340,12 @@ export default function LoginPage() {
         email: cleanEmail,
         phone: '',
         password: securePasswordHash,
-        role: 'teacher',
-        isPremiumActive: false,
+        role: regRole,
+        isPremiumActive: regRole === 'parent' ? true : false,
         trialStartedAt: '',
         trialExpiresAt: '',
         hasUsedTrial: false,
-        centerName: `Lớp Học ${cleanName}`
+        centerName: regRole === 'parent' ? `Gia Đình ${cleanName}` : `Lớp Học ${cleanName}`
       };
 
       await addUser(newUser);
@@ -336,7 +353,7 @@ export default function LoginPage() {
 
       const success = await login(cleanUsername, securePasswordHash);
       if (success) {
-        navigate('/teacher', { replace: true });
+        navigate(regRole === 'parent' ? '/parent' : '/teacher', { replace: true });
       } else {
         setError('Tạo tài khoản thành công! Vui lòng chuyển sang tab Đăng Nhập để tiếp tục.');
         setIsLoading(false);
@@ -357,13 +374,14 @@ export default function LoginPage() {
       const user = await loginWithGoogle();
       if (user) {
         const isSuperOrAdmin = user.username === 'nhutphat2512@gmail.com' || user.role === 'admin';
+        const isParent = user.role === 'parent';
         if (config?.maintenanceMode && !isSuperOrAdmin) {
           setError('Hệ thống hiện đang bảo trì. Chỉ Quản trị viên mới có thể đăng nhập lúc này.');
           setIsLoading(false);
           return;
         }
-        setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập admin thành công...' : 'Đăng nhập Gmail thành công...');
-        navigate(isSuperOrAdmin ? '/admin' : '/teacher', { replace: true });
+        setSuccessMsg(isSuperOrAdmin ? 'Đăng nhập admin thành công...' : isParent ? 'Đăng nhập Phụ Huynh thành công...' : 'Đăng nhập Gmail thành công...');
+        navigate(isSuperOrAdmin ? '/admin' : isParent ? '/parent' : '/teacher', { replace: true });
       } else {
         setIsLoading(false);
       }
@@ -388,7 +406,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center py-8 sm:py-12 px-4 relative overflow-y-auto font-sans text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col justify-between py-3 sm:py-6 px-3 sm:px-6 relative overflow-y-auto font-sans text-slate-900 dark:text-slate-100">
       
       {/* Background banner layer with clean, crisp, static rendering */}
       <div 
@@ -407,8 +425,8 @@ export default function LoginPage() {
       {/* Elegant vignette overlay */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_45%,rgba(0,0,0,0.3))]" />
 
-      {/* Floating Back to Homepage Button */}
-      <div className="fixed top-4 left-4 sm:top-6 sm:left-6 z-50">
+      {/* Top Header Navigation Bar (Back Button + Theme & Season Toggle) */}
+      <header className="w-full max-w-7xl mx-auto flex items-center justify-between z-30 relative shrink-0 pt-1 pb-2">
         <button
           type="button"
           onClick={() => navigate("/")}
@@ -418,15 +436,14 @@ export default function LoginPage() {
           <ArrowLeft className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span className="whitespace-nowrap">Quay lại</span>
         </button>
-      </div>
 
-      {/* Floating Theme & Season Toggle */}
-      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <ThemeSeasonSwitcher />
-      </div>
+        <div>
+          <ThemeSeasonSwitcher />
+        </div>
+      </header>
 
       {/* Main Authentication Card */}
-      <div className="w-full max-w-[450px] relative z-10 my-4">
+      <main className="w-full max-w-[450px] mx-auto relative z-10 my-auto py-2">
         {/* Brand Header */}
         <div className="mb-4 text-center flex flex-col items-center pt-2">
           {/* Logo with Vibrant Radiant Glow */}
@@ -643,18 +660,44 @@ export default function LoginPage() {
                 {isRegister ? (
                   /* REGISTER FIELDS */
                   <div className="space-y-3">
+                    {/* Role Selection Toggle */}
+                    <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setRegRole('teacher')}
+                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                          regRole === 'teacher'
+                            ? 'bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-300 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                        }`}
+                      >
+                        Tôi là Giáo Viên / Gia Sư
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRegRole('parent')}
+                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                          regRole === 'parent'
+                            ? 'bg-white dark:bg-slate-700 text-rose-500 dark:text-rose-400 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                        }`}
+                      >
+                        Tôi là Phụ Huynh
+                      </button>
+                    </div>
+
                     {/* Họ và tên */}
                     <div className="space-y-1">
                       <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 px-0.5">
                         <UserIcon className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                        <span>Họ và tên giáo viên</span>
+                        <span>{regRole === 'parent' ? 'Họ và tên phụ huynh' : 'Họ và tên giáo viên'}</span>
                       </label>
                       <input
                         type="text" 
                         value={regName} 
                         onChange={(e) => { setRegName(e.target.value); setError(''); }}
                         className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                        placeholder="VD: Thầy Nguyễn Văn A" 
+                        placeholder={regRole === 'parent' ? 'VD: Chị Mai Lan' : 'VD: Thầy Nguyễn Văn A'} 
                         required
                       />
                     </div>
@@ -845,7 +888,7 @@ export default function LoginPage() {
             )}
           </AnimatePresence>
         </div>
-      </div>
+      </main>
 
       {/* Footer */}
       <footer className="w-full text-center mt-4 sm:mt-6 pb-4 z-10 relative pointer-events-none">

@@ -535,7 +535,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
   // Auto-refresh monitoring data every 4 seconds when exam code exists and tab is active
   useEffect(() => {
-    if (!createdOnlineExamCode || activeSubTab !== "online") return;
+    if (!createdOnlineExamCode || activeSubTab !== "student-online") return;
 
     fetchMonitoringData(createdOnlineExamCode);
     const interval = setInterval(() => {

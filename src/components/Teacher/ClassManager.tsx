@@ -120,9 +120,9 @@ const StudentRow = React.memo(
         </div>
 
         {/* Cụm thao tác - Đứng sát cạnh tên học sinh */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 ml-auto sm:ml-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto sm:ml-0">
           {/* Attendance (Compact) */}
-          <div className="w-10 sm:w-12 shrink-0 flex flex-col justify-center items-center">
+          <div className="w-11 sm:w-14 shrink-0 flex flex-col justify-center items-center">
             <button
               type="button"
               onClick={(e) => {
@@ -150,7 +150,7 @@ const StudentRow = React.memo(
           </div>
            
           {/* Homework (Compact) */}
-          <div className="w-13 sm:w-16 shrink-0 flex flex-col justify-center items-center">
+          <div className="w-12 sm:w-16 shrink-0 flex flex-col justify-center items-center">
             <button
               type="button"
               onClick={(e) => {
@@ -181,7 +181,7 @@ const StudentRow = React.memo(
           </div>
 
           {/* Session count */}
-          <div className="w-7 sm:w-9 shrink-0 flex flex-col items-center justify-center">
+          <div className="w-8 sm:w-10 shrink-0 flex flex-col items-center justify-center">
             <span className="font-extrabold text-slate-700 dark:text-slate-300 text-xs sm:text-sm text-center">
               {presentDays}
             </span>
@@ -193,7 +193,7 @@ const StudentRow = React.memo(
           </div>
 
           {/* Actions Column */}
-          <div className="w-8 sm:w-10 shrink-0 flex items-center justify-end relative">
+          <div className="w-8 sm:w-10 shrink-0 flex items-center justify-center relative">
             <button
               type="button"
               onClick={(e) => {
@@ -1561,8 +1561,8 @@ export function ClassManager({
       )}
 
       {/* Controls */}
-      <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-stretch md:items-end border border-slate-200 dark:border-slate-800 w-full">
-        <div className="flex-1 grid grid-cols-3 gap-2 sm:gap-3 w-full min-w-0">
+      <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row gap-3 sm:gap-4 items-stretch md:items-end border border-slate-200 dark:border-slate-800 w-full">
+        <div className="flex-1 grid grid-cols-3 gap-1.5 sm:gap-3 w-full min-w-0">
           {/* 1. NGÀY */}
           <div className="min-w-0">
             <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
@@ -1572,7 +1572,7 @@ export function ClassManager({
               <select
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(Number(e.target.value))}
-                className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-7 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+                className="w-full h-9 sm:h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
               >
                 {Array.from({ length: daysInMonth }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
@@ -1580,7 +1580,7 @@ export function ClassManager({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
@@ -1593,7 +1593,7 @@ export function ClassManager({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+                className="w-full h-9 sm:h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
               >
                 {Array.from({ length: 12 }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
@@ -1601,7 +1601,7 @@ export function ClassManager({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 
@@ -1614,7 +1614,7 @@ export function ClassManager({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+                className="w-full h-9 sm:h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
               >
                 {[
                   currentDate.getFullYear() - 3,
@@ -1630,16 +1630,16 @@ export function ClassManager({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2" />
             </div>
           </div>
         </div>
-        <div className="flex flex-row gap-2 shrink-0 w-full md:w-auto flex-wrap">
+        <div className="grid grid-cols-3 sm:flex sm:flex-row gap-1.5 sm:gap-2 shrink-0 w-full md:w-auto">
           <button
             onClick={() => onAddNewStudent(selectedClass || undefined)}
-            className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-indigo"
+            className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-indigo"
           >
-            <Plus className="w-4 h-4" /> Thêm HS
+            <Plus className="w-4 h-4 shrink-0" /> <span>Thêm HS</span>
           </button>
           <button
             onClick={() => {
@@ -1650,24 +1650,25 @@ export function ClassManager({
                 setScanning(true);
               }
             }}
-            className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-emerald"
+            className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-emerald"
             title="Điểm danh bằng quét mã QR của thẻ học viên tại cửa"
           >
-            <QrCode className="w-4 h-4" /> Điểm danh QR
+            <QrCode className="w-4 h-4 shrink-0" /> <span className="hidden sm:inline">Điểm danh QR</span><span className="sm:hidden">Quét QR</span>
           </button>
           <button
             type="button"
             onClick={() => setIsHistoryOpen(!isHistoryOpen)}
             className={cn(
-              "flex-1 sm:flex-initial text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-2 shadow-sm shrink-0 whitespace-nowrap cursor-pointer",
+              "flex-1 sm:flex-initial text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer",
               isHistoryOpen
                 ? "bg-amber-600 hover:bg-amber-500 ring-1 ring-amber-500/20"
                 : "bg-slate-700 hover:bg-slate-600 ring-1 ring-slate-600/20"
             )}
             title="Xem chi tiết lịch sử điểm danh và lọc chuyên cần theo học sinh & thời gian"
           >
-            <History className="w-4 h-4" />
-            <span>Lịch sử chi tiết</span>
+            <History className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">Lịch sử chi tiết</span>
+            <span className="sm:hidden">Lịch sử</span>
           </button>
         </div>
       </div>
@@ -1966,53 +1967,49 @@ export function ClassManager({
 
         {/* Bàn quản lý điểm danh và bài tập hàng loạt thế hệ mới */}
         {filteredStudents.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 bg-indigo-50/50 dark:bg-indigo-950/25 border border-indigo-100/50 dark:border-indigo-900/30 rounded-xl animate-fade-in text-xs font-bold text-slate-600 dark:text-slate-400">
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1 mr-1 shrink-0">
-                <span>Điểm danh:</span>
-              </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100/60 dark:border-indigo-900/40 rounded-xl animate-fade-in text-xs font-bold text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] sm:text-xs font-bold text-slate-500 shrink-0">Điểm danh:</span>
               <button
                 type="button"
                 onClick={() => handleBulkAttendance('present')}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-sm"
+                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] sm:text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
               >
                 Có mặt tất cả
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkAttendance('absent')}
-                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-sm"
+                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[10px] sm:text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
               >
                 Vắng tất cả
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkAttendance('clear')}
-                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700"
+                className="px-2 py-1 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
               >
-                Xoá điểm danh
+                Xoá
               </button>
             </div>
 
-            <div className="hidden md:block w-px h-5 bg-indigo-150 dark:bg-indigo-900/40" />
+            <div className="hidden sm:block w-px h-4 bg-indigo-200 dark:bg-indigo-900/60" />
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1 mr-1 shrink-0">
-                <span>BTVN:</span>
-              </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] sm:text-xs font-bold text-slate-500 shrink-0">BTVN:</span>
               <button
                 type="button"
                 onClick={() => handleBulkHomework('done')}
-                className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-sm"
+                className="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[10px] sm:text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
               >
-                Hoàn thành đủ BTVN
+                Hoàn thành BTVN
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkHomework('clear')}
-                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700"
+                className="px-2 py-1 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
               >
-                Chưa làm tất cả
+                Chưa làm
               </button>
             </div>
           </div>
@@ -2023,34 +2020,34 @@ export function ClassManager({
       <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-sm w-full max-w-2xl flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] lg:text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 font-bold p-2 sm:px-3 gap-2 sm:gap-3 uppercase tracking-wider shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
+          <div className="flex items-center text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 font-bold p-2 sm:px-3 gap-1 sm:gap-2 uppercase tracking-wider shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
             <div className="flex-1 min-w-0 flex items-center gap-1.5 truncate">
-              <span>Học sinh</span>
+              <span className="whitespace-nowrap">Học sinh</span>
               {saveStatus === 'saving' && (
-                <span className="normal-case text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/80 px-2 py-0.5 rounded-md animate-pulse">
+                <span className="normal-case text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/80 px-2 py-0.5 rounded-md animate-pulse whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping" />
                   Đang lưu...
                 </span>
               )}
               {saveStatus === 'saved' && (
-                <span className="normal-case text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded-md animate-fade-in">
+                <span className="normal-case text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded-md animate-fade-in whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Đã tự động lưu
+                  Đã lưu
                 </span>
               )}
               {saveStatus === 'idle' && (
-                <span className="normal-case text-[9px] text-slate-400 dark:text-slate-500 font-bold flex items-center gap-1 opacity-80">
+                <span className="normal-case text-[9px] text-slate-400 dark:text-slate-500 font-bold hidden sm:flex items-center gap-1 opacity-80 whitespace-nowrap">
                   <Cloud className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
                   Tự động lưu
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 ml-auto sm:ml-0">
-              <div className="w-10 sm:w-12 text-center shrink-0">Điểm danh</div>
-              <div className="w-13 sm:w-16 text-center shrink-0">BTVN</div>
-              <div className="w-7 sm:w-9 text-center shrink-0">Số buổi</div>
-              <div className="w-8 sm:w-10 shrink-0 text-right">Thao tác</div>
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto sm:ml-0">
+              <div className="w-11 sm:w-14 text-center shrink-0 whitespace-nowrap">Điểm danh</div>
+              <div className="w-12 sm:w-16 text-center shrink-0 whitespace-nowrap">BTVN</div>
+              <div className="w-8 sm:w-10 text-center shrink-0 whitespace-nowrap">Buổi</div>
+              <div className="w-8 sm:w-10 shrink-0 text-center whitespace-nowrap">Khác</div>
             </div>
           </div>
 

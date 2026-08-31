@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import { setupGlobalHaptics } from "./utils/haptics";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 // Initialize tactile haptic vibration feedback for mobile buttons & interactions
 setupGlobalHaptics();
@@ -24,6 +25,8 @@ if (!container) {
 const root = createRoot(container);
 root.render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 );

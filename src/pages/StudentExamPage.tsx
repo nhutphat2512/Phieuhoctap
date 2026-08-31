@@ -2253,7 +2253,7 @@ export default function StudentExamPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-indigo-600 dark:text-indigo-400">
-                          {item.questionNo || (item.qNum ? `Câu ${item.qNum}` : `Câu ${idx + 1}`)}
+                          {item.questionNo || `Câu ${idx + 1}`}
                         </span>
                         <span
                           className={`px-3 py-1 text-[10px] font-black rounded-full uppercase flex items-center gap-1 ${
@@ -2268,21 +2268,21 @@ export default function StudentExamPage() {
                       </div>
 
                       <p className="text-xs font-bold text-slate-900 dark:text-white">
-                        {item.questionText || item.question || `Câu hỏi ${idx + 1}`}
+                        {item.questionText || `Câu hỏi ${idx + 1}`}
                       </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                         <div className="p-2.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-black block">Bài làm của bạn:</span>
                           <span className={item.isCorrect ? "text-emerald-700 dark:text-emerald-300 font-extrabold" : "text-rose-700 dark:text-rose-300 font-extrabold"}>
-                            {item.studentAnswer || (Array.isArray(item.studentAns) ? item.studentAns.join(", ") : item.studentAns) || "(Bỏ trống)"}
+                            {item.studentAnswer || "(Bỏ trống)"}
                           </span>
                         </div>
 
                         <div className="p-2.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-black block">Đáp án đúng chuẩn:</span>
                           <span className="text-amber-700 dark:text-amber-300 font-extrabold">
-                            {item.correctAnswer || (Array.isArray(item.correctAns) ? item.correctAns.join(", ") : item.correctAns) || "(Đã nộp)"}
+                            {item.correctAnswer || "(Đã nộp)"}
                           </span>
                         </div>
                       </div>

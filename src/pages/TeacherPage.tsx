@@ -13,6 +13,7 @@ import { SchoolTeachingTab } from "../components/Teacher/SchoolTeachingTab";
 import { TeacherRepositoryTab } from "../components/Teacher/TeacherRepositoryTab";
 import { SeatingLayoutTab } from "../components/Teacher/SeatingLayoutTab";
 import { AssignmentManagerTab } from "../components/Teacher/AssignmentManagerTab";
+import { TutorMatchingTab } from "../components/Teacher/TutorMatchingTab";
 import { isDevEnvironment } from "../utils/env";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
@@ -43,6 +44,7 @@ import {
   ChevronDown,
   MonitorPlay,
   Heart,
+  GraduationCap,
   FileText,
   X,
   Download,
@@ -398,7 +400,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'seating' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'repository' | 'assignment'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'seating' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'repository' | 'assignment' | 'tutor-match'>('workspace');
   const [showMascot, setShowMascot] = useState<boolean>(() => {
     return localStorage.getItem('show_mascot') !== 'false';
   });
@@ -822,33 +824,33 @@ export default function TeacherPage() {
     <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 flex flex-col lg:flex-row font-sans transition-colors duration-300">
       
       {/* 📱 Mobile Top Header */}
-      <header className="lg:hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-800/50 sticky top-0 z-[48] transition-all shadow-xs h-14 sm:h-16 flex items-center justify-between px-3 sm:px-6 w-full shrink-0">
-        <div className="flex items-center gap-2">
+      <header className="lg:hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/60 dark:border-slate-800/60 sticky top-0 z-[48] transition-all shadow-xs h-14 flex items-center justify-between px-2.5 sm:px-4 w-full shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="p-2 bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-200/50 dark:border-slate-750 text-slate-650 dark:text-slate-350 cursor-pointer active:scale-95 transition-all"
+            className="p-1.5 sm:p-2 bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-200/50 dark:border-slate-750 text-slate-650 dark:text-slate-350 cursor-pointer active:scale-95 transition-all shrink-0"
             aria-label="Mở menu"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
           
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <img
               src="/logo.png"
               alt="Logo"
-              className="h-8 w-auto object-contain"
+              className="h-7 sm:h-8 w-auto object-contain shrink-0"
               onError={(e) => {
                 e.currentTarget.src = "/mascot.png";
               }}
             />
-            <span className="text-sm font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent whitespace-nowrap">
+            <span className="text-xs sm:text-sm font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent whitespace-nowrap truncate">
               Phiếu Học Tập
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* 🔔 Mobile Notification Bell */}
           <button
             type="button"
@@ -856,7 +858,7 @@ export default function TeacherPage() {
               setProfileModalTab("notifications");
               setIsProfileModalOpen(true);
             }}
-            className="p-1.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer relative"
+            className="p-1.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer relative shrink-0"
             title="Thông báo hệ thống"
           >
             <Bell className="w-4 h-4 text-indigo-500" />
@@ -872,7 +874,7 @@ export default function TeacherPage() {
               setProfileModalTab("profile");
               setIsProfileModalOpen(true);
             }}
-            className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden border border-white/20"
+            className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden border border-white/20 shrink-0"
           >
             {currentUser.avatarUrl ? (
               <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
@@ -1014,7 +1016,7 @@ export default function TeacherPage() {
                 </span>
               </button>
 
-              {/* Online Class Tab */}
+              {/* Online Class Tab with Google Meet Integration */}
               <button
                 id="online-tab-trigger"
                 type="button"
@@ -1024,29 +1026,38 @@ export default function TeacherPage() {
                 }}
                 className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
                   activeTab === 'online'
-                    ? "bg-sky-600 text-white shadow-sm shadow-sky-600/30 active:scale-98"
+                    ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-md shadow-sky-600/25 active:scale-98"
                     : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
                 } ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "justify-center p-2.5 gap-0"
-                    : "pl-3 pr-6 py-2 gap-2.5"
+                    : "pl-3 pr-4 py-2 gap-2.5"
                 }`}
-                title="Quản lý Lớp học trực tuyến (Google Meet / Zoom)"
+                title="Quản lý Lớp học trực tuyến & Tích hợp Google Meet"
               >
-                <Video className="w-4 h-4 shrink-0" />
-                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                <div className="relative shrink-0 flex items-center justify-center">
+                  <Video className="w-4 h-4" />
+                </div>
+                <div className={`flex items-center gap-1.5 truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "opacity-0 max-w-0"
                     : "opacity-100 max-w-[200px]"
                 }`}>
-                  Lớp Học
-                </span>
+                  <span>Lớp Học Online</span>
+                  <span className={`text-[9px] px-1.5 py-0.2 rounded-md font-black tracking-tight ${
+                    activeTab === 'online'
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
+                  }`}>
+                    Meet
+                  </span>
+                </div>
                 <span className={`absolute ${
                   isSidebarCollapsed && !isMobileSidebarOpen 
                     ? "top-1.5 right-1.5" 
-                    : "top-1/2 -translate-y-1/2 right-2.5"
+                    : "top-1/2 -translate-y-1/2 right-2"
                 } flex h-2 w-2`}>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500 animate-pulse"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 animate-pulse"></span>
                 </span>
               </button>
             </div>
@@ -1282,6 +1293,48 @@ export default function TeacherPage() {
                   </span>
                 </span>
               </button>
+
+              {/* Tutor & Class Matching Tab (Kết Nối Lớp & Gia Sư - Đang phát triển / Chỉ hiện trong Dev) */}
+              {isDevEnvironment() && (
+                <button
+                  id="tutor-matching-tab-trigger"
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('tutor-match');
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                    activeTab === 'tutor-match'
+                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30 active:scale-98"
+                      : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                  } ${
+                    isSidebarCollapsed && !isMobileSidebarOpen
+                      ? "justify-center p-2.5 gap-0"
+                      : "pl-3 pr-6 py-2 gap-2.5"
+                  }`}
+                  title="Tìm Lớp & Kết Nối Gia Sư (Đang Phát Triển - Dev Preview)"
+                >
+                  <GraduationCap className={`w-4 h-4 shrink-0 ${activeTab === 'tutor-match' ? 'text-white' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                  <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap flex items-center gap-1.5 ${
+                    isSidebarCollapsed && !isMobileSidebarOpen
+                      ? "opacity-0 max-w-0"
+                      : "opacity-100 max-w-[200px]"
+                  }`}>
+                    <span>Tìm Lớp & Gia Sư</span>
+                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                      Dev
+                    </span>
+                  </span>
+                  <span className={`absolute ${
+                    isSidebarCollapsed && !isMobileSidebarOpen 
+                      ? "top-1.5 right-1.5" 
+                      : "top-1/2 -translate-y-1/2 right-2.5"
+                  } flex h-2 w-2`}>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1812,6 +1865,17 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <PremiumTab />
+          </motion.main>
+        ) : activeTab === 'tutor-match' ? (
+          <motion.main
+            key="tutor-match-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <TutorMatchingTab />
           </motion.main>
         ) : (
           <motion.main

@@ -205,7 +205,7 @@ export default function InteractiveGridBackground() {
 
       const currentConfig = themeRef.current;
       const isDark = currentConfig.theme === 'dark' || document.documentElement.classList.contains('dark');
-      const currentSeasonConfig = getEffectiveSeasonConfig(currentConfig.seasonTheme || 'winter', currentConfig.customColors);
+      const currentSeasonConfig = getEffectiveSeasonConfig(currentConfig.seasonTheme || 'festive_vn', currentConfig.customColors);
 
       // 1. Update and render Ripples with subtle, non-intrusive alpha
       for (let r = ripples.length - 1; r >= 0; r--) {

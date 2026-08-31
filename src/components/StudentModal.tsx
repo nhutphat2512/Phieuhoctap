@@ -649,9 +649,8 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
             <button
               ref={submitBtnRef}
               type="submit"
-              className="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-xl py-2.5 px-4 font-bold text-xs shadow-md transition-transform active:scale-95 flex items-center justify-center gap-1.5 border border-indigo-400/20 cursor-pointer"
+              className="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-xl py-2.5 px-4 font-bold text-xs shadow-md transition-transform active:scale-95 flex items-center justify-center border border-indigo-400/20 cursor-pointer"
             >
-              <Check className="w-4 h-4" />
               Lưu
             </button>
           </div>

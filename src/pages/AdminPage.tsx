@@ -11,7 +11,7 @@ import {
   Settings, Monitor, Smartphone, Sliders, Image, Send, Activity as ActivityIcon, Mail,
   BookOpen, Award, BarChart3, Headset, HelpCircle, DollarSign, Save, Palette,
   Laptop, Tablet, QrCode, Fingerprint, Ban, Power, CheckCheck, Copy, Scan, AlertTriangle, FileSpreadsheet, EyeOff,
-  ArrowUpDown, Calendar
+  ArrowUpDown, Calendar, Wand2, Bot, Lightbulb
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -744,7 +744,7 @@ export default function AdminPage() {
 
   // Data Loss Prevention (DLP) & Watermarking States
   const [dlpWatermarkEnabled, setDlpWatermarkEnabled] = useState(true);
-  const [dlpWatermarkCustomText, setDlpWatermarkCustomText] = useState('PHIEUHOCTAP.COM • [GV: TÊN_GIÁO_VIÊN] • [IP] • [BẢN QUYỀN]');
+  const [dlpWatermarkCustomText, setDlpWatermarkCustomText] = useState('phieuhoctap.online • [GV: TÊN_GIÁO_VIÊN] • [IP] • [BẢN QUYỀN]');
   const [dlpMaskPhone, setDlpMaskPhone] = useState(true);
   const [dlpAntiCopy, setDlpAntiCopy] = useState(true);
   const [dlpStrictExport, setDlpStrictExport] = useState(false);
@@ -781,6 +781,80 @@ export default function AdminPage() {
   const [newAnnounceContent, setNewAnnounceContent] = useState('');
   const [newAnnounceType, setNewAnnounceType] = useState<'info' | 'urgent' | 'feature' | 'policy'>('info');
   const [newAnnounceTarget, setNewAnnounceTarget] = useState<'all' | 'teachers' | 'students'>('teachers');
+
+  // ✨ AI Announcement Polish & Professional Style States
+  const [aiPolishLoading, setAiPolishLoading] = useState(false);
+  const [aiPolishTone, setAiPolishTone] = useState<'formal' | 'urgent' | 'friendly' | 'concise' | 'creative'>('formal');
+  const [aiCustomInstruction, setAiCustomInstruction] = useState('');
+  const [aiShowInstructionBox, setAiShowInstructionBox] = useState(false);
+  const [aiPolishResult, setAiPolishResult] = useState<{
+    polishedTitle: string;
+    polishedContent: string;
+    improvementsSummary: string;
+    alternativeTitles: string[];
+  } | null>(null);
+  const [originalDraftBeforeAI, setOriginalDraftBeforeAI] = useState<{ title: string; content: string } | null>(null);
+
+  const handlePolishWithAI = async (overrideTone?: 'formal' | 'urgent' | 'friendly' | 'concise' | 'creative') => {
+    const toneToUse = overrideTone || aiPolishTone;
+    if (overrideTone) setAiPolishTone(overrideTone);
+
+    if (!newAnnounceTitle.trim() && !newAnnounceContent.trim() && !aiCustomInstruction.trim()) {
+      alert('Vui lòng nhập tiêu đề, nội dung nháp hoặc ý tưởng sơ bộ để AI hỗ trợ trau chuốt và sửa văn chương!');
+      return;
+    }
+
+    setAiPolishLoading(true);
+    try {
+      const res = await fetch('/api/polish-announcement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newAnnounceTitle.trim(),
+          content: newAnnounceContent.trim(),
+          tone: toneToUse,
+          type: newAnnounceType,
+          target: newAnnounceTarget,
+          instructions: aiCustomInstruction.trim()
+        })
+      });
+
+      const json = await res.json();
+      if (!res.ok || json.error) {
+        throw new Error(json.error || 'Lỗi khi gọi API AI');
+      }
+
+      if (json.data) {
+        setAiPolishResult(json.data);
+      }
+    } catch (err: any) {
+      console.error('Lỗi trau chuốt thông báo bằng AI:', err);
+      alert('Không thể kết nối với AI: ' + (err.message || 'Vui lòng kiểm tra GEMINI_API_KEY trong hệ thống'));
+    } finally {
+      setAiPolishLoading(false);
+    }
+  };
+
+  const handleApplyAIPolish = (titleToApply?: string) => {
+    if (!aiPolishResult) return;
+    // Save history for undo
+    setOriginalDraftBeforeAI({
+      title: newAnnounceTitle,
+      content: newAnnounceContent
+    });
+
+    setNewAnnounceTitle(titleToApply || aiPolishResult.polishedTitle);
+    setNewAnnounceContent(aiPolishResult.polishedContent);
+    setAiPolishResult(null);
+    addTechLog(`Đã áp dụng văn phong sư phạm chuẩn mực AI cho thông báo "${titleToApply || aiPolishResult.polishedTitle}"`, 'success');
+  };
+
+  const handleUndoAIPolish = () => {
+    if (!originalDraftBeforeAI) return;
+    setNewAnnounceTitle(originalDraftBeforeAI.title);
+    setNewAnnounceContent(originalDraftBeforeAI.content);
+    setOriginalDraftBeforeAI(null);
+  };
 
   const handleCreateAnnouncement = async () => {
     if (!newAnnounceTitle.trim() || !newAnnounceContent.trim()) {
@@ -3272,12 +3346,210 @@ export default function AdminPage() {
                 <div className="space-y-6">
                   {/* Form tạo thông báo mới */}
                   <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[32px] border border-slate-200 dark:border-slate-850 shadow-xl space-y-6">
-                    <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-                      <div className="p-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/30">
-                        <Megaphone className="w-5 h-5" />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/30">
+                          <Megaphone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Tạo & Phát Sóng Thông Báo Mới</h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Hỗ trợ AI trau chuốt câu từ, sửa văn chương và chuẩn hóa giọng điệu sư phạm</p>
+                        </div>
                       </div>
-                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">Tạo & Phát Sóng Thông Báo Mới</h3>
+
+                      {originalDraftBeforeAI && (
+                        <button
+                          type="button"
+                          onClick={handleUndoAIPolish}
+                          className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" /> Hoàn tác bản nháp gốc
+                        </button>
+                      )}
                     </div>
+
+                    {/* 🤖 AI Writing Assistant Toolbar */}
+                    <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-purple-50/60 to-pink-50/80 dark:from-indigo-950/30 dark:via-purple-950/20 dark:to-pink-950/30 border border-indigo-100/80 dark:border-indigo-900/40 space-y-3.5">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
+                            <Sparkles className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200">Trợ Lý AI Biên Tập Văn Phong:</span>
+                            <span className="text-[11px] text-slate-600 dark:text-slate-400 ml-1.5 font-medium hidden sm:inline">Chọn phong cách văn chương để AI tối ưu hóa</span>
+                          </div>
+                        </div>
+
+                        {/* Quick Tone Selectors */}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {[
+                            { id: 'formal', label: '🎓 Trang trọng / Sư phạm' },
+                            { id: 'urgent', label: '⚡ Khẩn trương' },
+                            { id: 'friendly', label: '🌟 Thân thiện' },
+                            { id: 'concise', label: '📌 Súc tích' },
+                            { id: 'creative', label: '✨ Nổi bật' },
+                          ].map(t => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setAiPolishTone(t.id as any)}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                aiPolishTone === t.id
+                                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 scale-105'
+                                  : 'bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-850 border border-slate-200/60 dark:border-slate-800'
+                              }`}
+                            >
+                              {t.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* AI Action Row & Custom Instruction Toggle */}
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1 border-t border-indigo-100/50 dark:border-indigo-900/30">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAiShowInstructionBox(!aiShowInstructionBox)}
+                            className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <Lightbulb className="w-3.5 h-3.5" />
+                            {aiShowInstructionBox ? 'Ẩn yêu cầu chi tiết' : '+ Thêm yêu cầu riêng cho AI (tùy chọn)'}
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={aiPolishLoading}
+                          onClick={() => handlePolishWithAI()}
+                          className="px-4 py-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
+                        >
+                          {aiPolishLoading ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>AI đang trau chuốt câu từ...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Wand2 className="w-3.5 h-3.5" />
+                              <span>✨ AI Nâng Cấp & Sửa Văn Chương</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Expandable Custom Instruction Input */}
+                      {aiShowInstructionBox && (
+                        <div className="pt-2 animate-fadeIn">
+                          <input
+                            type="text"
+                            placeholder="VD: Nhấn mạnh hạn nộp trước 17h00 thứ 6, thêm lời chúc sức khỏe, tạo 3 gạch đầu dòng..."
+                            value={aiCustomInstruction}
+                            onChange={(e) => setAiCustomInstruction(e.target.value)}
+                            className="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 rounded-xl text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 🌟 AI Suggestion Result Box (If available) */}
+                    {aiPolishResult && (
+                      <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50 via-purple-50/40 to-slate-50 dark:from-indigo-950/40 dark:via-purple-950/30 dark:to-slate-900 border-2 border-indigo-500/30 dark:border-indigo-500/40 space-y-4 shadow-lg">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-indigo-100 dark:border-indigo-900/40">
+                          <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-extrabold text-sm">
+                            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                            <span>Bản Đề Xuất Đã Được AI Trau Chuốt Chuyên Nghiệp</span>
+                          </div>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            Chuẩn văn phong sư phạm
+                          </span>
+                        </div>
+
+                        {/* Điểm cải tiến */}
+                        <div className="p-3 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-indigo-100 dark:border-indigo-900/30 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                          <div>
+                            <strong className="font-bold text-slate-900 dark:text-white">Điểm cải tiến nổi bật: </strong>
+                            <span>{aiPolishResult.improvementsSummary}</span>
+                          </div>
+                        </div>
+
+                        {/* Tiêu đề đề xuất & Các lựa chọn thay thế */}
+                        <div className="space-y-2">
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Tiêu đề đề xuất:</label>
+                          <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-200 dark:border-indigo-900 text-sm font-bold text-indigo-900 dark:text-indigo-200 flex items-center justify-between gap-2">
+                            <span>{aiPolishResult.polishedTitle}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleApplyAIPolish(aiPolishResult.polishedTitle)}
+                              className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shrink-0 transition-all cursor-pointer"
+                            >
+                              Chọn tiêu đề này
+                            </button>
+                          </div>
+
+                          {aiPolishResult.alternativeTitles && aiPolishResult.alternativeTitles.length > 0 && (
+                            <div className="space-y-1.5 pt-1">
+                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Hoặc chọn các mẫu tiêu đề gợi ý khác:</span>
+                              <div className="flex flex-col gap-1.5">
+                                {aiPolishResult.alternativeTitles.map((altTitle, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="p-2.5 bg-white/60 dark:bg-slate-900/60 hover:bg-white dark:hover:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2 transition-all"
+                                  >
+                                    <span className="truncate">{altTitle}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleApplyAIPolish(altTitle)}
+                                      className="px-2.5 py-0.5 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-md text-[11px] font-bold shrink-0 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                                    >
+                                      Sử dụng
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Nội dung đề xuất */}
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Toàn văn nội dung thông báo:</label>
+                          <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-indigo-200 dark:border-indigo-900 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto">
+                            {aiPolishResult.polishedContent}
+                          </div>
+                        </div>
+
+                        {/* Action buttons */}
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setAiPolishResult(null)}
+                            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold cursor-pointer transition-all"
+                          >
+                            Đóng xem trước
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(`${aiPolishResult.polishedTitle}\n\n${aiPolishResult.polishedContent}`);
+                              alert('Đã sao chép nội dung thông báo AI vào bộ nhớ tạm!');
+                            }}
+                            className="px-4 py-2 bg-white hover:bg-slate-50 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                          >
+                            <Copy className="w-3.5 h-3.5" /> Sao chép
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleApplyAIPolish()}
+                            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                          >
+                            <Check className="w-4 h-4" /> Áp Dụng Bản Văn Bản Này
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-1.5 md:col-span-2">
@@ -3319,10 +3591,21 @@ export default function AdminPage() {
                       </div>
 
                       <div className="space-y-1.5 md:col-span-2">
-                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Nội dung thông báo chi tiết</label>
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Nội dung thông báo chi tiết</label>
+                          <button
+                            type="button"
+                            disabled={aiPolishLoading}
+                            onClick={() => handlePolishWithAI()}
+                            className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Nhờ AI sửa văn chương</span>
+                          </button>
+                        </div>
                         <textarea
-                          rows={3}
-                          placeholder="Nhập nội dung chi tiết muốn phát sóng..."
+                          rows={4}
+                          placeholder="Nhập nội dung thô hoặc ý tưởng muốn phát sóng... Bấm 'AI Nâng Cấp' để chuẩn hóa văn phong sư phạm chuyên nghiệp."
                           value={newAnnounceContent}
                           onChange={(e) => setNewAnnounceContent(e.target.value)}
                           className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-955 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
@@ -3330,7 +3613,10 @@ export default function AdminPage() {
                       </div>
                     </div>
 
-                    <div className="flex justify-end pt-2">
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {newAnnounceContent.length > 0 && <span>Độ dài: {newAnnounceContent.length} ký tự</span>}
+                      </div>
                       <button
                         onClick={handleCreateAnnouncement}
                         className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl text-sm shadow-lg shadow-indigo-500/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
@@ -3368,7 +3654,21 @@ export default function AdminPage() {
                             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{ann.content}</p>
                           </div>
 
-                          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 flex-wrap">
+                            <button
+                              onClick={() => {
+                                setNewAnnounceTitle(ann.title);
+                                setNewAnnounceContent(ann.content);
+                                setNewAnnounceType(ann.type as any || 'info');
+                                setNewAnnounceTarget(ann.target as any || 'teachers');
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-955/60 dark:hover:bg-indigo-900/50 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 transition-all flex items-center gap-1 cursor-pointer"
+                              title="Tải vào khung soạn thảo để AI sửa lại"
+                            >
+                              <Wand2 className="w-3.5 h-3.5" /> Chỉnh sửa / AI
+                            </button>
+
                             <button
                               onClick={() => handleToggleAnnouncement(ann.id)}
                               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${

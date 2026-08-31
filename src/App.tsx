@@ -9,7 +9,9 @@ import StudentExamPage from "./pages/StudentExamPage";
 import StudentHomeworkPage from "./pages/StudentHomeworkPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
+import { ParentPortalPage } from "./pages/ParentPortalPage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
+import { VietnamNationalDayTheme } from "./components/VietnamNationalDayTheme";
 import { applySeasonCssVariables } from "./utils/themeSeasons";
 
 // Protected Route for Admin users
@@ -31,12 +33,20 @@ function TeacherRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Protected Route for Parent users
+function ParentRoute({ children }: { children: React.ReactNode }) {
+  const { currentUser } = useStore();
+  if (!currentUser) return <Navigate to="/login?role=parent" replace />;
+  return <>{children}</>;
+}
+
 // Root Route - decides where to land based on current login state
 function RootRoute() {
   const { currentUser } = useStore();
   const search = window.location.search;
   if (!currentUser) return <Navigate to={`/login${search}`} replace />;
   if (currentUser.role === "admin") return <Navigate to={`/admin${search}`} replace />;
+  if (currentUser.role === "parent") return <Navigate to={`/parent${search}`} replace />;
   return <Navigate to={`/teacher${search}`} replace />;
 }
 
@@ -122,7 +132,7 @@ function AppContent() {
     } else {
       root.classList.remove("dark");
     }
-    const currentSeason = seasonTheme || 'winter';
+    const currentSeason = seasonTheme || 'festive_vn';
     root.setAttribute("data-season", currentSeason);
     const customColors = config?.customSeasonColors;
     applySeasonCssVariables(currentSeason, customColors);
@@ -143,6 +153,7 @@ function AppContent() {
 
   return (
     <div className="relative min-h-screen">
+      <VietnamNationalDayTheme />
       <InteractiveGridBackground />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
@@ -165,6 +176,19 @@ function AppContent() {
             </TeacherRoute>
           }
         />
+
+        {/* Parent Portal & Tinder-style Tutor Match */}
+        <Route
+          path="/parent"
+          element={
+            <ParentRoute>
+              <ParentPortalPage />
+            </ParentRoute>
+          }
+        />
+        <Route path="/tutor-match" element={<ParentPortalPage />} />
+        <Route path="/giasu" element={<ParentPortalPage />} />
+        <Route path="/tim-giasu" element={<ParentPortalPage />} />
 
         {/* Online Exam Portal (EOS - Exam Online System / Phòng thi) */}
         <Route path="/eos" element={<StudentExamPage />} />

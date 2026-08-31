@@ -14,7 +14,7 @@ export function AdminUserModal({ isOpen, onClose, userId }: AdminUserModalProps)
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"teacher" | "admin">("teacher");
+  const [role, setRole] = useState<"teacher" | "admin" | "parent">("teacher");
   const [isPremiumActive, setIsPremiumActive] = useState(false);
   const [centerName, setCenterName] = useState("");
   const [centerSlogan, setCenterSlogan] = useState("");

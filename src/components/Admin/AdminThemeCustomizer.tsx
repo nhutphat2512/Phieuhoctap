@@ -35,6 +35,7 @@ interface SeasonTabMeta {
 }
 
 const SEASON_TABS: SeasonTabMeta[] = [
+  { id: 'festive_vn', name: 'Lễ Hội Việt Nam', emoji: '🇻🇳', subTitle: 'Cờ Đỏ & Sao Vàng', desc: 'Sắc đỏ hào hùng & ánh vàng rạng rỡ không khí lễ hội non sông' },
   { id: 'spring', name: 'Mùa Xuân', emoji: '🌸', subTitle: 'Tươi mới & Năng lượng', desc: 'Sắc xuân phấn chấn, ngập tràn sức sống tươi trẻ' },
   { id: 'summer', name: 'Mùa Hạ', emoji: '☀️', subTitle: 'Rực rỡ & Sôi động', desc: 'Tone màu biển trời & nắng hạ nhiệt huyết, tỏa sáng' },
   { id: 'autumn', name: 'Mùa Thu', emoji: '🍁', subTitle: 'Trầm ấm & Tinh tế', desc: 'Tone màu lá phong cổ điển, êm dịu và sang trọng' },
@@ -52,13 +53,14 @@ export default function AdminThemeCustomizer() {
     toggleTheme 
   } = useStore();
 
-  const [activeSeason, setActiveSeason] = useState<SeasonTheme>(seasonTheme || 'spring');
+  const [activeSeason, setActiveSeason] = useState<SeasonTheme>(seasonTheme || 'festive_vn');
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  // Local draft state for the current 4 seasons
+  // Local draft state for the current seasons
   const customMap = config?.customSeasonColors || {};
   
   const [colorDrafts, setColorDrafts] = useState<Record<SeasonTheme, SeasonTwoColors>>({
+    festive_vn: { ...getEffectiveSeasonColors('festive_vn', customMap) },
     spring: { ...getEffectiveSeasonColors('spring', customMap) },
     summer: { ...getEffectiveSeasonColors('summer', customMap) },
     autumn: { ...getEffectiveSeasonColors('autumn', customMap) },

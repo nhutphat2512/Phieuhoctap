@@ -9,8 +9,11 @@ import { EncryptionService } from '../services/encryptionService';
 import { ResourceCategory, FileType, ResourceFolder, ResourceItem } from '../types/resource';
 import { presetFolders, presetResources } from '../data/presetResources';
 import { SeasonTheme, SeasonTwoColors, SeasonThemeCustomMap } from '../utils/themeSeasons';
+import { TutorProfile, ParentJobPost, TutorMatchInteraction, GeoLocation, SwipeAction } from '../types/tutorMatch';
+import { presetTutors, presetParentJobs } from '../data/presetTutorMatches';
+import { DEFAULT_USER_LOCATION, calculateDistanceKm } from '../utils/geoUtils';
 
-export type { ResourceCategory, FileType, ResourceFolder, ResourceItem, SeasonTheme, SeasonTwoColors, SeasonThemeCustomMap };
+export type { ResourceCategory, FileType, ResourceFolder, ResourceItem, SeasonTheme, SeasonTwoColors, SeasonThemeCustomMap, TutorProfile, ParentJobPost, TutorMatchInteraction, GeoLocation, SwipeAction };
 
 const firebaseConfig = {
   apiKey: "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU",
@@ -27,7 +30,7 @@ export const db = getFirestore(app);
 export const auth = getAuth(app);
 
 export function safeJsonStringify(obj: any): string {
-  const seenObjects = new WeakSet<any>();
+  const seen = new WeakSet<any>();
 
   function safeClone(value: any): any {
     if (value === null || value === undefined) {
@@ -35,22 +38,21 @@ export function safeJsonStringify(obj: any): string {
     }
     
     const type = typeof value;
-    if (type !== 'object' && type !== 'function') {
-      return value;
+    if (type !== 'object') {
+      return type === 'function' || type === 'symbol' ? undefined : value;
     }
 
-    if (type === 'function') {
-      return undefined;
-    }
-
-    // Filter out DOM nodes, Window, Document, Events, React components, HTML elements
+    // Filter out DOM nodes, Window, Document, Events, Audio, Image, Canvas, etc.
     if (
       (typeof Node !== 'undefined' && value instanceof Node) ||
       (typeof Event !== 'undefined' && value instanceof Event) ||
       (typeof window !== 'undefined' && (value === window || value === document)) ||
       (typeof HTMLImageElement !== 'undefined' && value instanceof HTMLImageElement) ||
       (typeof HTMLCanvasElement !== 'undefined' && value instanceof HTMLCanvasElement) ||
+      (typeof AudioContext !== 'undefined' && value instanceof AudioContext) ||
+      (typeof MediaStream !== 'undefined' && value instanceof MediaStream) ||
       typeof value.nodeType === 'number' ||
+      typeof value.ownerDocument !== 'undefined' ||
       value.$$typeof ||
       value._reactName ||
       value._owner ||
@@ -64,8 +66,8 @@ export function safeJsonStringify(obj: any): string {
       return value.toISOString();
     }
 
-    // Cycle detection across whole object graph: drop cycle to prevent infinite recursion and circular structure
-    if (seenObjects.has(value)) {
+    // Cycle detection across whole object graph
+    if (seen.has(value)) {
       return undefined;
     }
 
@@ -77,7 +79,7 @@ export function safeJsonStringify(obj: any): string {
       return undefined;
     }
 
-    seenObjects.add(value);
+    seen.add(value);
 
     if (isArray) {
       const clonedArr: any[] = [];
@@ -128,44 +130,100 @@ export function safeJsonStringify(obj: any): string {
       return v;
     });
   } catch (error) {
-    console.error("Zustand representation serialization failed:", error);
-    return "{}";
+    console.error("Safe serialization fallback triggered:", error);
+    try {
+      // Fallback: strip any complex objects
+      return JSON.stringify(obj, (key, value) => {
+        if (typeof value === 'object' && value !== null) {
+          if (key.startsWith('_') || key.startsWith('$$')) return undefined;
+          if (value instanceof Event || (typeof Node !== 'undefined' && value instanceof Node)) return undefined;
+        }
+        return value;
+      });
+    } catch {
+      return "{}";
+    }
   }
 }
 
 /**
- * Loại bỏ tất cả các field có giá trị undefined trước khi đẩy vào Firestore.
+ * Loại bỏ tất cả các field có giá trị undefined hoặc circular structure trước khi đẩy vào Firestore.
  * Tránh lỗi 'Function setDoc() called with invalid data. Unsupported field value: undefined'
+ * hoặc 'Converting circular structure to JSON'.
  */
 export function cleanFirestoreData<T>(obj: T, seen = new WeakSet<any>()): T {
   if (obj === null || obj === undefined) return obj;
-  if (typeof obj === 'object') {
+  
+  const type = typeof obj;
+  if (type === 'function' || type === 'symbol') {
+    return undefined as unknown as T;
+  }
+
+  if (type === 'object') {
+    // Drop DOM nodes, Events, Window, Document, Audio, Canvas, etc.
+    if (
+      (typeof Node !== 'undefined' && obj instanceof Node) ||
+      (typeof Event !== 'undefined' && obj instanceof Event) ||
+      (typeof window !== 'undefined' && (obj === window || obj === document)) ||
+      (typeof HTMLImageElement !== 'undefined' && obj instanceof HTMLImageElement) ||
+      (typeof HTMLCanvasElement !== 'undefined' && obj instanceof HTMLCanvasElement) ||
+      typeof (obj as any).nodeType === 'number' ||
+      typeof (obj as any).ownerDocument !== 'undefined' ||
+      (obj as any).$$typeof ||
+      (obj as any)._reactName ||
+      (obj as any)._owner
+    ) {
+      return undefined as unknown as T;
+    }
+
+    if (obj instanceof Date) {
+      return (obj as Date).toISOString() as unknown as T;
+    }
+
     if (seen.has(obj as any)) {
       return undefined as unknown as T;
     }
     seen.add(obj as any);
+
     if (Array.isArray(obj)) {
       return obj
         .filter(item => item !== undefined)
         .map(item => cleanFirestoreData(item, seen))
         .filter(item => item !== undefined) as unknown as T;
     }
+
+    const isPlainObject = Object.prototype.toString.call(obj) === '[object Object]' && 
+      (!(obj as any).constructor || (obj as any).constructor.name === 'Object');
+
+    if (!isPlainObject) {
+      return undefined as unknown as T;
+    }
+
     const res: Record<string, any> = {};
-    for (const key of Object.keys(obj as any)) {
-      const val = (obj as any)[key];
-      if (val !== undefined) {
-        const cleaned = cleanFirestoreData(val, seen);
-        if (cleaned !== undefined) {
-          res[key] = cleaned;
+    try {
+      for (const key of Object.keys(obj as any)) {
+        if (key.startsWith('_') || key.startsWith('$$')) continue;
+        try {
+          const val = (obj as any)[key];
+          if (val !== undefined) {
+            const cleaned = cleanFirestoreData(val, seen);
+            if (cleaned !== undefined) {
+              res[key] = cleaned;
+            }
+          }
+        } catch {
+          // ignore getter error
         }
       }
+    } catch {
+      return {} as T;
     }
     return res as T;
   }
   return obj;
 }
 
-export type UserRole = 'teacher' | 'admin';
+export type UserRole = 'teacher' | 'admin' | 'parent';
 
 export interface User {
   id: string;
@@ -196,7 +254,7 @@ export interface User {
 }
 
 /**
- * Chuẩn hóa đối tượng người dùng / giáo viên trước khi lưu Firestore.
+ * Chuẩn hóa đối tượng người dùng / giáo viên / phụ huynh trước khi lưu Firestore.
  * Đảm bảo tất cả các trường dữ liệu (như phone, email, address, className,...)
  * đều có giá trị mặc định là chuỗi rỗng ('') hoặc cấu hình mặc định thay vì undefined.
  */
@@ -207,7 +265,7 @@ export function normalizeTeacherUser(partialUser: Partial<User>): User {
 
   const defaultName = isSuperAdmin 
     ? (partialUser.name && !['nhutphat2512', 'nhutphat2512@gmail.com', 'admin'].includes(partialUser.name.toLowerCase().trim()) ? partialUser.name : 'Đoàn Nhựt Phát')
-    : (partialUser.name || (normalizedUsername ? normalizedUsername.split('@')[0] : 'Giáo viên'));
+    : (partialUser.name || (role === 'parent' ? 'Phụ huynh' : (normalizedUsername ? normalizedUsername.split('@')[0] : 'Giáo viên')));
 
   return {
     id: partialUser.id || Math.random().toString(36).substring(2, 9),
@@ -659,6 +717,19 @@ interface AppState {
   securityPolicy: SecurityPolicy;
   updateSecurityPolicy: (policy: Partial<SecurityPolicy>) => Promise<void>;
   fetchSecurityPolicy: () => Promise<SecurityPolicy>;
+  
+  // 🎓 KẾT NỐI GIA SƯ & PHỤ HUYNH (TUTOR & CLASS DIRECTORY)
+  tutorProfiles: TutorProfile[];
+  parentJobs: ParentJobPost[];
+  tutorInteractions: TutorMatchInteraction[];
+  userLocation: GeoLocation;
+  setUserLocation: (location: GeoLocation) => void;
+  saveTutorProfile: (profile: TutorProfile) => Promise<void>;
+  createParentJob: (job: ParentJobPost) => Promise<void>;
+  updateParentJob: (job: ParentJobPost) => Promise<void>;
+  deleteParentJob: (jobId: string) => Promise<void>;
+  recordSwipeInteraction: (interaction: Omit<TutorMatchInteraction, 'id' | 'createdAt'>) => { interaction: TutorMatchInteraction; isMutualMatch: boolean };
+  resetTutorSwipes: (senderType: 'parent' | 'tutor', senderId: string) => void;
 }
 
 let lastLocalMutationTime = Date.now();
@@ -700,6 +771,150 @@ export const useStore = create<AppState>()(
       isSyncing: false,
       isHydrated: true,
       setIsSyncing: (val: boolean) => set({ isSyncing: val }),
+
+      // 🎓 Kết Nối Gia Sư & Phụ Huynh Initial State
+      tutorProfiles: presetTutors,
+      parentJobs: presetParentJobs,
+      tutorInteractions: [],
+      userLocation: DEFAULT_USER_LOCATION,
+
+      setUserLocation: (location: GeoLocation) => {
+        set({ userLocation: location });
+      },
+
+      saveTutorProfile: async (profile: TutorProfile) => {
+        registerLocalMutation();
+        const currentProfiles = get().tutorProfiles || [];
+        const index = currentProfiles.findIndex(p => p.id === profile.id || (p.teacherId && p.teacherId === profile.teacherId));
+        let updated: TutorProfile[];
+        if (index >= 0) {
+          updated = [...currentProfiles];
+          updated[index] = { ...profile, updatedAt: new Date().toISOString() };
+        } else {
+          updated = [{ ...profile, createdAt: new Date().toISOString() }, ...currentProfiles];
+        }
+        set({ tutorProfiles: updated });
+        try {
+          await setDoc(doc(db, "tutor_profiles", profile.id), cleanFirestoreData(profile), { merge: true });
+        } catch (e) {
+          console.warn("Error syncing tutor profile to Firestore:", e);
+        }
+      },
+
+      createParentJob: async (job: ParentJobPost) => {
+        registerLocalMutation();
+        const currentJobs = get().parentJobs || [];
+        const updated = [{ ...job, createdAt: new Date().toISOString(), status: 'open' as const }, ...currentJobs];
+        set({ parentJobs: updated });
+        try {
+          await setDoc(doc(db, "parent_jobs", job.id), cleanFirestoreData(job), { merge: true });
+        } catch (e) {
+          console.warn("Error creating parent job on Firestore:", e);
+        }
+      },
+
+      updateParentJob: async (job: ParentJobPost) => {
+        registerLocalMutation();
+        const currentJobs = get().parentJobs || [];
+        const updated = currentJobs.map(j => j.id === job.id ? { ...job, updatedAt: new Date().toISOString() } : j);
+        set({ parentJobs: updated });
+        try {
+          await setDoc(doc(db, "parent_jobs", job.id), cleanFirestoreData(job), { merge: true });
+        } catch (e) {
+          console.warn("Error updating parent job on Firestore:", e);
+        }
+      },
+
+      deleteParentJob: async (jobId: string) => {
+        registerLocalMutation();
+        const currentJobs = get().parentJobs || [];
+        const updated = currentJobs.filter(j => j.id !== jobId);
+        set({ parentJobs: updated });
+        try {
+          await deleteDoc(doc(db, "parent_jobs", jobId));
+        } catch (e) {
+          console.warn("Error deleting parent job on Firestore:", e);
+        }
+      },
+
+      recordSwipeInteraction: (interactionData: Omit<TutorMatchInteraction, 'id' | 'createdAt'>) => {
+        registerLocalMutation();
+        const currentInteractions = get().tutorInteractions || [];
+        const existingInteractions = [...currentInteractions];
+
+        // Check if there is an inverse like from the other party (Mutual Match)
+        let isMutualMatch = false;
+        if (interactionData.action === 'like' || interactionData.action === 'super_like') {
+          // If sender is parent, check if target tutor previously liked any of this parent's jobs
+          if (interactionData.senderType === 'parent') {
+            const parentJobs = (get().parentJobs || []).filter(j => j.parentId === interactionData.senderId);
+            const parentJobIds = new Set(parentJobs.map(j => j.id));
+            const tutorLiked = existingInteractions.find(
+              i => i.senderType === 'tutor' && 
+                   i.senderId === interactionData.targetId && 
+                   parentJobIds.has(i.targetId) && 
+                   (i.action === 'like' || i.action === 'super_like')
+            );
+            if (tutorLiked) {
+              isMutualMatch = true;
+              tutorLiked.isMutualMatch = true;
+              tutorLiked.status = 'matched';
+              tutorLiked.matchedAt = new Date().toISOString();
+            }
+          } else {
+            // Sender is tutor swiping on a parent job: check if the parent of this job previously liked this tutor
+            const targetJob = (get().parentJobs || []).find(j => j.id === interactionData.targetId);
+            if (targetJob) {
+              const parentLiked = existingInteractions.find(
+                i => i.senderType === 'parent' && 
+                     i.senderId === targetJob.parentId && 
+                     i.targetId === interactionData.senderId && 
+                     (i.action === 'like' || i.action === 'super_like')
+              );
+              if (parentLiked) {
+                isMutualMatch = true;
+                parentLiked.isMutualMatch = true;
+                parentLiked.status = 'matched';
+                parentLiked.matchedAt = new Date().toISOString();
+              }
+            }
+          }
+        }
+
+        const newInteraction: TutorMatchInteraction = {
+          ...interactionData,
+          id: 'int_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+          isMutualMatch,
+          matchedAt: isMutualMatch ? new Date().toISOString() : undefined,
+          status: isMutualMatch ? 'matched' : 'pending',
+          createdAt: new Date().toISOString()
+        };
+
+        // Filter out duplicate swipe for same sender & target
+        const filtered = existingInteractions.filter(
+          i => !(i.senderId === interactionData.senderId && i.targetId === interactionData.targetId)
+        );
+
+        set({ tutorInteractions: [newInteraction, ...filtered] });
+
+        // Add admin/user notification if matched
+        if (isMutualMatch) {
+          get().addAdminNotification({
+            title: `🎓 Kết nối lớp dạy thành công!`,
+            message: `Bạn và ${interactionData.senderType === 'parent' ? 'Gia sư' : 'Phụ huynh'} đã bày tỏ quan tâm và đồng ý kết nối. Hãy mở chi tiết để trao đổi lịch học và học phí!`,
+            type: 'system',
+            teacherName: 'Kết Nối Gia Sư'
+          });
+        }
+
+        return { interaction: newInteraction, isMutualMatch };
+      },
+
+      resetTutorSwipes: (senderType: 'parent' | 'tutor', senderId: string) => {
+        const currentInteractions = get().tutorInteractions || [];
+        const filtered = currentInteractions.filter(i => !(i.senderType === senderType && i.senderId === senderId));
+        set({ tutorInteractions: filtered });
+      },
 
       addAnnouncement: async (ann) => {
         registerLocalMutation();
@@ -1055,6 +1270,9 @@ export const useStore = create<AppState>()(
       loginWithGoogle: async () => {
         try {
           const provider = new GoogleAuthProvider();
+          // Keep basic profile & email for 1-click login without unverified warning
+          provider.addScope("profile");
+          provider.addScope("email");
           
           const result = await signInWithPopup(auth, provider);
           const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -1725,7 +1943,7 @@ export const useStore = create<AppState>()(
 
       theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
-      seasonTheme: 'winter',
+      seasonTheme: (typeof window !== 'undefined' && (localStorage.getItem('phieu_season_theme') as SeasonTheme)) || 'festive_vn',
       setSeasonTheme: (season: SeasonTheme) => {
         try {
           localStorage.setItem('phieu_season_theme', season);
@@ -1803,8 +2021,22 @@ export const useStore = create<AppState>()(
         const state = get();
         if (!state.currentUser) return;
 
-        if (state.currentUser.hasUsedTrial) {
-          console.warn("Tài khoản của bạn đã sử dụng lượt dùng thử miễn phí 3 ngày!");
+        const userId = state.currentUser.id;
+        const userEmail = (state.currentUser.email || state.currentUser.username || '').toLowerCase().trim();
+        const localClaimedById = typeof window !== 'undefined' && Boolean(
+          localStorage.getItem(`pht_trial_${userId}`) === 'true' ||
+          localStorage.getItem(`pht_trial_${userEmail}`) === 'true' ||
+          localStorage.getItem('pht_trial_claimed_local') === 'true'
+        );
+
+        // Strict 1-time per account rule
+        if (
+          state.currentUser.hasUsedTrial ||
+          Boolean(state.currentUser.trialStartedAt) ||
+          Boolean(state.currentUser.trialExpiresAt) ||
+          localClaimedById
+        ) {
+          alert("Tài khoản của quý Thầy/Cô đã sử dụng lượt dùng thử 3 ngày miễn phí trước đó. Mỗi tài khoản chỉ được kích hoạt dùng thử duy nhất 1 lần. Quý Thầy/Cô vui lòng nâng cấp gói VIP để tiếp tục sử dụng dịch vụ!");
           return;
         }
 
@@ -1825,7 +2057,11 @@ export const useStore = create<AppState>()(
         };
 
         if (typeof window !== 'undefined') {
-          localStorage.setItem('pht_trial_claimed_local', 'true');
+          try {
+            localStorage.setItem(`pht_trial_${userId}`, 'true');
+            localStorage.setItem(`pht_trial_${userEmail}`, 'true');
+            localStorage.setItem('pht_trial_claimed_local', 'true');
+          } catch (e) {}
         }
 
         set((prev) => {
@@ -2307,12 +2543,20 @@ export const useStore = create<AppState>()(
               let refreshedProfile = state.currentUser;
               if (profileSnap.exists()) {
                 const serverData = EncryptionService.decryptUser(profileSnap.data() as User);
+                const hasClaimedTrial = Boolean(
+                  serverData.hasUsedTrial ||
+                  state.currentUser.hasUsedTrial ||
+                  serverData.trialStartedAt ||
+                  state.currentUser.trialStartedAt ||
+                  serverData.trialExpiresAt ||
+                  state.currentUser.trialExpiresAt
+                );
                 refreshedProfile = {
                   ...state.currentUser,
                   ...serverData,
-                  hasUsedTrial: serverData.hasUsedTrial ?? state.currentUser.hasUsedTrial,
-                  trialStartedAt: serverData.trialStartedAt ?? state.currentUser.trialStartedAt,
-                  trialExpiresAt: serverData.trialExpiresAt ?? state.currentUser.trialExpiresAt,
+                  hasUsedTrial: hasClaimedTrial,
+                  trialStartedAt: serverData.trialStartedAt || state.currentUser.trialStartedAt,
+                  trialExpiresAt: serverData.trialExpiresAt || state.currentUser.trialExpiresAt,
                 };
               }
 
@@ -2399,7 +2643,11 @@ export const useStore = create<AppState>()(
         seasonTheme: state.seasonTheme,
         customSeasonColors: state.customSeasonColors,
         adminNotifications: state.adminNotifications,
-        announcements: state.announcements
+        announcements: state.announcements,
+        tutorProfiles: state.tutorProfiles,
+        parentJobs: state.parentJobs,
+        tutorInteractions: state.tutorInteractions,
+        userLocation: state.userLocation
       }),
       storage: {
         getItem: (name) => {
@@ -2423,6 +2671,19 @@ export const useStore = create<AppState>()(
               }
               if (Array.isArray(s.premiumRequests)) {
                 s.premiumRequests = s.premiumRequests.filter((pr: any) => pr !== null && pr !== undefined && typeof pr === 'object' && pr.id);
+              }
+              if (Array.isArray(s.tutorProfiles)) {
+                s.tutorProfiles = s.tutorProfiles.filter((t: any) => t && t.id && !t.id.startsWith('tutor-') && !t.id.startsWith('preset-'));
+              } else {
+                s.tutorProfiles = [];
+              }
+              if (Array.isArray(s.parentJobs)) {
+                s.parentJobs = s.parentJobs.filter((j: any) => j && j.id && !j.id.startsWith('job-') && !j.id.startsWith('preset-') && j.parentId !== 'p-1' && j.parentId !== 'p-2' && j.parentId !== 'p-3' && j.parentId !== 'p-4');
+              } else {
+                s.parentJobs = [];
+              }
+              if (!Array.isArray(s.tutorInteractions)) {
+                s.tutorInteractions = [];
               }
               if (s.currentUser !== undefined && (s.currentUser === null || (typeof s.currentUser === 'object' && (!s.currentUser.id || !s.currentUser.role)))) {
                 s.currentUser = null;
@@ -2599,8 +2860,8 @@ if (typeof window !== 'undefined') {
 
   setInterval(() => {
     const state = useStore.getState();
-    if (state.currentUser && Date.now() - lastLocalMutationTime > 2000) {
+    if (state.currentUser && Date.now() - lastLocalMutationTime > 5000) {
       state.syncWithServer(false).catch(() => {});
     }
-  }, 3000);
+  }, 15000);
 }

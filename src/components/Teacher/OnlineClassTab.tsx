@@ -21,6 +21,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { createGoogleCalendarEvent } from "../../utils/googleCalendar";
+import { createGoogleMeetSpace } from "../../services/googleMeetService";
 
 export function OnlineClassTab() {
   const { currentUser, updateUser, students, config, googleAccessToken, loginWithGoogle } = useStore();
@@ -231,7 +232,7 @@ export function OnlineClassTab() {
     showToast(`Đã sao chép thư mời lớp ${className} vào bộ nhớ tạm!`);
   };
 
-  // Google Calendar Meet Generator Handler
+  // Google Meet Generator Handler
   const handleGenerateGoogleMeet = async (className: string) => {
     let token = googleAccessToken;
     if (!token) {
@@ -252,7 +253,25 @@ export function OnlineClassTab() {
 
     try {
       setIsCreatingMeet(true);
-      showToast("Đang tạo link Google Meet qua Google Calendar API...");
+      showToast("Đang tạo link phòng Google Meet...");
+
+      // 1. First attempt: Direct Google Meet REST API v2 (spaces)
+      try {
+        const meetSpace = await createGoogleMeetSpace(token);
+        if (meetSpace && meetSpace.meetingUri) {
+          setTempUrl(meetSpace.meetingUri);
+          if (meetSpace.meetingCode) {
+            setTempMeetingId(meetSpace.meetingCode);
+          }
+          setTempNotes("Phòng học Google Meet chính thức được tạo tự động qua Google Workspace Meet API");
+          showToast("Đã tự động tạo phòng Google Meet thành công!");
+          return;
+        }
+      } catch (meetApiErr) {
+        console.warn("Direct Meet v2 creation notice, trying Calendar fallback:", meetApiErr);
+      }
+
+      // 2. Fallback attempt: Google Calendar Event with conferenceData
       const result = await createGoogleCalendarEvent(token, {
         summary: `Lớp học trực tuyến - ${className}`,
         description: `Link phòng học Google Meet tự động tạo từ Phiếu Học Tập.`,
@@ -263,14 +282,14 @@ export function OnlineClassTab() {
       const meetLink = result.hangoutLink || result.htmlLink;
       if (meetLink) {
         setTempUrl(meetLink);
-        setTempNotes("Đã tự động liên kết Google Meet qua Google Calendar");
+        setTempNotes("Đã tự động liên kết Google Meet cho lớp học");
         showToast("Đã tự động tạo link Google Meet thành công!");
       } else {
-        alert("Đã tạo sự kiện trên Google Calendar nhưng chưa lấy được link Meet.");
+        alert("Đã tạo sự kiện nhưng chưa lấy được link Meet. Vui lòng thử lại.");
       }
     } catch (err: any) {
       console.error(err);
-      alert("Lỗi khi tạo Google Meet: " + (err.message || "Không thể kết nối Google Calendar"));
+      alert("Lỗi khi tạo Google Meet: " + (err.message || "Không thể kết nối Google Meet API"));
     } finally {
       setIsCreatingMeet(false);
     }
@@ -298,14 +317,14 @@ export function OnlineClassTab() {
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/5 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-wider border border-white/5 text-slate-300">
-              <Laptop className="w-3 h-3 text-indigo-400" /> Chế độ dạy học tích hợp
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-wider border border-emerald-500/20 text-emerald-300">
+              <Video className="w-3 h-3 text-emerald-400" /> Tích hợp Google Meet & Trực Tuyến
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-white">
-              Trung Tâm Lớp Học
+              Trung Tâm Lớp Học Trực Tuyến
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl font-medium leading-relaxed">
-              Thiết lập phòng học trực quan, chia sẻ nhanh thư mời qua Zalo / Facebook và điều phối tiết học trực tuyến của bạn thông qua một màn hình đơn giản.
+              Thiết lập phòng học Google Meet, chia sẻ nhanh thư mời qua Zalo / Facebook và điều phối tiết học trực tuyến của bạn thông qua một màn hình đơn giản.
             </p>
           </div>
 
@@ -318,13 +337,13 @@ export function OnlineClassTab() {
               TẠO PHÒNG HỌC MỚI
             </button>
             <a
-              href="https://meet.google.com"
+              href="https://meet.google.com/new"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer border border-slate-700/80"
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shadow-md shadow-emerald-950/20 active:scale-97"
             >
-              <Video className="w-4 h-4 text-slate-300" />
-              Mở nhanh Google Meet
+              <Video className="w-4 h-4 text-white" />
+              Tạo phòng Google Meet
             </a>
           </div>
         </div>

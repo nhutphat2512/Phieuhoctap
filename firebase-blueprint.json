@@ -31,6 +31,19 @@
         "role": { "type": "string", "enum": ["teacher", "admin"] }
       },
       "required": ["id", "username", "role"]
+    },
+    "SecurityPolicy": {
+      "title": "SecurityPolicy",
+      "description": "System security policy configuration document",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "encryption": { "type": "object" },
+        "accessControl": { "type": "object" },
+        "firewall": { "type": "object" },
+        "authPolicy": { "type": "object" },
+        "updatedAt": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -41,6 +54,10 @@
     "/teachers/{username}": {
       "schema": { "$ref": "#/entities/Teacher" },
       "description": "Registered teacher profiles and credentials"
+    },
+    "/security_policy/{policyId}": {
+      "schema": { "$ref": "#/entities/SecurityPolicy" },
+      "description": "Global security policy configuration"
     }
   }
 }

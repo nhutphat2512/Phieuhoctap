@@ -136,14 +136,14 @@ export function PaymentStatusModal({
             {/* 📝 Status text header */}
             <div className="space-y-2">
               <h3 className="text-xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">
-                {status === "verifying" && "Đang đối soát số dư..."}
+                {status === "verifying" && "Đang đối soát giao dịch..."}
                 {status === "success" && "Nâng cấp Premium Thành Công!"}
-                {status === "failed" && "Chưa nhận được tinh tinh..."}
+                {status === "failed" && "Chưa ghi nhận giao dịch thanh toán"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 px-2 leading-relaxed font-medium">
-                {status === "verifying" && "Hệ thống đang rà soát dữ liệu chuyển khoản 24/7 tức thì từ ngân hàng MB... Tiến trình thường mất từ 2-5 giây."}
-                {status === "success" && "Chào mừng thầy cô gia nhập đội ngũ Hội Viên VIP! Tài khoản của thầy cô đã được kích hoạt VIP Premium vĩnh viễn / tự động thành công."}
-                {status === "failed" && "Hệ thống vẫn chưa tìm thấy tin nhắn biến động số dư trùng với hóa đơn của thầy cô. Nếu đã chuyển thành công, xin vui lòng chờ 10 giây rồi thử kiểm tra lại."}
+                {status === "verifying" && "Hệ thống đang tự động đối soát giao dịch chuyển khoản qua cổng ngân hàng. Tiến trình thường hoàn tất sau 2 - 5 giây."}
+                {status === "success" && "Chào mừng Thầy/Cô gia nhập đội ngũ Hội Viên VIP! Tài khoản của Thầy/Cô đã được kích hoạt VIP Premium vĩnh viễn / tự động thành công."}
+                {status === "failed" && "Hệ thống chưa tìm thấy giao dịch chuyển khoản trùng khớp với mã hóa đơn của Thầy/Cô. Nếu Thầy/Cô vừa hoàn tất chuyển khoản, vui lòng chờ trong giây lát và kiểm tra lại."}
               </p>
             </div>
 
@@ -207,7 +207,7 @@ export function PaymentStatusModal({
                     onClick={onRetry}
                     className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg shadow-indigo-500/15 text-xs uppercase tracking-wider select-none cursor-pointer transition-all active:scale-98 flex items-center justify-center gap-2"
                   >
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0 hidden group-hover:block" /> THỬ KIỂM TRA LẠI XOÁY
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0 hidden group-hover:block" /> KIỂM TRA LẠI GIAO DỊCH
                   </button>
                   <div className="flex gap-2">
                     <button
@@ -218,12 +218,12 @@ export function PaymentStatusModal({
                       Bỏ qua
                     </button>
                     <a
-                      href="https://m.me/doannhutphat"
+                      href="https://www.facebook.com/phieuhoctaponline"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 bg-sky-50 dark:bg-sky-950/20 hover:bg-sky-100 text-sky-650 dark:text-sky-400 font-bold py-2.5 rounded-xl text-xs text-center select-none shadow-xs active:scale-98"
                     >
-                      Hỗ trợ nhanh 24/7
+                      Hỗ trợ Fanpage 24/7
                     </a>
                   </div>
                 </div>
