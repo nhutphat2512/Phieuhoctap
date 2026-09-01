@@ -15,6 +15,9 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  // 🛡️ TRUST PROXY: Configured for Cloud Run & Nginx reverse proxy
+  app.set("trust proxy", 1);
+
   // 🛡️ SECURITY HEADERS: Helmet protection (configured to not conflict with Vite SPA / iframe preview)
   app.use(
     helmet({
@@ -24,28 +27,31 @@ async function startServer() {
     })
   );
 
-  // 🛡️ RATE LIMITING: Prevent DDoS, brute-forcing & API quota exhaustion
+  // 🛡️ RATE LIMITING: Calibrated for seamless dev/preview and security
   const globalApiLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
-    max: 120, // max 120 requests per IP per minute for general APIs
+    max: 1000, // relaxed for preview & background sync operations
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: "Bạn đã gửi quá nhiều yêu cầu đến hệ thống. Vui lòng chờ giây lát và thử lại sau 1 phút." }
+    validate: { trustProxy: false, xForwardedForHeader: false, forwardedHeader: false },
+    message: { error: "Bạn đã gửi quá nhiều yêu cầu đến hệ thống. Vui lòng chờ giây lát và thử lại." }
   });
 
   const aiApiLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
-    max: 20, // max 20 AI generation requests per minute
+    max: 60, // 60 AI generation requests per minute
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: "Hệ thống AI đang nhận nhiều yêu cầu. Vui lòng thử lại sau 1 phút." }
+    validate: { trustProxy: false, xForwardedForHeader: false, forwardedHeader: false },
+    message: { error: "Hệ thống AI đang nhận nhiều yêu cầu. Vui lòng thử lại sau giây lát." }
   });
 
   const joinExamLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
-    max: 30, // max 30 room code lookups / minute (stops brute force code guessing)
+    max: 120, // 120 room code lookups / minute
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { trustProxy: false, xForwardedForHeader: false, forwardedHeader: false },
     message: { error: "Bạn đã thử nhập mã phòng quá nhiều lần. Vui lòng đợi 1 phút trước khi thử lại." }
   });
 
@@ -54,6 +60,7 @@ async function startServer() {
   app.use("/api/generate-questions", aiApiLimiter);
   app.use("/api/parse-exam", aiApiLimiter);
   app.use("/api/parse-student-list", aiApiLimiter);
+  app.use("/api/polish-announcement", aiApiLimiter);
   app.use("/api/online-exam/join", joinExamLimiter);
 
   // JSON and urlencoded body parsers with calibrated limits to prevent buffer exhaustion DoS
@@ -1312,6 +1319,124 @@ YÊU CẦU CHẤM BÀI CHI TIẾT:
     } catch (error: any) {
       console.error("Lỗi khi AI chấm bài hàng loạt:", error);
       res.status(500).json({ error: error.message || "Không thể thực hiện chấm bài hàng loạt." });
+    }
+  });
+
+  // =========================================================================
+  // 📢 AI BIÊN TẬP & NÂNG CẤP VĂN PHONG THÔNG BÁO CHUYÊN NGHIỆP
+  // =========================================================================
+  app.post("/api/polish-announcement", async (req, res) => {
+    const { title, content, tone, type, target, instructions } = req.body;
+
+    if (!content && !title && !instructions) {
+      return res.status(400).json({ error: "Vui lòng cung cấp tiêu đề, nội dung nháp hoặc ý tưởng cần AI biên tập." });
+    }
+
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({
+          error: "Chức năng AI Biên tập Thông báo yêu cầu cấu hình GEMINI_API_KEY trong mục Cài đặt hệ thống (Secrets)."
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      const toneMapping: Record<string, string> = {
+        formal: "Trang trọng, chuẩn mực sư phạm, lịch thiệp, câu cú gãy gọn, tôn trọng người đọc",
+        urgent: "Khẩn trương, dứt khoát, nêu bật thời gian biểu và hành động bắt buộc cần thực hiện ngay",
+        friendly: "Thân thiện, ấm áp, giàu tính động viên, truyền cảm hứng tích cực cho giáo viên và học sinh",
+        concise: "Ngắn gọn, súc tích, lược bỏ từ thừa, dùng các gạch đầu dòng rõ ràng để người đọc nắm ý trong 5 giây",
+        creative: "Sinh động, lôi cuốn, tạo hứng khởi với lối hành văn hiện đại và biểu tượng cảm xúc (emoji) tinh tế"
+      };
+
+      const targetMapping: Record<string, string> = {
+        teachers: "Quý Thầy/Cô giáo viên đang trực tiếp giảng dạy và quản lý lớp học",
+        all: "Toàn thể thành viên hệ thống (Ban quản trị, Thầy/Cô giáo viên, Học sinh và Phụ huynh)",
+        students: "Các em Học sinh và Quý Phụ huynh theo dõi tình hình học tập"
+      };
+
+      const typeMapping: Record<string, string> = {
+        info: "Thông tin chung / Cập nhật hệ thống",
+        urgent: "Thông báo khẩn cấp / Lịch bảo trì kỹ thuật",
+        feature: "Ra mắt tính năng mới / Hướng dẫn sử dụng",
+        policy: "Quy định, chính sách bản quyền và bảo mật"
+      };
+
+      const selectedTone = toneMapping[tone] || toneMapping.formal;
+      const selectedTarget = targetMapping[target] || targetMapping.teachers;
+      const selectedType = typeMapping[type] || typeMapping.info;
+
+      const prompt = `Bạn là Trưởng ban Truyền thông Sư phạm và Chuyên gia Ngôn ngữ tiếng Việt của nền tảng quản lý dạy học "Phiếu Học Tập" (phieuhoctap.online).
+Nhiệm vụ của bạn là nhận bản thảo thô hoặc ý tưởng thông báo từ Ban Quản Trị / Quản Trị Viên, sau đó trau chuốt, sửa văn phong và biên tập lại thành một văn bản thông báo chuẩn mực, chuyên nghiệp và có sức lan tỏa cao.
+
+YÊU CẦU ĐỊNH HƯỚNG BIÊN TẬP:
+- Phong cách & Giọng điệu: ${selectedTone}
+- Loại thông báo: ${selectedType}
+- Đối tượng tiếp nhận: ${selectedTarget}
+${instructions ? `- Yêu cầu đặc biệt của người viết: "${instructions}"` : ''}
+
+DỮ LIỆU ĐẦU VÀO CẦN SỬA ĐỔI:
+- Tiêu đề hiện tại: ${title ? `"${title}"` : "(Chưa có tiêu đề, hãy tự sáng tạo tiêu đề phù hợp nhất)"}
+- Nội dung thô hiện tại:
+---
+${content || "(Người dùng chưa viết nội dung, hãy dựa vào tiêu đề và yêu cầu để soạn thảo một thông báo hoàn chỉnh, đầy đủ cấu trúc chuẩn)"}
+---
+
+QUY CHUẨN XUẤT RA:
+1. polishedTitle: Tiêu đề súc tích, thu hút, đúng trọng tâm, có emoji mở đầu phù hợp (tối đa 15-20 từ).
+2. polishedContent: Nội dung thông báo hoàn chỉnh với cấu trúc chuẩn:
+   - Lời chào / Mở đầu trang trọng và phù hợp với đối tượng nhận.
+   - Thân bài: Trình bày mạch lạc, nếu có nhiều ý hãy chia mục hoặc gạch đầu dòng rõ ràng, dễ nhìn.
+   - Hướng dẫn hành động hoặc thông tin hỗ trợ khi cần.
+   - Lời cảm ơn và chữ ký chuẩn: "Trân trọng,\nBan Quản Trị Hệ Thống Phiếu Học Tập".
+3. improvementsSummary: Tóm tắt 1-2 câu ngắn gọn giải thích những điểm văn phong, từ ngữ hoặc cấu trúc đã được nâng cấp.
+4. alternativeTitles: Mảng gồm 3 gợi ý tiêu đề thay thế với các sắc thái khác nhau để quản trị viên chọn lựa.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.7-flash",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              polishedTitle: {
+                type: Type.STRING,
+                description: "Tiêu đề đã được trau chuốt và chuẩn hóa chuyên nghiệp"
+              },
+              polishedContent: {
+                type: Type.STRING,
+                description: "Toàn văn nội dung thông báo đã được nâng cấp văn chương, chia đoạn và ký tên bài bản"
+              },
+              improvementsSummary: {
+                type: Type.STRING,
+                description: "Tóm tắt những điểm cốt lõi đã được hoàn thiện và trau chuốt"
+              },
+              alternativeTitles: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "Danh sách 3 tiêu đề thay thế đề xuất"
+              }
+            },
+            required: ["polishedTitle", "polishedContent", "improvementsSummary", "alternativeTitles"]
+          }
+        }
+      });
+
+      const parsedResult = JSON.parse(response.text || "{}");
+      return res.json({ status: "success", data: parsedResult });
+
+    } catch (error: any) {
+      console.error("Lỗi khi AI trau chuốt thông báo:", error);
+      return res.status(500).json({ error: error.message || "Không thể biên tập thông báo tự động lúc này." });
     }
   });
 

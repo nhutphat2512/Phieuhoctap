@@ -1,6 +1,6 @@
 {
-  "name": "Quản Lý Lớp Học Thêm",
-  "description": "Hệ thống tạo phiếu đánh giá học tập, điểm danh và quản lý học phí cho giáo viên dạy thêm.",
+  "name": "Phiếu Học Tập - Quản Lý Lớp Học Thông Minh",
+  "description": "Hệ thống tạo phiếu học tập, điểm danh, nhận xét bài tập về nhà và tự động tính học phí thông minh dành cho giáo viên và phụ huynh.",
   "requestFramePermissions": [
     "camera",
     "microphone"
