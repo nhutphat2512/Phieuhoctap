@@ -24,9 +24,11 @@ import {
   GraduationCap,
   CalendarClock,
   ShieldAlert,
+  Laptop,
 } from "lucide-react";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
+import { SessionDeviceManager } from "../Admin/SessionDeviceManager";
 
 export const VIET_BANKS = [
   {
@@ -562,10 +564,10 @@ export function TeacherProfileModal({
 }: {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: "profile" | "bank" | "password" | "notifications";
+  initialTab?: "profile" | "bank" | "password" | "notifications" | "sessions";
 }) {
   const { currentUser, updateUser, adminNotifications, markAdminNotificationAsRead, markAllAdminNotificationsAsRead, schedules } = useStore();
-  const [activeTab, setActiveTab] = useState<"profile" | "bank" | "password" | "notifications">(initialTab);
+  const [activeTab, setActiveTab] = useState<"profile" | "bank" | "password" | "notifications" | "sessions">(initialTab);
 
   useEffect(() => {
     if (isOpen) {
@@ -768,27 +770,29 @@ export function TeacherProfileModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[32px] w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-200 h-[90dvh] md:h-[650px] max-h-[90dvh] md:max-h-[650px]">
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] sm:rounded-[32px] w-full max-w-[96vw] md:max-w-4xl lg:max-w-5xl overflow-hidden shadow-2xl flex flex-col md:flex-row animate-in fade-in zoom-in duration-200 h-[92dvh] md:h-[700px] max-h-[92dvh] md:max-h-[700px]">
         {/* Sidebar */}
-        <div className="w-full md:w-64 bg-slate-50 dark:bg-slate-950 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-850 p-4 md:p-6 flex flex-col backdrop-blur-xl shrink-0">
-          <div className="mb-3 md:mb-8">
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+        <div className="w-full md:w-56 lg:w-64 bg-slate-50 dark:bg-slate-950 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-850 p-3 sm:p-4 md:p-6 flex flex-col backdrop-blur-xl shrink-0">
+          <div className="mb-2 md:mb-8 flex items-center justify-between md:block">
+            <h2 className="text-lg md:text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
               Cài Đặt<span className="text-indigo-600">.</span>
             </h2>
           </div>
-          <div className="flex md:flex-col gap-2">
+          <div className="flex md:flex-col gap-1.5 md:gap-2 overflow-x-auto no-scrollbar scroll-smooth pb-1 md:pb-0 shrink-0">
             <button
               onClick={() => setActiveTab("profile")}
-              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "profile" ? "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
+              className={`shrink-0 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3.5 md:px-4 py-2 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all whitespace-nowrap ${activeTab === "profile" ? "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
             >
-              <User className="w-4 h-4 md:w-5 md:h-5" /> Thông tin
+              <User className="w-4 h-4 md:w-5 md:h-5 shrink-0" /> 
+              <span>Thông tin</span>
             </button>
             <button
               onClick={() => setActiveTab("bank")}
-              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "bank" ? "bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
+              className={`shrink-0 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3.5 md:px-4 py-2 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all whitespace-nowrap ${activeTab === "bank" ? "bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
             >
-              <CreditCard className="w-4 h-4 md:w-5 md:h-5" /> Ngân hàng
+              <CreditCard className="w-4 h-4 md:w-5 md:h-5 shrink-0" /> 
+              <span>Ngân hàng</span>
             </button>
             <button
               onClick={() => {
@@ -796,45 +800,55 @@ export function TeacherProfileModal({
                 setPasswordError("");
                 setPasswordSuccess("");
               }}
-              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all ${activeTab === "password" ? "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
+              className={`shrink-0 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3.5 md:px-4 py-2 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all whitespace-nowrap ${activeTab === "password" ? "bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
             >
-              <Lock className="w-4 h-4 md:w-5 md:h-5" /> Đổi mật khẩu
+              <Lock className="w-4 h-4 md:w-5 md:h-5 shrink-0" /> 
+              <span>Đổi mật khẩu</span>
             </button>
             <button
               onClick={() => setActiveTab("notifications")}
-              className={`flex-1 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all relative ${activeTab === "notifications" ? "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
+              className={`shrink-0 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3.5 md:px-4 py-2 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all relative whitespace-nowrap ${activeTab === "notifications" ? "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
             >
-              <Bell className="w-4 h-4 md:w-5 md:h-5" /> Thông báo
+              <Bell className="w-4 h-4 md:w-5 md:h-5 shrink-0" /> 
+              <span>Thông báo</span>
               {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
-                <span className="ml-auto px-1.5 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full">
+                <span className="ml-1 px-1.5 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full">
                   {adminNotifications.filter(n => !n.isRead).length}
                 </span>
               )}
+            </button>
+            <button
+              onClick={() => setActiveTab("sessions")}
+              className={`shrink-0 md:w-full flex items-center justify-center md:justify-start gap-2 md:gap-3 px-3.5 md:px-4 py-2 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold transition-all whitespace-nowrap ${activeTab === "sessions" ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-705"}`}
+            >
+              <Laptop className="w-4 h-4 md:w-5 md:h-5 shrink-0" /> 
+              <span>Phiên & Thiết bị</span>
             </button>
           </div>
         </div>
 
         {/* Content */}
-        <div className="flex-1 p-5 md:p-8 bg-white/80 dark:bg-slate-900/90 backdrop-blur-xl flex flex-col min-h-0">
-          <div className="flex justify-between items-center mb-4 md:mb-6 shrink-0">
-            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 md:p-7 bg-white/80 dark:bg-slate-900/90 backdrop-blur-xl flex flex-col min-h-0">
+          <div className="flex justify-between items-center mb-3 sm:mb-4 shrink-0 min-w-0">
+            <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 truncate">
               {activeTab === "profile" && "Thông tin cá nhân"}
               {activeTab === "bank" && "Thanh toán & QR"}
               {activeTab === "password" && "Đặt lại mật khẩu"}
+              {activeTab === "sessions" && "Quản lý Phiên & Thiết bị"}
               {activeTab === "notifications" && (
                 <>
-                  <Bell className="w-6 h-6 text-indigo-500" />
-                  <span>Thông báo & Tin tức</span>
+                  <Bell className="w-5 h-5 md:w-6 md:h-6 text-indigo-500 shrink-0" />
+                  <span className="truncate">Thông báo & Tin tức</span>
                 </>
               )}
             </h3>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {/* Notification Bell Button in User Profile Header */}
               <button
                 type="button"
                 onClick={() => setActiveTab("notifications")}
-                className={`p-2.5 rounded-2xl border transition-all cursor-pointer relative ${
+                className={`p-2 sm:p-2.5 rounded-2xl border transition-all cursor-pointer relative ${
                   activeTab === "notifications"
                     ? "bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20"
                     : "bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-750 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -849,14 +863,14 @@ export function TeacherProfileModal({
 
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
+          <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar pr-1 sm:pr-2 pb-6 min-h-0">
             {successMsg && (
               <div className="mb-4 bg-emerald-50 text-emerald-600 p-3 rounded-xl border border-emerald-200 text-sm font-semibold flex flex-col items-center justify-center animate-in zoom-in-95 duration-200 text-center">
                  <div className="bg-emerald-500 text-white rounded-full w-8 h-8 flex items-center justify-center mb-1">✓</div>
@@ -1364,6 +1378,12 @@ export function TeacherProfileModal({
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {activeTab === "sessions" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                <SessionDeviceManager />
               </div>
             )}
           </div>

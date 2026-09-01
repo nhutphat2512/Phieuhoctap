@@ -3,8 +3,9 @@ import { useStore } from '../store';
 import { TutorProfile, ParentJobPost } from '../types/tutorMatch';
 import { CreateJobModal } from '../components/TutorMatch/CreateJobModal';
 import { MatchSuccessModal } from '../components/TutorMatch/MatchSuccessModal';
+import { ParentStudentReportView } from '../components/Parent/ParentStudentReportView';
 import { calculateDistanceKm, formatDistance, VIETNAM_LOCATION_PRESETS } from '../utils/geoUtils';
-import { GraduationCap, Search, Phone, MessageCircle, BookOpen, MapPin, UserCheck, CheckCircle2 } from 'lucide-react';
+import { GraduationCap, Search, Phone, MessageCircle, BookOpen, MapPin, UserCheck, CheckCircle2, FileText, Sparkles } from 'lucide-react';
 
 interface ParentPortalPageProps {
   onLogout?: () => void;
@@ -14,6 +15,8 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
   const {
     currentUser,
     logout,
+    students,
+    certificates,
     tutorProfiles,
     parentJobs,
     tutorInteractions,
@@ -24,7 +27,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
     setUserLocation
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState<'grid' | 'my_posts' | 'matches'>('grid');
+  const [activeTab, setActiveTab] = useState<'reports' | 'grid' | 'my_posts' | 'matches'>('reports');
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [maxDistanceKm, setMaxDistanceKm] = useState<number>(20);
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,6 +45,18 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
   });
 
   const parentId = currentUser?.id || 'parent_guest';
+
+  // Count linked students
+  const linkedStudentCount = useMemo(() => {
+    if (!currentUser) return 0;
+    const ids = (currentUser as any).linkedStudentIds || [];
+    if (Array.isArray(ids) && ids.length > 0) return ids.length;
+    return students.filter(s => {
+      const matchPhone = currentUser.phone && s.phone && s.phone.replace(/\D/g, '') === currentUser.phone.replace(/\D/g, '');
+      const matchName = currentUser.name && s.parentName && s.parentName.toLowerCase().trim() === currentUser.name.toLowerCase().trim();
+      return matchPhone || matchName;
+    }).length || (students.length > 0 ? 1 : 0);
+  }, [currentUser, students]);
 
   // Parent's active job posts
   const myJobPosts = useMemo(() => {
@@ -180,6 +195,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div className="flex flex-wrap gap-1.5">
             {[
+              { id: 'reports', label: 'Báo Cáo Điểm Danh & Học Phí', count: linkedStudentCount > 0 ? `${linkedStudentCount} con` : undefined },
               { id: 'grid', label: 'Danh Sách Gia Sư', count: allFilteredTutors.length },
               { id: 'my_posts', label: 'Tin Tìm Gia Sư Của Tôi', count: myJobPosts.length },
               { id: 'matches', label: 'Gia Sư Đã Kết Nối', count: mutualMatches.length }
@@ -190,14 +206,14 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-indigo-600 text-white shadow-xs'
                       : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'
                   }`}
                 >
                   <span>{tab.label}</span>
-                  {typeof tab.count === 'number' && (
+                  {tab.count !== undefined && (
                     <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${
                       isActive ? 'bg-white/25 text-white font-bold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}>
@@ -209,21 +225,28 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-            <span>Bán kính:</span>
-            <select
-              value={maxDistanceKm}
-              onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-medium"
-            >
-              <option value={5}>Dưới 5 km</option>
-              <option value={10}>Dưới 10 km</option>
-              <option value={20}>Dưới 20 km</option>
-              <option value={50}>Toàn khu vực</option>
-              <option value={999}>Toàn quốc (Online)</option>
-            </select>
-          </div>
+          {activeTab === 'grid' && (
+            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+              <span>Bán kính:</span>
+              <select
+                value={maxDistanceKm}
+                onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-medium"
+              >
+                <option value={5}>Dưới 5 km</option>
+                <option value={10}>Dưới 10 km</option>
+                <option value={20}>Dưới 20 km</option>
+                <option value={50}>Toàn khu vực</option>
+                <option value={999}>Toàn quốc (Online)</option>
+              </select>
+            </div>
+          )}
         </div>
+
+        {/* TAB 0: STUDENT REPORTS & TUITION */}
+        {activeTab === 'reports' && (
+          <ParentStudentReportView onSelectTutorTab={() => setActiveTab('grid')} />
+        )}
 
         {/* TAB 1: GRID LIST */}
         {activeTab === 'grid' && (

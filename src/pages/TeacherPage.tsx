@@ -1294,47 +1294,50 @@ export default function TeacherPage() {
                 </span>
               </button>
 
-              {/* Tutor & Class Matching Tab (Kết Nối Lớp & Gia Sư - Đang phát triển / Chỉ hiện trong Dev) */}
-              {isDevEnvironment() && (
-                <button
-                  id="tutor-matching-tab-trigger"
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('tutor-match');
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+              {/* Tutor & Class Matching Tab (Kết Nối Lớp & Gia Sư - Đã chính thức mở) */}
+              <button
+                id="tutor-matching-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('tutor-match');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'tutor-match'
+                    ? "bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-md shadow-indigo-500/30 ring-2 ring-indigo-400/50 active:scale-98"
+                    : "bg-gradient-to-r from-indigo-50/90 via-purple-50/60 to-pink-50/40 dark:from-indigo-950/50 dark:via-purple-950/40 dark:to-pink-950/30 text-indigo-900 dark:text-indigo-200 border border-indigo-400/70 dark:border-indigo-500/60 shadow-xs shadow-indigo-500/15 ring-1 ring-indigo-500/30 hover:border-indigo-500 hover:ring-2 hover:ring-indigo-500/40 hover:shadow-indigo-500/25"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "pl-3 pr-6 py-2 gap-2.5"
+                }`}
+                title="Tìm Lớp & Kết Nối Gia Sư - Nhận lớp & Đăng tin tìm gia sư"
+              >
+                <GraduationCap className={`w-4 h-4 shrink-0 ${activeTab === 'tutor-match' ? 'text-white' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap flex items-center gap-1.5 ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  <span>Tìm Lớp & Gia Sư</span>
+                  <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shadow-2xs ${
                     activeTab === 'tutor-match'
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30 active:scale-98"
-                      : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
-                  } ${
-                    isSidebarCollapsed && !isMobileSidebarOpen
-                      ? "justify-center p-2.5 gap-0"
-                      : "pl-3 pr-6 py-2 gap-2.5"
-                  }`}
-                  title="Tìm Lớp & Kết Nối Gia Sư (Đang Phát Triển - Dev Preview)"
-                >
-                  <GraduationCap className={`w-4 h-4 shrink-0 ${activeTab === 'tutor-match' ? 'text-white' : 'text-indigo-600 dark:text-indigo-400'}`} />
-                  <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap flex items-center gap-1.5 ${
-                    isSidebarCollapsed && !isMobileSidebarOpen
-                      ? "opacity-0 max-w-0"
-                      : "opacity-100 max-w-[200px]"
+                      ? "bg-white/20 text-white border border-white/30"
+                      : "bg-gradient-to-r from-rose-500 to-pink-500 text-white border border-rose-400/40 animate-pulse"
                   }`}>
-                    <span>Tìm Lớp & Gia Sư</span>
-                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                      Dev
-                    </span>
+                    <Sparkles className="w-2.5 h-2.5" />
+                    MỚI
                   </span>
-                  <span className={`absolute ${
-                    isSidebarCollapsed && !isMobileSidebarOpen 
-                      ? "top-1.5 right-1.5" 
-                      : "top-1/2 -translate-y-1/2 right-2.5"
-                  } flex h-2 w-2`}>
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                  </span>
-                </button>
-              )}
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                </span>
+              </button>
             </div>
           </div>
 
@@ -2492,7 +2495,7 @@ export default function TeacherPage() {
                               <h4 className="text-lg font-black text-slate-800 dark:text-white">Dùng Thử 3 Ngày</h4>
                               <p className="text-emerald-500 font-extrabold text-sm">Miễn Phí 0 đ</p>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                Thử nghiệm toàn bộ tính năng VIP trong 3 ngày trước khi quyết định nâng cấp.
+                                Trải nghiệm toàn bộ tính năng VIP trong 3 ngày trước khi quyết định nâng cấp.
                               </p>
                             </div>
                             <button

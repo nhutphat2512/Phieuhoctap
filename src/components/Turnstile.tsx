@@ -181,7 +181,7 @@ export const Turnstile: React.FC<TurnstileProps> = ({ onVerify, theme = 'auto' }
                 {isChecked ? 'Xác minh thành công' : 'Tôi không phải là robot'}
               </span>
               <span className="text-[9.5px] text-slate-400 dark:text-slate-500 mt-0.5 font-medium leading-none truncate">
-                Chế độ thử nghiệm (Sandbox Mode)
+                Chế độ bảo vệ tự động (Sandbox)
               </span>
             </div>
           </div>

@@ -1465,7 +1465,7 @@ function ShareAssignmentModal({
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
               }`}
             >
-              Link hệ thống chạy thử
+              Tên miền hiện tại
             </button>
           </div>
         </div>

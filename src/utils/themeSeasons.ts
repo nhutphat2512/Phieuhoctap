@@ -284,6 +284,7 @@ export function getEffectiveSeasonConfig(
 
   return {
     ...baseConfig,
+    name: colors.name || baseConfig.name,
     subTitle: colors.name || baseConfig.subTitle,
     previewColors: [colors.primary, colors.secondary],
     primaryColor: colors.primary,

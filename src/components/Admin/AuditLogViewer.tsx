@@ -345,7 +345,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ currentAdmin, on
             onClick={() => setIsTestModalOpen(true)}
             className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-955 text-indigo-600 dark:text-indigo-300 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
           >
-            <Plus className="w-3.5 h-3.5" /> Ghi Log Thử Nghiệm
+            <Plus className="w-3.5 h-3.5" /> Ghi Log Kiểm Tra
           </button>
 
           <button

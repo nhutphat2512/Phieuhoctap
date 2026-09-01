@@ -795,7 +795,8 @@ export const useStore = create<AppState>()(
         }
         set({ tutorProfiles: updated });
         try {
-          await setDoc(doc(db, "tutor_profiles", profile.id), cleanFirestoreData(profile), { merge: true });
+          const encryptedProfile = EncryptionService.encryptTutorProfile(profile);
+          await setDoc(doc(db, "tutor_profiles", profile.id), cleanFirestoreData(encryptedProfile), { merge: true });
         } catch (e) {
           console.warn("Error syncing tutor profile to Firestore:", e);
         }
@@ -807,7 +808,8 @@ export const useStore = create<AppState>()(
         const updated = [{ ...job, createdAt: new Date().toISOString(), status: 'open' as const }, ...currentJobs];
         set({ parentJobs: updated });
         try {
-          await setDoc(doc(db, "parent_jobs", job.id), cleanFirestoreData(job), { merge: true });
+          const encryptedJob = EncryptionService.encryptParentJob(job);
+          await setDoc(doc(db, "parent_jobs", job.id), cleanFirestoreData(encryptedJob), { merge: true });
         } catch (e) {
           console.warn("Error creating parent job on Firestore:", e);
         }
@@ -819,7 +821,8 @@ export const useStore = create<AppState>()(
         const updated = currentJobs.map(j => j.id === job.id ? { ...job, updatedAt: new Date().toISOString() } : j);
         set({ parentJobs: updated });
         try {
-          await setDoc(doc(db, "parent_jobs", job.id), cleanFirestoreData(job), { merge: true });
+          const encryptedJob = EncryptionService.encryptParentJob(job);
+          await setDoc(doc(db, "parent_jobs", job.id), cleanFirestoreData(encryptedJob), { merge: true });
         } catch (e) {
           console.warn("Error updating parent job on Firestore:", e);
         }
@@ -2302,11 +2305,13 @@ export const useStore = create<AppState>()(
             // 🛡️ LUỒNG ĐỒNG BỘ CHO QUẢN TRỊ VIÊN (ADMIN)
             // ==========================================
             // Parallelize top-level Firestore fetches
-            const [teachersSnap, userDataSnap, premiumSnap, configSnap] = await Promise.all([
+            const [teachersSnap, userDataSnap, premiumSnap, configSnap, tutorSnap, parentJobSnap] = await Promise.all([
               getDocs(collection(db, "teachers")),
               getDocs(collection(db, "user_data")),
               getDocs(collection(db, "premium_requests")),
-              getDoc(doc(db, "system_config", "global"))
+              getDoc(doc(db, "system_config", "global")),
+              getDocs(collection(db, "tutor_profiles")).catch(() => null),
+              getDocs(collection(db, "parent_jobs")).catch(() => null)
             ]);
 
             const allUsers = teachersSnap.docs.map(d => {
@@ -2325,6 +2330,14 @@ export const useStore = create<AppState>()(
             let allResourceFolders: ResourceFolder[] = [];
             let allDrafts: Record<string, Partial<Certificate>> = {};
             let allDeletedIds: string[] = [];
+            
+            const allTutorProfiles: TutorProfile[] = (tutorSnap && !tutorSnap.empty)
+              ? tutorSnap.docs.map(docSnap => EncryptionService.decryptTutorProfile(docSnap.data() as TutorProfile)).filter(Boolean)
+              : (get().tutorProfiles || []);
+
+            const allParentJobs: ParentJobPost[] = (parentJobSnap && !parentJobSnap.empty)
+              ? parentJobSnap.docs.map(docSnap => EncryptionService.decryptParentJob(docSnap.data() as ParentJobPost)).filter(Boolean)
+              : (get().parentJobs || []);
             
             userDataSnap.docs.forEach(docSnap => {
               const d = docSnap.data();
@@ -2468,6 +2481,8 @@ export const useStore = create<AppState>()(
               resourceFolders: Array.from(mergedFoldersMap.values()),
               premiumRequests: allPremiumRequests,
               drafts: allDrafts,
+              tutorProfiles: allTutorProfiles,
+              parentJobs: allParentJobs,
               config: systemConfig
             });
             
@@ -2529,16 +2544,26 @@ export const useStore = create<AppState>()(
               await Promise.all(pushOps);
             } else {
               // Concurrently fetch global config, teacher profile and user data in 1 round trip
-              const [configSnap, profileSnap, docSnap] = await Promise.all([
+              const [configSnap, profileSnap, docSnap, tutorSnap, parentJobSnap] = await Promise.all([
                 getDoc(doc(db, "system_config", "global")),
                 getDoc(doc(db, "teachers", state.currentUser.username.toLowerCase().trim())),
-                getDoc(docRef)
+                getDoc(docRef),
+                getDocs(collection(db, "tutor_profiles")).catch(() => null),
+                getDocs(collection(db, "parent_jobs")).catch(() => null)
               ]);
 
               let systemConfig = state.config;
               if (configSnap.exists()) {
                 systemConfig = { ...state.config, ...configSnap.data() };
               }
+
+              const serverTutorProfiles: TutorProfile[] = (tutorSnap && !tutorSnap.empty)
+                ? tutorSnap.docs.map(docSnap => EncryptionService.decryptTutorProfile(docSnap.data() as TutorProfile)).filter(Boolean)
+                : (get().tutorProfiles || []);
+
+              const serverParentJobs: ParentJobPost[] = (parentJobSnap && !parentJobSnap.empty)
+                ? parentJobSnap.docs.map(docSnap => EncryptionService.decryptParentJob(docSnap.data() as ParentJobPost)).filter(Boolean)
+                : (get().parentJobs || []);
 
               let refreshedProfile = state.currentUser;
               if (profileSnap.exists()) {
@@ -2601,6 +2626,8 @@ export const useStore = create<AppState>()(
                     resourceFolders: finalMyFolders,
                     premiumRequests: myPremiumRequestsInState,
                     drafts: serverDrafts,
+                    tutorProfiles: serverTutorProfiles.length > 0 ? serverTutorProfiles : prev.tutorProfiles,
+                    parentJobs: serverParentJobs.length > 0 ? serverParentJobs : prev.parentJobs,
                     currentUser: refreshedProfile,
                     config: systemConfig,
                     deletedIds: mergedDeletedIds,
@@ -2614,6 +2641,8 @@ export const useStore = create<AppState>()(
                   certificates: [],
                   schedules: [],
                   drafts: {},
+                  tutorProfiles: serverTutorProfiles.length > 0 ? serverTutorProfiles : prev.tutorProfiles,
+                  parentJobs: serverParentJobs.length > 0 ? serverParentJobs : prev.parentJobs,
                   config: systemConfig, 
                   users: Array.from(new Map([...(prev.users || []), refreshedProfile].map(u => [u.id || u.username, u])).values())
                 }));

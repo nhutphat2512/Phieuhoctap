@@ -163,9 +163,6 @@ export function TutorMatchingTab() {
               <h2 className="text-lg sm:text-xl font-bold">
                 Tìm Lớp & Kết Nối Nhu Cầu Gia Sư
               </h2>
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                Thử Nghiệm
-              </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               Kênh thông tin kết nối trực tiếp giữa Thầy/Cô và Phụ huynh học sinh. Khi Phụ huynh gửi nhu cầu tìm gia sư, các lớp phù hợp theo khu vực và chuyên môn sẽ được hiển thị minh bạch tại đây.

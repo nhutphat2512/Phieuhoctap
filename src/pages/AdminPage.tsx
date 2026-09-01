@@ -6,7 +6,7 @@ import {
   FileText, CheckCircle, AlertCircle, Edit, Trash2, Coins, TrendingUp,
   Plus, MessageSquare, Download, Upload, Sparkles, ChevronLeft, ChevronRight,
   RotateCcw, Wifi, Zap, Clock, Lock, Terminal, HardDrive, Server, CheckCircle2, RefreshCw, RefreshCcw,
-  ShieldAlert, Key, Globe, FileCode, UserX, Flame, CheckSquare, Layers, Radio, Shield, Cpu,
+  ShieldAlert, Key, Globe, FileCode, UserX, UserCheck, Flame, CheckSquare, Layers, Radio, Shield, Cpu,
   Siren, Wrench, ShieldCheck as ShieldCheckIcon, CalendarClock, Bell, Megaphone, Check, Eye, Trash,
   Settings, Monitor, Smartphone, Sliders, Image, Send, Activity as ActivityIcon, Mail,
   BookOpen, Award, BarChart3, Headset, HelpCircle, DollarSign, Save, Palette,
@@ -23,6 +23,8 @@ import {
 import { AdminUserModal } from '../components/Admin/AdminUserModal';
 import { AuditLogViewer } from '../components/Admin/AuditLogViewer';
 import AdminThemeCustomizer from '../components/Admin/AdminThemeCustomizer';
+import { SessionDeviceManager } from '../components/Admin/SessionDeviceManager';
+import { ParentAccountManager } from '../components/Admin/ParentAccountManager';
 import { StudentModal } from '../components/StudentModal';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
 
@@ -471,7 +473,7 @@ export default function AdminPage() {
   const growthChartData = generateGrowthData(timeRange, totalTeachersCount, totalStudentsCount, totalCertsCount, totalRevAmount);
   
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'students' | 'classes' | 'receipts' | 'payments' | 'exams' | 'comments' | 'notifications' | 'feedbacks' | 'analytics' | 'security' | 'audit' | 'admins' | 'premium' | 'theme_settings' | 'technical' | 'settings'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'parents' | 'students' | 'classes' | 'receipts' | 'payments' | 'exams' | 'comments' | 'notifications' | 'feedbacks' | 'analytics' | 'security' | 'sessions' | 'audit' | 'admins' | 'premium' | 'theme_settings' | 'technical' | 'settings'>('stats');
   const [isLoading, setIsLoading] = useState(true);
 
   // States cho các tính năng mới trên thanh Taskbar
@@ -1093,8 +1095,8 @@ export default function AdminPage() {
     setTimeout(() => {
       setIsSendingTestMail(false);
       addTechLog(`Đã gửi email kiểm tra tới ${testEmailAddress} thành công (200 OK).`, 'success');
-      logAuditActivity('SMTP_MAIL_TEST', 'system', `Gửi email thử nghiệm tới địa chỉ ${testEmailAddress}`);
-      alert(`Đã gửi email thử nghiệm tới ${testEmailAddress} thành công!`);
+      logAuditActivity('SMTP_MAIL_TEST', 'system', `Gửi email kiểm tra tới địa chỉ ${testEmailAddress}`);
+      alert(`Đã gửi email kiểm tra tới ${testEmailAddress} thành công!`);
     }, 900);
   };
 
@@ -1569,6 +1571,7 @@ export default function AdminPage() {
   const navItems = [
     { id: 'stats', label: 'Dashboard', icon: Activity },
     { id: 'users', label: 'Tài khoản Giáo viên', icon: Users },
+    { id: 'parents', label: 'Tài khoản Phụ huynh', icon: UserCheck },
     { id: 'students', label: 'Học sinh hệ thống', icon: GraduationCap },
     { id: 'classes', label: 'Quản lý Lớp & TKB', icon: BookOpen },
     { id: 'receipts', label: 'Sổ học phí & Phiếu thu', icon: FileText },
@@ -1579,6 +1582,7 @@ export default function AdminPage() {
     { id: 'feedbacks', label: 'Góp ý & Ticket Hỗ hỗ trợ', icon: Headset },
     { id: 'analytics', label: 'Phân tích & KPI Metrics', icon: BarChart3 },
     { id: 'security', label: 'Bảo mật & IP Firewall', icon: ShieldAlert },
+    { id: 'sessions', label: 'Phiên đăng nhập & Thiết bị', icon: Laptop },
     { id: 'audit', label: 'Nhật ký thao tác', icon: Clock },
     { id: 'admins', label: 'Tài khoản Admin', icon: ShieldCheck },
     { id: 'premium', label: 'Cấu hình Premium', icon: Sparkles },
@@ -1590,6 +1594,7 @@ export default function AdminPage() {
   const checkTabPermission = (id: string) => {
     if (id === 'stats') return hasPermission('view_stats');
     if (id === 'users') return hasPermission('manage_teachers');
+    if (id === 'parents') return hasPermission('manage_teachers') || hasPermission('manage_students') || currentUser?.role === 'admin';
     if (id === 'students') return hasPermission('manage_students');
     if (id === 'classes') return hasPermission('manage_students') || hasPermission('manage_teachers');
     if (id === 'receipts') return hasPermission('manage_receipts');
@@ -1600,6 +1605,7 @@ export default function AdminPage() {
     if (id === 'feedbacks') return true;
     if (id === 'analytics') return hasPermission('view_stats');
     if (id === 'security') return currentUser?.role === 'admin';
+    if (id === 'sessions') return true; // Cả giáo viên và quản trị viên đều được quản lý phiên & đăng xuất từ xa
     if (id === 'audit') return currentUser?.role === 'admin';
     if (id === 'admins') return currentUser?.role === 'admin';
     if (id === 'premium') return isSuperAdminUser(currentUser) || hasPermission('manage_teachers');
@@ -2481,7 +2487,7 @@ export default function AdminPage() {
                       onClick={handleSimulateSpamAttack}
                       className="w-full py-2 bg-rose-50 dark:bg-rose-955/30 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40 rounded-xl font-bold text-xs hover:bg-rose-100 dark:hover:bg-rose-955/50 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Zap className="w-3.5 h-3.5 text-rose-500" /> Thử Nghiệm Kiểm Tra Anti-Spam
+                      <Zap className="w-3.5 h-3.5 text-rose-500" /> Kiểm Tra Hệ Thống Anti-Spam
                     </button>
                   </div>
                 </div>
@@ -2875,7 +2881,7 @@ export default function AdminPage() {
                       <h4 className="text-base font-extrabold text-slate-900 dark:text-white">Kiểm Tra SMTP Email & OTP</h4>
                     </div>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Gửi email thử nghiệm để kiểm tra cấu hình SMTP Server, SPF, DKIM và thời gian nhận thư.
+                      Gửi email kiểm tra cấu hình SMTP Server, SPF, DKIM và thời gian nhận thư.
                     </p>
                   </div>
 
@@ -2893,7 +2899,7 @@ export default function AdminPage() {
                       className="w-full py-2 bg-violet-50 dark:bg-violet-955/30 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900/40 rounded-xl font-bold text-xs hover:bg-violet-100 dark:hover:bg-violet-955/50 shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
                     >
                       <Send className="w-3.5 h-3.5 text-violet-500" />
-                      {isSendingTestMail ? 'Đang gửi Email...' : 'Gửi Email Thử Nghiệm'}
+                      {isSendingTestMail ? 'Đang gửi Email...' : 'Gửi Email Kiểm Tra'}
                     </button>
                   </div>
                 </div>
@@ -6213,11 +6219,11 @@ export default function AdminPage() {
                         <div className="pt-2">
                           <button
                             onClick={() => {
-                              alert('🧪 Chạy thử nghiệm mô phỏng chống gian lận:\n\n1. Phát hiện học sinh chuyển Tab -> Ghi nhận log vi phạm.\n2. Cảnh báo hiển thị trên màn hình học sinh.\n3. Thông báo tức thì tới dashboard giáo viên coi thi.');
+                              alert('🛡️ Mô phỏng quy trình chống gian lận:\n\n1. Phát hiện học sinh chuyển Tab -> Ghi nhận log vi phạm.\n2. Cảnh báo hiển thị trên màn hình học sinh.\n3. Thông báo tức thì tới dashboard giáo viên coi thi.');
                             }}
                             className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow cursor-pointer transition-all"
                           >
-                            <Activity className="w-3.5 h-3.5" /> Chạy Thử Nghiệm Mô Phỏng Phát Hiện Gian Lận
+                            <Activity className="w-3.5 h-3.5" /> Chạy Mô Phỏng Phát Hiện Gian Lận
                           </button>
                         </div>
                       </div>
@@ -6400,7 +6406,7 @@ export default function AdminPage() {
                         type="text"
                         value={testPlaintext}
                         onChange={(e) => setTestPlaintext(e.target.value)}
-                        placeholder="Nhập thông tin thử nghiệm..."
+                        placeholder="Nhập thông tin kiểm tra mã hóa..."
                         className="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-indigo-500 shadow-sm"
                       />
                     </div>
@@ -7601,6 +7607,30 @@ export default function AdminPage() {
                   </div>
                 </div>
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === 'parents' && (
+            <motion.div
+              key="parents"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-6xl mx-auto space-y-8 animate-none"
+            >
+              <ParentAccountManager />
+            </motion.div>
+          )}
+
+          {activeTab === 'sessions' && (
+            <motion.div
+              key="sessions"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-6xl mx-auto space-y-8 animate-none"
+            >
+              <SessionDeviceManager />
             </motion.div>
           )}
 

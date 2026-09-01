@@ -268,16 +268,13 @@ export default function HomePage() {
               <span className="hidden sm:inline">Vào Phòng Thi (Học Sinh)</span>
             </button>
 
-            {isDevEnvironment() && (
-              <button
-                type="button"
-                onClick={() => navigate("/parent")}
-                className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-rose-500/20 flex items-center justify-center text-center gap-1.5"
-              >
-                <span>Kết Nối Gia Sư</span>
-                <span className="text-[9px] bg-white/20 px-1 py-0.2 rounded-full font-bold">Dev</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate("/parent")}
+              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-rose-500/20 flex items-center justify-center text-center gap-1.5"
+            >
+              <span>Cổng Phụ Huynh & Gia Sư</span>
+            </button>
           </div>
 
           <div className="flex items-center justify-center gap-6 sm:gap-10 pt-6 border-t border-slate-200/40 dark:border-slate-800/40 max-w-xl mx-auto">

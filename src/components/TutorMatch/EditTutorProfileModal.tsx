@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { TutorProfile, TeachingMode } from '../../types/tutorMatch';
-import { VIETNAM_LOCATION_PRESETS, DEFAULT_USER_LOCATION } from '../../utils/geoUtils';
+import { DEFAULT_USER_LOCATION } from '../../utils/geoUtils';
+import { VIETNAM_34_PROVINCES } from '../../data/vietnam34Provinces';
 
 interface EditTutorProfileModalProps {
   isOpen: boolean;
@@ -45,6 +46,8 @@ export function EditTutorProfileModal({
   const [experienceYears, setExperienceYears] = useState<number>(initialProfile?.experienceYears || 3);
   const [availableDaysText, setAvailableDaysText] = useState(initialProfile?.availableDays?.join(', ') || 'Tối Thứ 2, Tối Thứ 4, Tối Thứ 6');
   
+  const [selectedProvince, setSelectedProvince] = useState<string>('TP. Hồ Chí Minh');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('Quận 1');
   const [address, setAddress] = useState(initialProfile?.location?.address || 'Quận 1, TP. Hồ Chí Minh');
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
     lat: initialProfile?.location?.lat || DEFAULT_USER_LOCATION.lat,
@@ -53,14 +56,29 @@ export function EditTutorProfileModal({
 
   if (!isOpen) return null;
 
-  const handleSelectPreset = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const idx = Number(e.target.value);
-    const preset = VIETNAM_LOCATION_PRESETS[idx];
-    if (preset) {
-      setCoords({ lat: preset.lat, lng: preset.lng });
-      setAddress(preset.name);
+  const currentProvinceData = VIETNAM_34_PROVINCES.find(p => p.name === selectedProvince) || VIETNAM_34_PROVINCES[0];
+
+  const handleProvinceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const provName = e.target.value;
+    setSelectedProvince(provName);
+    const prov = VIETNAM_34_PROVINCES.find(p => p.name === provName);
+    if (prov) {
+      const firstDist = prov.districts[0] || '';
+      setSelectedDistrict(firstDist);
+      setCoords({ lat: prov.lat, lng: prov.lng });
+      setAddress(`${firstDist ? firstDist + ', ' : ''}${prov.name}`);
     }
   };
+
+  const handleDistrictChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const dist = e.target.value;
+    setSelectedDistrict(dist);
+    const prov = VIETNAM_34_PROVINCES.find(p => p.name === selectedProvince);
+    if (prov) {
+      setAddress(`${dist}, ${prov.name}`);
+    }
+  };
+
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -300,30 +318,61 @@ export function EditTutorProfileModal({
               </div>
             </div>
 
-            {/* Địa chỉ hoạt động */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
-              <label className="block font-semibold text-slate-800 dark:text-slate-200">
-                Khu Vực & Địa Chỉ Hoạt Động Của Thầy/Cô
-              </label>
+            {/* Khu vực & Địa chỉ hoạt động */}
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs sm:text-sm">
+                  Khu Vực & Địa Chỉ Hoạt Động
+                </label>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Tỉnh / Thành phố
+                  </label>
+                  <select
+                    value={selectedProvince}
+                    onChange={handleProvinceChange}
+                    className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-hidden font-medium"
+                  >
+                    {VIETNAM_34_PROVINCES.map((prov) => (
+                      <option key={prov.code} value={prov.name}>
+                        {prov.name} ({prov.region})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Quận / Huyện / Thị xã
+                  </label>
+                  <select
+                    value={selectedDistrict}
+                    onChange={handleDistrictChange}
+                    className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-hidden font-medium"
+                  >
+                    {currentProvinceData.districts.map((dist, idx) => (
+                      <option key={idx} value={dist}>
+                        {dist}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Địa chỉ chi tiết (Số nhà, tên đường, khu dân cư...)
+                </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Nhập địa chỉ, đường, quận/huyện..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-hidden"
+                  placeholder="Nhập địa chỉ, đường, phường/xã..."
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-hidden"
                 />
-
-                <select
-                  onChange={handleSelectPreset}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white outline-hidden"
-                >
-                  <option value="">-- Chọn nhanh Quận/Huyện/Tỉnh thành --</option>
-                  {VIETNAM_LOCATION_PRESETS.map((preset, idx) => (
-                    <option key={idx} value={idx}>{preset.name}</option>
-                  ))}
-                </select>
               </div>
             </div>
 

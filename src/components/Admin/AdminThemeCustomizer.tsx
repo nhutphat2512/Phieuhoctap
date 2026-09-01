@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   Palette, 
@@ -29,17 +29,14 @@ import {
 interface SeasonTabMeta {
   id: SeasonTheme;
   name: string;
-  emoji: string;
-  subTitle: string;
-  desc: string;
 }
 
 const SEASON_TABS: SeasonTabMeta[] = [
-  { id: 'festive_vn', name: 'Lễ Hội Việt Nam', emoji: '🇻🇳', subTitle: 'Cờ Đỏ & Sao Vàng', desc: 'Sắc đỏ hào hùng & ánh vàng rạng rỡ không khí lễ hội non sông' },
-  { id: 'spring', name: 'Mùa Xuân', emoji: '🌸', subTitle: 'Tươi mới & Năng lượng', desc: 'Sắc xuân phấn chấn, ngập tràn sức sống tươi trẻ' },
-  { id: 'summer', name: 'Mùa Hạ', emoji: '☀️', subTitle: 'Rực rỡ & Sôi động', desc: 'Tone màu biển trời & nắng hạ nhiệt huyết, tỏa sáng' },
-  { id: 'autumn', name: 'Mùa Thu', emoji: '🍁', subTitle: 'Trầm ấm & Tinh tế', desc: 'Tone màu lá phong cổ điển, êm dịu và sang trọng' },
-  { id: 'winter', name: 'Mùa Đông', emoji: '❄️', subTitle: 'Hiện đại & Chuyên nghiệp', desc: 'Tone hoàng gia & băng tuyết thanh lịch, sắc nét' },
+  { id: 'festive_vn', name: 'Lễ Hội Việt Nam' },
+  { id: 'spring', name: 'Mùa Xuân' },
+  { id: 'summer', name: 'Mùa Hạ' },
+  { id: 'autumn', name: 'Mùa Thu' },
+  { id: 'winter', name: 'Mùa Đông' },
 ];
 
 export default function AdminThemeCustomizer() {
@@ -66,6 +63,17 @@ export default function AdminThemeCustomizer() {
     autumn: { ...getEffectiveSeasonColors('autumn', customMap) },
     winter: { ...getEffectiveSeasonColors('winter', customMap) },
   });
+
+  // Keep color drafts updated if customSeasonColors in store changes
+  useEffect(() => {
+    setColorDrafts({
+      festive_vn: { ...getEffectiveSeasonColors('festive_vn', customMap) },
+      spring: { ...getEffectiveSeasonColors('spring', customMap) },
+      summer: { ...getEffectiveSeasonColors('summer', customMap) },
+      autumn: { ...getEffectiveSeasonColors('autumn', customMap) },
+      winter: { ...getEffectiveSeasonColors('winter', customMap) },
+    });
+  }, [config?.customSeasonColors]);
 
   const currentDraft = colorDrafts[activeSeason];
   const defaultColors = DEFAULT_SEASON_COLORS[activeSeason];
@@ -175,58 +183,53 @@ export default function AdminThemeCustomizer() {
       </div>
 
       {/* Season Navigation Tabs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {SEASON_TABS.map((season) => {
           const isSelected = activeSeason === season.id;
           const seasonColors = colorDrafts[season.id];
           const isGlobalActive = seasonTheme === season.id;
+          const displayName = seasonColors.name || season.name;
 
           return (
             <button
               key={season.id}
               id={`tab-season-${season.id}`}
               onClick={() => setActiveSeason(season.id)}
-              className={`relative p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+              className={`relative p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                 isSelected
                   ? 'bg-white dark:bg-slate-850 border-indigo-500 dark:border-indigo-400 shadow-md ring-2 ring-indigo-500/20'
                   : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700'
               }`}
             >
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl leading-none">{season.emoji}</span>
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
-                      {season.name}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                      {seasonColors.name || season.subTitle}
-                    </p>
-                  </div>
+              <div className="flex items-start justify-between gap-1.5 mb-2">
+                <div>
+                  <h3 className="font-extrabold text-xs text-slate-900 dark:text-white leading-tight truncate">
+                    {displayName}
+                  </h3>
                 </div>
 
                 {isGlobalActive && (
-                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/60 shrink-0">
-                    Đang dùng
+                  <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/60 shrink-0">
+                    Dùng
                   </span>
                 )}
               </div>
 
               {/* 2 Color Swatches Indicator */}
-              <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-1.5">
                   <div 
-                    className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20 shadow-xs" 
+                    className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/20 shadow-xs" 
                     style={{ backgroundColor: seasonColors.primary }} 
                     title={`Màu chính: ${seasonColors.primary}`}
                   />
                   <div 
-                    className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20 shadow-xs" 
+                    className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/20 shadow-xs" 
                     style={{ backgroundColor: seasonColors.secondary }} 
                     title={`Màu phụ: ${seasonColors.secondary}`}
                   />
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">2 màu</span>
+                <span className="text-[10px] font-bold text-slate-400 font-mono">2 màu</span>
               </div>
             </button>
           );
@@ -243,14 +246,20 @@ export default function AdminThemeCustomizer() {
             {/* Active Season Title & Status */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
-                <span className="text-2xl">{SEASON_TABS.find(s => s.id === activeSeason)?.emoji}</span>
+                <div className="flex items-center -space-x-1 shrink-0">
+                  <span 
+                    className="w-4 h-4 rounded-full border border-white dark:border-slate-800 shadow-xs" 
+                    style={{ backgroundColor: currentDraft.primary }} 
+                  />
+                  <span 
+                    className="w-4 h-4 rounded-full border border-white dark:border-slate-800 shadow-xs" 
+                    style={{ backgroundColor: currentDraft.secondary }} 
+                  />
+                </div>
                 <div>
                   <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                    Cấu Hình Bảng Màu: {SEASON_TABS.find(s => s.id === activeSeason)?.name}
+                    {currentDraft.name || SEASON_TABS.find(s => s.id === activeSeason)?.name}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Mỗi mùa chỉ gồm đúng 2 thông số màu để giữ giao diện tối giản, sang trọng và chuẩn thẩm mỹ.
-                  </p>
                 </div>
               </div>
 
@@ -267,16 +276,25 @@ export default function AdminThemeCustomizer() {
 
             {/* Custom Name input */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                Tên phong cách phối màu
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Tùy Chỉnh Tên Theme
+                </label>
+                <span className="text-[10px] text-slate-400 font-medium">Nhấn Enter hoặc bấm nút Lưu bên dưới</span>
+              </div>
               <input
                 id="season-palette-name-input"
                 type="text"
                 value={currentDraft.name || ''}
                 onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="VD: Hoa Đào & Lộc Biếc"
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleSaveSeason();
+                  }
+                }}
+                placeholder="Nhập tên mới cho theme này..."
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 shadow-2xs"
               />
             </div>
 
@@ -369,54 +387,6 @@ export default function AdminThemeCustomizer() {
 
             </div>
 
-            {/* Presets Selection */}
-            <div>
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Gợi ý phối 2 màu chuẩn thẩm mỹ ({SEASON_TABS.find(s => s.id === activeSeason)?.name})
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {presets.map((preset, idx) => {
-                  const isMatch = currentDraft.primary.toLowerCase() === preset.primary.toLowerCase() && 
-                                 currentDraft.secondary.toLowerCase() === preset.secondary.toLowerCase();
-
-                  return (
-                    <button
-                      key={idx}
-                      id={`preset-btn-${activeSeason}-${idx}`}
-                      onClick={() => handleSelectPreset(preset)}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        isMatch
-                          ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-500 text-indigo-950 dark:text-indigo-200 ring-1 ring-indigo-500'
-                          : 'bg-slate-50/50 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center -space-x-1">
-                          <span 
-                            className="w-4 h-4 rounded-full border border-black/10 dark:border-white/20 shadow-2xs z-10" 
-                            style={{ backgroundColor: preset.primary }} 
-                          />
-                          <span 
-                            className="w-4 h-4 rounded-full border border-black/10 dark:border-white/20 shadow-2xs z-0" 
-                            style={{ backgroundColor: preset.secondary }} 
-                          />
-                        </div>
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {preset.name}
-                        </span>
-                      </div>
-
-                      {isMatch && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
@@ -490,7 +460,7 @@ export default function AdminThemeCustomizer() {
                     borderColor: currentDraft.secondary + '50'
                   }}
                 >
-                  {SEASON_TABS.find(s => s.id === activeSeason)?.emoji} {currentDraft.name || SEASON_TABS.find(s => s.id === activeSeason)?.name}
+                  {currentDraft.name || SEASON_TABS.find(s => s.id === activeSeason)?.name}
                 </span>
 
                 <span className="text-xs font-mono font-bold text-slate-400">
@@ -552,18 +522,6 @@ export default function AdminThemeCustomizer() {
                   </button>
                 </div>
               </div>
-            </div>
-
-            {/* Color Specifications Guide */}
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-2 text-slate-600 dark:text-slate-400">
-              <div className="font-bold text-slate-850 dark:text-white flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Quy chuẩn 2 màu hệ thống:</span>
-              </div>
-              <ul className="list-disc list-inside space-y-1 pl-1 text-[11px] leading-relaxed">
-                <li><strong className="text-slate-800 dark:text-slate-200">Màu 1 (Chủ đạo):</strong> Dùng cho tiêu đề chính, các nút bấm trung tâm, viền nổi bật và hiệu ứng ánh sáng nền canvas.</li>
-                <li><strong className="text-slate-800 dark:text-slate-200">Màu 2 (Điểm nhấn):</strong> Dùng cho đuôi dải gradient, thẻ trạng thái badge, thông số tiến độ và chi tiết phụ.</li>
-              </ul>
             </div>
 
           </div>

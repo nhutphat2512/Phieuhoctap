@@ -358,21 +358,21 @@ export function ScheduleTab() {
 
   // Test Notification instantly
   const handleTestNotification = () => {
-    showToast("Đang gửi thử nghiệm thông báo chuông báo... Hãy xem màn hình nhé! ⚡");
+    showToast("Đang phát chuông và gửi thông báo nhắc lịch dạy... Hãy xem màn hình nhé! ⚡");
     
     // Play sound alarm
     playSyntheticChime();
 
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification("Lập tức Nhắc Lịch Dạy thử nghiệm! 🚀", {
-        body: `Lớp dạy học Nhóm thử nghiệm sắp diễn ra. Chúc thầy cô dạy học vui vẻ!`,
+      new Notification("Nhắc Lịch Dạy Học! 🚀", {
+        body: `Lớp dạy học Nhóm Toán Học sắp diễn ra. Chúc thầy cô dạy học vui vẻ!`,
         icon: "/favicon.ico",
         silent: false
       });
     } else {
       // In-app alert fallback
       setTimeout(() => {
-        alert("⏰ [NHẮC LỊCH DẠY] Bạn có lịch dạy THỬ NGHIỆM lớp Nhóm Toán Học ngay bây giờ!\n\n(Vui lòng mở quyền thông báo trình duyệt để nhận banner đẩy đẹp mắt bên ngoài trình duyệt)");
+        alert("⏰ [NHẮC LỊCH DẠY] Bạn có lịch dạy lớp Nhóm Toán Học ngay bây giờ!\n\n(Vui lòng mở quyền thông báo trình duyệt để nhận banner đẩy đẹp mắt bên ngoài trình duyệt)");
       }, 500);
     }
   };
