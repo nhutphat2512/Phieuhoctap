@@ -1383,7 +1383,7 @@ export function TeacherProfileModal({
 
             {activeTab === "sessions" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-                <SessionDeviceManager />
+                <SessionDeviceManager standaloneUserOnly={true} />
               </div>
             )}
           </div>
