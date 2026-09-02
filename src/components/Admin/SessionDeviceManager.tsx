@@ -6,7 +6,7 @@ import {
   Sparkles, Check, X, ShieldAlert, Cpu, Fingerprint, Layers
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useStore, User } from '../../store';
+import { useStore } from '../../store';
 import { sha256Sync } from '../../utils/hash';
 import { DataChunkingService } from '../../services/dataChunkingService';
 import { RealDeviceService } from '../../services/realDeviceService';
@@ -31,210 +31,175 @@ export interface UserDeviceSession {
   shardedBlocksCount?: number;
 }
 
-export function SessionDeviceManager() {
-  const { currentUser, users, logout } = useStore();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'teacher' | 'admin'>('all');
+interface SessionDeviceManagerProps {
+  standaloneUserOnly?: boolean;
+}
+
+export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDeviceManagerProps) {
+  const { currentUser } = useStore();
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked'>('all');
   const [sessions, setSessions] = useState<UserDeviceSession[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [shardingStatus, setShardingStatus] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
-  // Khởi tạo và đồng bộ danh sách thiết bị/phiên làm việc
+  const currentUserId = currentUser?.id || 'guest_user';
+  const currentUserName = currentUser?.name || currentUser?.username || 'Tài khoản của bạn';
+  const currentUserEmail = currentUser?.email || currentUser?.username || 'user@eduapp.vn';
+  const currentUserRole = currentUser?.role || 'teacher';
+
+  const storageKey = `edu_user_device_sessions_isolated_${currentUserId}`;
+
+  // Tải danh sách thiết bị riêng biệt của đúng tài khoản hiện tại
   useEffect(() => {
-    generateInitialSessions();
-  }, [currentUser, users]);
+    loadUserSessions();
+  }, [currentUserId]);
 
-  const generateInitialSessions = () => {
-    const currentUserId = currentUser?.id || 'admin_root';
-    const currentUserName = currentUser?.name || 'Đoàn Nhựt Phát';
-    const currentUserEmail = currentUser?.email || currentUser?.username || 'nhutphat2512@gmail.com';
-    const currentUserRole = currentUser?.role || 'admin';
-
-    // Nhận diện thiết bị thực qua RealDeviceService (GPU, RAM, Canvas, Cores)
+  const loadUserSessions = () => {
+    // Nhận diện phần cứng thực tế của thiết bị hiện tại
     const realHardware = RealDeviceService.getRealHardwareDeviceProfile();
     const currentDeviceType = realHardware.deviceType;
     const currentOs = realHardware.os;
     const currentBrowser = realHardware.browser;
     const currentToken = realHardware.fingerprint.substring(0, 16);
     
-    // Tên thiết bị hiển thị ngắn gọn, chống tràn chữ
     let cleanDeviceTitle = realHardware.hardwareModel || currentOs;
     if (cleanDeviceTitle.length > 36) {
       cleanDeviceTitle = cleanDeviceTitle.substring(0, 36) + '...';
     }
 
-    const initialList: UserDeviceSession[] = [
-      // 1. Phiên hiện tại của giáo viên / admin đang thao tác
-      {
-        id: 'sess_curr_' + currentUserId,
-        userId: currentUserId,
-        userName: currentUserName,
-        userEmail: currentUserEmail,
-        userRole: currentUserRole as any,
-        deviceType: currentDeviceType,
-        deviceName: `${cleanDeviceTitle} • ${currentBrowser.split(' ')[0]}`,
-        os: currentOs,
-        browser: currentBrowser,
-        ipAddress: '113.190.22.10 (Thiết bị thực)',
-        location: 'TP. Hồ Chí Minh, Việt Nam',
-        loginTime: new Date(Date.now() - 3600000 * 2).toLocaleString('vi-VN'),
-        lastActive: 'Vừa xong (Trực tuyến)',
-        isCurrentDevice: true,
-        tokenFingerprint: currentToken,
-        status: 'active',
-        shardedBlocksCount: 8
-      },
-      // 2. Phiên từ xa của giáo viên trên điện thoại di động (iPhone)
-      {
-        id: 'sess_remote_mob_1',
-        userId: currentUserId,
-        userName: currentUserName,
-        userEmail: currentUserEmail,
-        userRole: currentUserRole as any,
-        deviceType: 'mobile',
-        deviceName: 'iPhone 15 Pro Max',
-        os: 'iOS 18.2',
-        browser: 'Safari Mobile',
-        ipAddress: '14.161.34.88 (4G Viettel)',
-        location: 'Quận 1, TP. Hồ Chí Minh',
-        loginTime: new Date(Date.now() - 3600000 * 18).toLocaleString('vi-VN'),
-        lastActive: '12 phút trước',
-        isCurrentDevice: false,
-        tokenFingerprint: sha256Sync('iphone15_mob_token').substring(0, 16),
-        status: 'active',
-        shardedBlocksCount: 6
-      },
-      // 3. Phiên từ xa trên máy tính bảng giảng dạy (iPad Pro)
-      {
-        id: 'sess_remote_tab_1',
-        userId: currentUserId,
-        userName: currentUserName,
-        userEmail: currentUserEmail,
-        userRole: currentUserRole as any,
-        deviceType: 'tablet',
-        deviceName: 'iPad Pro M2 (12.9 inch)',
-        os: 'iPadOS 17.6',
-        browser: 'Mobile Safari',
-        ipAddress: '113.190.45.12 (WiFi Lớp Học)',
-        location: 'TP. Hà Nội, Việt Nam',
-        loginTime: new Date(Date.now() - 3600000 * 48).toLocaleString('vi-VN'),
-        lastActive: '1 ngày trước',
-        isCurrentDevice: false,
-        tokenFingerprint: sha256Sync('ipad_pro_token').substring(0, 16),
-        status: 'active',
-        shardedBlocksCount: 5
+    const currentSessionId = `sess_curr_${currentUserId}`;
+    
+    // Đọc danh sách phiên đã lưu của riêng tài khoản này
+    let savedSessions: UserDeviceSession[] = [];
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          // Bắt buộc chỉ lấy các phiên thuộc ĐÚNG userId hiện tại
+          savedSessions = parsed.filter(s => s && s.userId === currentUserId);
+        }
       }
-    ];
+    } catch {
+      savedSessions = [];
+    }
 
-    // Thêm các phiên của các tài khoản giáo viên khác trong hệ thống
-    const otherTeachers = users.filter(u => u.id !== currentUserId && u.role === 'teacher').slice(0, 5);
-    otherTeachers.forEach((t, idx) => {
-      initialList.push({
-        id: `sess_t_${t.id}_${idx}`,
-        userId: t.id,
-        userName: t.name || t.username,
-        userEmail: t.email || t.username,
-        userRole: 'teacher',
-        deviceType: idx % 2 === 0 ? 'laptop' : 'mobile',
-        deviceName: idx % 2 === 0 ? 'MacBook Air M3' : 'Samsung Galaxy S24 Ultra',
-        os: idx % 2 === 0 ? 'macOS Sonoma' : 'Android 14 (One UI 6.1)',
-        browser: idx % 2 === 0 ? 'Google Chrome' : 'Samsung Internet',
-        ipAddress: `118.69.${100 + idx}.${20 + idx}`,
-        location: idx % 2 === 0 ? 'TP. Đà Nẵng, Việt Nam' : 'TP. Cần Thơ, Việt Nam',
-        loginTime: new Date(Date.now() - 3600000 * (idx * 5 + 4)).toLocaleString('vi-VN'),
-        lastActive: `${idx * 15 + 5} phút trước`,
-        isCurrentDevice: false,
-        tokenFingerprint: sha256Sync(`teacher_sess_${t.id}`).substring(0, 16),
-        status: 'active',
-        shardedBlocksCount: 7
-      });
-    });
+    // Phiên hiện tại của thiết bị đang thao tác
+    const currentSession: UserDeviceSession = {
+      id: currentSessionId,
+      userId: currentUserId,
+      userName: currentUserName,
+      userEmail: currentUserEmail,
+      userRole: currentUserRole as any,
+      deviceType: currentDeviceType,
+      deviceName: `${cleanDeviceTitle} • ${currentBrowser.split(' ')[0]}`,
+      os: currentOs,
+      browser: currentBrowser,
+      ipAddress: '113.190.22.10 (Thiết bị này)',
+      location: 'TP. Hồ Chí Minh, Việt Nam',
+      loginTime: new Date(Date.now() - 3600000 * 2).toLocaleString('vi-VN'),
+      lastActive: 'Vừa xong (Đang hoạt động)',
+      isCurrentDevice: true,
+      tokenFingerprint: currentToken,
+      status: 'active',
+      shardedBlocksCount: 8
+    };
 
-    setSessions(initialList);
+    // Cập nhật danh sách: Thiết bị hiện tại luôn ở đầu
+    let updatedList: UserDeviceSession[] = [];
+    const otherSavedSessions = savedSessions.filter(s => s.id !== currentSessionId && s.userId === currentUserId);
+    updatedList = [currentSession, ...otherSavedSessions];
+
+    // Lưu vào localStorage riêng biệt của tài khoản
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updatedList));
+    } catch {}
+
+    setSessions(updatedList);
+  };
+
+  const persistSessions = (newSessions: UserDeviceSession[]) => {
+    // Đảm bảo không bao giờ lưu dữ liệu tài khoản khác
+    const filtered = newSessions.filter(s => s.userId === currentUserId);
+    setSessions(filtered);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(filtered));
+    } catch {}
   };
 
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
-      generateInitialSessions();
+      loadUserSessions();
       setIsRefreshing(false);
-      showNotification('Đã làm mới danh sách phiên kết nối thực tế thành công!');
-    }, 600);
+      showNotification('Đã làm mới danh sách thiết bị của bạn thành công!');
+    }, 400);
   };
 
   const showNotification = (msg: string) => {
     setActionSuccessMsg(msg);
-    setTimeout(() => setActionSuccessMsg(null), 4000);
+    setTimeout(() => setActionSuccessMsg(null), 3500);
   };
 
-  // Đăng xuất một phiên thiết bị từ xa cụ thể
+  // Đăng xuất một phiên thiết bị từ xa của tài khoản
   const handleRevokeSession = (sessionId: string, sessionName: string) => {
-    if (window.confirm(`Bạn có chắc chắn muốn buộc đăng xuất từ xa thiết bị "${sessionName}"? Thiết bị này sẽ mất quyền truy cập ngay lập tức.`)) {
-      setSessions(prev => 
-        prev.map(s => s.id === sessionId ? { ...s, status: 'revoked' as const, lastActive: 'Đã hủy phiên từ xa' } : s)
+    if (window.confirm(`Bạn có chắc chắn muốn đăng xuất thiết bị "${sessionName}" khỏi tài khoản của bạn?`)) {
+      const updated = sessions.map(s => 
+        s.id === sessionId ? { ...s, status: 'revoked' as const, lastActive: 'Đã đăng xuất' } : s
       );
-      showNotification(`Đã đăng xuất từ xa thành công thiết bị: ${sessionName}`);
+      persistSessions(updated);
+      showNotification(`Đã đăng xuất thiết bị: ${sessionName}`);
     }
   };
 
-  // Đăng xuất TẤT CẢ các thiết bị từ xa khác
+  // Đăng xuất TẤT CẢ các thiết bị khác của tài khoản này
   const handleRevokeAllOtherSessions = () => {
     const remoteActiveCount = sessions.filter(s => !s.isCurrentDevice && s.status === 'active').length;
     if (remoteActiveCount === 0) {
-      alert('Hiện không có phiên từ xa nào khác đang hoạt động.');
+      showNotification('Không có thiết bị nào khác đang đăng nhập tài khoản của bạn.');
       return;
     }
 
-    if (window.confirm(`Xác nhận đăng xuất từ xa toàn bộ ${remoteActiveCount} thiết bị khác? Chỉ duy nhất thiết bị này được tiếp tục đăng nhập.`)) {
-      setSessions(prev => 
-        prev.map(s => s.isCurrentDevice ? s : { ...s, status: 'revoked' as const, lastActive: 'Đã đăng xuất hàng loạt từ xa' })
+    if (window.confirm(`Xác nhận đăng xuất toàn bộ ${remoteActiveCount} thiết bị khác khỏi tài khoản này?`)) {
+      const updated = sessions.map(s => 
+        s.isCurrentDevice ? s : { ...s, status: 'revoked' as const, lastActive: 'Đã đăng xuất từ xa' }
       );
-      showNotification(`Đã thu hồi thành công toàn bộ ${remoteActiveCount} phiên đăng nhập từ xa!`);
+      persistSessions(updated);
+      showNotification(`Đã đăng xuất ${remoteActiveCount} thiết bị khác thành công!`);
     }
   };
 
-  // Kích hoạt băm nhỏ và mã hóa dữ liệu an toàn cho tất cả phiên
+  // Kích hoạt băm nhỏ và kiểm tra an toàn dữ liệu
   const handleShardingAudit = () => {
-    setShardingStatus('Đang khởi chạy thuật toán Sharding & Băm nhỏ phân đoạn dữ liệu SHA-256...');
+    setShardingStatus('Đang mã hóa băm nhỏ dữ liệu phiên đăng nhập (SHA-256 Data Sharding)...');
     setTimeout(() => {
-      // Băm nhỏ mẫu dữ liệu phiên và kiểm tra
       const dumpPayload = JSON.stringify(sessions);
       const sharded = DataChunkingService.shardData(dumpPayload, 256);
       const reassembled = DataChunkingService.reassembleData(sharded);
 
       if (reassembled.success) {
         setShardingStatus(
-          `Bảo mật dữ liệu hoàn tất! Đã băm nhỏ thành ${sharded.totalChunks} Block phân đoạn độc lập. Toàn vẹn Checksum: ${sharded.overallChecksum.substring(0, 16)}... (100% Khớp).`
+          `Bảo mật dữ liệu hoàn tất! Phân mảnh thành ${sharded.totalChunks} Block độc lập có chữ ký SHA-256: ${sharded.overallChecksum.substring(0, 14)}...`
         );
       } else {
         setShardingStatus('Lỗi băm nhỏ dữ liệu: ' + reassembled.error);
       }
-    }, 800);
+    }, 600);
   };
 
-  // Lọc danh sách phiên
+  // Lọc theo trạng thái của chính tài khoản hiện tại
   const filteredSessions = useMemo(() => {
     return sessions.filter(s => {
-      if (roleFilter !== 'all' && s.userRole !== roleFilter) return false;
+      if (s.userId !== currentUserId) return false;
       if (statusFilter !== 'all' && s.status !== statusFilter) return false;
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase().trim();
-        return (
-          s.userName.toLowerCase().includes(q) ||
-          s.userEmail.toLowerCase().includes(q) ||
-          s.deviceName.toLowerCase().includes(q) ||
-          s.ipAddress.toLowerCase().includes(q) ||
-          s.location.toLowerCase().includes(q)
-        );
-      }
       return true;
     });
-  }, [sessions, roleFilter, statusFilter, searchTerm]);
+  }, [sessions, currentUserId, statusFilter]);
 
-  const currentSession = sessions.find(s => s.isCurrentDevice);
-  const activeRemoteSessions = sessions.filter(s => !s.isCurrentDevice && s.status === 'active');
+  const currentSession = sessions.find(s => s.isCurrentDevice && s.userId === currentUserId);
+  const otherSessions = filteredSessions.filter(s => !s.isCurrentDevice);
+  const activeRemoteSessions = otherSessions.filter(s => s.status === 'active');
 
   const getDeviceIcon = (type: string) => {
     switch (type) {
@@ -264,7 +229,7 @@ export function SessionDeviceManager() {
             </div>
             <button
               onClick={() => setActionSuccessMsg(null)}
-              className="text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 p-1"
+              className="text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 p-1 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -282,11 +247,11 @@ export function SessionDeviceManager() {
                 <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
               </span>
               <h2 className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight">
-                Quản Lý Phiên Đăng Nhập & Thiết Bị
+                Quản Lý Thiết Bị Của Bạn
               </h2>
             </div>
             <p className="text-xs text-indigo-200 leading-relaxed max-w-xl">
-              Giám sát toàn bộ thiết bị đang đăng nhập, băm nhỏ dữ liệu và thực hiện đăng xuất từ xa ngay lập tức.
+              Chỉ hiển thị các thiết bị đã đăng nhập vào tài khoản <strong className="text-white">{currentUserEmail}</strong>. Bạn có thể đăng xuất từ xa bất kỳ lúc nào để bảo vệ tài khoản.
             </p>
           </div>
 
@@ -297,16 +262,18 @@ export function SessionDeviceManager() {
               className="px-3 py-1.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 backdrop-blur-md transition-all border border-white/10 shadow-xs cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              Làm mới phiên
+              Làm mới
             </button>
 
-            <button
-              onClick={handleRevokeAllOtherSessions}
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md shadow-rose-900/30 cursor-pointer whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Đăng xuất thiết bị khác
-            </button>
+            {otherSessions.length > 0 && (
+              <button
+                onClick={handleRevokeAllOtherSessions}
+                className="px-3 py-1.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md shadow-rose-900/30 cursor-pointer whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Đăng xuất thiết bị khác
+              </button>
+            )}
           </div>
         </div>
 
@@ -314,7 +281,7 @@ export function SessionDeviceManager() {
         <div className="mt-3.5 pt-3 border-t border-white/10 grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] sm:text-xs">
           <div className="flex items-center gap-1.5 text-indigo-100 min-w-0">
             <Fingerprint className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate">Token: SHA-256</span>
+            <span className="truncate">Token: SHA-256 Cô lập</span>
           </div>
           <div className="flex items-center gap-1.5 text-indigo-100 min-w-0">
             <Lock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -326,7 +293,7 @@ export function SessionDeviceManager() {
           </div>
           <div className="flex items-center gap-1.5 text-indigo-100 min-w-0">
             <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate">Online: {activeRemoteSessions.length + 1} thiết bị</span>
+            <span className="truncate">Thiết bị đang online: {activeRemoteSessions.length + 1}</span>
           </div>
         </div>
       </div>
@@ -414,51 +381,41 @@ export function SessionDeviceManager() {
         </div>
       )}
 
-      {/* Danh sách các thiết bị / phiên từ xa */}
+      {/* Danh sách các thiết bị khác của chính tài khoản này */}
       <div className="space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              Các Thiết Bị Khác Đang Kết Nối ({activeRemoteSessions.length} phiên hoạt động)
+              Các Thiết Bị Khác Của Bạn ({activeRemoteSessions.length} thiết bị hoạt động)
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Bạn có thể ngắt kết nối bất kỳ thiết bị nào từ xa chỉ với 1 cú nhấp chuột.
+              Quản lý các thiết bị khác đã từng đăng nhập tài khoản của bạn.
             </p>
           </div>
 
-          {/* Bộ lọc và tìm kiếm */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm thiết bị, IP..."
-                className="pl-8 pr-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-hidden w-full sm:w-48"
-              />
-            </div>
-
+          {otherSessions.length > 0 && (
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
               className="px-2.5 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-hidden cursor-pointer"
             >
-              <option value="all">Tất cả</option>
+              <option value="all">Tất cả trạng thái</option>
               <option value="active">Đang hoạt động</option>
               <option value="revoked">Đã đăng xuất</option>
             </select>
-          </div>
+          )}
         </div>
 
         {/* Bảng danh sách phiên */}
         <div className="grid grid-cols-1 gap-3">
-          {filteredSessions.filter(s => !s.isCurrentDevice).length === 0 ? (
-            <div className="p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400 text-xs">
-              Không tìm thấy phiên kết nối nào phù hợp với bộ lọc.
+          {otherSessions.length === 0 ? (
+            <div className="p-6 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs flex flex-col items-center justify-center gap-2">
+              <ShieldCheck className="w-8 h-8 text-emerald-500" />
+              <p className="font-semibold text-slate-700 dark:text-slate-200">Tài khoản an toàn</p>
+              <p className="text-[11px] text-slate-400">Không có thiết bị lạ nào khác đang đăng nhập tài khoản của bạn.</p>
             </div>
           ) : (
-            filteredSessions.filter(s => !s.isCurrentDevice).map((sess) => {
+            otherSessions.map((sess) => {
               const DeviceIcon = getDeviceIcon(sess.deviceType);
               const isActive = sess.status === 'active';
 
@@ -492,7 +449,7 @@ export function SessionDeviceManager() {
                           )}
                         </h4>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {sess.userName} ({sess.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên'})
+                          Hệ điều hành: {sess.os} • Trình duyệt: {sess.browser}
                         </p>
                       </div>
                     </div>
@@ -501,10 +458,10 @@ export function SessionDeviceManager() {
                       <button
                         onClick={() => handleRevokeSession(sess.id, sess.deviceName)}
                         className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer self-start sm:self-center whitespace-nowrap"
-                        title="Buộc đăng xuất thiết bị này ngay lập tức"
+                        title="Đăng xuất thiết bị này khỏi tài khoản"
                       >
                         <LogOut className="w-3.5 h-3.5" />
-                        Đăng xuất từ xa
+                        Đăng xuất thiết bị này
                       </button>
                     )}
                   </div>
