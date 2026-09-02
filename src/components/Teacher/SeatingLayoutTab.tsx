@@ -52,33 +52,12 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
     return students.filter((s) => (s.className || 'Lớp Mặc Định') === selectedClass);
   }, [students, selectedClass]);
 
-  // Student resolution helper: maps ID to real or realistic mock student
+  // Student resolution helper: maps ID to real student in store
   const getStudentById = (id: string | null | undefined): Student | null => {
     if (!id) return null;
     const found = students.find((s) => s.id === id);
     if (found) return found;
-    if (id.startsWith('mock-stu-') || id.startsWith('sample-stu-') || id.startsWith('stu-')) {
-      const parts = id.split('-');
-      const numStr = parts[parts.length - 1];
-      const idx = Math.abs(parseInt(numStr, 10)) || 0;
-      const name = DEFAULT_STUDENT_NAMES[idx % DEFAULT_STUDENT_NAMES.length] || `Học Sinh ${idx + 1}`;
-      return ({
-        id,
-        name,
-        className: selectedClass,
-        gender: idx % 2 === 0 ? 'male' : 'female',
-        pricePerSession: 0,
-        paymentMethod: 'monthly',
-      } as unknown) as Student;
-    }
-    return ({
-      id,
-      name: id.length > 15 ? `Học Sinh ${id.slice(-4)}` : id,
-      className: selectedClass,
-      gender: 'other',
-      pricePerSession: 0,
-      paymentMethod: 'monthly',
-    } as unknown) as Student;
+    return null;
   };
 
   // 2. Mode: 'live' (In-Class Attendance & Interactive Attitude) or 'edit' (Design Desk Layout)
@@ -313,12 +292,12 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
       }
     }
 
-    // Refill seated students in order, then fill remaining empty seats with classStudents + mock names
+    // Refill seated students in order using only real class students
     const pool = [...seatedStudentIds, ...classStudents.map((s) => s.id)];
-    // Deduplicate
-    const uniquePool = Array.from(new Set(pool));
+    // Deduplicate and filter out any invalid or non-existent student IDs
+    const validStudentIdSet = new Set(classStudents.map((s) => s.id));
+    const uniquePool = Array.from(new Set(pool)).filter((id): id is string => Boolean(id && validStudentIdSet.has(id)));
     let sIdx = 0;
-    let mockCounter = 0;
 
     newDesks.forEach((desk) => {
       for (let i = 0; i < desk.seatCapacity; i++) {
@@ -326,8 +305,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
           desk.seatStudentIds[i] = uniquePool[sIdx];
           sIdx++;
         } else {
-          desk.seatStudentIds[i] = `mock-stu-${mockCounter}`;
-          mockCounter++;
+          desk.seatStudentIds[i] = null;
         }
       }
     });
@@ -833,11 +811,10 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
     });
   };
 
-  // Auto fill all empty seats with class students or realistic sample names
+  // Auto fill empty seats with unassigned class students
   const handleFillAllSeats = () => {
     const unassigned = [...unassignedStudents];
-    const pool = unassigned.length > 0 ? unassigned : [...classStudents];
-    let mockCounter = 0;
+    const pool = [...unassigned];
 
     const newDesks = layout.desks.map((desk) => {
       const newSeats = [...desk.seatStudentIds];
@@ -847,8 +824,7 @@ export function SeatingLayoutTab({ students, onOpenDraft }: SeatingLayoutTabProp
             const nextStu = pool.shift()!;
             newSeats[i] = nextStu.id;
           } else {
-            newSeats[i] = `mock-stu-${mockCounter}`;
-            mockCounter++;
+            newSeats[i] = null;
           }
         }
       }
@@ -2264,18 +2240,13 @@ function loadLayoutForClass(className: string, classStudents: Student[]): ClassS
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.desks) && parsed.desks.length > 0) {
-        // If parsed layout has empty seats, prefill remaining with classStudents + mock names
-        const pool = [...classStudents];
-        let mockIdx = 0;
+        // Keep existing valid seated students, clear any stale or invalid IDs
+        const realStudentIdSet = new Set(classStudents.map((s) => s.id));
         parsed.desks.forEach((desk: DeskPosition) => {
           for (let i = 0; i < desk.seatCapacity; i++) {
-            if (!desk.seatStudentIds[i]) {
-              if (pool.length > 0) {
-                desk.seatStudentIds[i] = pool.shift()!.id;
-              } else {
-                desk.seatStudentIds[i] = `mock-stu-${mockIdx}`;
-                mockIdx++;
-              }
+            const curId = desk.seatStudentIds[i];
+            if (curId && !realStudentIdSet.has(curId)) {
+              desk.seatStudentIds[i] = null;
             }
           }
         });
@@ -2306,16 +2277,14 @@ function loadLayoutForClass(className: string, classStudents: Student[]): ClassS
     }
   }
 
-  // Pre-fill all seats with class students + default mock names
+  // Place only real class students into desks sequentially; rest remain null
   const studentQueue = [...classStudents];
-  let mockCount = 0;
   desks.forEach((desk) => {
     for (let i = 0; i < desk.seatCapacity; i++) {
       if (studentQueue.length > 0) {
         desk.seatStudentIds[i] = studentQueue.shift()!.id;
       } else {
-        desk.seatStudentIds[i] = `mock-stu-${mockCount}`;
-        mockCount++;
+        desk.seatStudentIds[i] = null;
       }
     }
   });

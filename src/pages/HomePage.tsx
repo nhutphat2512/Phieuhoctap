@@ -38,7 +38,8 @@ import {
   MessageCircle,
   PhoneCall,
   Lock,
-  FileCheck
+  FileCheck,
+  FlaskConical
 } from "lucide-react";
 
 export default function HomePage() {
@@ -107,59 +108,6 @@ export default function HomePage() {
       setIsInstallable(false);
     }
   };
-
-  // State for interactive savings calculator
-  const [classCount, setClassCount] = useState(3);
-  const [studentCount, setStudentCount] = useState(15);
-  const [sessionsPerMonth, setSessionsPerMonth] = useState(8);
-
-  const totalSheets = classCount * studentCount * sessionsPerMonth;
-  const manualHours = Math.round((totalSheets * 6) / 60);
-  const systemHours = Math.round((totalSheets * 0.5) / 60);
-  const savedHours = Math.max(1, manualHours - systemHours);
-
-  // Interactive testimonial state
-  const [selectedQuote, setSelectedQuote] = useState(0);
-
-  const testimonials = [
-    {
-      name: "Cô Minh Thư",
-      role: "Giáo viên Tiếng Anh THCS",
-      quote: "Trước đây tôi mất nhiều thời gian mỗi tối để ghi nhận điểm số và liên lạc thủ công. Từ khi áp dụng hệ thống này, việc phát hành báo cáo học tập định dạng PDF chuẩn hóa chỉ mất chưa đầy một phút.",
-      badge: "Tối ưu hóa 12h/tuần"
-    },
-    {
-      name: "Thầy Quốc Bảo",
-      role: "Quản lý Lớp Toán Trí Đức",
-      quote: "Tính năng tự động tạo mã QR thanh toán tích hợp giúp công tác đối soát học phí của chúng tôi diễn ra vô cùng chuẩn xác.",
-      badge: "Quản lý 120+ học viên"
-    },
-    {
-      name: "Cô Thảo Nguyên",
-      role: "Giáo viên Tiểu Học",
-      quote: "Học sinh rất hào hứng với việc quét mã QR chuyên cần khi vào lớp. Phụ huynh nhận phiếu báo bài rõ ràng, chuyên nghiệp.",
-      badge: "99% Phụ huynh hài lòng"
-    },
-    {
-      name: "Thầy Hoàng Lâm",
-      role: "Giáo viên Vật Lý THPT",
-      quote: "Công cụ quản lý chuyên cần bằng mã QR giúp nâng cao ý thức tự giác của học viên lớp luyện thi rất hiệu quả.",
-      badge: "Lớp sĩ số 80+"
-    },
-    {
-      name: "Cô Ánh Tuyết",
-      role: "Giáo viên Ngữ Văn THPT",
-      quote: "Hệ thống sở hữu bộ mẫu nhận xét đa dạng. Việc tuyển chọn lời phê giúp tôi tiết kiệm thời gian mà vẫn đảm bảo tính cá nhân hóa.",
-      badge: "Lời phê chuẩn hóa"
-    }
-  ];
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSelectedQuote((prev) => (prev + 1) % testimonials.length);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, []);
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 transition-colors duration-300 relative overflow-hidden font-sans">

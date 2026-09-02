@@ -225,6 +225,15 @@ export function cleanFirestoreData<T>(obj: T, seen = new WeakSet<any>()): T {
 
 export type UserRole = 'teacher' | 'admin' | 'parent';
 
+export interface BannedEntry {
+  id: string;
+  type: 'email' | 'username' | 'ip';
+  value: string;
+  reason: string;
+  bannedAt: string;
+  bannedBy: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -249,6 +258,10 @@ export interface User {
   hasUsedTrial?: boolean;
   trialDeviceId?: string;
   trialFingerprint?: string;
+  isBanned?: boolean;
+  bannedReason?: string;
+  bannedAt?: string;
+  bannedBy?: string;
   createdAt?: string;
   createdTimestamp?: number;
 }
@@ -299,6 +312,10 @@ export function normalizeTeacherUser(partialUser: Partial<User>): User {
     hasUsedTrial: partialUser.hasUsedTrial ?? false,
     trialDeviceId: partialUser.trialDeviceId ?? '',
     trialFingerprint: partialUser.trialFingerprint ?? '',
+    isBanned: partialUser.isBanned === true,
+    bannedReason: partialUser.bannedReason ?? '',
+    bannedAt: partialUser.bannedAt ?? '',
+    bannedBy: partialUser.bannedBy ?? '',
     createdAt: partialUser.createdAt || new Date().toISOString(),
     createdTimestamp: typeof partialUser.createdTimestamp === 'number' && partialUser.createdTimestamp > 0 
       ? partialUser.createdTimestamp 
@@ -730,6 +747,13 @@ interface AppState {
   deleteParentJob: (jobId: string) => Promise<void>;
   recordSwipeInteraction: (interaction: Omit<TutorMatchInteraction, 'id' | 'createdAt'>) => { interaction: TutorMatchInteraction; isMutualMatch: boolean };
   resetTutorSwipes: (senderType: 'parent' | 'tutor', senderId: string) => void;
+
+  // 🛡️ QUẢN LÝ CẤM TÀI KHOẢN / EMAIL / IP (BLACKlIST & BANS)
+  bannedList: BannedEntry[];
+  banAccount: (entry: Omit<BannedEntry, 'id' | 'bannedAt'>) => Promise<void>;
+  unbanAccount: (idOrValue: string) => Promise<void>;
+  checkIsBanned: (target: { email?: string; username?: string; ip?: string }) => { isBanned: boolean; reason?: string };
+  fetchBannedList: () => Promise<void>;
 }
 
 let lastLocalMutationTime = Date.now();
@@ -1101,6 +1125,161 @@ export const useStore = create<AppState>()(
         set({ securityLogs: [] });
       },
 
+      // 🛡️ BANNED ACCOUNTS & FIREWALL BLACKLIST IMPLEMENTATION
+      bannedList: [],
+
+      banAccount: async (entry) => {
+        registerLocalMutation();
+        const state = get();
+        const newEntry: BannedEntry = {
+          id: `ban_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          type: entry.type,
+          value: entry.value.trim().toLowerCase(),
+          reason: entry.reason || 'Vi phạm chính sách hệ thống',
+          bannedAt: new Date().toISOString(),
+          bannedBy: entry.bannedBy || state.currentUser?.name || 'Ban Quản Trị'
+        };
+
+        const updatedList = [newEntry, ...(state.bannedList || []).filter(b => b.value.toLowerCase() !== newEntry.value)];
+        
+        // Cập nhật trạng thái isBanned trên đối tượng người dùng tương ứng
+        const updatedUsers = (state.users || []).map(u => {
+          const uEmail = (u.email || '').toLowerCase().trim();
+          const uUsername = (u.username || '').toLowerCase().trim();
+          const targetVal = newEntry.value;
+          if (
+            (newEntry.type === 'email' && (uEmail === targetVal || uUsername === targetVal)) ||
+            (newEntry.type === 'username' && uUsername === targetVal)
+          ) {
+            return {
+              ...u,
+              isBanned: true,
+              bannedReason: newEntry.reason,
+              bannedAt: newEntry.bannedAt,
+              bannedBy: newEntry.bannedBy
+            };
+          }
+          return u;
+        });
+
+        set({ bannedList: updatedList, users: updatedUsers });
+
+        get().addSecurityLog({
+          type: 'config_change',
+          level: 'danger',
+          actor: state.currentUser?.name || state.currentUser?.username || 'Super Admin',
+          title: `Cấm truy cập / Ban ${newEntry.type.toUpperCase()}: ${newEntry.value}`,
+          details: `Đã đưa ${newEntry.value} vào danh sách cấm đăng nhập. Lý do: ${newEntry.reason}`
+        });
+
+        try {
+          await setDoc(doc(db, "system_bans", "global"), cleanFirestoreData({
+            items: updatedList,
+            updatedAt: new Date().toISOString()
+          }), { merge: true });
+
+          // Lưu trạng thái isBanned vào tài liệu teacher trên Firestore
+          for (const u of updatedUsers.filter(u => u.isBanned)) {
+            if (u.username) {
+              await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(u)), { merge: true });
+            }
+          }
+        } catch (e) {
+          console.error("Error persisting ban to Firestore:", e);
+        }
+      },
+
+      unbanAccount: async (idOrValue) => {
+        registerLocalMutation();
+        const state = get();
+        const targetEntry = (state.bannedList || []).find(b => b.id === idOrValue || b.value.toLowerCase() === idOrValue.toLowerCase());
+        const updatedList = (state.bannedList || []).filter(b => b.id !== idOrValue && b.value.toLowerCase() !== idOrValue.toLowerCase());
+
+        const targetVal = targetEntry ? targetEntry.value.toLowerCase() : idOrValue.toLowerCase();
+
+        const updatedUsers = (state.users || []).map(u => {
+          const uEmail = (u.email || '').toLowerCase().trim();
+          const uUsername = (u.username || '').toLowerCase().trim();
+          if (uEmail === targetVal || uUsername === targetVal || u.id === idOrValue) {
+            return {
+              ...u,
+              isBanned: false,
+              bannedReason: '',
+              bannedAt: '',
+              bannedBy: ''
+            };
+          }
+          return u;
+        });
+
+        set({ bannedList: updatedList, users: updatedUsers });
+
+        get().addSecurityLog({
+          type: 'config_change',
+          level: 'info',
+          actor: state.currentUser?.name || state.currentUser?.username || 'Super Admin',
+          title: `Gỡ cấm truy cập cho: ${targetVal}`,
+          details: `Đã xóa ${targetVal} khỏi danh sách cấm tài khoản/IP/Gmail.`
+        });
+
+        try {
+          await setDoc(doc(db, "system_bans", "global"), cleanFirestoreData({
+            items: updatedList,
+            updatedAt: new Date().toISOString()
+          }), { merge: true });
+
+          for (const u of updatedUsers.filter(u => !u.isBanned && (u.email?.toLowerCase() === targetVal || u.username.toLowerCase() === targetVal))) {
+            await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(u)), { merge: true });
+          }
+        } catch (e) {
+          console.error("Error unbanning in Firestore:", e);
+        }
+      },
+
+      checkIsBanned: (target) => {
+        const state = get();
+        const list = state.bannedList || [];
+        const cleanEmail = (target.email || '').toLowerCase().trim();
+        const cleanUsername = (target.username || '').toLowerCase().trim();
+        const cleanIp = (target.ip || '').toLowerCase().trim();
+
+        for (const item of list) {
+          const itemVal = item.value.toLowerCase().trim();
+          if (item.type === 'email' && cleanEmail && (cleanEmail === itemVal || cleanUsername === itemVal)) {
+            return { isBanned: true, reason: item.reason };
+          }
+          if (item.type === 'username' && cleanUsername && cleanUsername === itemVal) {
+            return { isBanned: true, reason: item.reason };
+          }
+          if (item.type === 'ip' && cleanIp && cleanIp === itemVal) {
+            return { isBanned: true, reason: item.reason };
+          }
+        }
+
+        if (cleanUsername) {
+          const u = (state.users || []).find(usr => (usr.username || '').toLowerCase().trim() === cleanUsername || (usr.email || '').toLowerCase().trim() === cleanUsername);
+          if (u && u.isBanned) {
+            return { isBanned: true, reason: u.bannedReason || 'Tài khoản đã bị cấm' };
+          }
+        }
+
+        return { isBanned: false };
+      },
+
+      fetchBannedList: async () => {
+        try {
+          const snap = await getDoc(doc(db, "system_bans", "global"));
+          if (snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data.items)) {
+              set({ bannedList: data.items });
+            }
+          }
+        } catch (e) {
+          console.warn("Error fetching banned list:", e);
+        }
+      },
+
       config: {
         commentBank: [],
         premiumPrice: 49000,
@@ -1140,14 +1319,45 @@ export const useStore = create<AppState>()(
           console.warn("Failed to clean up Firebase Auth session before custom login:", e);
         }
 
+        const usernameNormalized = username.toLowerCase().trim();
+
+        // 🛡️ Kiểm tra danh sách cấm (Ban check)
+        const banCheck = get().checkIsBanned({ username: usernameNormalized });
+        if (banCheck.isBanned) {
+          get().addSecurityLog({
+            type: 'auth_failed',
+            level: 'danger',
+            actor: usernameNormalized,
+            title: 'Chặn đăng nhập (Tài khoản bị cấm)',
+            details: `Tài khoản "${usernameNormalized}" bị từ chối đăng nhập do nằm trong danh sách cấm. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`
+          });
+          throw new Error(`Tài khoản hoặc Gmail này đã bị Quản trị viên khóa truy cập. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`);
+        }
+
         // Authenticate user against secure database credentials
         try {
-          const usernameNormalized = username.toLowerCase().trim();
           const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
           
           if (userDocSnap.exists()) {
             const rawUser = userDocSnap.data() as User;
             const user = EncryptionService.decryptUser(rawUser);
+
+            if (user.isBanned) {
+              get().addSecurityLog({
+                type: 'auth_failed',
+                level: 'danger',
+                actor: user.username,
+                title: 'Chặn đăng nhập (Tài khoản bị cấm)',
+                details: `Tài khoản ${user.username} đã bị cấm. Lý do: ${user.bannedReason || 'Vi phạm quy định'}`
+              });
+              throw new Error(`Tài khoản của bạn đã bị Quản trị viên cấm truy cập. Lý do: ${user.bannedReason || 'Vi phạm quy định'}`);
+            }
+
+            const emailBanCheck = get().checkIsBanned({ email: user.email, username: user.username });
+            if (emailBanCheck.isBanned) {
+              throw new Error(`Email hoặc tài khoản này đã bị Quản trị viên cấm truy cập. Lý do: ${emailBanCheck.reason || 'Vi phạm chính sách'}`);
+            }
+
             if (user.password === password) {
               // Bảo lưu quyền admin nếu tài khoản được Super Admin cấp role 'admin' trong Firestore
               const isAdmin = user.role === 'admin' || user.username === 'nhutphat2512@gmail.com';
@@ -1179,7 +1389,10 @@ export const useStore = create<AppState>()(
               return true;
             }
           }
-        } catch (err) {
+        } catch (err: any) {
+          if (err?.message && (err.message.includes('cấm') || err.message.includes('khóa'))) {
+            throw err;
+          }
           console.error("Login firestore error:", err);
         }
         
@@ -1210,6 +1423,12 @@ export const useStore = create<AppState>()(
           const usernameNorm = username.toLowerCase().trim();
           const emailNorm = email.toLowerCase().trim();
           const phoneNorm = phone.replace(/[^0-9]/g, '');
+
+          // 🛡️ Kiểm tra danh sách cấm trước khi đăng ký
+          const banCheck = get().checkIsBanned({ email: emailNorm, username: usernameNorm });
+          if (banCheck.isBanned) {
+            throw new Error(`Email hoặc tài khoản này đã bị Quản trị viên cấm đăng ký trên hệ thống. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`);
+          }
 
           const localUsers = get().users || [];
           let usernameExists = localUsers.some(u => (u.username || '').toLowerCase().trim() === usernameNorm);
@@ -1292,6 +1511,22 @@ export const useStore = create<AppState>()(
           
           const email = firebaseUser.email;
           const usernameNormalized = email.toLowerCase().trim();
+
+          // 🛡️ Kiểm tra danh sách cấm đối với Gmail đăng nhập
+          const banCheck = get().checkIsBanned({ email: usernameNormalized, username: usernameNormalized });
+          if (banCheck.isBanned) {
+            get().addSecurityLog({
+              type: 'auth_failed',
+              level: 'danger',
+              actor: usernameNormalized,
+              title: 'Chặn đăng nhập Google (Gmail bị cấm)',
+              details: `Địa chỉ Gmail ${usernameNormalized} bị cấm truy cập hệ thống. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`
+            });
+            try {
+              if (auth.currentUser) await signOut(auth);
+            } catch {}
+            throw new Error(`Địa chỉ Gmail (${usernameNormalized}) đã bị Quản trị viên cấm đăng nhập vào hệ thống. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`);
+          }
           
           // Fast lookup in existing local store users first
           const storeState = get();
@@ -2805,6 +3040,41 @@ function setupRealtimeListeners() {
     activeUnsubscribers.push(unsubAnnouncements);
   } catch (e) {
     console.warn("Realtime error setting up announcements snapshot:", e);
+  }
+
+  // 🛡️ Real-time Ban List Listener
+  try {
+    const unsubBans = onSnapshot(doc(db, "system_bans", "global"), (docSnap) => {
+      if (!docSnap.exists()) return;
+      const data = docSnap.data();
+      if (Array.isArray(data.items)) {
+        const items: BannedEntry[] = data.items;
+        useStore.setState({ bannedList: items });
+
+        // Tự động kiểm tra và đăng xuất ngay lập tức nếu phiên làm việc hiện tại bị Admin cấm
+        const state = useStore.getState();
+        if (state.currentUser && state.currentUser.role !== 'admin') {
+          const userEmail = (state.currentUser.email || '').toLowerCase().trim();
+          const userUsername = (state.currentUser.username || '').toLowerCase().trim();
+          const matchBan = items.find(b => 
+            (b.type === 'email' && (b.value.toLowerCase() === userEmail || b.value.toLowerCase() === userUsername)) ||
+            (b.type === 'username' && b.value.toLowerCase() === userUsername)
+          );
+          if (matchBan) {
+            alert(`Tài khoản hoặc Gmail của bạn đã bị Quản trị viên khóa truy cập.\nLý do: ${matchBan.reason || 'Vi phạm điều khoản'}`);
+            state.logout();
+            if (typeof window !== 'undefined') {
+              window.location.href = '/';
+            }
+          }
+        }
+      }
+    }, (err) => {
+      console.warn("Realtime listener error on bans:", err);
+    });
+    activeUnsubscribers.push(unsubBans);
+  } catch (e) {
+    console.warn("Realtime error setting up bans snapshot:", e);
   }
 
   if (!currentUser) return;

@@ -26,6 +26,7 @@ import AdminThemeCustomizer from '../components/Admin/AdminThemeCustomizer';
 import { SessionDeviceManager } from '../components/Admin/SessionDeviceManager';
 import { ParentAccountManager } from '../components/Admin/ParentAccountManager';
 import { StudentModal } from '../components/StudentModal';
+import { AntiCheatDemoModal } from '../components/Admin/AntiCheatDemoModal';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
@@ -638,6 +639,7 @@ export default function AdminPage() {
   const [newIpInput, setNewIpInput] = useState('');
   const [ipTargetList, setIpTargetList] = useState<'white' | 'black'>('white');
   const [isEmergencyLockdown, setIsEmergencyLockdown] = useState<boolean>(false);
+  const [isAntiCheatDemoOpen, setIsAntiCheatDemoOpen] = useState<boolean>(false);
 
   // Active Sessions Management
   const [activeSessions, setActiveSessions] = useState<Array<{
@@ -6218,12 +6220,10 @@ export default function AdminPage() {
 
                         <div className="pt-2">
                           <button
-                            onClick={() => {
-                              alert('🛡️ Mô phỏng quy trình chống gian lận:\n\n1. Phát hiện học sinh chuyển Tab -> Ghi nhận log vi phạm.\n2. Cảnh báo hiển thị trên màn hình học sinh.\n3. Thông báo tức thì tới dashboard giáo viên coi thi.');
-                            }}
+                            onClick={() => setIsAntiCheatDemoOpen(true)}
                             className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow cursor-pointer transition-all"
                           >
-                            <Activity className="w-3.5 h-3.5" /> Chạy Mô Phỏng Phát Hiện Gian Lận
+                            <Activity className="w-3.5 h-3.5" /> Mở Mô Phỏng Trực Tiếp Hệ Thống Chống Gian Lận
                           </button>
                         </div>
                       </div>
@@ -7696,6 +7696,11 @@ export default function AdminPage() {
           setSelectedStudentId(undefined);
         }}
         studentId={selectedStudentId}
+      />
+
+      <AntiCheatDemoModal
+        isOpen={isAntiCheatDemoOpen}
+        onClose={() => setIsAntiCheatDemoOpen(false)}
       />
     </div>
   );

@@ -468,7 +468,7 @@ export function ParentAccountManager() {
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder={editingParent ? '••••••••' : 'Nhập mật khẩu (tối thiểu 8 ký tự, hoa, số, ký tự đặc biệt)'}
+                    placeholder={editingParent ? '••••••••' : 'Nhập mật khẩu (tối thiểu 6 ký tự, gồm chữ và số)'}
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-10 py-2 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 font-mono"
                   />
                   <button

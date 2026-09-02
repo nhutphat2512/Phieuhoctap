@@ -12,8 +12,25 @@ import {
   Camera, 
   Check, 
   CreditCard,
-  Wifi
+  Wifi,
+  FlaskConical,
+  X,
+  Award,
+  ShieldCheck,
+  Bell,
+  Clock,
+  UserCheck,
+  BookOpen,
+  AlertTriangle,
+  Shuffle,
+  FileText,
+  Layers,
+  CheckCircle2,
+  Download,
+  Zap,
+  RefreshCw
 } from "lucide-react";
+import { InteractiveDemoLab } from "./Common/InteractiveDemoLab";
 
 interface GuideStep {
   id: string;
@@ -32,6 +49,7 @@ export default function InteractiveGuide() {
   const [simState, setSimState] = useState<number>(0);
   const [selectedStudentIdx, setSelectedStudentIdx] = useState<number>(0);
   const [scannedHistory, setScannedHistory] = useState<any[]>([]);
+  const [isDemoLabOpen, setIsDemoLabOpen] = useState<boolean>(false);
 
   const SIM_STUDENTS = [
     {
@@ -158,6 +176,34 @@ export default function InteractiveGuide() {
         "Tự động khởi tạo mã QR thanh toán chứa thông tin giao dịch được mã hóa riêng biệt",
         "Hỗ trợ đối soát và ghi nhận trạng thái hoàn tất học phí tự động trên hệ thống"
       ]
+    },
+    {
+      id: "exam",
+      title: "Phòng Thi Trực Tuyến & Cảnh Báo Gian Lận",
+      subtitle: "Làm bài thi trên di động với giám sát chống chuyển tab, cảnh báo gian lận và chấm điểm tức thì",
+      icon: Award,
+      color: "from-amber-500 to-rose-600",
+      badge: "Giám Sát Chống Gian Lận",
+      description: "Học sinh tham gia phòng thi trực tuyến trên điện thoại thông qua mã PIN. Hệ thống kích hoạt chế độ toàn màn hình. Khi học sinh cố tình chuyển ứng dụng hoặc mở tab mới, cảnh báo gian lận lập tức phát ra và ghi nhận nhật ký vi phạm thời gian thực gửi tới giám thị.",
+      details: [
+        "Phát hiện ngay lập tức hành vi chuyển tab / rời màn hình thi với thông báo cảnh báo đỏ",
+        "Tự động ghi nhận số lần vi phạm và báo cáo trực tiếp về màn hình giám thị giáo viên",
+        "Tự động lưu câu trả lời sau mỗi thao tác và chấm điểm tự động tức thì khi nộp bài"
+      ]
+    },
+    {
+      id: "shuffle",
+      title: "Trộn Đề & Hoán Vị Mã Đề Tự Động",
+      subtitle: "Tạo hàng loạt mã đề trắc nghiệm chuẩn hóa kèm ma trận đáp án đối soát tự động",
+      icon: Shuffle,
+      color: "from-purple-500 to-indigo-600",
+      badge: "Hoán Vị Đa Mã",
+      description: "Hệ thống tự động hoán vị thứ tự câu hỏi và xáo trộn 4 phương án lựa chọn (A, B, C, D) tạo ra hàng loạt mã đề thi độc lập (Mã 101, 102, 103, 104) từ 1 đề gốc duy nhất, xuất kèm phiếu soi đáp án và file in ấn đẹp mắt.",
+      details: [
+        "Tự động sinh 4 - 24 mã đề thi chuẩn hóa từ đề gốc chỉ trong 1 cú nhấp chuột",
+        "Bảo toàn chính xác công thức Toán/Lý/Hóa, ký hiệu LaTeX và bảng biểu hình ảnh",
+        "Tự động xuất ma trận đáp án đối soát và file in ấn PDF/Word sắc nét"
+      ]
     }
   ];
 
@@ -173,7 +219,7 @@ export default function InteractiveGuide() {
           }
           return next;
         });
-      }, 3000);
+      }, 2400);
     }
     return () => clearInterval(timer);
   }, [isPlaying, activeStep]);
@@ -230,25 +276,27 @@ export default function InteractiveGuide() {
           </h3>
         </div>
 
-        <button 
-          onClick={() => setIsPlaying(!isPlaying)}
-          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer shadow-xs ${
-            isPlaying 
-              ? "bg-indigo-600 text-white hover:bg-indigo-700" 
-              : "bg-transparent border border-slate-200/50 dark:border-slate-800/50 text-slate-600 dark:text-slate-300 hover:bg-slate-500/10"
-          }`}
-        >
-          {isPlaying ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              Đang Chạy Mô Phỏng
-            </>
-          ) : (
-            <>
-              Kích Hoạt Mô Phỏng
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsPlaying(!isPlaying)}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-black transition-all cursor-pointer shadow-xs ${
+              isPlaying 
+                ? "bg-indigo-600 text-white hover:bg-indigo-700" 
+                : "bg-transparent border border-slate-200/50 dark:border-slate-800/50 text-slate-600 dark:text-slate-300 hover:bg-slate-500/10"
+            }`}
+          >
+            {isPlaying ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                Đang Chạy Mô Phỏng
+              </>
+            ) : (
+              <>
+                Kích Hoạt Mô Phỏng
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -667,6 +715,351 @@ export default function InteractiveGuide() {
                 </div>
               )}
 
+              {activeStep === "exam" && (
+                <div className="flex-1 flex flex-col justify-between text-left font-sans h-full relative overflow-hidden">
+                  {/* Exam Status Header */}
+                  <div className={`bg-white dark:bg-slate-900 border rounded-lg p-1.5 space-y-1 transition-colors duration-300 ${
+                    simState === 2 ? "border-rose-500 bg-rose-50/30 dark:bg-rose-950/30" : "border-slate-200 dark:border-slate-800"
+                  }`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        <Award className="w-3 h-3 text-amber-500" />
+                        <span className="text-[8px] font-black text-slate-800 dark:text-slate-200">KT 15P: {currentStudent.class}</span>
+                      </div>
+                      <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[7px] font-mono font-bold ${
+                        simState === 2 
+                          ? "bg-rose-500 text-white animate-pulse" 
+                          : "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400"
+                      }`}>
+                        <Clock className={`w-2 h-2 ${simState === 2 ? "animate-spin" : ""}`} /> 09:42
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[6.5px] bg-slate-50 dark:bg-slate-950 p-1 rounded font-medium">
+                      <span className="text-slate-500">Học sinh: <strong className="text-slate-700 dark:text-slate-300">{currentStudent.name}</strong></span>
+                      <span className={`inline-flex items-center gap-0.5 font-bold ${
+                        simState === 2 ? "text-rose-600 animate-pulse" : "text-emerald-600"
+                      }`}>
+                        {simState === 2 ? (
+                          <>
+                            <AlertTriangle className="w-2 h-2 text-rose-500" /> Cảnh Báo Vi Phạm
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-2 h-2 text-emerald-500" /> Khóa Tab & Giám Sát
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Question & Interactive Choices */}
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 space-y-1 flex-1 my-1 flex flex-col justify-between relative overflow-hidden">
+                    <div>
+                      <div className="flex justify-between items-center text-[7px] font-bold text-slate-400 mb-0.5">
+                        <span>Câu hỏi 3/10</span>
+                        <motion.span 
+                          animate={{ opacity: simState >= 1 ? 1 : 0.6 }}
+                          className="text-indigo-600 font-bold flex items-center gap-0.5"
+                        >
+                          <Check className="w-2 h-2" /> Đã lưu tự động
+                        </motion.span>
+                      </div>
+                      <p className="text-[7.5px] font-bold text-slate-800 dark:text-slate-200 leading-tight">
+                        Đạo hàm của hàm số f(x) = ln(2x + 1) trên tập xác định là:
+                      </p>
+                    </div>
+
+                    {/* 4 Choices with responsive feedback */}
+                    <div className="grid grid-cols-2 gap-1 text-[7px] relative">
+                      <div className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-slate-600 dark:text-slate-400 font-medium">
+                        A. 1 / (2x + 1)
+                      </div>
+
+                      <motion.div 
+                        animate={{ 
+                          scale: simState >= 1 ? [1, 1.05, 1.02] : 1,
+                          borderColor: simState >= 1 ? "#6366f1" : "rgba(226, 232, 240, 1)"
+                        }}
+                        transition={{ duration: 0.3 }}
+                        className={`p-1 rounded border font-bold flex items-center justify-between relative ${
+                          simState >= 1 
+                            ? "bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-xs" 
+                            : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400"
+                        }`}
+                      >
+                        <span>B. 2 / (2x + 1)</span>
+                        {simState >= 1 && (
+                          <motion.span 
+                            initial={{ scale: 0 }} 
+                            animate={{ scale: 1 }} 
+                            className="text-indigo-600 text-[6px] font-black bg-indigo-100 dark:bg-indigo-900/80 px-1 py-0.5 rounded"
+                          >
+                            ✓ CHỌN
+                          </motion.span>
+                        )}
+                      </motion.div>
+
+                      <div className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-slate-600 dark:text-slate-400 font-medium">
+                        C. 2x / (2x + 1)
+                      </div>
+
+                      <div className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-slate-600 dark:text-slate-400 font-medium">
+                        D. 2 / ln(2x + 1)
+                      </div>
+                    </div>
+
+                    {/* LIVE SIMULATION POPUPS */}
+                    <AnimatePresence mode="wait">
+                      {simState === 2 && (
+                        <motion.div 
+                          key="cheating-alert"
+                          initial={{ opacity: 0, y: 15, scale: 0.9 }}
+                          animate={{ 
+                            opacity: 1, 
+                            y: 0, 
+                            scale: 1,
+                            x: [-3, 3, -2, 2, 0]
+                          }}
+                          exit={{ opacity: 0, y: -10, scale: 0.9 }}
+                          transition={{ duration: 0.3 }}
+                          className="bg-rose-600 text-white p-1.5 rounded-lg shadow-xl border border-rose-400/50 space-y-0.5 animate-pulse"
+                        >
+                          <div className="flex items-center gap-1 text-[7.5px] font-black uppercase tracking-wider text-amber-200">
+                            <AlertTriangle className="w-2.5 h-2.5 text-amber-300 animate-bounce shrink-0" />
+                            <span>CẢNH BÁO: RỜI MÀN HÌNH / CHUYỂN TAB!</span>
+                          </div>
+                          <p className="text-[6.5px] leading-tight text-rose-100">
+                            Phát hiện hành vi rời app (Lần 1/3). Hệ thống đã ghi log vi phạm và báo cáo tới giám thị!
+                          </p>
+                        </motion.div>
+                      )}
+
+                      {simState === 3 && (
+                        <motion.div 
+                          key="exam-result"
+                          initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.9 }}
+                          transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                          className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-1.5 rounded-lg text-center text-[7px] font-black flex items-center justify-between px-2 shadow-md"
+                        >
+                          <div className="flex items-center gap-1">
+                            <Sparkles className="w-2.5 h-2.5 text-amber-300 animate-spin" />
+                            <span>TỔNG KẾT BÀI THI:</span>
+                          </div>
+                          <span className="bg-white/20 px-1.5 py-0.5 rounded font-mono text-[7.5px]">
+                            {currentStudent.score} / 10 ĐIỂM (9/10 Câu)
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <div className="bg-rose-500/10 dark:bg-rose-950/30 p-1 rounded text-[7px] font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1">
+                    <ShieldCheck className="w-2.5 h-2.5 text-rose-500 shrink-0" />
+                    <span>Tự động giám sát & phát hiện tức thì mọi hành vi tra cứu gian lận.</span>
+                  </div>
+                </div>
+              )}
+
+              {activeStep === "shuffle" && (
+                <div className="flex-1 flex flex-col justify-between text-left font-sans h-full relative overflow-hidden">
+                  {/* Shuffle Generator Header */}
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        <Shuffle className={`w-3 h-3 text-purple-500 ${simState === 0 ? "animate-spin" : ""}`} />
+                        <span className="text-[8px] font-black text-slate-800 dark:text-slate-200">Trộn Đề: Đề Gốc {currentStudent.class}</span>
+                      </div>
+                      <motion.span 
+                        animate={{ scale: [1, 1.05, 1] }}
+                        transition={{ repeat: Infinity, duration: 2 }}
+                        className="text-[6.5px] bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-300 px-1.5 py-0.5 rounded-full font-bold"
+                      >
+                        {simState === 0 ? "Đang xáo trộn..." : "Đã sinh 4 mã đề ✓"}
+                      </motion.span>
+                    </div>
+
+                    <div className="flex justify-between items-center bg-slate-50 dark:bg-slate-950 p-1 rounded text-[7px]">
+                      <div>
+                        <span className="text-slate-400 block text-[5.5px] font-bold uppercase">Ngân hàng đề</span>
+                        <strong className="text-slate-800 dark:text-slate-200">10 Câu Trắc Nghiệm</strong>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-slate-400 block text-[5.5px] font-bold uppercase">Công thức & Hình</span>
+                        <span className="text-emerald-600 font-black">Bảo toàn 100% ✓</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Multi-code cards strip with dynamic multi-state animation */}
+                  <div className="space-y-1 my-1 flex-1 flex flex-col justify-between">
+                    <AnimatePresence mode="wait">
+                      {simState === 0 ? (
+                        /* STATE 0: Shuffling cards algorithm animation */
+                        <motion.div 
+                          key="shuffle-loading"
+                          initial={{ opacity: 0, scale: 0.9 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.9 }}
+                          className="flex-1 bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-900/50 rounded-lg p-2 flex flex-col items-center justify-center gap-1.5 text-center"
+                        >
+                          <div className="relative w-8 h-8 flex items-center justify-center">
+                            <motion.div 
+                              animate={{ rotate: 360 }}
+                              transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
+                              className="absolute inset-0 rounded-full border-2 border-purple-500/20 border-t-purple-600"
+                            />
+                            <Shuffle className="w-4 h-4 text-purple-600 dark:text-purple-400 animate-pulse" />
+                          </div>
+                          <div>
+                            <span className="text-[7.5px] font-black text-purple-700 dark:text-purple-300 block">
+                              Đang hoán vị câu hỏi & đáp án...
+                            </span>
+                            <span className="text-[6px] text-slate-500">
+                              Thuật toán sinh tổ hợp ngẫu nhiên 4 mã độc lập
+                            </span>
+                          </div>
+                          <div className="w-full h-1 bg-purple-100 dark:bg-purple-950 rounded-full overflow-hidden">
+                            <motion.div 
+                              initial={{ width: "0%" }}
+                              animate={{ width: "100%" }}
+                              transition={{ duration: 2.2, ease: "easeInOut" }}
+                              className="h-full bg-gradient-to-r from-purple-500 to-indigo-600 rounded-full"
+                            />
+                          </div>
+                        </motion.div>
+                      ) : (
+                        /* STATE 1, 2, 3: Animated 4 Code Cards with staggered entrance */
+                        <motion.div 
+                          key="shuffle-cards"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          className="space-y-1"
+                        >
+                          <div className="grid grid-cols-2 gap-1">
+                            <motion.div 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 0.05 }}
+                              className={`border p-1 rounded transition-colors ${
+                                simState >= 2 
+                                  ? "bg-purple-100/80 dark:bg-purple-950/70 border-purple-400" 
+                                  : "bg-purple-50/70 dark:bg-purple-950/40 border-purple-200 dark:border-purple-900/50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-[6.5px] font-bold text-purple-700 dark:text-purple-300">
+                                <span>MÃ ĐỀ 101</span>
+                                <span className="text-emerald-600 font-mono text-[6px]">Sẵn sàng ✓</span>
+                              </div>
+                              <div className="text-[6px] font-mono text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                                1.B | 2.C | 3.A | 4.D
+                              </div>
+                            </motion.div>
+
+                            <motion.div 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 0.1 }}
+                              className={`border p-1 rounded transition-colors ${
+                                simState >= 2 
+                                  ? "bg-indigo-100/80 dark:bg-indigo-950/70 border-indigo-400" 
+                                  : "bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-900/50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-[6.5px] font-bold text-indigo-700 dark:text-indigo-300">
+                                <span>MÃ ĐỀ 102</span>
+                                <span className="text-emerald-600 font-mono text-[6px]">Sẵn sàng ✓</span>
+                              </div>
+                              <div className="text-[6px] font-mono text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                                1.D | 2.A | 3.C | 4.B
+                              </div>
+                            </motion.div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1">
+                            <motion.div 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 0.15 }}
+                              className={`border p-1 rounded transition-colors ${
+                                simState >= 2 
+                                  ? "bg-blue-100/80 dark:bg-blue-950/70 border-blue-400" 
+                                  : "bg-blue-50/70 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900/50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-[6.5px] font-bold text-blue-700 dark:text-blue-300">
+                                <span>MÃ ĐỀ 103</span>
+                                <span className="text-emerald-600 font-mono text-[6px]">Sẵn sàng ✓</span>
+                              </div>
+                              <div className="text-[6px] font-mono text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                                1.C | 2.B | 3.D | 4.A
+                              </div>
+                            </motion.div>
+
+                            <motion.div 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: 0.2 }}
+                              className={`border p-1 rounded transition-colors ${
+                                simState >= 2 
+                                  ? "bg-teal-100/80 dark:bg-teal-950/70 border-teal-400" 
+                                  : "bg-teal-50/70 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-[6.5px] font-bold text-teal-700 dark:text-teal-300">
+                                <span>MÃ ĐỀ 104</span>
+                                <span className="text-emerald-600 font-mono text-[6px]">Sẵn sàng ✓</span>
+                              </div>
+                              <div className="text-[6px] font-mono text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                                1.A | 2.D | 3.B | 4.C
+                              </div>
+                            </motion.div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {/* Matrix & Export actions bar */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1 space-y-1 relative overflow-hidden">
+                      {simState === 2 && (
+                        <motion.div 
+                          className="absolute inset-x-0 h-0.5 bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.8)] z-10"
+                          animate={{ top: ["0%", "100%", "0%"] }}
+                          transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
+                        />
+                      )}
+
+                      <div className="flex items-center justify-between text-[6.5px] font-bold">
+                        <span className="text-slate-600 dark:text-slate-400">Ma trận đối soát:</span>
+                        <span className="text-indigo-600 font-bold">Tự động xuất Word / PDF</span>
+                      </div>
+
+                      {simState === 3 ? (
+                        <motion.div 
+                          initial={{ opacity: 0, scale: 0.95 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-1 rounded text-center text-[7px] font-bold flex items-center justify-center gap-1 shadow-xs"
+                        >
+                          <Download className="w-2.5 h-2.5 animate-bounce text-amber-300" />
+                          <span>ĐÃ XUẤT 4 MÃ ĐỀ (.DOCX) & PHIẾU SOI (.PDF)</span>
+                        </motion.div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1 text-[6.5px]">
+                          <button type="button" className="bg-indigo-600 text-white font-bold p-1 rounded flex items-center justify-center gap-0.5 shadow-xs">
+                            <FileText className="w-2 h-2" /> Tải 4 Mã Đề (.docx)
+                          </button>
+                          <button type="button" className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold p-1 rounded flex items-center justify-center gap-0.5">
+                            <CheckCircle2 className="w-2 h-2 text-emerald-500" /> Phiếu Soi Đáp Án
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
             </div>
 
             {/* Simulated Phone Home Indicator */}
@@ -674,6 +1067,15 @@ export default function InteractiveGuide() {
           </div>
         </div>
       </div>
+
+      {/* Interactive Demo Lab Modal */}
+      {isDemoLabOpen && (
+        <div className="fixed inset-0 z-[150] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+          <div className="w-full max-w-5xl max-h-[90vh] overflow-hidden rounded-3xl shadow-2xl relative">
+            <InteractiveDemoLab onClose={() => setIsDemoLabOpen(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

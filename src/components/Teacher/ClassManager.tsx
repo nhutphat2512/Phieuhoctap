@@ -1636,6 +1636,7 @@ export function ClassManager({
         </div>
         <div className="grid grid-cols-3 sm:flex sm:flex-row gap-1.5 sm:gap-2 shrink-0 w-full md:w-auto">
           <button
+            id="tour-step-add-student"
             onClick={() => onAddNewStudent(selectedClass || undefined)}
             className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-indigo"
           >
@@ -1937,7 +1938,7 @@ export function ClassManager({
       )}
 
       <div className="flex flex-col gap-3 relative w-full">
-        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 w-full">
+        <div id="tour-step-classes-filter" className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 w-full">
           <div className="relative flex-1">
             <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
               <Search className="w-4 h-4 text-slate-400" />

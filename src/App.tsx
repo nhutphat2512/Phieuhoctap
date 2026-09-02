@@ -10,9 +10,11 @@ import StudentHomeworkPage from "./pages/StudentHomeworkPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import { ParentPortalPage } from "./pages/ParentPortalPage";
+import DemoLabPage from "./pages/DemoLabPage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
 import { VietnamNationalDayTheme } from "./components/VietnamNationalDayTheme";
 import { applySeasonCssVariables } from "./utils/themeSeasons";
+import { SessionSyncService } from "./services/sessionSyncService";
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -109,6 +111,36 @@ function AppContent() {
       if (unsubSecPolicy) unsubSecPolicy();
     };
   }, []);
+
+  // Đồng bộ thiết bị & phiên đăng nhập đa nền tảng theo thời gian thực (Multi-Device Session Sync)
+  useEffect(() => {
+    if (!currentUser) return;
+
+    // 1. Đăng ký/cập nhật phiên thiết bị hiện tại lên Firestore
+    SessionSyncService.registerOrUpdateSession(currentUser);
+
+    // 2. Lắng nghe cập nhật phiên thời gian thực từ Firestore
+    const unsubscribe = SessionSyncService.subscribeToUserSessions(currentUser, (sessions) => {
+      const currentDeviceId = SessionSyncService.getOrCreateDeviceId();
+      const thisSession = sessions.find((s) => s.deviceId === currentDeviceId);
+      
+      // Nếu phiên của thiết bị này đã bị hủy từ xa từ thiết bị khác
+      if (thisSession && thisSession.status === 'revoked') {
+        alert("Phiên đăng nhập trên thiết bị này đã được đăng xuất từ xa bởi tài khoản của bạn.");
+        useStore.getState().logout();
+      }
+    });
+
+    // 3. Heartbeat cập nhật trạng thái hoạt động mỗi 90 giây
+    const heartbeatTimer = setInterval(() => {
+      SessionSyncService.registerOrUpdateSession(currentUser);
+    }, 90000);
+
+    return () => {
+      clearInterval(heartbeatTimer);
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [currentUser?.id, currentUser?.username, currentUser?.email]);
 
   // Load and apply system theme & season on initial mount and when changed
   useEffect(() => {
@@ -209,6 +241,13 @@ function AppContent() {
         <Route path="/homework/:code" element={<StudentHomeworkPage />} />
         <Route path="/bai-tap" element={<StudentHomeworkPage />} />
         <Route path="/bai-tap/:code" element={<StudentHomeworkPage />} />
+
+        {/* 🧪 Dedicated Interactive Demo Lab & Technology Showcase Landing Page */}
+        <Route path="/demo-lab" element={<DemoLabPage />} />
+        <Route path="/demo" element={<DemoLabPage />} />
+        <Route path="/trai-nghiem" element={<DemoLabPage />} />
+        <Route path="/thuc-nghiem" element={<DemoLabPage />} />
+        <Route path="/lab" element={<DemoLabPage />} />
 
         <Route path="/" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

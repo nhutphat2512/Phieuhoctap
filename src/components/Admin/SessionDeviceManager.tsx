@@ -10,26 +10,7 @@ import { useStore } from '../../store';
 import { sha256Sync } from '../../utils/hash';
 import { DataChunkingService } from '../../services/dataChunkingService';
 import { RealDeviceService } from '../../services/realDeviceService';
-
-export interface UserDeviceSession {
-  id: string;
-  userId: string;
-  userName: string;
-  userEmail: string;
-  userRole: 'teacher' | 'admin' | 'parent';
-  deviceType: 'desktop' | 'mobile' | 'tablet' | 'laptop';
-  deviceName: string;
-  os: string;
-  browser: string;
-  ipAddress: string;
-  location: string;
-  loginTime: string;
-  lastActive: string;
-  isCurrentDevice: boolean;
-  tokenFingerprint: string;
-  status: 'active' | 'revoked';
-  shardedBlocksCount?: number;
-}
+import { SessionSyncService, UserDeviceSession } from '../../services/sessionSyncService';
 
 interface SessionDeviceManagerProps {
   standaloneUserOnly?: boolean;
@@ -48,92 +29,31 @@ export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDevic
   const currentUserEmail = currentUser?.email || currentUser?.username || 'user@eduapp.vn';
   const currentUserRole = currentUser?.role || 'teacher';
 
-  const storageKey = `edu_user_device_sessions_isolated_${currentUserId}`;
-
-  // Tải danh sách thiết bị riêng biệt của đúng tài khoản hiện tại
+  // Tải danh sách thiết bị và đăng ký thiết bị hiện tại đồng bộ 2 chiều Firestore
   useEffect(() => {
-    loadUserSessions();
-  }, [currentUserId]);
+    if (!currentUser) return;
 
-  const loadUserSessions = () => {
-    // Nhận diện phần cứng thực tế của thiết bị hiện tại
-    const realHardware = RealDeviceService.getRealHardwareDeviceProfile();
-    const currentDeviceType = realHardware.deviceType;
-    const currentOs = realHardware.os;
-    const currentBrowser = realHardware.browser;
-    const currentToken = realHardware.fingerprint.substring(0, 16);
-    
-    let cleanDeviceTitle = realHardware.hardwareModel || currentOs;
-    if (cleanDeviceTitle.length > 36) {
-      cleanDeviceTitle = cleanDeviceTitle.substring(0, 36) + '...';
-    }
+    // 1. Đăng ký thiết bị hiện tại lên Firestore
+    SessionSyncService.registerOrUpdateSession(currentUser);
 
-    const currentSessionId = `sess_curr_${currentUserId}`;
-    
-    // Đọc danh sách phiên đã lưu của riêng tài khoản này
-    let savedSessions: UserDeviceSession[] = [];
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          // Bắt buộc chỉ lấy các phiên thuộc ĐÚNG userId hiện tại
-          savedSessions = parsed.filter(s => s && s.userId === currentUserId);
-        }
-      }
-    } catch {
-      savedSessions = [];
-    }
+    // 2. Lắng nghe thay đổi real-time từ tất cả các thiết bị khác
+    const unsubscribe = SessionSyncService.subscribeToUserSessions(currentUser, (list) => {
+      setSessions(list);
+    });
 
-    // Phiên hiện tại của thiết bị đang thao tác
-    const currentSession: UserDeviceSession = {
-      id: currentSessionId,
-      userId: currentUserId,
-      userName: currentUserName,
-      userEmail: currentUserEmail,
-      userRole: currentUserRole as any,
-      deviceType: currentDeviceType,
-      deviceName: `${cleanDeviceTitle} • ${currentBrowser.split(' ')[0]}`,
-      os: currentOs,
-      browser: currentBrowser,
-      ipAddress: '113.190.22.10 (Thiết bị này)',
-      location: 'TP. Hồ Chí Minh, Việt Nam',
-      loginTime: new Date(Date.now() - 3600000 * 2).toLocaleString('vi-VN'),
-      lastActive: 'Vừa xong (Đang hoạt động)',
-      isCurrentDevice: true,
-      tokenFingerprint: currentToken,
-      status: 'active',
-      shardedBlocksCount: 8
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
     };
+  }, [currentUser]);
 
-    // Cập nhật danh sách: Thiết bị hiện tại luôn ở đầu
-    let updatedList: UserDeviceSession[] = [];
-    const otherSavedSessions = savedSessions.filter(s => s.id !== currentSessionId && s.userId === currentUserId);
-    updatedList = [currentSession, ...otherSavedSessions];
-
-    // Lưu vào localStorage riêng biệt của tài khoản
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(updatedList));
-    } catch {}
-
-    setSessions(updatedList);
-  };
-
-  const persistSessions = (newSessions: UserDeviceSession[]) => {
-    // Đảm bảo không bao giờ lưu dữ liệu tài khoản khác
-    const filtered = newSessions.filter(s => s.userId === currentUserId);
-    setSessions(filtered);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(filtered));
-    } catch {}
-  };
-
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
+    if (currentUser) {
+      await SessionSyncService.registerOrUpdateSession(currentUser);
+    }
     setTimeout(() => {
-      loadUserSessions();
       setIsRefreshing(false);
-      showNotification('Đã làm mới danh sách thiết bị của bạn thành công!');
+      showNotification('Đã đồng bộ và làm mới danh sách thiết bị thành công!');
     }, 400);
   };
 
@@ -143,18 +63,25 @@ export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDevic
   };
 
   // Đăng xuất một phiên thiết bị từ xa của tài khoản
-  const handleRevokeSession = (sessionId: string, sessionName: string) => {
+  const handleRevokeSession = async (deviceId: string, sessionName: string) => {
     if (window.confirm(`Bạn có chắc chắn muốn đăng xuất thiết bị "${sessionName}" khỏi tài khoản của bạn?`)) {
-      const updated = sessions.map(s => 
-        s.id === sessionId ? { ...s, status: 'revoked' as const, lastActive: 'Đã đăng xuất' } : s
-      );
-      persistSessions(updated);
-      showNotification(`Đã đăng xuất thiết bị: ${sessionName}`);
+      if (currentUser) {
+        await SessionSyncService.revokeSession(currentUser, deviceId);
+      }
+      showNotification(`Đã gửi lệnh đăng xuất tới thiết bị: ${sessionName}`);
+    }
+  };
+
+  // Xóa phiên đã thu hồi khỏi danh sách
+  const handleDeleteSession = async (deviceId: string) => {
+    if (currentUser) {
+      await SessionSyncService.deleteSession(currentUser, deviceId);
+      showNotification('Đã xóa phiên làm việc thành công');
     }
   };
 
   // Đăng xuất TẤT CẢ các thiết bị khác của tài khoản này
-  const handleRevokeAllOtherSessions = () => {
+  const handleRevokeAllOtherSessions = async () => {
     const remoteActiveCount = sessions.filter(s => !s.isCurrentDevice && s.status === 'active').length;
     if (remoteActiveCount === 0) {
       showNotification('Không có thiết bị nào khác đang đăng nhập tài khoản của bạn.');
@@ -162,10 +89,9 @@ export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDevic
     }
 
     if (window.confirm(`Xác nhận đăng xuất toàn bộ ${remoteActiveCount} thiết bị khác khỏi tài khoản này?`)) {
-      const updated = sessions.map(s => 
-        s.isCurrentDevice ? s : { ...s, status: 'revoked' as const, lastActive: 'Đã đăng xuất từ xa' }
-      );
-      persistSessions(updated);
+      if (currentUser) {
+        await SessionSyncService.revokeOtherSessions(currentUser);
+      }
       showNotification(`Đã đăng xuất ${remoteActiveCount} thiết bị khác thành công!`);
     }
   };
@@ -188,16 +114,15 @@ export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDevic
     }, 600);
   };
 
-  // Lọc theo trạng thái của chính tài khoản hiện tại
+  // Lọc theo trạng thái phiên làm việc
   const filteredSessions = useMemo(() => {
     return sessions.filter(s => {
-      if (s.userId !== currentUserId) return false;
       if (statusFilter !== 'all' && s.status !== statusFilter) return false;
       return true;
     });
-  }, [sessions, currentUserId, statusFilter]);
+  }, [sessions, statusFilter]);
 
-  const currentSession = sessions.find(s => s.isCurrentDevice && s.userId === currentUserId);
+  const currentSession = sessions.find(s => s.isCurrentDevice);
   const otherSessions = filteredSessions.filter(s => !s.isCurrentDevice);
   const activeRemoteSessions = otherSessions.filter(s => s.status === 'active');
 
@@ -456,7 +381,7 @@ export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDevic
 
                     {isActive && (
                       <button
-                        onClick={() => handleRevokeSession(sess.id, sess.deviceName)}
+                        onClick={() => handleRevokeSession(sess.deviceId || sess.id, sess.deviceName)}
                         className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer self-start sm:self-center whitespace-nowrap"
                         title="Đăng xuất thiết bị này khỏi tài khoản"
                       >

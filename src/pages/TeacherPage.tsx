@@ -87,8 +87,63 @@ import {
   Send,
   FolderArchive,
   FileCheck,
-  CheckSquare
+  CheckSquare,
+  FlaskConical,
+  Compass
 } from "lucide-react";
+import { GuidedTour, TourStep } from "../components/Common/GuidedTour";
+
+const TEACHER_TOUR_STEPS: TourStep[] = [
+  {
+    targetId: "tour-step-sidebar-navigation",
+    title: "1. Menu Quản Lý Toàn Diện",
+    description: "Toàn bộ khu vực làm việc gồm Cấu hình lớp & In phiếu, Điểm danh QR, Soạn đề thi AI, Phòng học online và Đối soát học phí được bố trí tiện lợi tại đây.",
+    position: "right",
+    badge: "Tổng Quan"
+  },
+  {
+    targetId: "tour-step-classes-filter",
+    title: "2. Chọn Lớp Học & Tìm Kiếm",
+    description: "Lọc học sinh theo từng khối lớp hoặc tìm kiếm nhanh theo họ tên để xem và cập nhật tình trạng học tập tức thì.",
+    position: "bottom",
+    badge: "Lọc Dữ Liệu"
+  },
+  {
+    targetId: "tour-step-add-student",
+    title: "3. Thêm Học Sinh Mới",
+    description: "Thêm nhanh hồ sơ học sinh, số điện thoại phụ huynh, học phí theo buổi và tạo mã định danh QR cá nhân.",
+    position: "bottom",
+    badge: "Học Viên"
+  },
+  {
+    targetId: "qr-scanner-tab-trigger",
+    title: "4. Quét Mã Điểm Danh & Báo Zalo",
+    description: "Quét thẻ QR của học sinh qua camera. Hệ thống tự động ghi nhận chuyên cần và sẵn sàng gửi báo cáo cho phụ huynh.",
+    position: "right",
+    badge: "Chuyên Cần"
+  },
+  {
+    targetId: "exam-tab-trigger",
+    title: "5. Soạn Đề AI & Phòng Thi EOS",
+    description: "Tạo ngân hàng đề trắc nghiệm / tự luận với AI và mở phòng thi trực tuyến có công nghệ chống gian lận Anti-Cheat.",
+    position: "right",
+    badge: "Khảo Thí AI"
+  },
+  {
+    targetId: "online-tab-trigger",
+    title: "6. Phòng Học Online & Google Meet",
+    description: "Khởi tạo buổi học trực tuyến, chia sẻ phòng học và phát bảng viết tương tác cho học sinh.",
+    position: "right",
+    badge: "Lớp Online"
+  },
+  {
+    targetId: "dashboard-tab-trigger",
+    title: "7. Đối Soát Học Phí & VietQR",
+    description: "Báo cáo tổng hợp số buổi học, tự động tính học phí và cung cấp mã VietQR động để phụ huynh thanh toán chuẩn xác.",
+    position: "right",
+    badge: "Tài Chính"
+  }
+];
 
 export default function TeacherPage() {
   const {
@@ -117,7 +172,7 @@ export default function TeacherPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [profileModalTab, setProfileModalTab] = useState<"profile" | "bank" | "password" | "notifications">("profile");
+  const [profileModalTab, setProfileModalTab] = useState<"profile" | "bank" | "password" | "notifications" | "sessions">("profile");
   const [editingStudentId, setEditingStudentId] = useState<string | undefined>(undefined);
   const [addWithClassName, setAddWithClassName] = useState<string | undefined>(undefined);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
@@ -132,6 +187,9 @@ export default function TeacherPage() {
   const [paymentModalStatus, setPaymentModalStatus] = useState<'idle' | 'verifying' | 'success' | 'failed'>('idle');
   const [paymentOrderCode, setPaymentOrderCode] = useState<string | null>(null);
   const [mobileImageModalUrl, setMobileImageModalUrl] = useState<string | null>(null);
+
+  // 🧭 Guided Tour State
+  const [isGuidedTourOpen, setIsGuidedTourOpen] = useState(false);
 
   // 🏛️ ROOM CREATION STATE & ROBUST FIRESTORE ERROR HANDLING
   const [isCreatingRoom, setIsCreatingRoom] = useState<boolean>(false);
@@ -851,6 +909,28 @@ export default function TeacherPage() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* 🧭 Guided Tour Manual Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsGuidedTourOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            title="Bắt đầu chuyến hướng dẫn sử dụng từng bước (Guided Tour)"
+          >
+            <Compass className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span className="hidden sm:inline">Hướng Dẫn Tour</span>
+          </button>
+
+          {/* 🧪 Demo Lab Dedicated Page Launcher */}
+          <button
+            type="button"
+            onClick={() => navigate("/demo-lab")}
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-purple-500/15 to-indigo-500/15 hover:from-purple-500/25 hover:to-indigo-500/25 border border-purple-300/40 dark:border-purple-700/40 text-purple-700 dark:text-purple-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            title="Mở phòng thực nghiệm & tương tác công nghệ"
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+            <span className="hidden md:inline">Demo Lab</span>
+          </button>
+
           {/* 🔔 Mobile Notification Bell */}
           <button
             type="button"
@@ -887,6 +967,7 @@ export default function TeacherPage() {
 
       {/* 🗺️ Left Sidebar Navigation Collapsible */}
       <aside
+        id="tour-step-sidebar-navigation"
         className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl border-r border-slate-200/50 dark:border-slate-800/50 transition-all duration-300 shadow-xl lg:shadow-none ${
           isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${
@@ -1427,6 +1508,64 @@ export default function TeacherPage() {
 
           {/* Quick links at bottom */}
           <div className="space-y-1 pt-0.5">
+            {/* 🧭 Guided Tour Trigger */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsGuidedTourOpen(true);
+                setIsMobileSidebarOpen(false);
+              }}
+              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 relative ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "justify-center p-2.5 gap-0"
+                  : "px-3 py-2 gap-2.5"
+              }`}
+              title="Hướng dẫn sử dụng từng bước (Guided Tour)"
+            >
+              <Compass className="w-4 h-4 shrink-0 text-indigo-500" />
+              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "opacity-0 max-w-0"
+                  : "opacity-100 max-w-[200px]"
+              }`}>
+                Hướng Dẫn Tour
+              </span>
+              <span className={`px-1.5 py-0.5 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[8px] font-black rounded-full border border-indigo-500/30 ${
+                isSidebarCollapsed && !isMobileSidebarOpen ? "absolute top-1 right-1" : "ml-auto"
+              }`}>
+                TOUR
+              </span>
+            </button>
+
+            {/* 🧪 Demo Lab Page Link */}
+            <button
+              type="button"
+              onClick={() => {
+                navigate("/demo-lab");
+                setIsMobileSidebarOpen(false);
+              }}
+              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-purple-600 dark:text-purple-400 hover:bg-purple-50/60 dark:hover:bg-purple-950/30 relative ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "justify-center p-2.5 gap-0"
+                  : "px-3 py-2 gap-2.5"
+              }`}
+              title="Phòng thực nghiệm & Demo tương tác hệ thống"
+            >
+              <FlaskConical className="w-4 h-4 shrink-0 text-purple-500" />
+              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                isSidebarCollapsed && !isMobileSidebarOpen
+                  ? "opacity-0 max-w-0"
+                  : "opacity-100 max-w-[200px]"
+              }`}>
+                Thực Nghiệm & Demo
+              </span>
+              <span className={`px-1.5 py-0.5 bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-[8px] font-black rounded-full ${
+                isSidebarCollapsed && !isMobileSidebarOpen ? "absolute top-1 right-1" : "ml-auto"
+              }`}>
+                LAB
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -3279,6 +3418,19 @@ export default function TeacherPage() {
         selectedYear={currentYear}
         classesList={classesList}
         drafts={drafts}
+      />
+
+      {/* 🧭 Step-by-Step Guided Tour for Teachers */}
+      <GuidedTour
+        steps={TEACHER_TOUR_STEPS}
+        isOpen={isGuidedTourOpen}
+        onClose={() => setIsGuidedTourOpen(false)}
+        onComplete={() => {
+          setIsGuidedTourOpen(false);
+          try {
+            localStorage.setItem("has_seen_teacher_guided_tour", "true");
+          } catch (e) {}
+        }}
       />
     </div>
   );
