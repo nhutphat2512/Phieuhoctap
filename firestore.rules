@@ -120,6 +120,11 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // 🔒 11. Đồng bộ Thiết bị & Phiên làm việc đa nền tảng (User Sessions & Devices)
+    match /user_sessions/{userId} {
+      allow read, write: if true;
+    }
+
     // ⛔ Khóa hoàn toàn tất cả các bảng dữ liệu lạ không thuộc phạm vi ứng dụng (Default Deny)
     match /{document=**} {
       allow read, write: if false;
