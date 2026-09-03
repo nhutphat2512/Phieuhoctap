@@ -93,55 +93,72 @@ import {
 } from "lucide-react";
 import { GuidedTour, TourStep } from "../components/Common/GuidedTour";
 
-const TEACHER_TOUR_STEPS: TourStep[] = [
+const getTeacherTourSteps = (actions: {
+  openSidebar: () => void;
+  closeSidebar: () => void;
+  goToWorkspace: () => void;
+}): TourStep[] => [
   {
     targetId: "tour-step-sidebar-navigation",
     title: "1. Menu Quản Lý Toàn Diện",
     description: "Toàn bộ khu vực làm việc gồm Cấu hình lớp & In phiếu, Điểm danh QR, Soạn đề thi AI, Phòng học online và Đối soát học phí được bố trí tiện lợi tại đây.",
     position: "right",
-    badge: "Tổng Quan"
+    badge: "Tổng Quan",
+    onBeforeStep: () => actions.openSidebar()
   },
   {
     targetId: "tour-step-classes-filter",
     title: "2. Chọn Lớp Học & Tìm Kiếm",
     description: "Lọc học sinh theo từng khối lớp hoặc tìm kiếm nhanh theo họ tên để xem và cập nhật tình trạng học tập tức thì.",
     position: "bottom",
-    badge: "Lọc Dữ Liệu"
+    badge: "Lọc Dữ Liệu",
+    onBeforeStep: () => {
+      actions.goToWorkspace();
+      actions.closeSidebar();
+    }
   },
   {
     targetId: "tour-step-add-student",
     title: "3. Thêm Học Sinh Mới",
     description: "Thêm nhanh hồ sơ học sinh, số điện thoại phụ huynh, học phí theo buổi và tạo mã định danh QR cá nhân.",
     position: "bottom",
-    badge: "Học Viên"
+    badge: "Học Viên",
+    onBeforeStep: () => {
+      actions.goToWorkspace();
+      actions.closeSidebar();
+    }
   },
   {
     targetId: "qr-scanner-tab-trigger",
     title: "4. Quét Mã Điểm Danh & Báo Zalo",
     description: "Quét thẻ QR của học sinh qua camera. Hệ thống tự động ghi nhận chuyên cần và sẵn sàng gửi báo cáo cho phụ huynh.",
     position: "right",
-    badge: "Chuyên Cần"
+    badge: "Chuyên Cần",
+    onBeforeStep: () => actions.openSidebar()
   },
   {
     targetId: "exam-tab-trigger",
     title: "5. Soạn Đề AI & Phòng Thi EOS",
     description: "Tạo ngân hàng đề trắc nghiệm / tự luận với AI và mở phòng thi trực tuyến có công nghệ chống gian lận Anti-Cheat.",
     position: "right",
-    badge: "Khảo Thí AI"
+    badge: "Khảo Thí AI",
+    onBeforeStep: () => actions.openSidebar()
   },
   {
     targetId: "online-tab-trigger",
     title: "6. Phòng Học Online & Google Meet",
     description: "Khởi tạo buổi học trực tuyến, chia sẻ phòng học và phát bảng viết tương tác cho học sinh.",
     position: "right",
-    badge: "Lớp Online"
+    badge: "Lớp Online",
+    onBeforeStep: () => actions.openSidebar()
   },
   {
     targetId: "dashboard-tab-trigger",
     title: "7. Đối Soát Học Phí & VietQR",
     description: "Báo cáo tổng hợp số buổi học, tự động tính học phí và cung cấp mã VietQR động để phụ huynh thanh toán chuẩn xác.",
     position: "right",
-    badge: "Tài Chính"
+    badge: "Tài Chính",
+    onBeforeStep: () => actions.openSidebar()
   }
 ];
 
@@ -311,7 +328,8 @@ export default function TeacherPage() {
       
       const verify = async () => {
         try {
-          const isPaid = await checkPremiumPaymentStatus(Number(orderCode));
+          const planFromUrl = (searchParams.get('plan') as ('month' | 'year' | 'lifetime' | null)) || undefined;
+          const isPaid = await checkPremiumPaymentStatus(Number(orderCode), planFromUrl);
           if (isPaid) {
             setPaymentModalStatus('success');
           } else {
@@ -331,7 +349,8 @@ export default function TeacherPage() {
     if (!paymentOrderCode) return;
     setPaymentModalStatus('verifying');
     try {
-      const isPaid = await checkPremiumPaymentStatus(Number(paymentOrderCode));
+      const planFromUrl = (searchParams.get('plan') as ('month' | 'year' | 'lifetime' | null)) || undefined;
+      const isPaid = await checkPremiumPaymentStatus(Number(paymentOrderCode), planFromUrl);
       if (isPaid) {
         setPaymentModalStatus('success');
       } else {
@@ -535,6 +554,25 @@ export default function TeacherPage() {
     handleWindowResize();
     window.addEventListener("resize", handleWindowResize);
     return () => window.removeEventListener("resize", handleWindowResize);
+  }, []);
+
+  const tourSteps = useMemo(() => {
+    return getTeacherTourSteps({
+      openSidebar: () => {
+        setIsSidebarCollapsed(false);
+        if (window.innerWidth < 1024) {
+          setIsMobileSidebarOpen(true);
+        }
+      },
+      closeSidebar: () => {
+        if (window.innerWidth < 1024) {
+          setIsMobileSidebarOpen(false);
+        }
+      },
+      goToWorkspace: () => {
+        setActiveTab('workspace');
+      }
+    });
   }, []);
 
   // Mascot Donate States
@@ -1537,65 +1575,6 @@ export default function TeacherPage() {
               </span>
             </button>
 
-            {/* 🧪 Demo Lab Page Link */}
-            <button
-              type="button"
-              onClick={() => {
-                navigate("/demo-lab");
-                setIsMobileSidebarOpen(false);
-              }}
-              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-purple-600 dark:text-purple-400 hover:bg-purple-50/60 dark:hover:bg-purple-950/30 relative ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "justify-center p-2.5 gap-0"
-                  : "px-3 py-2 gap-2.5"
-              }`}
-              title="Phòng thực nghiệm & Demo tương tác hệ thống"
-            >
-              <FlaskConical className="w-4 h-4 shrink-0 text-purple-500" />
-              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "opacity-0 max-w-0"
-                  : "opacity-100 max-w-[200px]"
-              }`}>
-                Thực Nghiệm & Demo
-              </span>
-              <span className={`px-1.5 py-0.5 bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-[8px] font-black rounded-full ${
-                isSidebarCollapsed && !isMobileSidebarOpen ? "absolute top-1 right-1" : "ml-auto"
-              }`}>
-                LAB
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setProfileModalTab("notifications");
-                setIsProfileModalOpen(true);
-              }}
-              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 relative ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "justify-center p-2.5 gap-0"
-                  : "px-3 py-2 gap-2.5"
-              }`}
-              title="Xem thông báo hệ thống & ban quản trị"
-            >
-              <Bell className="w-4 h-4 shrink-0 text-indigo-500" />
-              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "opacity-0 max-w-0"
-                  : "opacity-100 max-w-[200px]"
-              }`}>
-                Thông Báo Hệ Thống
-              </span>
-              {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
-                <span className={`px-1.5 py-0.5 bg-rose-500 text-white text-[9px] font-black rounded-full ${
-                  isSidebarCollapsed && !isMobileSidebarOpen ? "absolute top-1 right-1" : "ml-auto"
-                }`}>
-                  {adminNotifications.filter(n => !n.isRead).length}
-                </span>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={() => toggleMascot(!showMascot)}
@@ -1621,26 +1600,6 @@ export default function TeacherPage() {
                   : "opacity-100 max-w-[200px]"
               }`}>
                 {showMascot ? "Mascot Trợ Lý: Đang Bật" : "Mascot Trợ Lý: Đã Tắt"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsInstallModalOpen(true)}
-              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "justify-center p-2.5 gap-0"
-                  : "px-3 py-2 gap-2.5"
-              }`}
-              title="Tải App cài đặt máy tính hoặc thiết lập PWA"
-            >
-              <Download className="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "opacity-0 max-w-0"
-                  : "opacity-100 max-w-[200px]"
-              }`}>
-                Tải App về máy
               </span>
             </button>
 
@@ -1798,7 +1757,7 @@ export default function TeacherPage() {
         />
       )}
 
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-20 lg:pb-0 ${
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0 ${
         isSidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-72"
       }`}>
 
@@ -2596,7 +2555,7 @@ export default function TeacherPage() {
                               Ngày kết thúc dùng thử: <span className="font-bold">{new Date(currentUser.trialExpiresAt).toLocaleDateString('vi-VN')} {new Date(currentUser.trialExpiresAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
                             </p>
                             <p className="text-[11.5px] text-slate-600 dark:text-slate-350 max-w-md mx-auto pt-2">
-                              Sau khi kết thúc 3 ngày dùng thử, thầy cô có thể đăng ký gia hạn gói chính thức với mức giá <strong>49.000 đ / Tháng</strong> để tiếp tục sử dụng tất cả quyền lợi VIP Premium.
+                              Sau khi kết thúc 3 ngày dùng thử, thầy cô có thể đăng ký gói chính thức: <strong>Gói Năm (99.000 VNĐ)</strong>, <strong>Gói Trọn Đời (200.000 VNĐ)</strong> hoặc <strong>Gói Tháng (49.000 VNĐ)</strong> để tiếp tục sử dụng tất cả quyền lợi VIP Premium.
                             </p>
                           </div>
                         ) : (
@@ -2608,17 +2567,41 @@ export default function TeacherPage() {
 
                       {/* Nút đăng ký sớm / gia hạn thêm tháng */}
                       <div className="pt-2">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block mb-2">Đăng ký gia hạn thêm tháng</span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setIsDonateModalOpen(false);
-                            await createPremiumPaymentLink();
-                          }}
-                          className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-3.5 px-6 rounded-2xl shadow-xl shadow-indigo-900/10 dark:shadow-indigo-950/40 text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2.5"
-                        >
-                          <QrCode className="w-4 h-4" /> Gia hạn Premium qua PayOS (49k/tháng)
-                        </button>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block mb-2">Đăng ký gia hạn gói</span>
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setIsDonateModalOpen(false);
+                              await createPremiumPaymentLink('year');
+                            }}
+                            className="w-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black py-3 px-4 rounded-2xl shadow-lg text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                          >
+                            Gia hạn Gói Năm (99.000 VNĐ) - Tiết Kiệm 83%
+                          </button>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setIsDonateModalOpen(false);
+                                await createPremiumPaymentLink('lifetime');
+                              }}
+                              className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-black py-2.5 px-3 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                            >
+                              Gói Trọn Đời (200.000 VNĐ)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setIsDonateModalOpen(false);
+                                await createPremiumPaymentLink('month');
+                              }}
+                              className="w-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold py-2.5 px-3 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                            >
+                              Gói Tháng (49.000 VNĐ)
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -2629,10 +2612,10 @@ export default function TeacherPage() {
                           <div className="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-amber-500/30 flex flex-col justify-between text-center space-y-3">
                             <div className="space-y-1">
                               <span className="inline-block text-[8px] uppercase font-black text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                                LƯỢT DÙNG THỬ 0Đ
+                                LƯỢT DÙNG THỬ 0 VNĐ
                               </span>
                               <h4 className="text-lg font-black text-slate-800 dark:text-white">Dùng Thử 3 Ngày</h4>
-                              <p className="text-emerald-500 font-extrabold text-sm">Miễn Phí 0 đ</p>
+                              <p className="text-emerald-500 font-extrabold text-sm">Miễn Phí 0 VNĐ</p>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                 Trải nghiệm toàn bộ tính năng VIP trong 3 ngày trước khi quyết định nâng cấp.
                               </p>
@@ -2644,7 +2627,7 @@ export default function TeacherPage() {
                               }}
                               className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-650 hover:to-yellow-650 text-slate-950 font-black py-2.5 px-4 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                             >
-                              <Sparkles className="w-3.5 h-3.5 fill-slate-950 text-slate-950" /> Bắt đầu 3 ngày dùng thử
+                              Bắt đầu 3 ngày dùng thử (0 VNĐ)
                             </button>
                           </div>
                         ) : (
@@ -2653,35 +2636,66 @@ export default function TeacherPage() {
                             <span className="text-[9px] uppercase font-bold text-slate-400">DÙNG THỬ MIỄN PHÍ</span>
                             <h4 className="text-xs font-bold text-slate-400">Đã hết lượt dùng thử</h4>
                             <p className="text-[10px] text-slate-500 max-w-[150px]">
-                              Chương trình dùng thử 3 ngày miễn phí 0đ chỉ áp dụng một lần cho mỗi tài khoản.
+                              Chương trình dùng thử 3 ngày miễn phí 0 VNĐ chỉ áp dụng một lần cho mỗi tài khoản.
                             </p>
                           </div>
                         )}
 
-                        {/* Option 2: Monthly subscription */}
+                        {/* Option 2: Subscriptions (Month, Year, Lifetime) */}
                         <div className="p-4 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-indigo-500/30 flex flex-col justify-between text-center space-y-3">
                           <div className="space-y-1">
                             <span className="inline-block text-[8px] uppercase font-black text-indigo-500 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
                               HỘI VIÊN CHÍNH THỨC
-                              </span>
+                            </span>
                             <h4 className="text-lg font-black text-slate-800 dark:text-white">Premium VIP</h4>
-                            <p className="text-emerald-500 font-extrabold text-sm">
-                              {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} đ <span className="text-[10px] text-slate-400">/ Tháng</span>
-                            </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Kích hoạt tự động nhanh chóng để duy trì backup cloud & điểm danh QR liên tục.
-                            </p>
+                            <div className="text-xs space-y-1">
+                              <p className="text-amber-500 font-extrabold">
+                                Gói Năm: {((config.premiumYearPrice && config.premiumYearPrice <= 1000 ? config.premiumYearPrice * 1000 : config.premiumYearPrice) || 99000).toLocaleString('vi-VN')} VNĐ <span className="text-[10px] text-rose-500 font-black">(TIẾT KIỆM 83%)</span>
+                              </p>
+                              <p className="text-purple-500 font-extrabold">
+                                Gói Trọn Đời: {((config.premiumLifetimePrice && config.premiumLifetimePrice <= 1000 ? config.premiumLifetimePrice * 1000 : config.premiumLifetimePrice) || 200000).toLocaleString('vi-VN')} VNĐ <span className="text-[10px] text-slate-400 font-normal">(Vĩnh viễn)</span>
+                              </p>
+                              <p className="text-slate-600 dark:text-slate-400 font-semibold text-[11px]">
+                                Gói Tháng: {((config.premiumPrice && config.premiumPrice <= 1000 ? config.premiumPrice * 1000 : config.premiumPrice) || 49000).toLocaleString('vi-VN')} VNĐ / Tháng
+                              </p>
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              setIsDonateModalOpen(false);
-                              await createPremiumPaymentLink();
-                            }}
-                            className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black py-2.5 px-4 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
-                          >
-                            <QrCode className="w-3.5 h-3.5 animate-pulse" /> Thanh toán tự động
-                          </button>
+
+                          <div className="space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setIsDonateModalOpen(false);
+                                await createPremiumPaymentLink('year');
+                              }}
+                              className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black py-2 px-3 rounded-xl text-[11px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              Đăng ký Gói Năm (99.000 VNĐ)
+                            </button>
+
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setIsDonateModalOpen(false);
+                                  await createPremiumPaymentLink('lifetime');
+                                }}
+                                className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-black py-1.5 px-2 rounded-xl text-[10px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                              >
+                                Gói Trọn Đời (200.000 VNĐ)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setIsDonateModalOpen(false);
+                                  await createPremiumPaymentLink('month');
+                                }}
+                                className="w-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold py-1.5 px-2 rounded-xl text-[10px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                              >
+                                Gói Tháng (49.000 VNĐ)
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -3214,7 +3228,7 @@ export default function TeacherPage() {
       )}
 
       {/* 📱 Mobile Bottom Navigation Bar */}
-      <nav aria-label="Điều hướng trang di động" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 px-1 py-1.5 flex items-center justify-around shadow-lg select-none">
+      <nav aria-label="Điều hướng trang di động" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-lg select-none touch-manipulation">
         {/* Tab 1: Lớp Học */}
         <button
           type="button"
@@ -3422,11 +3436,15 @@ export default function TeacherPage() {
 
       {/* 🧭 Step-by-Step Guided Tour for Teachers */}
       <GuidedTour
-        steps={TEACHER_TOUR_STEPS}
+        steps={tourSteps}
         isOpen={isGuidedTourOpen}
-        onClose={() => setIsGuidedTourOpen(false)}
+        onClose={() => {
+          setIsGuidedTourOpen(false);
+          if (window.innerWidth < 1024) setIsMobileSidebarOpen(false);
+        }}
         onComplete={() => {
           setIsGuidedTourOpen(false);
+          if (window.innerWidth < 1024) setIsMobileSidebarOpen(false);
           try {
             localStorage.setItem("has_seen_teacher_guided_tour", "true");
           } catch (e) {}

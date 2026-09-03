@@ -112,11 +112,11 @@ export function sha256Sync(ascii: string): string {
 
 export function validatePassword(password: string): { isValid: boolean; error?: string } {
   const p = password.trim();
-  if (p.length < 6) {
-    return { isValid: false, error: "Mật khẩu phải chứa ít nhất 6 ký tự." };
+  if (p.length < 8) {
+    return { isValid: false, error: "Mật khẩu phải chứa ít nhất 8 ký tự." };
   }
   if (!/[a-zA-Z]/.test(p) || !/[0-9]/.test(p)) {
-    return { isValid: false, error: "Mật khẩu nên kết hợp cả chữ cái và chữ số (tối thiểu 6 ký tự)." };
+    return { isValid: false, error: "Mật khẩu nên kết hợp cả chữ cái và chữ số (tối thiểu 8 ký tự)." };
   }
   return { isValid: true };
 }

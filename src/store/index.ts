@@ -122,7 +122,10 @@ export function safeJsonStringify(obj: any): string {
     const stringifySeen = new WeakSet();
     return JSON.stringify(cleaned, (_k, v) => {
       if (typeof v === 'object' && v !== null) {
-        if (stringifySeen.has(v)) {
+        if (
+          (v.constructor && (v.constructor.name === 'Y2' || v.constructor.name === 'Ka' || v.constructor.name === 'hd')) ||
+          stringifySeen.has(v)
+        ) {
           return undefined;
         }
         stringifySeen.add(v);
@@ -130,13 +133,22 @@ export function safeJsonStringify(obj: any): string {
       return v;
     });
   } catch (error) {
-    console.error("Safe serialization fallback triggered:", error);
+    console.warn("Safe serialization fallback triggered:", error);
     try {
-      // Fallback: strip any complex objects
+      const fallbackSeen = new WeakSet();
       return JSON.stringify(obj, (key, value) => {
         if (typeof value === 'object' && value !== null) {
-          if (key.startsWith('_') || key.startsWith('$$')) return undefined;
-          if (value instanceof Event || (typeof Node !== 'undefined' && value instanceof Node)) return undefined;
+          if (
+            key.startsWith('_') ||
+            key.startsWith('$$') ||
+            (value.constructor && (value.constructor.name === 'Y2' || value.constructor.name === 'Ka' || value.constructor.name === 'hd')) ||
+            (typeof Event !== 'undefined' && value instanceof Event) ||
+            (typeof Node !== 'undefined' && value instanceof Node) ||
+            fallbackSeen.has(value)
+          ) {
+            return undefined;
+          }
+          fallbackSeen.add(value);
         }
         return value;
       });
@@ -232,6 +244,9 @@ export interface BannedEntry {
   reason: string;
   bannedAt: string;
   bannedBy: string;
+  expiresAt?: string | null;
+  duration?: 'permanent' | '1d' | '3d' | '7d' | '30d' | '90d' | string;
+  status?: 'active' | 'revoked' | 'expired';
 }
 
 export interface User {
@@ -452,6 +467,8 @@ export interface PremiumRequest {
 export interface SystemConfig {
   commentBank: string[];
   premiumPrice?: number;
+  premiumYearPrice?: number;
+  premiumLifetimePrice?: number;
   premiumBankName?: string;
   premiumAccountNo?: string;
   premiumAccountName?: string;
@@ -723,10 +740,10 @@ interface AppState {
   isHydrated: boolean;
   syncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
   _executeSyncWithServer: (pushState?: boolean, forceCleanData?: any) => Promise<void>;
-  createPremiumPaymentLink: () => Promise<void>;
+  createPremiumPaymentLink: (planType?: 'month' | 'year' | 'lifetime') => Promise<void>;
   startFreeTrial: () => Promise<void>;
-  checkPremiumPaymentStatus: (orderCode: number) => Promise<boolean>;
-  activatePremiumUserManually: (userId: string) => Promise<boolean>;
+  checkPremiumPaymentStatus: (orderCode: number, explicitPlan?: 'month' | 'year' | 'lifetime') => Promise<boolean>;
+  activatePremiumUserManually: (userId: string, planType?: 'month' | 'year' | 'lifetime') => Promise<boolean>;
   resetAllProAccounts: () => Promise<void>;
   getLastLocalMutationTime: () => number;
   loginWithGoogle: () => Promise<User | null>;
@@ -1131,13 +1148,28 @@ export const useStore = create<AppState>()(
       banAccount: async (entry) => {
         registerLocalMutation();
         const state = get();
+
+        let expiresAt = entry.expiresAt || null;
+        if (!expiresAt && entry.duration && entry.duration !== 'permanent') {
+          const d = new Date();
+          if (entry.duration === '1d') d.setDate(d.getDate() + 1);
+          else if (entry.duration === '3d') d.setDate(d.getDate() + 3);
+          else if (entry.duration === '7d') d.setDate(d.getDate() + 7);
+          else if (entry.duration === '30d') d.setDate(d.getDate() + 30);
+          else if (entry.duration === '90d') d.setDate(d.getDate() + 90);
+          expiresAt = d.toISOString();
+        }
+
         const newEntry: BannedEntry = {
           id: `ban_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
           type: entry.type,
           value: entry.value.trim().toLowerCase(),
           reason: entry.reason || 'Vi phạm chính sách hệ thống',
           bannedAt: new Date().toISOString(),
-          bannedBy: entry.bannedBy || state.currentUser?.name || 'Ban Quản Trị'
+          bannedBy: entry.bannedBy || state.currentUser?.name || 'Ban Quản Trị',
+          expiresAt: expiresAt,
+          duration: entry.duration || (expiresAt ? 'custom' : 'permanent'),
+          status: 'active'
         };
 
         const updatedList = [newEntry, ...(state.bannedList || []).filter(b => b.value.toLowerCase() !== newEntry.value)];
@@ -1169,7 +1201,7 @@ export const useStore = create<AppState>()(
           level: 'danger',
           actor: state.currentUser?.name || state.currentUser?.username || 'Super Admin',
           title: `Cấm truy cập / Ban ${newEntry.type.toUpperCase()}: ${newEntry.value}`,
-          details: `Đã đưa ${newEntry.value} vào danh sách cấm đăng nhập. Lý do: ${newEntry.reason}`
+          details: `Đã đưa ${newEntry.value} vào danh sách cấm đăng nhập (${newEntry.duration === 'permanent' ? 'Vĩnh viễn' : `Thời hạn: ${newEntry.duration}`}). Lý do: ${newEntry.reason}`
         });
 
         try {
@@ -1177,6 +1209,9 @@ export const useStore = create<AppState>()(
             items: updatedList,
             updatedAt: new Date().toISOString()
           }), { merge: true });
+
+          // Ghi bản ghi riêng vào ban_records
+          await setDoc(doc(db, "ban_records", newEntry.id), cleanFirestoreData(newEntry), { merge: true });
 
           // Lưu trạng thái isBanned vào tài liệu teacher trên Firestore
           for (const u of updatedUsers.filter(u => u.isBanned)) {
@@ -1228,6 +1263,14 @@ export const useStore = create<AppState>()(
             updatedAt: new Date().toISOString()
           }), { merge: true });
 
+          if (targetEntry) {
+            await setDoc(doc(db, "ban_records", targetEntry.id), cleanFirestoreData({
+              ...targetEntry,
+              status: 'revoked',
+              revokedAt: new Date().toISOString()
+            }), { merge: true });
+          }
+
           for (const u of updatedUsers.filter(u => !u.isBanned && (u.email?.toLowerCase() === targetVal || u.username.toLowerCase() === targetVal))) {
             await setDoc(doc(db, "teachers", u.username.toLowerCase().trim()), cleanFirestoreData(EncryptionService.encryptUser(u)), { merge: true });
           }
@@ -1244,22 +1287,35 @@ export const useStore = create<AppState>()(
         const cleanIp = (target.ip || '').toLowerCase().trim();
 
         for (const item of list) {
+          if (item.status === 'revoked') continue;
+          if (item.expiresAt) {
+            const expTime = new Date(item.expiresAt).getTime();
+            if (!isNaN(expTime) && Date.now() > expTime) {
+              continue; // Expired ban
+            }
+          }
+
           const itemVal = item.value.toLowerCase().trim();
-          if (item.type === 'email' && cleanEmail && (cleanEmail === itemVal || cleanUsername === itemVal)) {
-            return { isBanned: true, reason: item.reason };
-          }
-          if (item.type === 'username' && cleanUsername && cleanUsername === itemVal) {
-            return { isBanned: true, reason: item.reason };
-          }
-          if (item.type === 'ip' && cleanIp && cleanIp === itemVal) {
-            return { isBanned: true, reason: item.reason };
+          const isMatched = 
+            (item.type === 'email' && cleanEmail && (cleanEmail === itemVal || cleanUsername === itemVal)) ||
+            (item.type === 'username' && cleanUsername && cleanUsername === itemVal) ||
+            (item.type === 'ip' && cleanIp && cleanIp === itemVal);
+
+          if (isMatched) {
+            const expiryText = item.expiresAt 
+              ? ` (Thời hạn đến: ${new Date(item.expiresAt).toLocaleString('vi-VN')})` 
+              : ' (Thời hạn: Vĩnh viễn)';
+            return { 
+              isBanned: true, 
+              reason: `${item.reason || 'Vi phạm chính sách hệ thống'}${expiryText}` 
+            };
           }
         }
 
         if (cleanUsername) {
           const u = (state.users || []).find(usr => (usr.username || '').toLowerCase().trim() === cleanUsername || (usr.email || '').toLowerCase().trim() === cleanUsername);
           if (u && u.isBanned) {
-            return { isBanned: true, reason: u.bannedReason || 'Tài khoản đã bị cấm' };
+            return { isBanned: true, reason: u.bannedReason || 'Tài khoản đã bị cấm bởi Quản trị viên' };
           }
         }
 
@@ -1283,6 +1339,8 @@ export const useStore = create<AppState>()(
       config: {
         commentBank: [],
         premiumPrice: 49000,
+        premiumYearPrice: 99000,
+        premiumLifetimePrice: 200000,
         premiumBankName: 'MB Bank',
         premiumAccountNo: '0012512049999',
         premiumAccountName: 'DOAN NHUT PHAT',
@@ -1612,8 +1670,9 @@ export const useStore = create<AppState>()(
               return s;
             });
           }
-          const nextCertificates = [cert, ...state.certificates];
-          setTimeout(() => get().syncWithServer(true).catch(() => {}), 50);
+          const filtered = state.certificates.filter(c => c.id !== cert.id);
+          const nextCertificates = [cert, ...filtered];
+          setTimeout(() => get().syncWithServer(true, { users: state.users, students: updatedStudents, certificates: nextCertificates, deletedIds: state.deletedIds || [] }).catch(() => {}), 50);
           return { certificates: nextCertificates, students: updatedStudents };
         });
       },
@@ -2221,14 +2280,36 @@ export const useStore = create<AppState>()(
         get().updateConfig({ ...currentConfig, customSeasonColors: get().customSeasonColors });
       },
 
-      createPremiumPaymentLink: async () => {
+      createPremiumPaymentLink: async (planType: 'month' | 'year' | 'lifetime' = 'month') => {
         const state = get();
         if (!state.currentUser) return;
-        const orderCode = Number(String(Date.now()).slice(-6)); 
-        let finalAmount = state.config.premiumPrice || 49000;
-        if (finalAmount <= 1000) finalAmount = finalAmount * 1000;
+        const orderCode = Number(String(Date.now()).slice(-8)); 
+        
+        let finalAmount = 49000;
+        if (planType === 'year') {
+          const cfg = Number(state.config?.premiumYearPrice);
+          finalAmount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 99000;
+        } else if (planType === 'lifetime') {
+          const cfg = Number(state.config?.premiumLifetimePrice);
+          finalAmount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 200000;
+        } else {
+          const cfg = Number(state.config?.premiumPrice);
+          finalAmount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 49000;
+        }
 
         try {
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem('pht_pending_plan', JSON.stringify({
+                orderCode,
+                plan: planType,
+                amount: finalAmount,
+                userId: state.currentUser.id,
+                time: Date.now()
+              }));
+            } catch (e) {}
+          }
+
           const response = await fetch('/api/create-payment', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2236,9 +2317,9 @@ export const useStore = create<AppState>()(
               orderPayload: {
                 orderCode: orderCode,
                 amount: finalAmount,
-                description: `PHT PREMIUM ${state.currentUser.id}`,
+                description: `PHT ${planType.toUpperCase().slice(0, 4)} ${state.currentUser.id}`.slice(0, 25),
                 cancelUrl: window.location.origin + '/teacher',
-                returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}`
+                returnUrl: window.location.origin + `/teacher?status=success&order=${orderCode}&plan=${planType}`
               }
             })
           });
@@ -2319,14 +2400,59 @@ export const useStore = create<AppState>()(
         }
       },
 
-      checkPremiumPaymentStatus: async (orderCode: number) => {
+      checkPremiumPaymentStatus: async (orderCode: number, explicitPlan?: 'month' | 'year' | 'lifetime') => {
         const state = get();
         if (!state.currentUser) return false;
+
+        let plan: 'month' | 'year' | 'lifetime' = explicitPlan || 'month';
+        if (typeof window !== 'undefined') {
+          try {
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlPlan = urlParams.get('plan') as ('month' | 'year' | 'lifetime' | null);
+            if (urlPlan && ['month', 'year', 'lifetime'].includes(urlPlan)) {
+              plan = urlPlan;
+            } else {
+              const stored = localStorage.getItem('pht_pending_plan');
+              if (stored) {
+                const parsed = JSON.parse(stored);
+                if (parsed && Number(parsed.orderCode) === Number(orderCode) && parsed.plan) {
+                  plan = parsed.plan;
+                }
+              }
+            }
+          } catch (e) {}
+        }
 
         const emailValue = state.currentUser.email || "";
         const usernameValue = state.currentUser.username || "";
         const targetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue) ? emailValue : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usernameValue) ? usernameValue : null);
-        const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
+        
+        let expiresAtStr: string;
+        let planAmount = 49000;
+        let planTitle = "Gói VIP 1 Tháng (49.000 VNĐ)";
+
+        if (plan === 'lifetime') {
+          const d = new Date();
+          d.setFullYear(d.getFullYear() + 100);
+          expiresAtStr = d.toISOString();
+          const cfg = Number(state.config?.premiumLifetimePrice);
+          planAmount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 200000;
+          planTitle = "Gói VIP Trọn Đời (200.000 VNĐ - Vĩnh Viễn)";
+        } else if (plan === 'year') {
+          const d = new Date();
+          d.setFullYear(d.getFullYear() + 1);
+          expiresAtStr = d.toISOString();
+          const cfg = Number(state.config?.premiumYearPrice);
+          planAmount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 99000;
+          planTitle = "Gói VIP 1 Năm (99.000 VNĐ)";
+        } else {
+          const d = new Date();
+          d.setMonth(d.getMonth() + 1);
+          expiresAtStr = d.toISOString();
+          const cfg = Number(state.config?.premiumPrice);
+          planAmount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 49000;
+          planTitle = "Gói VIP 1 Tháng (49.000 VNĐ)";
+        }
 
         try {
           const response = await fetch('/api/create-payment', {
@@ -2359,9 +2485,9 @@ export const useStore = create<AppState>()(
                 status: 'approved' as const,
                 dateCreated: new Date().toISOString(),
                 dateUpdated: new Date().toISOString(),
-                amount: state.config.premiumPrice || 49000,
+                amount: planAmount,
                 paymentMethod: 'payos' as const,
-                description: `Thanh toán Gói VIP tự động qua PayOS (Đơn #${orderCode})`
+                description: `Thanh toán ${planTitle} tự động qua PayOS (Đơn #${orderCode})`
               };
               nextRequests.unshift(newRequest);
             }
@@ -2378,10 +2504,37 @@ export const useStore = create<AppState>()(
         } catch (err) { return false; }
       },
 
-      activatePremiumUserManually: async (userId: string) => {
+      activatePremiumUserManually: async (userId: string, planType: 'month' | 'year' | 'lifetime' = 'month') => {
         const state = get();
         registerLocalMutation();
-        const expiresAtStr = new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString();
+        
+        let expiresAtStr: string;
+        let amount = 49000;
+        let planTitle = "Gói VIP 1 Tháng (49.000 VNĐ)";
+
+        if (planType === 'lifetime') {
+          const d = new Date();
+          d.setFullYear(d.getFullYear() + 100);
+          expiresAtStr = d.toISOString();
+          const cfg = Number(state.config?.premiumLifetimePrice);
+          amount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 200000;
+          planTitle = "Gói VIP Trọn Đời (200.000 VNĐ - Vĩnh Viễn)";
+        } else if (planType === 'year') {
+          const d = new Date();
+          d.setFullYear(d.getFullYear() + 1);
+          expiresAtStr = d.toISOString();
+          const cfg = Number(state.config?.premiumYearPrice);
+          amount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 99000;
+          planTitle = "Gói VIP 1 Năm (99.000 VNĐ)";
+        } else {
+          const d = new Date();
+          d.setMonth(d.getMonth() + 1);
+          expiresAtStr = d.toISOString();
+          const cfg = Number(state.config?.premiumPrice);
+          amount = (!isNaN(cfg) && cfg > 0) ? (cfg <= 1000 ? cfg * 1000 : cfg) : 49000;
+          planTitle = "Gói VIP 1 Tháng (49.000 VNĐ)";
+        }
+
         const targetUser = state.users.find(u => u.id === userId);
 
         const nextRequests = [...(state.premiumRequests || [])];
@@ -2394,9 +2547,9 @@ export const useStore = create<AppState>()(
           status: 'approved' as const,
           dateCreated: new Date().toISOString(),
           dateUpdated: new Date().toISOString(),
-          amount: state.config.premiumPrice || 49000,
+          amount: amount,
           paymentMethod: 'payos' as const,
-          description: `Kích hoạt thủ công bởi Quản trị viên`
+          description: `Kích hoạt thủ công bởi Quản trị viên: ${planTitle}`
         };
         nextRequests.unshift(newRequest);
 
@@ -2911,7 +3064,8 @@ export const useStore = create<AppState>()(
         tutorProfiles: state.tutorProfiles,
         parentJobs: state.parentJobs,
         tutorInteractions: state.tutorInteractions,
-        userLocation: state.userLocation
+        userLocation: state.userLocation,
+        bannedList: state.bannedList || []
       }),
       storage: {
         getItem: (name) => {

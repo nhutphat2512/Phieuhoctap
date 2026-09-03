@@ -3162,20 +3162,53 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await createPremiumPaymentLink();
-                    } catch (e: any) {
-                      showToast(`❌ Lỗi tạo link thanh toán: ${e?.message || e}`);
-                    }
-                  }}
-                  className="w-full sm:w-auto flex-1 py-3.5 px-5 bg-gradient-to-r from-rose-600 via-purple-600 to-indigo-600 hover:brightness-110 text-white font-black text-xs rounded-2xl shadow-lg flex items-center justify-center gap-2 cursor-pointer uppercase transition-all active:scale-98"
-                >
-                  <Crown className="w-4 h-4 fill-amber-300 text-amber-300" />
-                  <span>Nâng Cấp VIP Premium (49k/Tháng)</span>
-                </button>
+                <div className="w-full space-y-2">
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await createPremiumPaymentLink('year');
+                        } catch (e: any) {
+                          showToast(`❌ Lỗi tạo link thanh toán: ${e?.message || e}`);
+                        }
+                      }}
+                      className="w-full sm:flex-1 py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 font-black text-xs rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer uppercase transition-all active:scale-98"
+                    >
+                      <Crown className="w-4 h-4 text-slate-950" />
+                      <span>Đăng ký Gói Năm (99.000 VNĐ)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await createPremiumPaymentLink('lifetime');
+                        } catch (e: any) {
+                          showToast(`❌ Lỗi tạo link thanh toán: ${e?.message || e}`);
+                        }
+                      }}
+                      className="w-full sm:flex-1 py-3 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white font-black text-xs rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer uppercase transition-all active:scale-98"
+                    >
+                      <Crown className="w-4 h-4 fill-amber-300 text-amber-300" />
+                      <span>Gói Trọn Đời (200.000 VNĐ)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await createPremiumPaymentLink('month');
+                        } catch (e: any) {
+                          showToast(`❌ Lỗi tạo link thanh toán: ${e?.message || e}`);
+                        }
+                      }}
+                      className="w-full sm:w-auto py-3 px-3.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer uppercase transition-all active:scale-98"
+                    >
+                      <span>Gói Tháng (49.000 VNĐ)</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (

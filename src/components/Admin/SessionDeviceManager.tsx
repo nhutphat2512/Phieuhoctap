@@ -6,7 +6,7 @@ import {
   Sparkles, Check, X, ShieldAlert, Cpu, Fingerprint, Layers
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useStore } from '../../store';
+import { useStore, safeJsonStringify } from '../../store';
 import { sha256Sync } from '../../utils/hash';
 import { DataChunkingService } from '../../services/dataChunkingService';
 import { RealDeviceService } from '../../services/realDeviceService';
@@ -100,7 +100,7 @@ export function SessionDeviceManager({ standaloneUserOnly = true }: SessionDevic
   const handleShardingAudit = () => {
     setShardingStatus('Đang mã hóa băm nhỏ dữ liệu phiên đăng nhập (SHA-256 Data Sharding)...');
     setTimeout(() => {
-      const dumpPayload = JSON.stringify(sessions);
+      const dumpPayload = safeJsonStringify(sessions);
       const sharded = DataChunkingService.shardData(dumpPayload, 256);
       const reassembled = DataChunkingService.reassembleData(sharded);
 

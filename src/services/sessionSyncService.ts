@@ -1,6 +1,6 @@
 import { doc, getDoc, setDoc, onSnapshot, getFirestore } from "firebase/firestore";
 import { RealDeviceService } from "./realDeviceService";
-import { UserRole } from "../store";
+import { UserRole, safeJsonStringify } from "../store";
 
 export interface UserDeviceSession {
   id: string;
@@ -99,7 +99,7 @@ export class SessionSyncService {
 
     // 1. Lưu bản sao cục bộ
     try {
-      localStorage.setItem(`edu_session_curr_${userKey}`, JSON.stringify(currentSession));
+      localStorage.setItem(`edu_session_curr_${userKey}`, safeJsonStringify(currentSession));
     } catch {}
 
     // 2. Đồng bộ lên Firestore để các thiết bị khác nhìn thấy nhau ngay lập tức

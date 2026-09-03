@@ -5,6 +5,7 @@
  */
 
 import { sha256Sync } from '../utils/hash';
+import { safeJsonStringify } from '../store';
 
 export interface DataChunk {
   index: number;
@@ -31,9 +32,9 @@ export class DataChunkingService {
   /**
    * Băm nhỏ chuỗi dữ liệu thô (hoặc JSON) thành các block siêu nhỏ kèm Checksum SHA-256 cho mỗi block.
    */
-  public static shardData(rawPayload: string, chunkSize: number = this.DEFAULT_CHUNK_SIZE): ShardedContainer {
+  public static shardData(rawPayload: any, chunkSize: number = this.DEFAULT_CHUNK_SIZE): ShardedContainer {
     if (typeof rawPayload !== 'string') {
-      rawPayload = JSON.stringify(rawPayload);
+      rawPayload = safeJsonStringify(rawPayload);
     }
 
     const containerId = 'shard_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
@@ -118,9 +119,9 @@ export class DataChunkingService {
    * Băm một đối tượng bất kỳ thành dạng Sharded String an toàn để lưu vào Storage
    */
   public static secureStoreString(data: any): string {
-    const raw = typeof data === 'string' ? data : JSON.stringify(data);
+    const raw = typeof data === 'string' ? data : safeJsonStringify(data);
     const sharded = this.shardData(raw);
-    return JSON.stringify(sharded);
+    return safeJsonStringify(sharded);
   }
 
   /**

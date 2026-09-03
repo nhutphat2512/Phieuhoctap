@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
-import { db } from '../store';
+import { db, safeJsonStringify } from '../store';
 import { Assignment, AssignmentSubmission, AssignmentQuestion } from '../types/assignment';
 
 const LOCAL_ASSIGNMENTS_KEY = 'phieuhoctap_assignments_v1';
@@ -17,7 +17,7 @@ const getLocalAssignments = (): Assignment[] => {
 
 const setLocalAssignments = (items: Assignment[]) => {
   try {
-    localStorage.setItem(LOCAL_ASSIGNMENTS_KEY, JSON.stringify(items));
+    localStorage.setItem(LOCAL_ASSIGNMENTS_KEY, safeJsonStringify(items));
   } catch (e) {
     console.warn('LocalStorage save error for assignments:', e);
   }
@@ -34,7 +34,7 @@ const getLocalSubmissions = (): AssignmentSubmission[] => {
 
 const setLocalSubmissions = (items: AssignmentSubmission[]) => {
   try {
-    localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(items));
+    localStorage.setItem(LOCAL_SUBMISSIONS_KEY, safeJsonStringify(items));
   } catch (e) {
     console.warn('LocalStorage save error for submissions:', e);
   }

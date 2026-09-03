@@ -1,3 +1,7 @@
+import { installGlobalSafeJson } from "./utils/safeJson";
+// Install global protection against circular JSON errors (e.g. Firestore internal WebChannel Y2/Ka)
+installGlobalSafeJson();
+
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";

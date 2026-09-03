@@ -1,5 +1,5 @@
 import { collection, doc, setDoc, getDocs, onSnapshot, query, orderBy, limit, deleteDoc, writeBatch } from 'firebase/firestore';
-import { db } from '../store';
+import { db, safeJsonStringify } from '../store';
 import { AuditLogEntry, AuditLogCategory, AuditLogSeverity, AuditLogStatus } from '../types/auditLog';
 
 export const AUDIT_COLLECTION = 'audit_logs';
@@ -217,7 +217,7 @@ class AuditLogService {
    * Export logs as JSON
    */
   public exportToJSON(logs: AuditLogEntry[]): void {
-    const jsonContent = JSON.stringify(logs, null, 2);
+    const jsonContent = safeJsonStringify(logs);
     const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

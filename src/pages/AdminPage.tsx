@@ -25,6 +25,7 @@ import { AuditLogViewer } from '../components/Admin/AuditLogViewer';
 import AdminThemeCustomizer from '../components/Admin/AdminThemeCustomizer';
 import { SessionDeviceManager } from '../components/Admin/SessionDeviceManager';
 import { ParentAccountManager } from '../components/Admin/ParentAccountManager';
+import { BanAccountManager } from '../components/Admin/BanAccountManager';
 import { StudentModal } from '../components/StudentModal';
 import { AntiCheatDemoModal } from '../components/Admin/AntiCheatDemoModal';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
@@ -474,7 +475,7 @@ export default function AdminPage() {
   const growthChartData = generateGrowthData(timeRange, totalTeachersCount, totalStudentsCount, totalCertsCount, totalRevAmount);
   
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'parents' | 'students' | 'classes' | 'receipts' | 'payments' | 'exams' | 'comments' | 'notifications' | 'feedbacks' | 'analytics' | 'security' | 'sessions' | 'audit' | 'admins' | 'premium' | 'theme_settings' | 'technical' | 'settings'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'parents' | 'students' | 'classes' | 'receipts' | 'payments' | 'exams' | 'comments' | 'notifications' | 'feedbacks' | 'analytics' | 'security' | 'bans' | 'sessions' | 'audit' | 'admins' | 'premium' | 'theme_settings' | 'technical' | 'settings'>('stats');
   const [isLoading, setIsLoading] = useState(true);
 
   // States cho các tính năng mới trên thanh Taskbar
@@ -632,7 +633,7 @@ export default function AdminPage() {
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState<'week' | 'month' | 'quarter' | 'year'>('month');
 
   // 6. Trung Tâm Bảo Mật & IP Firewall & Security Policy
-  const [secPolicySubTab, setSecPolicySubTab] = useState<'encryption' | 'rbac' | 'auth' | 'firewall' | 'sessions' | 'scanner' | 'dlp' | 'exam_shield'>('encryption');
+  const [secPolicySubTab, setSecPolicySubTab] = useState<'encryption' | 'rbac' | 'auth' | 'bans' | 'firewall' | 'sessions' | 'scanner' | 'dlp' | 'exam_shield'>('encryption');
   const [isSavingSecPolicy, setIsSavingSecPolicy] = useState(false);
   const [ipWhitelist, setIpWhitelist] = useState<string[]>(['127.0.0.1']);
   const [ipBlacklist, setIpBlacklist] = useState<string[]>([]);
@@ -1245,6 +1246,8 @@ export default function AdminPage() {
 
   // Premium management states
   const [premiumPriceInput, setPremiumPriceInput] = useState<number>(config?.premiumPrice ?? 49000);
+  const [premiumYearPriceInput, setPremiumYearPriceInput] = useState<number>(config?.premiumYearPrice ?? 99000);
+  const [premiumLifetimePriceInput, setPremiumLifetimePriceInput] = useState<number>(config?.premiumLifetimePrice ?? 200000);
   const [premiumBankNameInput, setPremiumBankNameInput] = useState<string>(config?.premiumBankName ?? 'MB Bank');
   const [premiumAccountNoInput, setPremiumAccountNoInput] = useState<string>(config?.premiumAccountNo ?? '0012512049999');
   const [premiumAccountNameInput, setPremiumAccountNameInput] = useState<string>(config?.premiumAccountName ?? 'DOAN NHUT PHAT');
@@ -1258,6 +1261,8 @@ export default function AdminPage() {
   useEffect(() => {
     if (config) {
       setPremiumPriceInput(config.premiumPrice ?? 49000);
+      setPremiumYearPriceInput(config.premiumYearPrice ?? 99000);
+      setPremiumLifetimePriceInput(config.premiumLifetimePrice ?? 200000);
       setPremiumBankNameInput(config.premiumBankName ?? 'MB Bank');
       setPremiumAccountNoInput(config.premiumAccountNo ?? '0012512049999');
       setPremiumAccountNameInput(config.premiumAccountName ?? 'DOAN NHUT PHAT');
@@ -1271,9 +1276,21 @@ export default function AdminPage() {
       price = price * 1000;
       setPremiumPriceInput(price);
     }
+    let yearPrice = premiumYearPriceInput;
+    if (yearPrice > 0 && yearPrice <= 1000) {
+      yearPrice = yearPrice * 1000;
+      setPremiumYearPriceInput(yearPrice);
+    }
+    let lifetimePrice = premiumLifetimePriceInput;
+    if (lifetimePrice > 0 && lifetimePrice <= 1000) {
+      lifetimePrice = lifetimePrice * 1000;
+      setPremiumLifetimePriceInput(lifetimePrice);
+    }
     updateConfig({
       ...config,
       premiumPrice: price,
+      premiumYearPrice: yearPrice,
+      premiumLifetimePrice: lifetimePrice,
       premiumBankName: premiumBankNameInput,
       premiumAccountNo: premiumAccountNoInput,
       premiumAccountName: premiumAccountNameInput,
@@ -1282,7 +1299,7 @@ export default function AdminPage() {
     if (typeof addAdminNotification === "function") {
       addAdminNotification({
         title: "Thay đổi cấu hình VIP Premium",
-        message: `Giá gói VIP Premium cập nhật thành ${price.toLocaleString('vi-VN')}đ, ngân hàng ${premiumBankNameInput} - STK ${premiumAccountNoInput}`,
+        message: `Giá gói VIP: Tháng ${price.toLocaleString('vi-VN')}đ, Năm ${yearPrice.toLocaleString('vi-VN')}đ, Trọn đời ${lifetimePrice.toLocaleString('vi-VN')}đ`,
         type: "config_changed",
         teacherName: currentUser?.name || "Super Admin",
         details: `Mã kích hoạt: ${premiumActivationCodeInput} • Tên TK: ${premiumAccountNameInput}`
@@ -1315,17 +1332,36 @@ export default function AdminPage() {
     );
   };
 
-  const handleTogglePremium = (teacher: User) => {
+  const handleTogglePremium = (teacher: User, plan?: 'month' | 'year' | 'lifetime') => {
     const isCurrentlyActive = !!teacher.isPremiumActive;
+    if (isCurrentlyActive && !plan) {
+      const updated = {
+        ...teacher,
+        isPremiumActive: false,
+        premiumExpiresAt: undefined
+      };
+      updateUser(updated);
+      alert(`Đã hủy quyền Premium của giáo viên "${teacher.name}"!`);
+      return;
+    }
+
+    const targetPlan = plan || 'month';
     const expiresAt = new Date();
-    expiresAt.setMonth(expiresAt.getMonth() + 1);
+    if (targetPlan === 'lifetime') {
+      expiresAt.setFullYear(expiresAt.getFullYear() + 100);
+    } else if (targetPlan === 'year') {
+      expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+    } else {
+      expiresAt.setMonth(expiresAt.getMonth() + 1);
+    }
+
     const updated = {
       ...teacher,
-      isPremiumActive: !isCurrentlyActive,
-      premiumExpiresAt: !isCurrentlyActive ? expiresAt.toISOString() : undefined
+      isPremiumActive: true,
+      premiumExpiresAt: expiresAt.toISOString()
     };
     updateUser(updated);
-    alert(`Đã ${isCurrentlyActive ? "hủy" : "cấp"} thành công quyền Premium cho giáo viên "${teacher.name}"!`);
+    alert(`Đã cấp thành công gói ${targetPlan === 'lifetime' ? 'Trọn Đời (Vĩnh viễn)' : targetPlan === 'year' ? '1 Năm (365 ngày)' : '1 Tháng (30 ngày)'} cho giáo viên "${teacher.name}"!`);
   };
 
   const handleResetAllProAccounts = async () => {
@@ -1584,6 +1620,7 @@ export default function AdminPage() {
     { id: 'feedbacks', label: 'Góp ý & Ticket Hỗ hỗ trợ', icon: Headset },
     { id: 'analytics', label: 'Phân tích & KPI Metrics', icon: BarChart3 },
     { id: 'security', label: 'Bảo mật & IP Firewall', icon: ShieldAlert },
+    { id: 'bans', label: 'Lệnh cấm & Chặn IP', icon: Ban },
     { id: 'sessions', label: 'Phiên đăng nhập & Thiết bị', icon: Laptop },
     { id: 'audit', label: 'Nhật ký thao tác', icon: Clock },
     { id: 'admins', label: 'Tài khoản Admin', icon: ShieldCheck },
@@ -1607,6 +1644,7 @@ export default function AdminPage() {
     if (id === 'feedbacks') return true;
     if (id === 'analytics') return hasPermission('view_stats');
     if (id === 'security') return currentUser?.role === 'admin';
+    if (id === 'bans') return currentUser?.role === 'admin';
     if (id === 'sessions') return true; // Cả giáo viên và quản trị viên đều được quản lý phiên & đăng xuất từ xa
     if (id === 'audit') return currentUser?.role === 'admin';
     if (id === 'admins') return currentUser?.role === 'admin';
@@ -5268,6 +5306,7 @@ export default function AdminPage() {
                     { id: 'encryption', label: '🔒 Mã Hóa Cấp Trường', icon: Lock },
                     { id: 'rbac', label: '👥 Phân Quyền (RBAC)', icon: Users },
                     { id: 'auth', label: '🛡️ Xác Thực & 2FA', icon: Key },
+                    { id: 'bans', label: '🚫 Lệnh Cấm Tài Khoản & IP', icon: Ban },
                     { id: 'firewall', label: '🌐 Tường Lửa & Chống Bot', icon: Globe },
                     { id: 'sessions', label: '💻 Quản Lý Phiên & Thiết Bị', icon: Laptop },
                     { id: 'scanner', label: '🔍 Quét Lỗ Hổng & Sửa Lỗi', icon: Scan },
@@ -5762,6 +5801,13 @@ export default function AdminPage() {
                         </div>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* Sub-tab: Ban Account & IP Management */}
+                {secPolicySubTab === 'bans' && (
+                  <div className="space-y-6 animate-fadeIn">
+                    <BanAccountManager />
                   </div>
                 )}
 
@@ -6621,6 +6667,19 @@ export default function AdminPage() {
             </motion.div>
           )}
 
+          {/* Tab: Lệnh Cấm & Chặn IP (Direct Navigation) */}
+          {activeTab === 'bans' && (
+            <motion.div
+              key="bans"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-6xl mx-auto space-y-8 animate-none"
+            >
+              <BanAccountManager />
+            </motion.div>
+          )}
+
           {activeTab === 'receipts' && (
             <motion.div
               key="receipts"
@@ -7451,8 +7510,228 @@ export default function AdminPage() {
                     className="bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold py-3 px-5 rounded-2xl flex items-center justify-center gap-2 text-xs shadow-md transition-all cursor-pointer border border-rose-500"
                     title="Xoá và thu hồi toàn bộ quyền VIP/Pro của tất cả tài khoản giáo viên về gói Cơ bản"
                   >
-                    <ShieldAlert className="w-4 h-4" /> Thu hồi toàn bộ quyền Pro
+                    Thu hồi toàn bộ quyền Pro
                   </button>
+                </div>
+              </div>
+
+              {/* Package Summary & Live Teacher Distribution */}
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black text-slate-800 dark:text-white uppercase tracking-wider">
+                      Danh Mục Các Gói Dịch Vụ Hệ Thống
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Đồng bộ thông số, bảng giá và phân loại hội viên đang hoạt động
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* Gói Cơ Bản */}
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                        Miễn Phí
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-400">
+                        {users.filter(u => u.role === 'teacher' && !isSuperAdminUser(u) && !u.isPremiumActive).length} giáo viên
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-800 dark:text-white">Gói Thường</h4>
+                      <p className="text-xs font-black text-slate-600 dark:text-slate-300 mt-0.5">0 VNĐ / Vĩnh viễn</p>
+                    </div>
+                    <ul className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <li>• Giới hạn tối đa 15 học sinh</li>
+                      <li>• Chỉ lưu trữ máy cục bộ (Offline)</li>
+                      <li>• Không hỗ trợ quét QR camera</li>
+                      <li>• Dùng mẫu in hệ thống mặc định</li>
+                    </ul>
+                  </div>
+
+                  {/* Gói Tháng */}
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                        Kỳ Hạn 30 Ngày
+                      </span>
+                      <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                        {users.filter(u => {
+                          if (u.role !== 'teacher' || isSuperAdminUser(u) || !u.isPremiumActive) return false;
+                          if (!u.premiumExpiresAt) return false;
+                          const days = (new Date(u.premiumExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+                          return days <= 60;
+                        }).length} giáo viên
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-800 dark:text-white">Gói VIP 1 Tháng</h4>
+                      <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        {premiumPriceInput.toLocaleString('vi-VN')} VNĐ / Tháng
+                      </p>
+                    </div>
+                    <ul className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <li>• Không giới hạn số lượng học sinh</li>
+                      <li>• Sao lưu đồng bộ Cloud 24/7</li>
+                      <li>• Điểm danh camera QR tốc độ cao</li>
+                      <li>• Tự động hóa trừ buổi & nhận xét</li>
+                    </ul>
+                  </div>
+
+                  {/* Gói Năm */}
+                  <div className="bg-amber-500/5 dark:bg-amber-500/5 rounded-2xl p-4 border-2 border-amber-500/60 dark:border-amber-500/40 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-md">
+                        Tiết Kiệm 83%
+                      </span>
+                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                        {users.filter(u => {
+                          if (u.role !== 'teacher' || isSuperAdminUser(u) || !u.isPremiumActive) return false;
+                          if (!u.premiumExpiresAt) return false;
+                          const days = (new Date(u.premiumExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+                          return days > 60 && days <= 400;
+                        }).length} giáo viên
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900 dark:text-white">Gói Năm (99.000 VNĐ)</h4>
+                      <p className="text-xs font-black text-amber-600 dark:text-amber-400 mt-0.5">
+                        {premiumYearPriceInput.toLocaleString('vi-VN')} VNĐ / 365 ngày
+                      </p>
+                    </div>
+                    <ul className="text-[11px] text-slate-600 dark:text-slate-350 space-y-1 pt-1 border-t border-amber-500/20">
+                      <li>• Đầy đủ tính năng VIP 365 ngày</li>
+                      <li>• Tối ưu chi phí (~8.250 VNĐ/tháng)</li>
+                      <li>• Ưu tiên hỗ trợ kỹ thuật nhanh</li>
+                      <li>• Tùy biến thông tin in ấn riêng</li>
+                    </ul>
+                  </div>
+
+                  {/* Gói Trọn Đời */}
+                  <div className="bg-purple-500/5 dark:bg-purple-500/5 rounded-2xl p-4 border-2 border-purple-500/60 dark:border-purple-500/40 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-md">
+                        Vĩnh Viễn
+                      </span>
+                      <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                        {users.filter(u => {
+                          if (u.role !== 'teacher' || isSuperAdminUser(u) || !u.isPremiumActive) return false;
+                          if (!u.premiumExpiresAt) return true;
+                          const days = (new Date(u.premiumExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+                          return days > 400;
+                        }).length} giáo viên
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900 dark:text-white">Gói Trọn Đời (200.000 VNĐ)</h4>
+                      <p className="text-xs font-black text-purple-600 dark:text-purple-400 mt-0.5">
+                        {premiumLifetimePriceInput.toLocaleString('vi-VN')} VNĐ / Trọn đời
+                      </p>
+                    </div>
+                    <ul className="text-[11px] text-slate-600 dark:text-slate-350 space-y-1 pt-1 border-t border-purple-500/20">
+                      <li>• Kích hoạt vĩnh viễn không hết hạn</li>
+                      <li>• Không giới hạn học sinh & lớp học</li>
+                      <li>• Mở khóa mọi tính năng AI mới</li>
+                      <li>• Hỗ trợ ưu tiên cao nhất 24/7</li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* Comparative Table Without Icons/SVG in Admin */}
+                <div className="overflow-hidden border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-sm mt-4">
+                  <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">
+                        Bảng So Sánh Chi Tiết Quyền Lợi & Thông Số Các Gói
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Thiết kế so sánh trực diện, đồng bộ với giao diện người dùng (Client)
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase px-2 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded-md">
+                      Bảng Quy Chuẩn
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[720px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                          <th className="p-3 sm:p-3.5 w-[28%]">Tiêu chí so sánh</th>
+                          <th className="p-3 sm:p-3.5 text-center w-[18%]">Gói Thường</th>
+                          <th className="p-3 sm:p-3.5 text-center w-[18%] bg-slate-100/50 dark:bg-slate-800/30 text-slate-700 dark:text-slate-300">Gói VIP 1 Tháng</th>
+                          <th className="p-3 sm:p-3.5 text-center w-[18%] bg-amber-500/10 dark:bg-amber-500/5 text-amber-700 dark:text-amber-400">Gói Năm (99.000 VNĐ)</th>
+                          <th className="p-3 sm:p-3.5 text-center w-[18%] bg-purple-500/10 dark:bg-purple-500/5 text-purple-700 dark:text-purple-400">Gói Trọn Đời (200.000 VNĐ)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-150 dark:divide-slate-850 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Giá niêm yết</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-500 font-bold">0 VNĐ</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold bg-slate-100/30 dark:bg-slate-800/20">{premiumPriceInput.toLocaleString('vi-VN')} VNĐ / tháng</td>
+                          <td className="p-3 sm:p-3.5 text-center font-black text-amber-600 dark:text-amber-400 bg-amber-500/5 dark:bg-amber-500/2">{premiumYearPriceInput.toLocaleString('vi-VN')} VNĐ / năm</td>
+                          <td className="p-3 sm:p-3.5 text-center font-black text-purple-600 dark:text-purple-400 bg-purple-500/5 dark:bg-purple-500/2">{premiumLifetimePriceInput.toLocaleString('vi-VN')} VNĐ / trọn đời</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Thời hạn kích hoạt</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-500">Vĩnh viễn (Cơ bản)</td>
+                          <td className="p-3 sm:p-3.5 text-center bg-slate-100/30 dark:bg-slate-800/20">30 ngày</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold text-amber-600 dark:text-amber-400 bg-amber-500/5 dark:bg-amber-500/2">365 ngày</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold text-purple-600 dark:text-purple-400 bg-purple-500/5 dark:bg-purple-500/2">Vĩnh viễn</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Giới hạn học sinh</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-500">Tối đa 15 học sinh</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-slate-100/30 dark:bg-slate-800/20">Không giới hạn</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-amber-500/5 dark:bg-amber-500/2">Không giới hạn</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-purple-500/5 dark:bg-purple-500/2">Không giới hạn</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Đồng bộ Cloud 24/7</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-400">Chỉ lưu Offline</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-slate-100/30 dark:bg-slate-800/20">Tự động Cloud</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-amber-500/5 dark:bg-amber-500/2">Tự động Cloud</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-purple-500/5 dark:bg-purple-500/2">Tự động Cloud</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Điểm danh Camera QR</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-400">Không hỗ trợ</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-slate-100/30 dark:bg-slate-800/20">Có hỗ trợ</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-amber-500/5 dark:bg-amber-500/2">Có hỗ trợ</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-purple-500/5 dark:bg-purple-500/2">Có hỗ trợ</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Tự động trừ buổi & nhận xét</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-400">Thủ công</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-slate-100/30 dark:bg-slate-800/20">Tự động hóa</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-amber-500/5 dark:bg-amber-500/2">Tự động hóa</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-purple-500/5 dark:bg-purple-500/2">Tự động hóa</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Mẫu in & Mã QR ngân hàng</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-400">Mẫu mặc định</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-slate-100/30 dark:bg-slate-800/20">Tùy biến riêng</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-amber-500/5 dark:bg-amber-500/2">Tùy biến riêng</td>
+                          <td className="p-3 sm:p-3.5 text-center text-emerald-600 dark:text-emerald-400 font-bold bg-purple-500/5 dark:bg-purple-500/2">Tùy biến riêng</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Cập nhật tính năng & AI</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-400">Cơ bản</td>
+                          <td className="p-3 sm:p-3.5 text-center bg-slate-100/30 dark:bg-slate-800/20">Trong hạn 30 ngày</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold text-amber-600 dark:text-amber-400 bg-amber-500/5 dark:bg-amber-500/2">Ưu tiên trong 365 ngày</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold text-purple-600 dark:text-purple-400 bg-purple-500/5 dark:bg-purple-500/2">Trọn đời mọi tính năng</td>
+                        </tr>
+                        <tr>
+                          <td className="p-3 sm:p-3.5 font-bold text-slate-900 dark:text-white">Ưu tiên hỗ trợ kỹ thuật</td>
+                          <td className="p-3 sm:p-3.5 text-center text-slate-400">Cộng đồng</td>
+                          <td className="p-3 sm:p-3.5 text-center bg-slate-100/30 dark:bg-slate-800/20">Tiêu chuẩn</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold text-amber-600 dark:text-amber-400 bg-amber-500/5 dark:bg-amber-500/2">Ưu tiên cao</td>
+                          <td className="p-3 sm:p-3.5 text-center font-bold text-purple-600 dark:text-purple-400 bg-purple-500/5 dark:bg-purple-500/2">Ưu tiên cao nhất 24/7</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
 
@@ -7461,25 +7740,64 @@ export default function AdminPage() {
                 <div className="lg:col-span-5 space-y-6">
 
                   <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl space-y-5">
-                    <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                      <Sparkles className="w-5 h-5 text-amber-500 fill-amber-500/20" />
+                    <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                       <h3 className="font-extrabold text-sm text-slate-850 dark:text-white uppercase tracking-wider">
                         Thông số & Giá gói Premium
                       </h3>
                     </div>
 
                     <div className="space-y-4">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">
-                          Giá gói Premium (VND/Tháng)
-                        </label>
-                        <input
-                          type="number"
-                          value={premiumPriceInput}
-                          onChange={(e) => setPremiumPriceInput(Number(e.target.value))}
-                          placeholder="VD: 49000"
-                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:border-amber-500 dark:text-white"
-                        />
+                      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                        <div>
+                          <label className="block text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1 truncate" title="Gói Tháng (VNĐ)">
+                            Gói Tháng (VNĐ)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={premiumPriceInput === 0 ? "" : premiumPriceInput.toLocaleString("vi-VN")}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, "");
+                              setPremiumPriceInput(val ? Number(val) : 0);
+                            }}
+                            placeholder="49.000"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-500 dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] sm:text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5 ml-1 truncate" title="Gói Năm (VNĐ)">
+                            Gói Năm (VNĐ)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={premiumYearPriceInput === 0 ? "" : premiumYearPriceInput.toLocaleString("vi-VN")}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, "");
+                              setPremiumYearPriceInput(val ? Number(val) : 0);
+                            }}
+                            placeholder="99.000"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-500 dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] sm:text-[11px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-1.5 ml-1 truncate" title="Gói Trọn Đời (VNĐ)">
+                            Gói Trọn Đời (VNĐ)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={premiumLifetimePriceInput === 0 ? "" : premiumLifetimePriceInput.toLocaleString("vi-VN")}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, "");
+                              setPremiumLifetimePriceInput(val ? Number(val) : 0);
+                            }}
+                            placeholder="200.000"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-500 dark:text-white"
+                          />
+                        </div>
                       </div>
 
                       <div>
@@ -7521,8 +7839,6 @@ export default function AdminPage() {
                         />
                       </div>
 
-
-
                       <button
                         onClick={handleSavePremiumConfig}
                         className="w-full bg-slate-900 dark:bg-amber-500 hover:bg-slate-850 dark:hover:bg-amber-600 text-white dark:text-slate-950 font-black py-3.5 px-6 rounded-2xl transition-all cursor-pointer text-sm shadow-md active:scale-95"
@@ -7537,21 +7853,19 @@ export default function AdminPage() {
                 <div className="lg:col-span-7 space-y-6">
                   <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200 dark:border-slate-850 p-6 shadow-xl space-y-5">
                     <div className="flex flex-col xs:flex-row justify-between items-start xs:items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-                      <div className="flex items-center gap-2">
-                        <Users className="w-5 h-5 text-indigo-500" />
+                      <div>
                         <h3 className="font-extrabold text-sm text-slate-850 dark:text-white uppercase tracking-wider">
                           Phân quyền Premium Giáo viên
                         </h3>
                       </div>
                       
                       <div className="relative w-full xs:w-48 shrink-0">
-                        <Search className="w-3.5 h-3.5 text-slate-450 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           placeholder="Tìm nhanh giáo viên..."
                           value={premiumTeacherSearch}
                           onChange={(e) => setPremiumTeacherSearch(e.target.value)}
-                          className="w-full bg-slate-100 dark:bg-slate-955 border border-slate-150 dark:border-slate-850 rounded-xl pl-8.5 pr-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-350 outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-100 dark:bg-slate-955 border border-slate-150 dark:border-slate-850 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-350 outline-none focus:border-indigo-500"
                         />
                       </div>
                     </div>
@@ -7587,16 +7901,40 @@ export default function AdminPage() {
                                 </div>
                               </div>
 
-                              <button
-                                onClick={() => handleTogglePremium(teacher)}
-                                className={`px-4 py-2 rounded-xl text-xs font-black transition-all active:scale-[0.97] cursor-pointer border ${
-                                  isPremium
-                                    ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600 dark:bg-rose-955/20 dark:hover:bg-rose-955/40 dark:border-rose-900/40 dark:text-rose-400'
-                                    : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-600 dark:bg-emerald-955/20 dark:hover:bg-emerald-955/40 dark:border-emerald-900/40 dark:text-emerald-400'
-                                }`}
-                              >
-                                {isPremium ? 'Hủy Quyền' : 'Cấp Premium'}
-                              </button>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {isPremium ? (
+                                  <button
+                                    onClick={() => handleTogglePremium(teacher)}
+                                    className="px-3.5 py-2 rounded-xl text-xs font-black transition-all active:scale-[0.97] cursor-pointer border bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600 dark:bg-rose-955/20 dark:hover:bg-rose-955/40 dark:border-rose-900/40 dark:text-rose-400"
+                                  >
+                                    Hủy Quyền
+                                  </button>
+                                ) : (
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      onClick={() => handleTogglePremium(teacher, 'month')}
+                                      className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 dark:bg-emerald-955/20 dark:text-emerald-400 cursor-pointer"
+                                      title="Cấp gói 1 Tháng"
+                                    >
+                                      + 1 Tháng
+                                    </button>
+                                    <button
+                                      onClick={() => handleTogglePremium(teacher, 'year')}
+                                      className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 dark:bg-amber-955/20 dark:text-amber-400 cursor-pointer"
+                                      title="Cấp gói 1 Năm"
+                                    >
+                                      + 1 Năm
+                                    </button>
+                                    <button
+                                      onClick={() => handleTogglePremium(teacher, 'lifetime')}
+                                      className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 dark:bg-purple-955/20 dark:text-purple-400 cursor-pointer"
+                                      title="Cấp gói Trọn Đời"
+                                    >
+                                      + Trọn Đời
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           );
                         })}

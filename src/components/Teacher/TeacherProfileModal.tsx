@@ -1212,7 +1212,7 @@ export function TeacherProfileModal({
                   <div className="text-xs space-y-1">
                     <p className="font-bold text-sm">Bảo mật tài khoản</p>
                     <p className="text-rose-600 dark:text-rose-400 font-medium">
-                      Nên đặt mật khẩu dài ít nhất 6 ký tự, kết hợp chữ cái và chữ số để bảo vệ dữ liệu cá nhân & quản lý lớp học.
+                      Nên đặt mật khẩu dài ít nhất 8 ký tự, kết hợp chữ cái và chữ số để bảo vệ dữ liệu cá nhân & quản lý lớp học.
                     </p>
                   </div>
                 </div>
@@ -1264,7 +1264,7 @@ export function TeacherProfileModal({
                       type={showNewPassword ? "text" : "password"}
                       value={newPasswordInput}
                       onChange={(e) => setNewPasswordInput(e.target.value)}
-                      placeholder="Nhập mật khẩu mới (ít nhất 6 ký tự)"
+                      placeholder="Nhập mật khẩu mới (ít nhất 8 ký tự)"
                       className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 pr-10 focus:outline-none focus:ring-1 focus:ring-rose-500 focus:border-rose-500 transition-all text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 shadow-sm"
                     />
                     <button

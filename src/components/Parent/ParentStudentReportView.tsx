@@ -32,7 +32,7 @@ interface ParentStudentReportViewProps {
 }
 
 export function ParentStudentReportView({ parentUser, onSelectTutorTab }: ParentStudentReportViewProps) {
-  const { currentUser, students, certificates, users, theme } = useStore();
+  const { currentUser, students, certificates, drafts, users, theme } = useStore();
   const activeUser = parentUser || currentUser;
 
   // Lấy danh sách ID học sinh liên kết
@@ -77,14 +77,57 @@ export function ParentStudentReportView({ parentUser, onSelectTutorTab }: Parent
   // Danh sách phiếu thu / chứng chỉ học phí của học sinh đang chọn
   const childCertificates = useMemo(() => {
     if (!currentChild) return [];
-    return certificates
-      .filter(c => c.studentId === currentChild.id || c.studentName.toLowerCase().trim() === currentChild.name.toLowerCase().trim())
-      .sort((a, b) => {
-        const timeA = a.dateCreated ? new Date(a.dateCreated).getTime() : 0;
-        const timeB = b.dateCreated ? new Date(b.dateCreated).getTime() : 0;
-        return timeB - timeA;
-      });
-  }, [certificates, currentChild]);
+    const explicitCerts = (certificates || []).filter(
+      c => c.studentId === currentChild.id || c.studentName?.toLowerCase().trim() === currentChild.name?.toLowerCase().trim()
+    );
+
+    const certList = [...explicitCerts];
+    const draft = drafts?.[currentChild.id];
+
+    // Nếu có bản nháp điểm danh / học phí tháng hiện tại mà chưa được xuất thành certificate riêng, tổng hợp hiển thị ngay
+    if (draft && (draft.month || (draft.attendedDays && draft.attendedDays.length > 0) || draft.comments)) {
+      const draftMonth = draft.month || (new Date().getMonth() + 1);
+      const draftYear = draft.year || new Date().getFullYear();
+      const alreadyExists = certList.some(c => c.month === draftMonth && c.year === draftYear);
+
+      if (!alreadyExists) {
+        const attendedDays = draft.attendedDays || [];
+        const sessionFee = attendedDays
+          .filter((d: any) => !d.isAbsent)
+          .reduce((sum: number, d: any) => sum + (d.price !== undefined && d.price !== null ? d.price : (draft.pricePerSession || currentChild.pricePerSession || 0)), 0);
+        const totalFee = Math.max(0, sessionFee + (draft.additionalFees || 0) - (draft.deductions || 0));
+
+        certList.unshift({
+          id: draft.id || `${currentChild.id}-${draftYear}-${draftMonth}`,
+          studentId: currentChild.id,
+          studentName: currentChild.name,
+          className: currentChild.className,
+          month: draftMonth,
+          year: draftYear,
+          paymentMethod: currentChild.paymentMethod || 'monthly',
+          attendedDays: attendedDays,
+          pricePerSession: draft.pricePerSession ?? currentChild.pricePerSession ?? 0,
+          additionalFees: draft.additionalFees || 0,
+          feeReason: draft.feeReason || '',
+          deductions: draft.deductions || 0,
+          deductionReason: draft.deductionReason || '',
+          totalFee: totalFee,
+          teacherId: currentChild.teacherId || '',
+          teacherName: '',
+          comments: draft.comments || '',
+          dateCreated: draft.dateCreated || new Date().toISOString(),
+          paymentStatus: draft.paymentStatus || 'unpaid',
+          customPaymentInfo: draft.customPaymentInfo || ''
+        });
+      }
+    }
+
+    return certList.sort((a, b) => {
+      const timeA = a.dateCreated ? new Date(a.dateCreated).getTime() : 0;
+      const timeB = b.dateCreated ? new Date(b.dateCreated).getTime() : 0;
+      return timeB - timeA;
+    });
+  }, [certificates, currentChild, drafts]);
 
   // Bộ lọc tháng & năm
   const [selectedCertId, setSelectedCertId] = useState<string>('');

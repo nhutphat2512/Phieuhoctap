@@ -299,7 +299,7 @@ export default function LoginPage() {
 
     const pwdValidation = validatePassword(regPassword);
     if (!pwdValidation.isValid) {
-      setError(pwdValidation.error || 'Mật khẩu phải có tối thiểu 6 ký tự.');
+      setError(pwdValidation.error || 'Mật khẩu phải có tối thiểu 8 ký tự.');
       return;
     }
 
@@ -580,7 +580,7 @@ export default function LoginPage() {
                         value={forgotNewPassword}
                         onChange={(e) => { setForgotNewPassword(e.target.value); setForgotError(''); }}
                         className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
-                        placeholder="Tối thiểu 6 ký tự" required
+                        placeholder="Tối thiểu 8 ký tự" required
                       />
                       <button 
                         type="button" onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
@@ -747,7 +747,7 @@ export default function LoginPage() {
                             value={regPassword} 
                             onChange={(e) => { setRegPassword(e.target.value); setError(''); }}
                             className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all"
-                            placeholder="Tối thiểu 6 ký tự" 
+                            placeholder="Tối thiểu 8 ký tự" 
                             required
                           />
                           <button 

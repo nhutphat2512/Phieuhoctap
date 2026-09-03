@@ -31,6 +31,16 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
     return rawPrice <= 1000 ? rawPrice * 1000 : rawPrice;
   }, [config?.premiumPrice]);
 
+  const premiumYearPrice = useMemo(() => {
+    const rawPrice = config?.premiumYearPrice ?? 99000;
+    return rawPrice <= 1000 ? rawPrice * 1000 : rawPrice;
+  }, [config?.premiumYearPrice]);
+
+  const premiumLifetimePrice = useMemo(() => {
+    const rawPrice = config?.premiumLifetimePrice ?? 200000;
+    return rawPrice <= 1000 ? rawPrice * 1000 : rawPrice;
+  }, [config?.premiumLifetimePrice]);
+
   const premiumBankName = config?.premiumBankName ?? 'MB Bank';
   const premiumAccountNo = config?.premiumAccountNo ?? '0012512049999';
   const premiumAccountName = config?.premiumAccountName ?? 'DOAN NHUT PHAT';
@@ -882,26 +892,53 @@ export function QrAttendanceTab({ students }: QrAttendanceTabProps) {
               </div>
             )}
 
-            {/* Gói Trả Phí Hàng Tháng */}
+            {/* Gói Trả Phí Hàng Tháng, Năm & Trọn Đời */}
             <div className="p-6 bg-slate-900/90 rounded-3xl border border-indigo-500/40 flex flex-col justify-between text-center space-y-4 shadow-xl">
               <div className="space-y-2">
-                <span className="inline-block text-[10px] uppercase font-extrabold text-indigo-400 bg-indigo-400/10 px-2.5 py-0.5 rounded-full border border-indigo-500/30">
-                  GIA HẠN PREMIUM VIP
+                <span className="inline-block text-[10px] uppercase font-extrabold text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                  GIA HẠN / KÍCH HOẠT VIP
                 </span>
-                <h3 className="text-2xl font-black text-emerald-400">{(premiumPrice || 49000).toLocaleString('vi-VN')} đ <span className="text-xs font-bold text-slate-400">/ Tháng</span></h3>
+                <div className="space-y-1">
+                  <h3 className="text-2xl font-black text-amber-400">
+                    {(premiumYearPrice || 99000).toLocaleString('vi-VN')} VNĐ <span className="text-xs font-bold text-slate-400">/ 1 Năm</span>
+                  </h3>
+                  <p className="text-[10px] text-rose-400 font-extrabold">TIẾT KIỆM 83% - CHỈ ~8.250 VNĐ/THÁNG</p>
+                </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Đăng ký gia hạn hoặc kích hoạt tài khoản VIP chính thức, tự động xác nhận kích hoạt tức thì qua PayOS.
+                  Tự động xác nhận kích hoạt tức thì qua PayOS: Gói Năm (99.000 VNĐ), Gói Trọn Đời (200.000 VNĐ) hoặc Gói Tháng (49.000 VNĐ).
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await createPremiumPaymentLink();
-                }}
-                className="w-full bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-black py-3 px-4 rounded-xl shadow-lg text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
-              >
-                <QrCode className="w-4 h-4 animate-bounce" /> THANH TOÁN TỰ ĐỘNG PAYOS
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await createPremiumPaymentLink('year');
+                  }}
+                  className="w-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-slate-950 font-black py-3 px-4 rounded-xl shadow-lg text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                >
+                  ĐĂNG KÝ GÓI NĂM (99.000 VNĐ)
+                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await createPremiumPaymentLink('lifetime');
+                    }}
+                    className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-black py-2 px-2 rounded-xl text-[10px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                  >
+                    Gói Trọn Đời (200.000 VNĐ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await createPremiumPaymentLink('month');
+                    }}
+                    className="w-full bg-slate-800 hover:bg-slate-750 text-slate-200 font-bold py-2 px-2 rounded-xl text-[10px] uppercase tracking-wide transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                  >
+                    Gói Tháng (49.000 VNĐ)
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

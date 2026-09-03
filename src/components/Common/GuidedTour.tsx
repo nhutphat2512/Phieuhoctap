@@ -45,9 +45,14 @@ export function GuidedTour({
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const [isMeasuring, setIsMeasuring] = useState(false);
 
+  const [windowSize, setWindowSize] = useState({
+    width: typeof window !== "undefined" ? window.innerWidth : 1200,
+    height: typeof window !== "undefined" ? window.innerHeight : 800
+  });
+
   const currentStep = steps[currentStepIndex];
 
-  // Update target element bounding box
+  // Update target element bounding box immediately
   const updateTargetBounds = () => {
     if (!isOpen || !currentStep) {
       setTargetRect(null);
@@ -61,10 +66,16 @@ export function GuidedTour({
 
     const el = document.getElementById(currentStep.targetId) || document.querySelector(currentStep.targetId);
     if (el) {
-      // Scroll into view if needed
-      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
       const rect = el.getBoundingClientRect();
-      setTargetRect(rect);
+      const topSafe = window.innerWidth < 1024 ? 68 : 20;
+      const bottomSafe = window.innerHeight - (window.innerWidth < 1024 ? 84 : 20);
+      const inView = rect.top >= topSafe && rect.bottom <= bottomSafe && rect.left >= 0 && rect.right <= window.innerWidth;
+      if (!inView) {
+        try {
+          el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+        } catch {}
+      }
+      setTargetRect(el.getBoundingClientRect());
     } else {
       setTargetRect(null);
     }
@@ -76,18 +87,37 @@ export function GuidedTour({
         currentStep.onBeforeStep();
       }
 
-      setIsMeasuring(true);
-      const timer = setTimeout(() => {
-        updateTargetBounds();
-        setIsMeasuring(false);
-      }, 150);
+      // 1. Immediately update bounds on the very first tick (0ms delay)
+      updateTargetBounds();
 
-      window.addEventListener("resize", updateTargetBounds);
-      window.addEventListener("scroll", updateTargetBounds, true);
+      // 2. High-performance requestAnimationFrame loop to continuously sync bounding box smoothly
+      // with any CSS transition / sidebar animation (60fps/120fps smooth tracking, zero lag)
+      let rafId: number;
+      const startTime = performance.now();
+      const duration = 350; // Continuously track for 350ms during drawer/transition animations
+
+      const syncLoop = (now: number) => {
+        updateTargetBounds();
+        if (now - startTime < duration) {
+          rafId = requestAnimationFrame(syncLoop);
+        }
+      };
+      rafId = requestAnimationFrame(syncLoop);
+
+      const handleResize = () => {
+        setWindowSize({
+          width: window.innerWidth,
+          height: window.innerHeight
+        });
+        updateTargetBounds();
+      };
+
+      window.addEventListener("resize", handleResize, { passive: true });
+      window.addEventListener("scroll", updateTargetBounds, { capture: true, passive: true });
 
       return () => {
-        clearTimeout(timer);
-        window.removeEventListener("resize", updateTargetBounds);
+        cancelAnimationFrame(rafId);
+        window.removeEventListener("resize", handleResize);
         window.removeEventListener("scroll", updateTargetBounds, true);
       };
     }
@@ -137,115 +167,206 @@ export function GuidedTour({
     setCurrentStepIndex(0);
   };
 
+  // Generate SVG path for dark backdrop with 100% transparent cutout for the targeted box
+  const getCutoutPath = () => {
+    const w = windowSize.width;
+    const h = windowSize.height;
+    // Outer rect: covers entire screen
+    const outer = `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
+
+    if (!targetRect) {
+      return outer;
+    }
+
+    const pad = 10;
+    const r = 16;
+    const x = Math.max(0, targetRect.left - pad);
+    const y = Math.max(0, targetRect.top - pad);
+    const rw = Math.min(w - x, targetRect.width + pad * 2);
+    const rh = Math.min(h - y, targetRect.height + pad * 2);
+
+    // Inner rounded rectangle cutout
+    // Using evenodd fill-rule, this inner cutout creates a 100% crystal-clear transparent hole
+    // with NO blur and NO dark tint, keeping the target element completely sharp and readable
+    const inner = `M ${x + r} ${y} ` +
+      `H ${x + rw - r} ` +
+      `A ${r} ${r} 0 0 1 ${x + rw} ${y + r} ` +
+      `V ${y + rh - r} ` +
+      `A ${r} ${r} 0 0 1 ${x + rw - r} ${y + rh} ` +
+      `H ${x + r} ` +
+      `A ${r} ${r} 0 0 1 ${x} ${y + rh - r} ` +
+      `V ${y + r} ` +
+      `A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
+
+    return `${outer} ${inner}`;
+  };
+
   if (!isOpen || !currentStep) return null;
 
   // Calculate Popover Position
-  const getPopoverStyle = (): React.CSSProperties => {
+  const getPopoverData = () => {
     if (!targetRect || currentStep.position === "center") {
       return {
-        position: "fixed",
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        zIndex: 9999
+        style: {
+          position: "fixed",
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          zIndex: 9999,
+          maxWidth: "calc(100vw - 24px)",
+          width: "380px"
+        } as React.CSSProperties,
+        arrowPos: "none"
       };
     }
 
-    const padding = 16;
-    const popoverWidth = Math.min(380, window.innerWidth - 32);
-    const pos = currentStep.position || "bottom";
+    const padding = 14;
+    const isMobile = windowSize.width < 640;
+    const isTablet = windowSize.width >= 640 && windowSize.width < 1024;
+
+    if (isMobile) {
+      // Mobile Phones: Dock neatly at top or bottom to avoid blocking target element
+      const targetCenterY = targetRect.top + targetRect.height / 2;
+      const dockAtBottom = targetCenterY < windowSize.height * 0.52;
+
+      return {
+        style: {
+          position: "fixed",
+          left: "12px",
+          right: "12px",
+          margin: "0 auto",
+          maxWidth: "420px",
+          ...(dockAtBottom
+            ? { bottom: "max(14px, env(safe-area-inset-bottom, 14px))" }
+            : { top: "max(14px, env(safe-area-inset-top, 14px))" }),
+          zIndex: 9999
+        } as React.CSSProperties,
+        arrowPos: "none"
+      };
+    }
+
+    // Tablet & Desktop: Smart directional placement
+    const popoverWidth = isTablet ? Math.min(380, windowSize.width - 32) : Math.min(390, windowSize.width - 32);
+    let requestedPos = currentStep.position || "bottom";
+
+    // Fallback if horizontal positioning would overflow viewport
+    if (requestedPos === "right" && targetRect.right + padding + popoverWidth > windowSize.width - 16) {
+      requestedPos = targetRect.bottom + 260 < windowSize.height ? "bottom" : "top";
+    }
+    if (requestedPos === "left" && targetRect.left - padding - popoverWidth < 16) {
+      requestedPos = targetRect.bottom + 260 < windowSize.height ? "bottom" : "top";
+    }
 
     let top = 0;
     let left = 0;
 
-    if (pos === "bottom") {
+    if (requestedPos === "bottom") {
       top = targetRect.bottom + padding;
-      left = Math.max(16, Math.min(targetRect.left + targetRect.width / 2 - popoverWidth / 2, window.innerWidth - popoverWidth - 16));
-    } else if (pos === "top") {
-      top = targetRect.top - 240;
-      left = Math.max(16, Math.min(targetRect.left + targetRect.width / 2 - popoverWidth / 2, window.innerWidth - popoverWidth - 16));
-    } else if (pos === "right") {
-      top = Math.max(16, targetRect.top);
-      left = Math.min(targetRect.right + padding, window.innerWidth - popoverWidth - 16);
-    } else if (pos === "left") {
-      top = Math.max(16, targetRect.top);
+      left = Math.max(16, Math.min(targetRect.left + targetRect.width / 2 - popoverWidth / 2, windowSize.width - popoverWidth - 16));
+    } else if (requestedPos === "top") {
+      top = targetRect.top - 250;
+      left = Math.max(16, Math.min(targetRect.left + targetRect.width / 2 - popoverWidth / 2, windowSize.width - popoverWidth - 16));
+    } else if (requestedPos === "right") {
+      top = Math.max(16, targetRect.top - 6);
+      left = Math.min(targetRect.right + padding, windowSize.width - popoverWidth - 16);
+    } else if (requestedPos === "left") {
+      top = Math.max(16, targetRect.top - 6);
       left = Math.max(16, targetRect.left - popoverWidth - padding);
     }
 
     // Guard viewport boundaries
     if (top < 16) top = 16;
-    if (top > window.innerHeight - 280) top = window.innerHeight - 280;
+    if (top > windowSize.height - 270) top = Math.max(16, windowSize.height - 270);
 
     return {
-      position: "fixed",
-      top: `${top}px`,
-      left: `${left}px`,
-      width: `${popoverWidth}px`,
-      zIndex: 9999
+      style: {
+        position: "fixed",
+        top: `${top}px`,
+        left: `${left}px`,
+        width: `${popoverWidth}px`,
+        zIndex: 9999
+      } as React.CSSProperties,
+      arrowPos: requestedPos
     };
   };
 
+  const { style: popoverStyle, arrowPos } = getPopoverData();
+
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[9990] pointer-events-auto overflow-hidden font-sans">
-        {/* Dark Backdrop with Spotlight Cutout */}
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity duration-300" onClick={handleFinishTour}>
-          {targetRect && (
-            <svg className="w-full h-full pointer-events-none">
-              <defs>
-                <mask id="tour-spotlight-mask">
-                  <rect x="0" y="0" width="100%" height="100%" fill="white" />
-                  <rect
-                    x={targetRect.left - 6}
-                    y={targetRect.top - 6}
-                    width={targetRect.width + 12}
-                    height={targetRect.height + 12}
-                    rx="14"
-                    fill="black"
-                  />
-                </mask>
-              </defs>
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                fill="rgba(15, 23, 42, 0.75)"
-                mask="url(#tour-spotlight-mask)"
-              />
-            </svg>
-          )}
-        </div>
+      <div className="fixed inset-0 z-[9990] pointer-events-none overflow-hidden font-sans">
+        {/* Dark Backdrop with Crystal-Clear Spotlight Cutout */}
+        {/* CRITICAL: Outer container has NO bg-slate-950/70 and NO backdrop-blur so the cutout element stays 100% sharp and un-blurred */}
+        <svg
+          className="fixed inset-0 w-full h-full pointer-events-auto"
+          style={{ zIndex: 9991, willChange: "contents" }}
+          shapeRendering="geometricPrecision"
+        >
+          <path
+            d={getCutoutPath()}
+            fill={targetRect ? "rgba(15, 23, 42, 0.45)" : "rgba(15, 23, 42, 0.25)"}
+            fillRule="evenodd"
+            className="cursor-pointer transition-[fill] duration-150 ease-out"
+            onClick={handleFinishTour}
+          />
+        </svg>
 
-        {/* Highlight Glowing Ring around Target Element */}
+        {/* High-Contrast Illuminated Frame around Target Element */}
         {targetRect && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.2 }}
+            initial={false}
+            animate={{
+              top: targetRect.top - 10,
+              left: targetRect.left - 10,
+              width: targetRect.width + 20,
+              height: targetRect.height + 20,
+              opacity: 1
+            }}
+            transition={{
+              type: "spring",
+              stiffness: 480,
+              damping: 38,
+              mass: 0.5
+            }}
             style={{
               position: "fixed",
-              top: `${targetRect.top - 6}px`,
-              left: `${targetRect.left - 6}px`,
-              width: `${targetRect.width + 12}px`,
-              height: `${targetRect.height + 12}px`,
               pointerEvents: "none",
-              zIndex: 9995
+              zIndex: 9995,
+              willChange: "top, left, width, height"
             }}
-            className="rounded-2xl border-2 border-indigo-400 dark:border-indigo-300 shadow-[0_0_25px_rgba(99,102,241,0.6)] animate-pulse"
-          />
+            className="rounded-2xl border-[3px] border-indigo-500 ring-4 ring-indigo-400/40 shadow-[0_0_35px_rgba(99,102,241,0.7)] transform-gpu"
+          >
+            {/* Animated Radar Pulse Effect around the target box */}
+            <div className="absolute inset-0 rounded-2xl border-2 border-indigo-400 animate-ping opacity-60" />
+          </motion.div>
         )}
 
         {/* Popover Card */}
         <motion.div
           key={currentStepIndex}
-          initial={{ opacity: 0, y: 8, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          transition={{ duration: 0.2 }}
-          style={getPopoverStyle()}
-          className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl p-5 overflow-hidden flex flex-col gap-3.5"
+          initial={{ opacity: 0, scale: 0.97, y: 5 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.97 }}
+          transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+          style={{
+            ...popoverStyle,
+            willChange: "transform, opacity"
+          }}
+          className="pointer-events-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl p-5 overflow-visible flex flex-col gap-3.5 relative transform-gpu"
         >
+          {/* Visual Arrow Pointer pointing towards the highlighted element */}
+          {targetRect && arrowPos === "right" && (
+            <div className="hidden sm:block absolute -left-2 top-8 w-4 h-4 bg-white dark:bg-slate-900 border-l border-b border-slate-200/80 dark:border-slate-800 rotate-45 shadow-xs" />
+          )}
+          {targetRect && arrowPos === "left" && (
+            <div className="hidden sm:block absolute -right-2 top-8 w-4 h-4 bg-white dark:bg-slate-900 border-r border-t border-slate-200/80 dark:border-slate-800 rotate-45 shadow-xs" />
+          )}
+          {targetRect && arrowPos === "bottom" && (
+            <div className="hidden sm:block absolute -top-2 left-8 w-4 h-4 bg-white dark:bg-slate-900 border-l border-t border-slate-200/80 dark:border-slate-800 rotate-45 shadow-xs" />
+          )}
+          {targetRect && arrowPos === "top" && (
+            <div className="hidden sm:block absolute -bottom-2 left-8 w-4 h-4 bg-white dark:bg-slate-900 border-r border-b border-slate-200/80 dark:border-slate-800 rotate-45 shadow-xs" />
+          )}
           {/* Header */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2 min-w-0">
@@ -264,7 +385,7 @@ export function GuidedTour({
               <button
                 type="button"
                 onClick={handleFinishTour}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer touch-manipulation active:scale-95"
                 title="Đóng hướng dẫn"
               >
                 <X className="w-4 h-4" />
@@ -294,13 +415,17 @@ export function GuidedTour({
                 key={idx}
                 type="button"
                 onClick={() => setCurrentStepIndex(idx)}
-                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  idx === currentStepIndex
-                    ? "w-6 bg-indigo-600 dark:bg-indigo-400"
-                    : "w-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300"
-                }`}
+                className="h-7 px-1 flex items-center justify-center cursor-pointer touch-manipulation"
                 title={`Chuyển tới bước ${idx + 1}`}
-              />
+              >
+                <span
+                  className={`h-1.5 rounded-full transition-all block ${
+                    idx === currentStepIndex
+                      ? "w-6 bg-indigo-600 dark:bg-indigo-400"
+                      : "w-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300"
+                  }`}
+                />
+              </button>
             ))}
           </div>
 
@@ -309,7 +434,7 @@ export function GuidedTour({
             <button
               type="button"
               onClick={handleFinishTour}
-              className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer px-2 py-1.5"
+              className="h-10 px-3 flex items-center justify-center text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer touch-manipulation active:scale-95"
             >
               Bỏ qua
             </button>
@@ -319,23 +444,23 @@ export function GuidedTour({
                 <button
                   type="button"
                   onClick={handlePrevStep}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
+                  className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer touch-manipulation active:scale-95"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  Trước
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Trước</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={handleNextStep}
-                className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-md shadow-indigo-600/25 transition-all cursor-pointer active:scale-95"
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-md shadow-indigo-600/25 transition-all cursor-pointer touch-manipulation active:scale-95"
               >
                 <span>{currentStepIndex === steps.length - 1 ? "Hoàn thành" : "Tiếp theo"}</span>
                 {currentStepIndex === steps.length - 1 ? (
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  <Check className="w-4 h-4 stroke-[3]" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-4 h-4" />
                 )}
               </button>
             </div>

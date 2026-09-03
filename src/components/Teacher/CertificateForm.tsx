@@ -56,9 +56,67 @@ export function CertificateForm({
 
   const globalStudents = useStore((state) => state.students);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+
   const student = useMemo(() => {
     return students.find((s) => s.id === draft.studentId) || globalStudents.find((s) => s.id === draft.studentId);
   }, [students, globalStudents, draft.studentId]);
+
+  const handleSaveCertificate = async () => {
+    if (!draft.studentId) return;
+    try {
+      setIsSaving(true);
+      const studentObj = student || globalStudents.find((s) => s.id === draft.studentId);
+      const attendedList = draft.attendedDays?.filter((d: any) => !d.isAbsent) || [];
+      const sessionFee = attendedList.reduce(
+        (sum: number, d: any) =>
+          sum + (d.price !== undefined && d.price !== null ? d.price : (draft.pricePerSession || studentObj?.pricePerSession || 0)),
+        0
+      );
+      const totalFee = Math.max(0, sessionFee + (draft.additionalFees || 0) - (draft.deductions || 0));
+
+      const certMonth = draft.month || (new Date().getMonth() + 1);
+      const certYear = draft.year || new Date().getFullYear();
+
+      const certToSave: Certificate = {
+        ...draft,
+        id: draft.id || `${draft.studentId}-${certYear}-${certMonth}`,
+        studentId: draft.studentId,
+        studentName: draft.studentName || studentObj?.name || "",
+        className: draft.className || studentObj?.className || "",
+        month: certMonth,
+        year: certYear,
+        paymentMethod: draft.paymentMethod || studentObj?.paymentMethod || "monthly",
+        attendedDays: draft.attendedDays || [],
+        pricePerSession: draft.pricePerSession ?? studentObj?.pricePerSession ?? 0,
+        additionalFees: draft.additionalFees || 0,
+        feeReason: draft.feeReason || "",
+        deductions: draft.deductions || 0,
+        deductionReason: draft.deductionReason || "",
+        totalFee: totalFee,
+        teacherId: useStore.getState().currentUser?.id || "",
+        teacherName: useStore.getState().currentUser?.name || "",
+        comments: draft.comments || "",
+        dateCreated: draft.dateCreated || new Date().toISOString(),
+        paymentStatus: draft.paymentStatus || "unpaid",
+        customPaymentInfo: draft.customPaymentInfo || "",
+      };
+
+      // Lưu chính thức vào danh sách chứng chỉ & cập nhật bản nháp học sinh
+      useStore.getState().addCertificate(certToSave);
+      useStore.getState().updateDraft(draft.studentId, draft);
+      await useStore.getState().syncWithServer(true);
+
+      setSaveSuccessMsg(`Đã lưu phiếu học tập tháng ${certMonth}/${certYear} và đồng bộ đám mây Firestore thành công!`);
+      setTimeout(() => setSaveSuccessMsg(null), 4000);
+    } catch (err) {
+      console.error("Lỗi khi lưu phiếu:", err);
+      alert("Có lỗi khi lưu phiếu. Vui lòng thử lại!");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleOpenZalo = () => {
     if (student) {
@@ -132,6 +190,9 @@ export function CertificateForm({
           link.click();
         }
       }, "image/png");
+
+      // Tự động lưu phiếu vào hệ thống và đồng bộ Firestore khi tải ảnh
+      handleSaveCertificate().catch(() => {});
     } catch (error) {
       console.error("Lỗi xuất ảnh:", error);
       alert("Không thể dựng ảnh lúc này!");
@@ -142,9 +203,32 @@ export function CertificateForm({
 
   return (
     <div className="space-y-6 w-full overflow-x-hidden px-2 sm:px-4 pb-32">
-      {/* Download */}
+      {/* Toast thông báo lưu thành công */}
+      {saveSuccessMsg && (
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center gap-3 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm animate-in fade-in duration-200 shadow-sm">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>{saveSuccessMsg}</span>
+        </div>
+      )}
+
+      {/* Download & Save Buttons */}
       {draft.studentId && (
         <div className="flex flex-col sm:flex-row justify-end gap-3 w-full">
+          <button
+            type="button"
+            onClick={handleSaveCertificate}
+            disabled={isSaving}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-5 rounded-2xl shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed border border-emerald-500/20"
+            title="Lưu phiếu học tập vào sổ phiếu và đồng bộ ngay lên đám mây Firestore"
+          >
+            {isSaving ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Save className="w-4 h-4 shrink-0" />
+            )}
+            <span>{isSaving ? "Đang lưu..." : "Lưu Phiếu Vào Hệ Thống"}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleOpenZalo}
@@ -166,7 +250,7 @@ export function CertificateForm({
             {isDownloading ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             ) : (
-              <Save className="w-4 h-4 shrink-0" />
+              <Download className="w-4 h-4 shrink-0" />
             )}
             <span>{isDownloading ? "Đang xuất ảnh..." : "Tải ảnh phiếu học tập"}</span>
           </button>

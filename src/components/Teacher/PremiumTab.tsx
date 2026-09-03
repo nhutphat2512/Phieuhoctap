@@ -8,6 +8,8 @@ import { useStore, isUserPremium } from "../../store";
 export function PremiumTab() {
   const { currentUser, config, startFreeTrial, createPremiumPaymentLink, premiumRequests, addPremiumRequest } = useStore();
 
+  const [selectedPlan, setSelectedPlan] = useState<'month' | 'year' | 'lifetime'>('year');
+  const [loadingPlan, setLoadingPlan] = useState<'month' | 'year' | 'lifetime' | null>(null);
   const [isManualFormOpen, setIsManualFormOpen] = useState(false);
   const [manualNotes, setManualNotes] = useState("");
   const [manualImage, setManualImage] = useState("");
@@ -16,9 +18,36 @@ export function PremiumTab() {
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   const premiumPrice = useMemo(() => {
-    const rawPrice = config?.premiumPrice ?? 49000;
-    return rawPrice <= 1000 ? rawPrice * 1000 : rawPrice;
+    const raw = Number(config?.premiumPrice);
+    return (!isNaN(raw) && raw > 0) ? (raw <= 1000 ? raw * 1000 : raw) : 49000;
   }, [config]);
+
+  const premiumYearPrice = useMemo(() => {
+    const raw = Number(config?.premiumYearPrice);
+    return (!isNaN(raw) && raw > 0) ? (raw <= 1000 ? raw * 1000 : raw) : 99000;
+  }, [config]);
+
+  const premiumLifetimePrice = useMemo(() => {
+    const raw = Number(config?.premiumLifetimePrice);
+    return (!isNaN(raw) && raw > 0) ? (raw <= 1000 ? raw * 1000 : raw) : 200000;
+  }, [config]);
+
+  const selectedAmount = useMemo(() => {
+    if (selectedPlan === 'lifetime') return premiumLifetimePrice;
+    if (selectedPlan === 'year') return premiumYearPrice;
+    return premiumPrice;
+  }, [selectedPlan, premiumPrice, premiumYearPrice, premiumLifetimePrice]);
+
+  const handleCheckout = async (plan: 'month' | 'year' | 'lifetime') => {
+    setLoadingPlan(plan);
+    try {
+      await createPremiumPaymentLink(plan);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingPlan(null);
+    }
+  };
 
   // Lọc danh sách giao dịch của user hiện tại
   const myTransactions = useMemo(() => {
@@ -50,6 +79,7 @@ export function PremiumTab() {
     setIsSubmittingManual(true);
     setStatusMessage(null);
     try {
+      const planName = selectedPlan === 'lifetime' ? 'Trọn Đời (200k)' : (selectedPlan === 'year' ? '1 Năm (99k)' : '1 Tháng (49k)');
       const newRequest = {
         id: `manual-${Date.now()}`,
         userId: currentUser.id,
@@ -58,9 +88,9 @@ export function PremiumTab() {
         receiptImage: manualImage || 'manual_transfer',
         status: 'pending' as const,
         dateCreated: new Date().toISOString(),
-        amount: premiumPrice,
+        amount: selectedAmount,
         paymentMethod: 'transfer' as const,
-        description: manualNotes || "Yêu cầu kích hoạt thủ công"
+        description: manualNotes ? `[Gói ${planName}] ${manualNotes}` : `Yêu cầu kích hoạt Gói ${planName} thủ công`
       };
       await addPremiumRequest(newRequest);
       setManualNotes("");
@@ -69,7 +99,7 @@ export function PremiumTab() {
       setIsManualFormOpen(false);
       setStatusMessage({ 
         type: 'success', 
-        text: "Gửi yêu cầu kích hoạt thành công! Quản trị viên sẽ phê duyệt và kích hoạt tài khoản VIP của thầy cô trong giây lát." 
+        text: `Gửi yêu cầu kích hoạt Gói ${planName} thành công! Quản trị viên sẽ kiểm tra và kích hoạt cho thầy cô trong giây lát.` 
       });
       // Tự động tắt thông báo sau 8 giây
       setTimeout(() => setStatusMessage(null), 8000);
@@ -102,6 +132,7 @@ export function PremiumTab() {
 
       return {
         type: "trial" as const,
+        isLifetime: false,
         label: "Dùng Thử Gói Đăng Ký VIP (3 ngày)",
         expiresAt: expires,
         remainingText: diffDays > 0 ? `${diffDays} ngày ${diffHours} giờ` : `${diffHours} giờ ${diffMins} phút`,
@@ -116,23 +147,39 @@ export function PremiumTab() {
       const expires = new Date(currentUser.premiumExpiresAt!);
       const diffMs = expires.getTime() - now.getTime();
       const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const isLifetime = (expires.getFullYear() - now.getFullYear()) > 10;
+      const isYearly = diffDays > 35;
       
-      const percentLeft = Math.max(0, Math.min(100, (diffDays / 30) * 100));
+      const percentLeft = isLifetime ? 100 : Math.max(0, Math.min(100, (diffDays / (isYearly ? 365 : 30)) * 100));
 
       return {
         type: "premium" as const,
-        label: "Hội Viên Gói Đăng Ký VIP",
-        expiresAt: expires,
-        remainingText: `${diffDays} ngày`,
+        isLifetime,
+        label: isLifetime 
+          ? "Hội Viên Gói VIP Trọn Đời (Vĩnh Viễn)" 
+          : isYearly 
+          ? "Hội Viên Gói VIP 1 Năm" 
+          : "Hội Viên Gói VIP 1 Tháng",
+        expiresAt: isLifetime ? null : expires,
+        remainingText: isLifetime 
+          ? "Vĩnh viễn (Trọn đời)" 
+          : diffDays > 365 
+          ? `${Math.floor(diffDays / 365)} năm ${diffDays % 365} ngày` 
+          : `${diffDays} ngày`,
         percentLeft,
-        badgeBg: "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400",
-        cardBg: "from-emerald-500/10 via-indigo-500/5 to-slate-50 dark:from-emerald-950/15 dark:via-indigo-950/5 dark:to-slate-900",
-        cardBorder: "border-emerald-500/20",
+        badgeBg: isLifetime 
+          ? "bg-purple-500/10 border-purple-500/20 text-purple-600 dark:text-purple-400"
+          : "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400",
+        cardBg: isLifetime
+          ? "from-purple-500/10 via-amber-500/5 to-slate-50 dark:from-purple-950/20 dark:via-amber-950/10 dark:to-slate-900"
+          : "from-emerald-500/10 via-indigo-500/5 to-slate-50 dark:from-emerald-950/15 dark:via-indigo-950/5 dark:to-slate-900",
+        cardBorder: isLifetime ? "border-purple-500/30" : "border-emerald-500/20",
       };
     }
 
     return {
       type: "standard" as const,
+      isLifetime: false,
       label: "Standard (Miễn Phí)",
       expiresAt: null,
       remainingText: "Chưa kích hoạt gói tính năng",
@@ -213,43 +260,126 @@ export function PremiumTab() {
             </div>
 
             {/* Right: Payment Card or Option Selector */}
-            <div className="lg:col-span-5 bg-white/70 dark:bg-slate-900/60 backdrop-blur-md p-5 sm:p-6 rounded-2xl border border-slate-200/50 dark:border-slate-800/60 flex flex-col justify-between space-y-4">
-              <div className="space-y-1.5 text-center lg:text-left">
-                <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest block">
-                  Đăng ký hội viên VIP
-                </span>
-                <div className="flex items-baseline justify-center lg:justify-start gap-1">
-                  <span className="text-2xl sm:text-3xl font-black text-emerald-500 dark:text-emerald-400">
-                    {premiumPrice.toLocaleString("vi-VN")} đ
+            <div className="lg:col-span-5 bg-white/90 dark:bg-slate-900/80 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                    Chọn Gói Hội Viên
                   </span>
-                  <span className="text-xs font-bold text-slate-400">/ Tháng</span>
+                  {selectedPlan === 'year' && (
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 px-2 py-0.5 rounded-full whitespace-nowrap">
+                      Tiết kiệm 83%
+                    </span>
+                  )}
+                  {selectedPlan === 'lifetime' && (
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full whitespace-nowrap">
+                      Vĩnh Viễn
+                    </span>
+                  )}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Tự động kích hoạt ngay lập tức qua chuyển khoản tự động cực kỳ nhanh gọn 24/7. Hỗ trợ thanh toán mọi ngân hàng Việt Nam.
-                </p>
+
+                {/* Plan switch buttons */}
+                <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200/70 dark:border-slate-800/70">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan('month')}
+                    className={`py-2 px-1 rounded-lg text-xs font-black transition-all cursor-pointer text-center whitespace-nowrap ${
+                      selectedPlan === 'month'
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    1 Tháng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan('year')}
+                    className={`py-2 px-1 rounded-lg text-xs font-black transition-all cursor-pointer text-center whitespace-nowrap ${
+                      selectedPlan === 'year'
+                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    1 Năm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan('lifetime')}
+                    className={`py-2 px-1 rounded-lg text-xs font-black transition-all cursor-pointer text-center whitespace-nowrap ${
+                      selectedPlan === 'lifetime'
+                        ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    Trọn Đời
+                  </button>
+                </div>
+
+                {/* Price Display */}
+                <div className="p-3 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-slate-150 dark:border-slate-850 space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight whitespace-nowrap">
+                        {selectedAmount.toLocaleString("vi-VN")} đ
+                      </span>
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {selectedPlan === 'lifetime' ? '/ trọn đời' : (selectedPlan === 'year' ? '/ 1 năm' : '/ tháng')}
+                      </span>
+                    </div>
+                    {selectedPlan === 'year' && (
+                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap bg-amber-500/10 px-2 py-0.5 rounded-md">
+                        ~8.250 đ/tháng
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
+                    {selectedPlan === 'lifetime' 
+                      ? 'Thanh toán 1 lần duy nhất, mở khóa trọn đời mọi tính năng cao cấp không giới hạn.'
+                      : selectedPlan === 'year'
+                      ? 'Tiết kiệm 83% so với theo tháng, bảo đảm hoạt động thông suốt trọn vẹn cả năm học.'
+                      : 'Kích hoạt ngay lập tức qua quét mã QR PayOS tự động 24/7.'}
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2 pt-1">
                 {subInfo.type === "standard" && !currentUser?.hasUsedTrial && (
                   <button
                     type="button"
                     onClick={async () => {
                       await startFreeTrial();
                     }}
-                    className="w-full py-3 px-4 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer rounded-xl flex items-center justify-center gap-2 shadow-md shadow-amber-500/10"
+                    className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer rounded-xl flex items-center justify-center gap-2 shadow-md shadow-amber-500/10 whitespace-nowrap"
                   >
-                    Kích hoạt 3 ngày dùng thử (0đ)
+                    Kích hoạt 3 ngày dùng thử (0 VNĐ)
                   </button>
                 )}
 
                 <button
                   type="button"
-                  onClick={async () => {
-                    await createPremiumPaymentLink();
-                  }}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-lg flex items-center justify-center gap-2"
+                  disabled={loadingPlan !== null}
+                  onClick={() => handleCheckout(selectedPlan)}
+                  className={`w-full py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-lg flex items-center justify-center ${
+                    loadingPlan === selectedPlan
+                      ? 'bg-slate-400 cursor-wait text-white'
+                      : selectedPlan === 'lifetime'
+                      ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-500 hover:from-purple-700 hover:to-amber-600 text-white'
+                      : selectedPlan === 'year'
+                      ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-600 hover:to-red-600 text-slate-950'
+                      : 'bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white'
+                  }`}
                 >
-                  {subInfo.type === "premium" ? "Gia hạn thêm tháng mới" : "Đăng ký Gói VIP ngay"}
+                  {loadingPlan === selectedPlan ? (
+                    <span className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      <span>Đang kết nối PayOS...</span>
+                    </span>
+                  ) : (
+                    <span className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                      <span>{subInfo.type === "premium" ? "Gia hạn" : "Đăng ký"} {selectedPlan === 'lifetime' ? 'Gói Trọn Đời' : selectedPlan === 'year' ? 'Gói Năm' : 'Gói Tháng'}</span>
+                      <span className="opacity-90 font-bold">· {selectedAmount.toLocaleString("vi-VN")} đ</span>
+                    </span>
+                  )}
                 </button>
               </div>
             </div>
@@ -257,94 +387,435 @@ export function PremiumTab() {
         </div>
       )}
 
-      {/* TABLE COMPARISON SECTION */}
-      <div className="pt-2 space-y-4">
-        <div className="flex items-center gap-2">
-          <h3 className="text-base font-black text-slate-800 dark:text-white uppercase tracking-wider">
-            Bảng So Sánh Quyền Lợi Hai Gói
-          </h3>
+      {/* 3-TIER PRICING CARDS SECTION */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest block">
+              Bảng Giá Ưu Đãi
+            </span>
+            <h3 className="text-lg sm:text-xl font-black text-slate-850 dark:text-white uppercase tracking-wider">
+              Các Gói Đăng Ký VIP Premium
+            </h3>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Kích hoạt tự động tức thì qua quét mã QR PayOS 24/7
+          </p>
         </div>
 
-        <div className="overflow-hidden border border-slate-200 dark:border-slate-800 rounded-3xl bg-white dark:bg-slate-900 shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+          {/* PLAN 1: THÁNG (49K) */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full whitespace-nowrap">
+                  Linh hoạt
+                </span>
+                <span className="text-xs font-bold text-slate-400 whitespace-nowrap">30 ngày</span>
+              </div>
+
+              <div>
+                <h4 className="text-base font-black text-slate-850 dark:text-white">Gói VIP 1 Tháng</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Trải nghiệm theo tháng, phù hợp kiểm thử</p>
+              </div>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-150 dark:border-slate-850 space-y-1">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
+                    {premiumPrice.toLocaleString('vi-VN')} đ
+                  </span>
+                  <span className="text-xs font-bold text-slate-400 whitespace-nowrap">/ tháng</span>
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Chu kỳ gia hạn linh động 30 ngày
+                </div>
+              </div>
+
+              <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-350 border-t border-slate-100 dark:border-slate-800 pt-3.5">
+                <li className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                  <span>Không giới hạn số lượng học sinh</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                  <span>Đồng bộ Cloud đa thiết bị 24/7</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                  <span>Điểm danh QR tốc độ cao</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                  <span>Chế độ chấm điểm ẩn danh công bằng</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-5">
+              <button
+                type="button"
+                disabled={loadingPlan !== null}
+                onClick={() => handleCheckout('month')}
+                className="w-full py-3 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-850 dark:text-white font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center"
+              >
+                {loadingPlan === 'month' ? (
+                  <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span className="whitespace-nowrap">Đăng ký Gói Tháng · {premiumPrice.toLocaleString('vi-VN')} đ</span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* PLAN 2: NĂM (99.000 VNĐ) - POPULAR BEST VALUE */}
+          <div className="relative bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-white dark:from-amber-950/25 dark:via-amber-950/10 dark:to-slate-900 rounded-3xl p-5 sm:p-6 border-2 border-amber-500 dark:border-amber-500/80 flex flex-col justify-between shadow-xl shadow-amber-500/10 hover:shadow-2xl hover:shadow-amber-500/15 transition-all">
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[10px] font-black uppercase tracking-widest px-3 py-0.5 rounded-full shadow-md whitespace-nowrap">
+              Khuyên Dùng • Tiết Kiệm 83%
+            </div>
+
+            <div className="space-y-3.5 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase tracking-widest bg-amber-500/20 px-2.5 py-1 rounded-full border border-amber-500/30 whitespace-nowrap">
+                  Trọn Vẹn 1 Năm
+                </span>
+                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">365 ngày</span>
+              </div>
+
+              <div>
+                <h4 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                  <span>Gói VIP 1 Năm</span>
+                  <span className="text-[10px] bg-rose-500 text-white font-black px-1.5 py-0.2 rounded whitespace-nowrap">TIẾT KIỆM</span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bảo đảm hoạt động trọn vẹn cả 2 học kỳ</p>
+              </div>
+
+              <div className="p-3 bg-amber-500/10 dark:bg-amber-950/40 rounded-2xl border border-amber-500/25 space-y-1">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 tracking-tight whitespace-nowrap">
+                    {premiumYearPrice.toLocaleString('vi-VN')} đ
+                  </span>
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">/ 365 ngày</span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                  <span className="line-through text-slate-400 font-bold whitespace-nowrap">588.000 đ</span>
+                  <span className="font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded whitespace-nowrap">
+                    Chỉ ~8.250 đ/tháng
+                  </span>
+                </div>
+              </div>
+
+              <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 border-t border-amber-500/20 pt-3.5">
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <span>Đầy đủ 100% quyền lợi VIP trong 365 ngày</span>
+                </li>
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <span>Tiết kiệm 489.000 đ so với gói tháng</span>
+                </li>
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <span>Sao lưu tự động liên tục 24/7</span>
+                </li>
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <span>Ưu tiên cập nhật tính năng mới nhất</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-5">
+              <button
+                type="button"
+                disabled={loadingPlan !== null}
+                onClick={() => handleCheckout('year')}
+                className="w-full py-3 px-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-md shadow-amber-500/20 flex items-center justify-center"
+              >
+                {loadingPlan === 'year' ? (
+                  <span className="w-3.5 h-3.5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span className="whitespace-nowrap">Đăng ký Gói Năm · {premiumYearPrice.toLocaleString('vi-VN')} đ</span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* PLAN 3: TRỌN ĐỜI (200.000 VNĐ) - LIFETIME LUXURY */}
+          <div className="relative bg-gradient-to-b from-purple-500/10 via-indigo-500/5 to-white dark:from-purple-950/25 dark:via-indigo-950/10 dark:to-slate-900 rounded-3xl p-5 sm:p-6 border-2 border-purple-500/70 dark:border-purple-500/50 flex flex-col justify-between shadow-xl shadow-purple-500/10 hover:shadow-2xl hover:shadow-purple-500/15 transition-all">
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-[10px] font-black uppercase tracking-widest px-3 py-0.5 rounded-full shadow-md whitespace-nowrap">
+              Vĩnh Viễn • 1 Lần Duy Nhất
+            </div>
+
+            <div className="space-y-3.5 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black text-purple-700 dark:text-purple-300 uppercase tracking-widest bg-purple-500/20 px-2.5 py-1 rounded-full border border-purple-500/30 whitespace-nowrap">
+                  Mua 1 Lần Dùng Mãi Mãi
+                </span>
+                <span className="text-xs font-bold text-purple-600 dark:text-purple-400 whitespace-nowrap">Vĩnh viễn</span>
+              </div>
+
+              <div>
+                <h4 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                  <span>Gói VIP Trọn Đời</span>
+                  <span className="text-[10px] bg-purple-600 text-white font-black px-1.5 py-0.2 rounded whitespace-nowrap">LIFETIME</span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Không bao giờ hết hạn, mở khóa mọi tính năng</p>
+              </div>
+
+              <div className="p-3 bg-purple-500/10 dark:bg-purple-950/40 rounded-2xl border border-purple-500/25 space-y-1">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-black text-purple-600 dark:text-purple-400 tracking-tight whitespace-nowrap">
+                    {premiumLifetimePrice.toLocaleString('vi-VN')} đ
+                  </span>
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">/ trọn đời</span>
+                </div>
+                <div className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                  <span className="bg-purple-500/10 px-1.5 py-0.5 rounded whitespace-nowrap">
+                    Thanh toán 1 lần • Không cần gia hạn
+                  </span>
+                </div>
+              </div>
+
+              <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 border-t border-purple-500/20 pt-3.5">
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                  <span>Kích hoạt vĩnh viễn không cần gia hạn</span>
+                </li>
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                  <span>Không giới hạn số lượng học sinh</span>
+                </li>
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                  <span>Miễn phí 100% mọi tính năng mới</span>
+                </li>
+                <li className="flex items-center gap-2 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                  <span>Huy hiệu Hội viên VIP Vĩnh Viễn</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-5">
+              <button
+                type="button"
+                disabled={loadingPlan !== null}
+                onClick={() => handleCheckout('lifetime')}
+                className="w-full py-3 px-3 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-md shadow-purple-500/20 flex items-center justify-center"
+              >
+                {loadingPlan === 'lifetime' ? (
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span className="whitespace-nowrap">Kích hoạt Trọn Đời · {premiumLifetimePrice.toLocaleString('vi-VN')} đ</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* TABLE COMPARISON SECTION - 5 CLEAR COLUMNS, NO ICONS/SVGS */}
+      <div className="pt-2 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-black text-slate-800 dark:text-white uppercase tracking-wider">
+              Bảng So Sánh Chi Tiết Từng Gói
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Phân chia rành mạch từng gói dịch vụ để thầy cô dễ dàng đối chiếu
+            </p>
+          </div>
+          <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/60 dark:border-indigo-800/60 px-2.5 py-1 rounded-full md:hidden self-start flex items-center gap-1.5 whitespace-nowrap">
+            <span>👉</span> Vuốt ngang xem toàn bộ bảng
+          </span>
+        </div>
+
+        <div className="overflow-hidden border border-slate-200 dark:border-slate-800 rounded-3xl bg-white dark:bg-slate-900 shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
-                  <th className="p-4 sm:p-5 text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider w-[40%]">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/70">
+                  <th className="sticky left-0 z-20 bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider min-w-[200px] sm:min-w-[240px] shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
                     Tính năng & Quyền lợi
                   </th>
-                  <th className="p-4 sm:p-5 text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center w-[30%]">
-                    Gói Thường (Miễn Phí)
+                  <th className="p-4 sm:p-5 text-xs font-black text-slate-600 dark:text-slate-400 uppercase tracking-wider text-center min-w-[120px]">
+                    Gói Thường
+                    <span className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5 whitespace-nowrap">Miễn Phí</span>
                   </th>
-                  <th className="p-4 sm:p-5 text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider text-center bg-amber-500/5 dark:bg-amber-500/2 w-[30%]">
-                    Gói VIP (Đăng ký)
+                  <th className="p-4 sm:p-5 text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider text-center min-w-[130px] bg-slate-100/60 dark:bg-slate-800/40">
+                    Gói 1 Tháng
+                    <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mt-0.5 whitespace-nowrap">{premiumPrice.toLocaleString('vi-VN')} đ</span>
+                  </th>
+                  <th className="p-4 sm:p-5 text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider text-center min-w-[140px] bg-amber-500/10 dark:bg-amber-500/5">
+                    Gói VIP 1 Năm
+                    <span className="block text-[11px] font-black text-amber-700 dark:text-amber-300 mt-0.5 whitespace-nowrap">{premiumYearPrice.toLocaleString('vi-VN')} đ</span>
+                    <span className="inline-block text-[9px] font-bold text-rose-500 uppercase tracking-wider bg-rose-500/10 px-1.5 py-0.2 rounded mt-0.5 whitespace-nowrap">Tiết kiệm 83%</span>
+                  </th>
+                  <th className="p-4 sm:p-5 text-xs font-black text-purple-600 dark:text-purple-400 uppercase tracking-wider text-center min-w-[140px] bg-purple-500/10 dark:bg-purple-500/5">
+                    Gói VIP Trọn Đời
+                    <span className="block text-[11px] font-black text-purple-700 dark:text-purple-300 mt-0.5 whitespace-nowrap">{premiumLifetimePrice.toLocaleString('vi-VN')} đ</span>
+                    <span className="inline-block text-[9px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider bg-purple-500/10 px-1.5 py-0.2 rounded mt-0.5 whitespace-nowrap">Vĩnh viễn</span>
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-150 dark:divide-slate-850 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
-                {/* 1 */}
-                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
-                  <td className="p-4 sm:p-5">
-                    <div className="font-extrabold text-slate-800 dark:text-white">Giới hạn học sinh quản lý</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Số lượng tối đa học sinh có thể lưu trữ trong danh sách</div>
+                {/* 1: Giá đăng ký */}
+                <tr className="bg-slate-50/40 dark:bg-slate-950/20 hover:bg-slate-50 dark:hover:bg-slate-950/40 transition-colors">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-900 dark:text-white">Mức phí thanh toán</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Chi phí niêm yết theo chu kỳ</div>
                   </td>
-                  <td className="p-4 sm:p-5 text-center text-slate-500">Tối đa 15 học sinh</td>
-                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-extrabold bg-amber-500/5 dark:bg-amber-500/2">
-                    Không giới hạn
+                  <td className="p-4 sm:p-5 text-center text-slate-500 font-extrabold">
+                    0 đ
+                    <span className="block text-[10px] font-normal text-slate-400 whitespace-nowrap">Miễn phí trọn đời</span>
                   </td>
-                </tr>
-
-                {/* 2 */}
-                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
-                  <td className="p-4 sm:p-5">
-                    <div className="font-extrabold text-slate-800 dark:text-white">Sao lưu & Đồng bộ đám mây</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Sao lưu tự động lên đám mây bảo mật, đăng nhập đa thiết bị</div>
+                  <td className="p-4 sm:p-5 text-center font-extrabold text-slate-800 dark:text-slate-200 bg-slate-100/30 dark:bg-slate-800/20">
+                    {premiumPrice.toLocaleString('vi-VN')} đ
+                    <span className="block text-[10px] font-normal text-slate-400 whitespace-nowrap">/ 1 Tháng</span>
                   </td>
-                  <td className="p-4 sm:p-5 text-center text-rose-500/80">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/15 text-[10px] font-black uppercase">
-                      Chỉ Offline
-                    </span>
+                  <td className="p-4 sm:p-5 text-center font-black text-amber-600 dark:text-amber-400 bg-amber-500/5 dark:bg-amber-500/2">
+                    {premiumYearPrice.toLocaleString('vi-VN')} đ
+                    <span className="block text-[10px] font-normal text-slate-400 whitespace-nowrap">~8.250 đ/tháng</span>
                   </td>
-                  <td className="p-4 sm:p-5 text-center bg-amber-500/5 dark:bg-amber-500/2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-black uppercase">
-                      Tự động 24/7
-                    </span>
+                  <td className="p-4 sm:p-5 text-center font-black text-purple-600 dark:text-purple-400 bg-purple-500/5 dark:bg-purple-500/2">
+                    {premiumLifetimePrice.toLocaleString('vi-VN')} đ
+                    <span className="block text-[10px] font-normal text-slate-400 whitespace-nowrap">1 Lần duy nhất</span>
                   </td>
                 </tr>
 
-                {/* 3 */}
+                {/* 2: Thời hạn */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
-                  <td className="p-4 sm:p-5">
-                    <div className="font-extrabold text-slate-800 dark:text-white">Điểm danh thông minh (Camera QR)</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Quét thẻ QR của học sinh bằng camera trước/sau cực nhanh</div>
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Thời hạn hiệu lực</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Thời gian duy trì tài khoản VIP</div>
                   </td>
-                  <td className="p-4 sm:p-5 text-center text-slate-400">Không hỗ trợ</td>
-                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-extrabold bg-amber-500/5 dark:bg-amber-500/2">
-                    Đầy đủ 100%
-                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-500 whitespace-nowrap">Vĩnh viễn</td>
+                  <td className="p-4 sm:p-5 text-center text-slate-700 dark:text-slate-300 bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">30 ngày</td>
+                  <td className="p-4 sm:p-5 text-center font-bold text-amber-600 dark:text-amber-400 bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">365 ngày</td>
+                  <td className="p-4 sm:p-5 text-center font-bold text-purple-600 dark:text-purple-400 bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Vĩnh viễn</td>
                 </tr>
 
-                {/* 4 */}
+                {/* 3: Giới hạn học sinh */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
-                  <td className="p-4 sm:p-5">
-                    <div className="font-extrabold text-slate-800 dark:text-white">Nhận xét & trừ buổi học phí</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Tự động trừ số buổi học và tạo nhận xét mẫu nhanh</div>
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Số lượng học sinh quản lý</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Dung lượng hồ sơ học sinh</div>
                   </td>
-                  <td className="p-4 sm:p-5 text-center text-slate-400">Thủ công từng em</td>
-                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-extrabold bg-amber-500/5 dark:bg-amber-500/2">
-                    Tự động hóa
-                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-500 whitespace-nowrap">Tối đa 15 em</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Không giới hạn</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Không giới hạn</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Không giới hạn</td>
                 </tr>
 
-                {/* 5 */}
+                {/* 4: Sao lưu Cloud */}
                 <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
-                  <td className="p-4 sm:p-5">
-                    <div className="font-extrabold text-slate-800 dark:text-white">In phiếu học tập & QR Ngân hàng</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Tùy biến tên trung tâm, slogan, địa chỉ, số điện thoại & logo riêng</div>
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Sao lưu & Đồng bộ đám mây</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Sao lưu máy chủ, đăng nhập đa máy</div>
                   </td>
-                  <td className="p-4 sm:p-5 text-center text-slate-400">Dùng mẫu hệ thống</td>
-                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-extrabold bg-amber-500/5 dark:bg-amber-500/2">
-                    Thiết kế riêng
+                  <td className="p-4 sm:p-5 text-center text-rose-500 whitespace-nowrap">Chỉ lưu cục bộ</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Tự động Cloud 24/7</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Tự động Cloud 24/7</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Tự động Cloud 24/7</td>
+                </tr>
+
+                {/* 5: Điểm danh QR */}
+                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Điểm danh quét camera QR</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Tốc độ quét nhanh chống gian lận</div>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-400 whitespace-nowrap">Không hỗ trợ</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Có hỗ trợ</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Có hỗ trợ</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Có hỗ trợ</td>
+                </tr>
+
+                {/* 6: Nhận xét & Trừ buổi */}
+                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Nhận xét & Trừ buổi học phí</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Tự động trừ số buổi và nhận xét mẫu</div>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-400 whitespace-nowrap">Thủ công từng em</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Tự động hóa</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Tự động hóa</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Tự động hóa</td>
+                </tr>
+
+                {/* 7: Mẫu in & QR */}
+                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Tùy biến phiếu & QR Ngân hàng</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Logo riêng, tên trung tâm & hotline</div>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-400 whitespace-nowrap">Mặc định</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Tùy biến riêng</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Tùy biến riêng</td>
+                  <td className="p-4 sm:p-5 text-center text-emerald-600 dark:text-emerald-400 font-black bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Tùy biến riêng</td>
+                </tr>
+
+                {/* 8: Cập nhật & AI */}
+                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Cập nhật tính năng & AI</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Quyền truy cập tính năng AI tương lai</div>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-400 whitespace-nowrap">Cơ bản</td>
+                  <td className="p-4 sm:p-5 text-center text-slate-700 dark:text-slate-300 bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Trong hạn gói</td>
+                  <td className="p-4 sm:p-5 text-center text-amber-600 dark:text-amber-400 font-black bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Ưu tiên cập nhật</td>
+                  <td className="p-4 sm:p-5 text-center text-purple-600 dark:text-purple-400 font-black bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Trọn đời mọi tính năng</td>
+                </tr>
+
+                {/* 9: Hỗ trợ kỹ thuật */}
+                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/20 transition-colors">
+                  <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    <div className="font-black text-slate-800 dark:text-white">Kênh hỗ trợ kỹ thuật</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-0.5">Tốc độ và quyền ưu tiên hỗ trợ</div>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center text-slate-400 whitespace-nowrap">Cộng đồng</td>
+                  <td className="p-4 sm:p-5 text-center text-slate-700 dark:text-slate-300 bg-slate-100/30 dark:bg-slate-800/20 whitespace-nowrap">Tiêu chuẩn</td>
+                  <td className="p-4 sm:p-5 text-center text-amber-600 dark:text-amber-400 font-bold bg-amber-500/5 dark:bg-amber-500/2 whitespace-nowrap">Ưu tiên nhanh</td>
+                  <td className="p-4 sm:p-5 text-center text-purple-600 dark:text-purple-400 font-bold bg-purple-500/5 dark:bg-purple-500/2 whitespace-nowrap">Ưu tiên cao nhất 24/7</td>
+                </tr>
+
+                {/* 10: Action row */}
+                <tr className="bg-slate-50/80 dark:bg-slate-950/50">
+                  <td className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 font-black text-slate-700 dark:text-slate-300 shadow-[2px_0_5px_rgba(0,0,0,0.04)]">
+                    Lựa chọn đăng ký
+                  </td>
+                  <td className="p-4 sm:p-5 text-center">
+                    <span className="text-xs text-slate-400 font-bold whitespace-nowrap">Mặc định</span>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center bg-slate-100/40 dark:bg-slate-800/30">
+                    <button
+                      type="button"
+                      disabled={loadingPlan !== null}
+                      onClick={() => handleCheckout('month')}
+                      className="w-full py-2.5 px-3 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+                    >
+                      Chọn Gói Tháng
+                    </button>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center bg-amber-500/10 dark:bg-amber-500/5">
+                    <button
+                      type="button"
+                      disabled={loadingPlan !== null}
+                      onClick={() => handleCheckout('year')}
+                      className="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+                    >
+                      Chọn Gói Năm
+                    </button>
+                  </td>
+                  <td className="p-4 sm:p-5 text-center bg-purple-500/10 dark:bg-purple-500/5">
+                    <button
+                      type="button"
+                      disabled={loadingPlan !== null}
+                      onClick={() => handleCheckout('lifetime')}
+                      className="w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+                    >
+                      Chọn Trọn Đời
+                    </button>
                   </td>
                 </tr>
               </tbody>
@@ -353,7 +824,7 @@ export function PremiumTab() {
         </div>
       </div>
 
-      {/* 💳 LỊCH SỬ GIAO DỊCH VÀ THANH TOÁN */}
+      {/* LỊCH SỬ GIAO DỊCH VÀ THANH TOÁN */}
       <div className="pt-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 pt-6">
           <div>

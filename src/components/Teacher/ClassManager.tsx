@@ -108,10 +108,23 @@ const StudentRow = React.memo(
         onClick={() => onSelect(student.id)}
       >
         {/* Name Column - Hiển thị tên linh hoạt theo độ rộng bảng */}
-        <div className="flex-1 min-w-0 pr-1 flex items-center gap-1.5">
+        <div className="flex-1 min-w-0 pr-1 flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
           <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm block truncate">
             {student.name || "Chưa nhập tên"}
           </span>
+          {student.paymentMethod === 'package' && (
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-extrabold tracking-tight shrink-0",
+                (student.packageRemainingSessions ?? 0) <= 2
+                  ? "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 animate-pulse"
+                  : "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300"
+              )}
+              title={`Học sinh theo gói buổi (còn ${student.packageRemainingSessions ?? 0} buổi)`}
+            >
+              Gói: {student.packageRemainingSessions ?? 0}b
+            </span>
+          )}
           {draft?.paymentStatus === 'paid' ? (
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Đã thu học phí" />
           ) : (
