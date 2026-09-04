@@ -63,9 +63,20 @@ async function startServer() {
   app.use("/api/polish-announcement", aiApiLimiter);
   app.use("/api/online-exam/join", joinExamLimiter);
 
-  // JSON and urlencoded body parsers with calibrated limits to prevent buffer exhaustion DoS
-  app.use(express.json({ limit: "10mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+  // JSON and urlencoded body parsers with calibrated limits to support high-res exam scans/photos
+  app.use(express.json({ limit: "50mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+  // Ensure body parsing errors always return proper JSON instead of HTML
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err && (err.type === "entity.too.large" || err.status === 413)) {
+      return res.status(413).json({ error: "Dung lượng tệp/ảnh quá lớn (>50MB). Vui lòng chọn tệp dung lượng nhẹ hơn." });
+    }
+    if (err instanceof SyntaxError && "body" in err) {
+      return res.status(400).json({ error: "Dữ liệu JSON gửi lên không hợp lệ." });
+    }
+    next(err);
+  });
 
   // API Route: Unified /api/create-payment used by useStore()
   app.post("/api/create-payment", async (req, res) => {
@@ -929,44 +940,69 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
         return res.status(400).json({ error: "Vui lòng tải lên ít nhất 1 ảnh đề thi (hỗ trợ tối đa 5 ảnh/tệp), tệp PDF, Word hoặc dán nội dung đề thi." });
       }
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: contents,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING, description: "Tiêu đề đề thi (Ví dụ: Đề Kiểm Tra 1 Tiết Môn Toán Lớp 9)" },
-              subject: { type: Type.STRING, description: "Tên môn học (Toán, Vật Lý, Hóa Học, Tiếng Anh, Lịch Sử...)" },
-              grade: { type: Type.STRING, description: "Khối lớp (Ví dụ: Lớp 9, Lớp 12...)" },
-              durationMinutes: { type: Type.NUMBER, description: "Thời gian làm bài tính bằng phút (Ví dụ: 45, 60, 90)" },
-              questions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    id: { type: Type.STRING, description: "ID định danh câu hỏi, ví dụ: q1, q2..." },
-                    question: { type: Type.STRING, description: "Nội dung câu hỏi đầy đủ" },
-                    options: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: "Mảng 4 phương án trả lời lần lượt tương ứng [A, B, C, D]"
-                    },
-                    correctAnswer: { type: Type.NUMBER, description: "Chỉ số đáp án đúng: 0 tương ứng A, 1 tương ứng B, 2 tương ứng C, 3 tương ứng D" },
-                    explanation: { type: Type.STRING, description: "Lời giải chi tiết từng bước giải thích tại sao chọn đáp án đó" },
-                    difficulty: { type: Type.STRING, description: "Mức độ: Easy (Nhận biết), Medium (Thông hiểu), Hard (Vận dụng cao)" }
-                  },
-                  required: ["id", "question", "options", "correctAnswer", "explanation"]
-                }
-              }
-            },
-            required: ["title", "subject", "questions"]
-          }
-        }
-      });
+      const modelsToTry = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-flash-latest"];
+      let response: any = null;
+      let lastAiErr: any = null;
 
-      const parsedResult = JSON.parse(response.text || "{}");
+      for (const modelName of modelsToTry) {
+        try {
+          response = await ai.models.generateContent({
+            model: modelName,
+            contents: contents,
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING, description: "Tiêu đề đề thi (Ví dụ: Đề Kiểm Tra 1 Tiết Môn Toán Lớp 9)" },
+                  subject: { type: Type.STRING, description: "Tên môn học (Toán, Vật Lý, Hóa Học, Tiếng Anh, Lịch Sử...)" },
+                  grade: { type: Type.STRING, description: "Khối lớp (Ví dụ: Lớp 9, Lớp 12...)" },
+                  durationMinutes: { type: Type.NUMBER, description: "Thời gian làm bài tính bằng phút (Ví dụ: 45, 60, 90)" },
+                  questions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        id: { type: Type.STRING, description: "ID định danh câu hỏi, ví dụ: q1, q2..." },
+                        question: { type: Type.STRING, description: "Nội dung câu hỏi đầy đủ" },
+                        options: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING },
+                          description: "Mảng 4 phương án trả lời lần lượt tương ứng [A, B, C, D]"
+                        },
+                        correctAnswer: { type: Type.NUMBER, description: "Chỉ số đáp án đúng: 0 tương ứng A, 1 tương ứng B, 2 tương ứng C, 3 tương ứng D" },
+                        explanation: { type: Type.STRING, description: "Lời giải chi tiết từng bước giải thích tại sao chọn đáp án đó" },
+                        difficulty: { type: Type.STRING, description: "Mức độ: Easy (Nhận biết), Medium (Thông hiểu), Hard (Vận dụng cao)" }
+                      },
+                      required: ["id", "question", "options", "correctAnswer", "explanation"]
+                    }
+                  }
+                },
+                required: ["title", "subject", "questions"]
+              }
+            }
+          });
+          if (response && response.text) {
+            break;
+          }
+        } catch (mErr: any) {
+          lastAiErr = mErr;
+          console.warn(`Model ${modelName} gặp sự cố, tự động chuyển sang model dự phòng...:`, mErr?.message);
+        }
+      }
+
+      if (!response || !response.text) {
+        throw lastAiErr || new Error("Không nhận được phản hồi từ AI.");
+      }
+
+      let rawTextResult = (response.text || "").trim();
+      if (rawTextResult.startsWith("```json")) {
+        rawTextResult = rawTextResult.replace(/^```json\s*/i, "").replace(/\s*```$/i, "");
+      } else if (rawTextResult.startsWith("```")) {
+        rawTextResult = rawTextResult.replace(/^```\s*/i, "").replace(/\s*```$/i, "");
+      }
+
+      const parsedResult = JSON.parse(rawTextResult || "{}");
       res.json({ status: "success", data: parsedResult });
 
     } catch (error: any) {
@@ -1005,40 +1041,65 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
 
 Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số đáp án đúng (0=A, 1=B, 2=C, 3=D) và lời giải giải thích cặn kẽ.`;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ text: promptText }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              questions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    id: { type: Type.STRING, description: "Mã câu hỏi" },
-                    question: { type: Type.STRING, description: "Nội dung câu hỏi" },
-                    options: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: "Mảng 4 phương án [A, B, C, D]"
-                    },
-                    correctAnswer: { type: Type.NUMBER, description: "Chỉ số đáp án đúng (0, 1, 2 hoặc 3)" },
-                    explanation: { type: Type.STRING, description: "Lời giải chi tiết từng bước" },
-                    difficulty: { type: Type.STRING, description: "Easy/Medium/Hard" }
-                  },
-                  required: ["id", "question", "options", "correctAnswer", "explanation"]
-                }
-              }
-            },
-            required: ["questions"]
-          }
-        }
-      });
+      const modelsToTry = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-flash-latest"];
+      let response: any = null;
+      let lastAiErr: any = null;
 
-      const parsedResult = JSON.parse(response.text || "{}");
+      for (const modelName of modelsToTry) {
+        try {
+          response = await ai.models.generateContent({
+            model: modelName,
+            contents: [{ text: promptText }],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  questions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        id: { type: Type.STRING, description: "Mã câu hỏi" },
+                        question: { type: Type.STRING, description: "Nội dung câu hỏi" },
+                        options: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING },
+                          description: "Mảng 4 phương án [A, B, C, D]"
+                        },
+                        correctAnswer: { type: Type.NUMBER, description: "Chỉ số đáp án đúng (0, 1, 2 hoặc 3)" },
+                        explanation: { type: Type.STRING, description: "Lời giải chi tiết từng bước" },
+                        difficulty: { type: Type.STRING, description: "Easy/Medium/Hard" }
+                      },
+                      required: ["id", "question", "options", "correctAnswer", "explanation"]
+                    }
+                  }
+                },
+                required: ["questions"]
+              }
+            }
+          });
+          if (response && response.text) {
+            break;
+          }
+        } catch (mErr: any) {
+          lastAiErr = mErr;
+          console.warn(`Model ${modelName} gặp sự cố khi tạo câu hỏi, thử model tiếp theo...:`, mErr?.message);
+        }
+      }
+
+      if (!response || !response.text) {
+        throw lastAiErr || new Error("Không nhận được câu hỏi từ AI.");
+      }
+
+      let rawTextResult = (response.text || "").trim();
+      if (rawTextResult.startsWith("```json")) {
+        rawTextResult = rawTextResult.replace(/^```json\s*/i, "").replace(/\s*```$/i, "");
+      } else if (rawTextResult.startsWith("```")) {
+        rawTextResult = rawTextResult.replace(/^```\s*/i, "").replace(/\s*```$/i, "");
+      }
+
+      const parsedResult = JSON.parse(rawTextResult || "{}");
       res.json({ status: "success", data: parsedResult });
 
     } catch (error: any) {
