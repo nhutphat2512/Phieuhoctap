@@ -27,6 +27,17 @@ async function startServer() {
     })
   );
 
+  // 🌐 CORS: Cho phép domain production / custom (như phieuhoctap.online) truy cập các API backend
+  app.use((req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept");
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(200);
+    }
+    next();
+  });
+
   // 🛡️ RATE LIMITING: Calibrated for seamless dev/preview and security
   const globalApiLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute
@@ -940,7 +951,7 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
         return res.status(400).json({ error: "Vui lòng tải lên ít nhất 1 ảnh đề thi (hỗ trợ tối đa 5 ảnh/tệp), tệp PDF, Word hoặc dán nội dung đề thi." });
       }
 
-      const modelsToTry = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-flash-latest"];
+      const modelsToTry = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
       let response: any = null;
       let lastAiErr: any = null;
 
@@ -1041,7 +1052,7 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
 
 Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số đáp án đúng (0=A, 1=B, 2=C, 3=D) và lời giải giải thích cặn kẽ.`;
 
-      const modelsToTry = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-flash-latest"];
+      const modelsToTry = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
       let response: any = null;
       let lastAiErr: any = null;
 
