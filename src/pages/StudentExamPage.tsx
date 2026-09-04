@@ -35,6 +35,7 @@ import {
 import { useStore, db } from "../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { AssignmentService } from "../services/assignmentService";
+import { apiFetch } from "../utils/apiClient";
 import { MathText } from "../components/Common/MathText";
 import ThemeSeasonSwitcher from "../components/ThemeSeasonSwitcher";
 
@@ -247,7 +248,7 @@ export default function StudentExamPage() {
   const syncServerTime = async (): Promise<number> => {
     const startLocal = Date.now();
     try {
-      const res = await fetch(`/api/online-exam/server-time?t=${startLocal}`);
+      const res = await apiFetch(`/api/online-exam/server-time?t=${startLocal}`);
       if (res.ok) {
         const data = await res.json();
         const endLocal = Date.now();
@@ -321,7 +322,7 @@ export default function StudentExamPage() {
 
     // 2. Server API Draft Save Endpoint
     try {
-      const res = await fetch("/api/online-exam/save-draft", {
+      const res = await apiFetch("/api/online-exam/save-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -408,7 +409,7 @@ export default function StudentExamPage() {
     // 2. Fetch from Server/Firestore if not found locally
     if (!draft) {
       try {
-        const res = await fetch(`/api/online-exam/get-draft?examCode=${encodeURIComponent(eCode)}&studentIdentifier=${encodeURIComponent(studentIdentifier)}`);
+        const res = await apiFetch(`/api/online-exam/get-draft?examCode=${encodeURIComponent(eCode)}&studentIdentifier=${encodeURIComponent(studentIdentifier)}`);
         if (res.ok) {
           const data = await res.json();
           if (data && data.draft) draft = data.draft;
@@ -493,7 +494,7 @@ export default function StudentExamPage() {
     // 1. Try Server Endpoint
     try {
       addLog("info", `Tải đề thi từ máy chủ...`, `Code: ${cleanCode}`);
-      const res = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanCode)}`);
+      const res = await apiFetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanCode)}`);
       if (res.ok) {
         const contentType = res.headers.get("content-type");
         if (contentType && contentType.includes("application/json")) {
@@ -559,7 +560,7 @@ export default function StudentExamPage() {
           addLog("success", `Tải đề thi trực tiếp từ csdl mây thành công!`, `Số câu: ${sanitizedQuestions.length}`);
 
           // Auto sync to server cache
-          fetch("/api/online-exam/sync", {
+          apiFetch("/api/online-exam/sync", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ session, examCode: cleanCode })
@@ -600,7 +601,7 @@ export default function StudentExamPage() {
           addLog("success", `Tải đề thi từ bộ nhớ thiết bị thành công!`, `Mã: ${cleanCode}`);
 
           // Auto sync to server cache
-          fetch("/api/online-exam/sync", {
+          apiFetch("/api/online-exam/sync", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ session, examCode: cleanCode })
@@ -674,7 +675,7 @@ export default function StudentExamPage() {
     setExamState("in_progress");
 
     // 1. Immediately register join presence with server real-time monitoring
-    fetch("/api/online-exam/join", {
+    apiFetch("/api/online-exam/join", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -730,7 +731,7 @@ export default function StudentExamPage() {
 
     const sendHeartbeat = () => {
       const elapsed = Math.max(0, totalDurationSeconds - timeLeft);
-      fetch("/api/online-exam/heartbeat", {
+      apiFetch("/api/online-exam/heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -976,7 +977,7 @@ export default function StudentExamPage() {
 
     // 1. Try Server API Endpoint
     try {
-      const res = await fetch("/api/online-exam/submit", {
+      const res = await apiFetch("/api/online-exam/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

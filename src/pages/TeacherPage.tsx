@@ -16,7 +16,9 @@ import { AssignmentManagerTab } from "../components/Teacher/AssignmentManagerTab
 import { TutorMatchingTab } from "../components/Teacher/TutorMatchingTab";
 import { AssignmentService } from "../services/assignmentService";
 import { Assignment } from "../types/assignment";
+import { ExamUploadService } from "../services/examUploadService";
 import { isDevEnvironment } from "../utils/env";
+import { apiFetch } from "../utils/apiClient";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
 import CertificatePreview from "../components/Teacher/CertificatePreview";
@@ -240,6 +242,15 @@ export default function TeacherPage() {
 
     addLog("info", `[createRoom] Bắt đầu khởi tạo phòng (${options.type || "exam"}): ${code}`, `Tiêu đề: ${options.title}, Thời lượng: ${options.durationMinutes || 45} phút`);
 
+    // Async check Firebase Storage status for diagnostics
+    ExamUploadService.testStorageConnection().then((diag) => {
+      if (diag.ok) {
+        addLog("info", `[StorageDiagnostics] Firebase Storage kết nối tốt`, diag.bucket);
+      } else {
+        addLog("warn", `[StorageDiagnostics] Firebase Storage lưu ý`, diag.message);
+      }
+    }).catch(() => {});
+
     const sessionBody = {
       examCode: code,
       roomCode: code,
@@ -332,7 +343,7 @@ export default function TeacherPage() {
     // 2. Call Server API Backend (for server-side memory & /tmp storage)
     try {
       setRoomCreationStep("Đang đồng bộ phòng thi với máy chủ...");
-      const apiRes = await fetch("/api/online-exam/create", {
+      const apiRes = await apiFetch("/api/online-exam/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -366,7 +377,8 @@ export default function TeacherPage() {
       throw new Error(`[CREATE_ROOM_FAILED]: Khởi tạo phòng thi không thành công. Vui lòng thử lại.`);
     }
 
-    return { success: true, roomCode: code, shareUrl: `https://www.phieuhoctap.online/quiz/${code}` };
+    const safeUrls = ExamUploadService.generateSafeExamUrls(code);
+    return { success: true, roomCode: code, shareUrl: safeUrls.quizUrl, directExamUrl: safeUrls.eosUrl };
   };
 
   // 🌟 ĐÃ THÊM: Tự động rà soát tài khoản ngân hàng lúc user thanh toán xong quay lại web (State-based Modal & Toast)

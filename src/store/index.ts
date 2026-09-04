@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { initializeApp } from "firebase/app";
 import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, query, where, onSnapshot } from "firebase/firestore";
 import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
+import { getStorage } from "firebase/storage";
 import emailjs from '@emailjs/browser';
 import { sha256Sync } from '../utils/hash';
 import { EncryptionService } from '../services/encryptionService';
@@ -25,9 +26,10 @@ const firebaseConfig = {
   measurementId: "G-DPDYVQS9E2"
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 
 export function safeJsonStringify(obj: any): string {
   const seen = new WeakSet<any>();

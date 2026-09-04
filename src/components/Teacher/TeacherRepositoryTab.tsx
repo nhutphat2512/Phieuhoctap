@@ -1,13 +1,14 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useStore } from '../../store';
 import { ResourceItem, ResourceFolder, ResourceCategory, FileType } from '../../types/resource';
+import { ExamUploadService } from '../../services/examUploadService';
 import { 
   FolderPlus, UploadCloud, Search, Filter, Grid, List, Pin, Star, Share2, 
   Trash2, RotateCcw, Download, Eye, FileText, CheckCircle2, 
   Sparkles, Layers, Award, BookOpen, Clock, Calendar, Check, 
   Copy, ExternalLink, Printer, Plus, Edit3, X, AlertCircle, 
   Folder, ArrowLeft, MoreVertical, FileSpreadsheet,
-  ChevronRight, HardDrive, Compass
+  ChevronRight, HardDrive, Compass, Loader2
 } from 'lucide-react';
 
 interface Props {
@@ -82,6 +83,10 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
   });
   const [customTagInput, setCustomTagInput] = useState('');
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [selectedRawFile, setSelectedRawFile] = useState<File | null>(null);
+  const [isUploadingToStorage, setIsUploadingToStorage] = useState(false);
+  const [storageStatusMsg, setStorageStatusMsg] = useState<string | null>(null);
+  const [isTestingStorage, setIsTestingStorage] = useState(false);
 
   // Folder Form State
   const [folderName, setFolderName] = useState('');
@@ -197,6 +202,10 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
   };
 
   const processSelectedFile = (file: File) => {
+    setSelectedRawFile(file);
+    setStorageStatusMsg(null);
+    console.log(`[TeacherRepository] 📄 Đã chọn tệp: "${file.name}" (${file.size} bytes, mime: ${file.type || 'unknown'})`);
+
     const ext = file.name.split('.').pop()?.toLowerCase() || 'docx';
     let detectedType: FileType = 'docx';
     if (['pdf'].includes(ext)) detectedType = 'pdf';
@@ -248,6 +257,42 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
       return;
     }
 
+    let fileUrl: string | undefined = (editingResource as any)?.fileUrl || undefined;
+
+    // 1. Tải tệp lên Firebase Storage với logging chi tiết
+    if (selectedRawFile) {
+      setIsUploadingToStorage(true);
+      setStorageStatusMsg('Đang tải tệp lên Firebase Storage...');
+      console.log(`[TeacherRepository][Storage] 🚀 Bắt đầu quá trình tải tệp lên Firebase Storage: ${selectedRawFile.name}`);
+
+      try {
+        const storageResult = await ExamUploadService.uploadFileToStorage(selectedRawFile, {
+          fileName: uploadFormData.fileName || selectedRawFile.name,
+          teacherId: currentUser?.id || 'teacher_default',
+          customMetadata: {
+            title: uploadFormData.title.trim(),
+            subject: uploadFormData.subject || 'Chung',
+            category: uploadFormData.category || 'exam_final'
+          }
+        });
+
+        if (storageResult.downloadUrl) {
+          fileUrl = storageResult.downloadUrl;
+          console.log(`[TeacherRepository][Storage] ✅ Tải tệp lên Firebase Storage thành công: ${fileUrl}`);
+          setStorageStatusMsg('✅ Đã tải tệp lên Firebase Storage thành công!');
+        } else if (storageResult.storageError) {
+          console.warn(`[TeacherRepository][Storage] ⚠️ Không thể lưu trữ trên Firebase Storage:`, storageResult.storageError);
+          setStorageStatusMsg(`⚠️ Cảnh báo Storage: ${storageResult.storageError.description}`);
+          showToast(`Lưu ý Storage: ${storageResult.storageError.description}`);
+        }
+      } catch (uploadErr: any) {
+        console.error(`[TeacherRepository][Storage] ❌ Lỗi không xác định khi upload:`, uploadErr);
+        setStorageStatusMsg(`❌ Lỗi tải lên Storage: ${uploadErr?.message || uploadErr}`);
+      } finally {
+        setIsUploadingToStorage(false);
+      }
+    }
+
     const newResource: ResourceItem = {
       id: editingResource ? editingResource.id : 'res_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       title: uploadFormData.title.trim(),
@@ -262,6 +307,7 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
       fileType: uploadFormData.fileType || 'docx',
       fileSize: uploadFormData.fileSize || 250000,
       fileName: uploadFormData.fileName || `${uploadFormData.title.trim().replace(/\s+/g, '_')}.${uploadFormData.fileType || 'docx'}`,
+      fileUrl: fileUrl,
       fileContentText: uploadFormData.fileContentText || '',
       isPinned: editingResource ? editingResource.isPinned : false,
       isFavorite: editingResource ? editingResource.isFavorite : false,
@@ -284,6 +330,8 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
 
     setIsUploadModalOpen(false);
     setEditingResource(null);
+    setSelectedRawFile(null);
+    setStorageStatusMsg(null);
     setUploadFormData({
       title: '',
       description: '',
@@ -1709,10 +1757,47 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
               </div>
             </div>
 
+            {/* Firebase Storage Health & Upload Status Banner */}
+            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <HardDrive className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span>
+                  Lưu trữ đám mây: <strong className="text-slate-800 font-semibold">Firebase Storage</strong> (Bucket: phieu-hoc-tap)
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isTestingStorage}
+                onClick={async () => {
+                  setIsTestingStorage(true);
+                  showToast('Đang kiểm tra kết nối Firebase Storage Bucket...');
+                  const res = await ExamUploadService.testStorageConnection();
+                  setIsTestingStorage(false);
+                  if (res.ok) {
+                    showToast('✅ Firebase Storage hoạt động bình thường, quyền ghi/đọc ổn định!');
+                  } else {
+                    showToast(`⚠️ Kết quả kiểm tra: ${res.message}`);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-indigo-600 font-semibold rounded-xl transition-colors shadow-xs active:scale-95 disabled:opacity-50"
+              >
+                {isTestingStorage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HardDrive className="w-3.5 h-3.5" />}
+                Kiểm tra kết nối Storage
+              </button>
+            </div>
+
+            {storageStatusMsg && (
+              <div className="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 text-indigo-800 text-xs flex items-center gap-2">
+                {isUploadingToStorage ? <Loader2 className="w-4 h-4 animate-spin shrink-0 text-indigo-600" /> : <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />}
+                <span>{storageStatusMsg}</span>
+              </div>
+            )}
+
             {/* Modal Footer */}
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
               <button
                 type="button"
+                disabled={isUploadingToStorage}
                 onClick={() => setIsUploadModalOpen(false)}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-sm transition-colors"
               >
@@ -1720,10 +1805,12 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
               </button>
               <button
                 type="button"
+                disabled={isUploadingToStorage}
                 onClick={handleSaveUpload}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md transition-all active:scale-95"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md transition-all active:scale-95 disabled:opacity-50"
               >
-                {editingResource ? 'Lưu Thay Đổi' : 'Lưu Vào Kho Lưu Trữ'}
+                {isUploadingToStorage && <Loader2 className="w-4 h-4 animate-spin" />}
+                {editingResource ? 'Lưu Thay Đổi' : isUploadingToStorage ? 'Đang Tải Lên Đám Mây...' : 'Lưu Vào Kho Lưu Trữ'}
               </button>
             </div>
           </div>

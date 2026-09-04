@@ -24,6 +24,7 @@ import { Assignment, AssignmentQuestion, AssignmentSubmission } from '../types/a
 import { AssignmentService } from '../services/assignmentService';
 import { db } from '../store';
 import { doc, getDoc } from 'firebase/firestore';
+import { apiFetch } from '../utils/apiClient';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
 
 export default function StudentHomeworkPage() {
@@ -104,7 +105,7 @@ export default function StudentHomeworkPage() {
 
       // 2. Kiểm tra qua Máy chủ API Backend
       try {
-        const examRes = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanUpper)}`);
+        const examRes = await apiFetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanUpper)}`);
         if (examRes.ok) {
           const examData = await examRes.json();
           if (examData && (examData.status === "ok" || examData.questions)) {

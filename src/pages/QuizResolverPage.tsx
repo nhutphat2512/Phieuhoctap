@@ -3,6 +3,7 @@ import { useParams, useLocation } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../store";
 import { AssignmentService } from "../services/assignmentService";
+import { apiFetch } from "../utils/apiClient";
 import StudentExamPage from "./StudentExamPage";
 import StudentHomeworkPage from "./StudentHomeworkPage";
 import { Loader2 } from "lucide-react";
@@ -57,7 +58,7 @@ export default function QuizResolverPage() {
 
       // 2. Fast check: Server Online Exam payload
       try {
-        const res = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(targetCode)}`);
+        const res = await apiFetch(`/api/online-exam/get-student-payload/${encodeURIComponent(targetCode)}`);
         if (res.ok) {
           const data = await res.json();
           if (data && (data.status === "ok" || data.questions)) {

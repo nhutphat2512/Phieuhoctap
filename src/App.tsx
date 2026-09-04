@@ -246,12 +246,22 @@ function AppContent() {
         <Route path="/eos/:code" element={<StudentExamPage />} />
         <Route path="/phong-thi" element={<StudentExamPage />} />
         <Route path="/phong-thi/:code" element={<StudentExamPage />} />
+        <Route path="/phongthi" element={<StudentExamPage />} />
+        <Route path="/phongthi/:code" element={<StudentExamPage />} />
         <Route path="/exam" element={<StudentExamPage />} />
         <Route path="/exam/:code" element={<StudentExamPage />} />
+        <Route path="/online-exam" element={<StudentExamPage />} />
+        <Route path="/online-exam/:code" element={<StudentExamPage />} />
+        <Route path="/online" element={<StudentExamPage />} />
+        <Route path="/online/:code" element={<StudentExamPage />} />
         <Route path="/thi" element={<StudentExamPage />} />
         <Route path="/thi/:code" element={<StudentExamPage />} />
         <Route path="/student-exam" element={<StudentExamPage />} />
         <Route path="/student-exam/:code" element={<StudentExamPage />} />
+        <Route path="/de-thi" element={<QuizResolverPage />} />
+        <Route path="/de-thi/:code" element={<QuizResolverPage />} />
+        <Route path="/dethi" element={<QuizResolverPage />} />
+        <Route path="/dethi/:code" element={<QuizResolverPage />} />
 
         {/* Universal Student Quiz & Homework Portal (/quiz, /homework, /bai-tap) */}
         <Route path="/quiz" element={<QuizResolverPage />} />
@@ -260,6 +270,10 @@ function AppContent() {
         <Route path="/homework/:code" element={<StudentHomeworkPage />} />
         <Route path="/bai-tap" element={<StudentHomeworkPage />} />
         <Route path="/bai-tap/:code" element={<StudentHomeworkPage />} />
+        <Route path="/baitap" element={<StudentHomeworkPage />} />
+        <Route path="/baitap/:code" element={<StudentHomeworkPage />} />
+        <Route path="/assignment" element={<StudentHomeworkPage />} />
+        <Route path="/assignment/:code" element={<StudentHomeworkPage />} />
 
         {/* 🧪 Dedicated Interactive Demo Lab & Technology Showcase Landing Page */}
         <Route path="/demo-lab" element={<DemoLabPage />} />

@@ -52,6 +52,7 @@ import {
 import { isUserPremium, useStore, db } from "../../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { MathText } from "../Common/MathText";
+import { apiFetch } from "../../utils/apiClient";
 
 export interface ScanFileItem {
   id: string;
@@ -297,6 +298,8 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgressMsg, setScanProgressMsg] = useState("");
   const [scanProgressPercent, setScanProgressPercent] = useState(0);
+  const [scanElapsedSeconds, setScanElapsedSeconds] = useState(0);
+  const scanAbortControllerRef = useRef<AbortController | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // AI Generator state
@@ -436,7 +439,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       // 1. Try Server Endpoint
       try {
         addLog("info", `Gửi Yêu cầu Tạo Phòng Thi...`, `ExamCode: ${generatedCode}`);
-        const response = await fetch("/api/online-exam/create", {
+        const response = await apiFetch("/api/online-exam/create", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(sessionBody)
@@ -536,7 +539,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     let loadedSubmissions: any[] | null = null;
 
     try {
-      const res = await fetch(`/api/online-exam/monitoring/${code}`);
+      const res = await apiFetch(`/api/online-exam/monitoring/${code}`);
       if (res.ok) {
         const data = await res.json();
         if (data.status === "ok" && Array.isArray(data.submissions)) {
@@ -683,7 +686,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
       setGradingProgressMsg(`AI đang đối chiếu đáp án chuẩn & chấm bài cho ${batchFiles.length} học sinh...`);
 
-      const response = await fetch("/api/grade-batch-submissions", {
+      const response = await apiFetch("/api/grade-batch-submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -761,12 +764,12 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         return;
       }
 
-      // Optimize image: downscale high-res camera photos to max 1800px & 0.85 jpeg quality
+      // Optimize image: downscale photos to max 1400px & 0.78 jpeg quality for lightning-fast AI OCR transmission (<400KB/page)
       const img = new Image();
       const objectUrl = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(objectUrl);
-        const maxDim = 1800;
+        const maxDim = 1400;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           if (width > height) {
@@ -791,7 +794,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
         resolve(dataUrl.split(",")[1]);
       };
       img.onerror = () => {
@@ -844,7 +847,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
       setGradingProgressMsg("AI đang phân tích từng câu, chỉ ra vị trí lỗi sai & lập bảng điểm...");
 
-      const response = await fetch("/api/grade-submission", {
+      const response = await apiFetch("/api/grade-submission", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1036,7 +1039,19 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     setScanFiles([]);
   };
 
-  // AI SCAN & PARSE EXAM (Hỗ trợ quét đa ảnh/tệp lên tới 5 tệp với Gemini OCR)
+  // AI SCAN & PARSE EXAM (Hỗ trợ quét đa ảnh/tệp lên tới 5 tệp với Gemini OCR siêu tốc)
+  const handleCancelScan = () => {
+    if (scanAbortControllerRef.current) {
+      scanAbortControllerRef.current.abort();
+      scanAbortControllerRef.current = null;
+    }
+    setIsScanning(false);
+    setScanProgressMsg("");
+    setScanProgressPercent(0);
+    setScanElapsedSeconds(0);
+    showToast("Đã hủy quá trình quét đề thi.");
+  };
+
   const handleScanExam = async () => {
     if (scanFiles.length === 0 && !rawTextPrompt.trim()) {
       showToast("Vui lòng tải lên ít nhất 1 ảnh/tệp đề thi (tối đa 5 tệp) hoặc dán văn bản đề thi!");
@@ -1044,17 +1059,27 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     }
 
     setIsScanning(true);
-    setScanProgressPercent(12);
-    setScanProgressMsg("Đang chuẩn bị tệp và tối ưu hóa ảnh...");
+    setScanProgressPercent(15);
+    setScanProgressMsg("Đang chuẩn bị tệp và nén tối ưu dung lượng ảnh...");
+    setScanElapsedSeconds(0);
+
+    const abortController = new AbortController();
+    scanAbortControllerRef.current = abortController;
 
     let progressTimer: any = null;
+    let elapsedInterval: any = null;
+
+    // Bộ đếm thời gian thực theo từng giây
+    elapsedInterval = setInterval(() => {
+      setScanElapsedSeconds((sec) => sec + 1);
+    }, 1000);
 
     try {
       let filesPayload: Array<{ fileBase64: string; mimeType: string; fileName: string }> = [];
 
       if (scanFiles.length > 0) {
-        setScanProgressPercent(22);
-        setScanProgressMsg(`Đang đọc và nén tối ưu ${scanFiles.length} trang ảnh/tệp đề thi...`);
+        setScanProgressPercent(25);
+        setScanProgressMsg(`Đang đọc & nén siêu nhẹ ${scanFiles.length} trang đề thi (< 400KB/trang)...`);
         filesPayload = await Promise.all(
           scanFiles.map(async (item) => {
             const base64 = await fileToBase64(item.file);
@@ -1067,10 +1092,10 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         );
       }
 
-      setScanProgressPercent(38);
-      setScanProgressMsg(`AI Gemini đang đọc OCR ${scanFiles.length > 0 ? `${scanFiles.length} tệp` : ""} và trích xuất câu hỏi...`);
+      setScanProgressPercent(45);
+      setScanProgressMsg(`Gửi dữ liệu đến AI Gemini 3.8 Flash (OCR & nhận diện câu hỏi)...`);
 
-      // Smooth progress timer ticking from 38% up to 92%
+      // Tăng tiến trình mượt mà từ 45% lên 92%
       progressTimer = setInterval(() => {
         setScanProgressPercent((prev) => {
           if (prev < 90) {
@@ -1078,11 +1103,12 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
           }
           return prev;
         });
-      }, 500);
+      }, 400);
 
-      const response = await fetch("/api/parse-exam", {
+      const response = await apiFetch("/api/parse-exam", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: abortController.signal,
         body: JSON.stringify({
           files: filesPayload,
           rawText: rawTextPrompt.trim(),
@@ -1091,6 +1117,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       });
 
       if (progressTimer) clearInterval(progressTimer);
+      if (elapsedInterval) clearInterval(elapsedInterval);
 
       const contentType = response.headers.get("content-type") || "";
       let resData: any = {};
@@ -1106,6 +1133,9 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         }
         if (text.includes("GEMINI_API_KEY")) {
           throw new Error("Thiếu GEMINI_API_KEY trong cấu hình hệ thống (Secrets).");
+        }
+        if (response.status === 404 || text.includes("NOT_FOUND") || text.includes("The page could not be found") || text.includes("hkg1::")) {
+          throw new Error("Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau giây lát.");
         }
         throw new Error(text.length > 0 && text.length < 150 ? text : `Máy chủ phản hồi mã ${response.status}. Vui lòng thử lại.`);
       }
@@ -1148,14 +1178,20 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       }
     } catch (err: any) {
       if (progressTimer) clearInterval(progressTimer);
+      if (elapsedInterval) clearInterval(elapsedInterval);
+      if (err.name === "AbortError") {
+        return;
+      }
       console.error(err);
       showToast(`❌ Lỗi: ${err.message || "Không thể kết nối AI."}`);
     } finally {
       if (progressTimer) clearInterval(progressTimer);
+      if (elapsedInterval) clearInterval(elapsedInterval);
       setTimeout(() => {
         setIsScanning(false);
         setScanProgressMsg("");
         setScanProgressPercent(0);
+        setScanElapsedSeconds(0);
       }, 600);
     }
   };
@@ -1208,7 +1244,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       let createdQuestions: ExamQuestion[] = [];
       
       try {
-        const response = await fetch("/api/generate-questions", {
+        const response = await apiFetch("/api/generate-questions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2004,13 +2040,18 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                             <p className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate">
                               {scanProgressMsg || "Đang phân tích đề thi..."}
                             </p>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                              Gemini 2.5 Flash Vision Multimodal
+                            <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+                              Gemini 3.8 Flash Multimodal OCR (Siêu tốc)
                             </p>
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
+                          {scanElapsedSeconds > 0 && (
+                            <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[11px] rounded-lg border border-slate-200 dark:border-slate-700">
+                              ⏱️ {scanElapsedSeconds}s
+                            </span>
+                          )}
                           <span className="px-2.5 py-1 bg-indigo-600 text-white font-black text-xs rounded-full shadow-xs">
                             {scanProgressPercent}%
                           </span>
@@ -2033,7 +2074,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                         <div className={`text-center font-medium transition-colors ${
                           scanProgressPercent >= 20 ? "text-indigo-700 dark:text-indigo-300 font-bold" : "text-slate-400"
                         }`}>
-                          <span>1. Nén & Mã hóa</span>
+                          <span>1. Nén & Tối ưu</span>
                         </div>
                         <div className={`text-center font-medium transition-colors ${
                           scanProgressPercent >= 40 ? "text-indigo-700 dark:text-indigo-300 font-bold" : "text-slate-400"
@@ -2050,6 +2091,22 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                         }`}>
                           <span>4. Hoàn tất</span>
                         </div>
+                      </div>
+
+                      {/* Helpful status note & cancel button when taking time */}
+                      <div className="flex items-center justify-between pt-1 border-t border-indigo-100 dark:border-indigo-950/60 text-[11px]">
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {scanElapsedSeconds < 6
+                            ? "Đang xử lý tài liệu với tốc độ cao..."
+                            : "Đề thi nhiều câu hỏi đang được AI xử lý kỹ lưỡng..."}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCancelScan}
+                          className="text-rose-600 hover:text-rose-700 font-medium hover:underline text-[11px] cursor-pointer"
+                        >
+                          Hủy bỏ
+                        </button>
                       </div>
                     </div>
                   </motion.div>

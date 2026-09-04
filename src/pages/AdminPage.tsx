@@ -23,6 +23,7 @@ import {
 import { AdminUserModal } from '../components/Admin/AdminUserModal';
 import { AuditLogViewer } from '../components/Admin/AuditLogViewer';
 import AdminThemeCustomizer from '../components/Admin/AdminThemeCustomizer';
+import { apiFetch } from '../utils/apiClient';
 import { SessionDeviceManager } from '../components/Admin/SessionDeviceManager';
 import { ParentAccountManager } from '../components/Admin/ParentAccountManager';
 import { BanAccountManager } from '../components/Admin/BanAccountManager';
@@ -811,7 +812,7 @@ export default function AdminPage() {
 
     setAiPolishLoading(true);
     try {
-      const res = await fetch('/api/polish-announcement', {
+      const res = await apiFetch('/api/polish-announcement', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

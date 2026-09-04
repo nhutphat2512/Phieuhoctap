@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useStore, Student } from '../store';
 import { X, Check, UploadCloud, FileText, Loader2, AlertCircle, FileCheck, Users } from 'lucide-react';
+import { apiFetch } from '../utils/apiClient';
 
 export function StudentModal({ isOpen, onClose, studentId, defaultClassName, forceTeacherId, onSaved }: { isOpen: boolean; onClose: () => void; studentId?: string; defaultClassName?: string; forceTeacherId?: string; onSaved?: (id: string) => void }) {
   const { students, addStudent, updateStudent, users, currentUser } = useStore();
@@ -146,7 +147,7 @@ export function StudentModal({ isOpen, onClose, studentId, defaultClassName, for
 
   const sendToParseApi = async (payload: any) => {
     try {
-      const response = await fetch("/api/parse-student-list", {
+      const response = await apiFetch("/api/parse-student-list", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
