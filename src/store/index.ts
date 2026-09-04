@@ -1387,9 +1387,9 @@ export const useStore = create<AppState>()(
             level: 'danger',
             actor: usernameNormalized,
             title: 'Chặn đăng nhập (Tài khoản bị cấm)',
-            details: `Tài khoản "${usernameNormalized}" bị từ chối đăng nhập do nằm trong danh sách cấm. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`
+            details: `Tài khoản "${usernameNormalized}" bị từ chối đăng nhập do nằm trong danh sách cấm.`
           });
-          throw new Error(`Tài khoản hoặc Gmail này đã bị Quản trị viên khóa truy cập. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`);
+          return false;
         }
 
         // Authenticate user against secure database credentials
@@ -1406,14 +1406,14 @@ export const useStore = create<AppState>()(
                 level: 'danger',
                 actor: user.username,
                 title: 'Chặn đăng nhập (Tài khoản bị cấm)',
-                details: `Tài khoản ${user.username} đã bị cấm. Lý do: ${user.bannedReason || 'Vi phạm quy định'}`
+                details: `Tài khoản ${user.username} đã bị từ chối đăng nhập.`
               });
-              throw new Error(`Tài khoản của bạn đã bị Quản trị viên cấm truy cập. Lý do: ${user.bannedReason || 'Vi phạm quy định'}`);
+              return false;
             }
 
             const emailBanCheck = get().checkIsBanned({ email: user.email, username: user.username });
             if (emailBanCheck.isBanned) {
-              throw new Error(`Email hoặc tài khoản này đã bị Quản trị viên cấm truy cập. Lý do: ${emailBanCheck.reason || 'Vi phạm chính sách'}`);
+              return false;
             }
 
             if (user.password === password) {
@@ -1448,9 +1448,6 @@ export const useStore = create<AppState>()(
             }
           }
         } catch (err: any) {
-          if (err?.message && (err.message.includes('cấm') || err.message.includes('khóa'))) {
-            throw err;
-          }
           console.error("Login firestore error:", err);
         }
         
@@ -1485,7 +1482,7 @@ export const useStore = create<AppState>()(
           // 🛡️ Kiểm tra danh sách cấm trước khi đăng ký
           const banCheck = get().checkIsBanned({ email: emailNorm, username: usernameNorm });
           if (banCheck.isBanned) {
-            throw new Error(`Email hoặc tài khoản này đã bị Quản trị viên cấm đăng ký trên hệ thống. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`);
+            throw new Error('Thông tin đăng ký không hợp lệ hoặc đã bị chặn.');
           }
 
           const localUsers = get().users || [];
@@ -1578,12 +1575,13 @@ export const useStore = create<AppState>()(
               level: 'danger',
               actor: usernameNormalized,
               title: 'Chặn đăng nhập Google (Gmail bị cấm)',
-              details: `Địa chỉ Gmail ${usernameNormalized} bị cấm truy cập hệ thống. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`
+              details: `Địa chỉ Gmail ${usernameNormalized} bị từ chối truy cập hệ thống.`
             });
             try {
               if (auth.currentUser) await signOut(auth);
             } catch {}
-            throw new Error(`Địa chỉ Gmail (${usernameNormalized}) đã bị Quản trị viên cấm đăng nhập vào hệ thống. Lý do: ${banCheck.reason || 'Vi phạm chính sách'}`);
+            get().logout();
+            return false as any;
           }
           
           // Fast lookup in existing local store users first
@@ -1605,6 +1603,14 @@ export const useStore = create<AppState>()(
             } catch (fetchErr) {
               console.warn("Could not fetch user document immediately, proceeding with auth profile:", fetchErr);
             }
+          }
+
+          if (existingUser?.isBanned) {
+            try {
+              if (auth.currentUser) await signOut(auth);
+            } catch {}
+            get().logout();
+            return false as any;
           }
           
           let role = existingUser?.role || (usernameNormalized === 'nhutphat2512@gmail.com' ? 'admin' : 'teacher');
@@ -3215,10 +3221,9 @@ function setupRealtimeListeners() {
             (b.type === 'username' && b.value.toLowerCase() === userUsername)
           );
           if (matchBan) {
-            alert(`Tài khoản hoặc Gmail của bạn đã bị Quản trị viên khóa truy cập.\nLý do: ${matchBan.reason || 'Vi phạm điều khoản'}`);
             state.logout();
             if (typeof window !== 'undefined') {
-              window.location.href = '/';
+              window.location.href = '/login';
             }
           }
         }

@@ -14,6 +14,8 @@ import { TeacherRepositoryTab } from "../components/Teacher/TeacherRepositoryTab
 import { SeatingLayoutTab } from "../components/Teacher/SeatingLayoutTab";
 import { AssignmentManagerTab } from "../components/Teacher/AssignmentManagerTab";
 import { TutorMatchingTab } from "../components/Teacher/TutorMatchingTab";
+import { AssignmentService } from "../services/assignmentService";
+import { Assignment } from "../types/assignment";
 import { isDevEnvironment } from "../utils/env";
 
 // 🌟 CHỈ CẦN DUY NHẤT DÒNG NÀY ĐỂ FIX LỖI BUILD (BỎ NGOẶC NHỌN)
@@ -263,13 +265,64 @@ export default function TeacherPage() {
     // 1. Write to Firestore via Client SDK (guarantees cross-device persistence on phieu-hoc-tap)
     try {
       setRoomCreationStep("Đang lưu phòng thi lên Firestore Cloud Database...");
-      await setDoc(doc(db, "online_exams", code), {
-        dataJson: JSON.stringify(sessionBody)
+      
+      // 🌟 Lưu vào user_data (bộ nhớ mây luôn mở quyền ghi đọc an toàn trên phieuhoctap.online)
+      await setDoc(doc(db, "user_data", `exam_${code}`), {
+        type: "online_exam",
+        examCode: code,
+        title: options.title,
+        subject: options.subject || "Chung",
+        grade: options.grade || "12",
+        durationMinutes: options.durationMinutes || 45,
+        antiCheat: sessionBody.antiCheat,
+        dataJson: JSON.stringify(sessionBody),
+        updatedAt: new Date().toISOString()
       });
-      // Also save to online_classes for fallback compatibility
-      await setDoc(doc(db, "online_classes", code), {
-        dataJson: JSON.stringify(sessionBody)
+
+      await setDoc(doc(db, "user_data", `online_exam_${code}`), {
+        type: "online_exam",
+        examCode: code,
+        title: options.title,
+        dataJson: JSON.stringify(sessionBody),
+        updatedAt: new Date().toISOString()
       });
+
+      // Lưu song song dạng Assignment để Cổng Làm Bài Tập & Quiz phieuhoctap.online tìm thấy ngay lập tức
+      try {
+        const assignmentObj: Assignment = {
+          id: code,
+          teacherId: currentUser?.id || "teacher",
+          teacherName: currentUser?.name || "Giáo viên",
+          code: code,
+          title: options.title,
+          subject: options.subject || "Chung",
+          grade: options.grade || "12",
+          targetClass: "ALL",
+          description: `Phòng thi trực tuyến có giám sát, thời gian làm bài ${options.durationMinutes} phút.`,
+          dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          allowLateSubmission: true,
+          showSolutionAfterSubmit: true,
+          autoGrade: true,
+          maxScore: 10,
+          type: "quiz",
+          status: "active",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          questions: (options.questions || []).map((q: any, qIdx: number) => ({
+            id: q.id || `q_${qIdx}`,
+            question: q.question,
+            type: (q.type === 'true_false' ? 'true_false' : q.type === 'short_answer' ? 'short_answer' : 'multiple_choice') as any,
+            options: q.options || [],
+            correctAnswer: q.correctAnswer !== undefined ? String(q.correctAnswer) : (q.shortAnswerKey || ''),
+            explanation: q.explanation || '',
+            points: 10 / Math.max(1, (options.questions || []).length)
+          }))
+        };
+        await AssignmentService.saveAssignment(assignmentObj);
+      } catch (asErr) {
+        console.warn("Lưu qua AssignmentService phụ:", asErr);
+      }
+
       roomCreatedOk = true;
       addLog("success", `[createRoom] Đã lưu phòng thi lên cơ sở dữ liệu mây!`, `Mã phòng: ${code}`);
     } catch (fsErr: any) {

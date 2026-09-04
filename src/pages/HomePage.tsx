@@ -178,9 +178,9 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="relative px-4 pt-6 pb-10 max-w-4xl mx-auto text-center space-y-6">
         <div className="space-y-4">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-            <span>Giải Pháp Quản Lý </span>
-            <span className={`text-transparent bg-clip-text bg-gradient-to-r ${currentSeasonConfig.gradientText}`}>
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+            <span className="block sm:inline">Giải Pháp Quản Lý </span>
+            <span className={`block sm:inline whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r ${currentSeasonConfig.gradientText}`}>
               Lớp Học Chuyên Nghiệp
             </span>
           </h1>

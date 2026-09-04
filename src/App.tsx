@@ -7,6 +7,7 @@ import TeacherPage from "./pages/TeacherPage";
 import AdminPage from "./pages/AdminPage";
 import StudentExamPage from "./pages/StudentExamPage";
 import StudentHomeworkPage from "./pages/StudentHomeworkPage";
+import QuizResolverPage from "./pages/QuizResolverPage";
 import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import { ParentPortalPage } from "./pages/ParentPortalPage";
@@ -142,6 +143,24 @@ function AppContent() {
     };
   }, [currentUser?.id, currentUser?.username, currentUser?.email]);
 
+  // Kiểm tra tài khoản có bị cấm không - nếu bị cấm thì tự động văng ra (đăng xuất) ngay lập tức mà không hiện thông báo cấm
+  useEffect(() => {
+    if (!currentUser) return;
+    const isSuperOrAdmin = currentUser.username === 'nhutphat2512@gmail.com' || currentUser.role === 'admin';
+    if (!isSuperOrAdmin) {
+      const banCheck = useStore.getState().checkIsBanned({ 
+        email: currentUser.email, 
+        username: currentUser.username 
+      });
+      if (banCheck.isBanned || currentUser.isBanned) {
+        useStore.getState().logout();
+        if (typeof window !== 'undefined') {
+          window.location.href = '/login';
+        }
+      }
+    }
+  }, [currentUser]);
+
   // Load and apply system theme & season on initial mount and when changed
   useEffect(() => {
     if (currentUser) {
@@ -234,9 +253,9 @@ function AppContent() {
         <Route path="/student-exam" element={<StudentExamPage />} />
         <Route path="/student-exam/:code" element={<StudentExamPage />} />
 
-        {/* Online Homework & Assignment Portal (/quiz, /homework, /bai-tap) */}
-        <Route path="/quiz" element={<StudentHomeworkPage />} />
-        <Route path="/quiz/:code" element={<StudentHomeworkPage />} />
+        {/* Universal Student Quiz & Homework Portal (/quiz, /homework, /bai-tap) */}
+        <Route path="/quiz" element={<QuizResolverPage />} />
+        <Route path="/quiz/:code" element={<QuizResolverPage />} />
         <Route path="/homework" element={<StudentHomeworkPage />} />
         <Route path="/homework/:code" element={<StudentHomeworkPage />} />
         <Route path="/bai-tap" element={<StudentHomeworkPage />} />

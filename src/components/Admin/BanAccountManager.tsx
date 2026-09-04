@@ -6,16 +6,6 @@ import {
   Globe, Shield, Eye, Calendar, UserX, AlertCircle, Info, ChevronRight, X
 } from 'lucide-react';
 
-const PRESET_REASONS = [
-  'Spam / Đăng nội dung rác hoặc quảng cáo hàng loạt',
-  'Vi phạm bản quyền đề thi, ngân hàng câu hỏi & tài liệu',
-  'Gian lận thanh toán / Khiếu nại nạp tiền giả mạo',
-  'Đăng nhập trái phép / Tấn công dò mật khẩu (Brute-force)',
-  'Lạm dụng chia sẻ tài khoản giáo viên trái phép cho nhiều người',
-  'Có hành vi quấy rối hoặc ngôn từ thù địch trong hệ thống',
-  'Nghi vấn tài khoản bị xâm nhập hoặc lộ lọt thông tin'
-];
-
 interface BanAccountManagerProps {
   onNavigateToUser?: (username: string) => void;
 }
@@ -32,8 +22,6 @@ export const BanAccountManager: React.FC<BanAccountManagerProps> = ({ onNavigate
   const [targetType, setTargetType] = useState<'username' | 'email' | 'ip'>('username');
   const [targetValue, setTargetValue] = useState('');
   const [duration, setDuration] = useState<'permanent' | '1d' | '3d' | '7d' | '30d' | '90d'>('permanent');
-  const [reason, setReason] = useState(PRESET_REASONS[0]);
-  const [customReason, setCustomReason] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -160,14 +148,13 @@ export const BanAccountManager: React.FC<BanAccountManagerProps> = ({ onNavigate
       return;
     }
 
-    const finalReason = customReason.trim() ? customReason.trim() : reason;
     setIsSubmitting(true);
 
     try {
       await banAccount({
         type: targetType,
         value: targetValue.trim().toLowerCase(),
-        reason: finalReason,
+        reason: '',
         duration: duration,
         bannedBy: currentUser?.name || currentUser?.username || 'Super Admin'
       });
@@ -175,7 +162,6 @@ export const BanAccountManager: React.FC<BanAccountManagerProps> = ({ onNavigate
       alert(`Đã ban hành lệnh cấm thành công đối với [${targetType.toUpperCase()}]: ${targetValue.trim()}!`);
       setIsCreateModalOpen(false);
       setTargetValue('');
-      setCustomReason('');
       setSelectedUserId('');
     } catch (err: any) {
       alert(`Lỗi khi tạo lệnh cấm: ${err.message || 'Không xác định'}`);
@@ -429,7 +415,6 @@ export const BanAccountManager: React.FC<BanAccountManagerProps> = ({ onNavigate
                 <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-400 bg-slate-50/50 dark:bg-slate-955">
                   <th className="py-3.5 px-4">Loại cấm</th>
                   <th className="py-3.5 px-4">Mục tiêu cấm</th>
-                  <th className="py-3.5 px-4">Lý do xử phạt</th>
                   <th className="py-3.5 px-4">Thời hạn & Đếm ngược</th>
                   <th className="py-3.5 px-4">Người ban & Ngày tạo</th>
                   <th className="py-3.5 px-4">Trạng thái</th>
@@ -474,13 +459,6 @@ export const BanAccountManager: React.FC<BanAccountManagerProps> = ({ onNavigate
                           >
                             {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
-                        </div>
-                      </td>
-
-                      {/* Lý do */}
-                      <td className="py-4 px-4 max-w-xs sm:max-w-sm">
-                        <div className="font-semibold text-slate-700 dark:text-slate-300 leading-snug">
-                          {item.reason}
                         </div>
                       </td>
 
@@ -703,30 +681,6 @@ export const BanAccountManager: React.FC<BanAccountManagerProps> = ({ onNavigate
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Reason Selector */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                  4. Lý do xử phạt & căn cứ kỷ luật:
-                </label>
-                <select
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-800 dark:text-white"
-                >
-                  {PRESET_REASONS.map((r, idx) => (
-                    <option key={idx} value={r}>{r}</option>
-                  ))}
-                </select>
-
-                <textarea
-                  rows={2}
-                  value={customReason}
-                  onChange={(e) => setCustomReason(e.target.value)}
-                  placeholder="Hoặc gõ chi tiết lý do khác cụ thể hơn (tùy chọn)..."
-                  className="w-full mt-1.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-                />
               </div>
 
               {/* Submit & Cancel Buttons */}

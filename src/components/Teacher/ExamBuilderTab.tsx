@@ -296,6 +296,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
   const [rawTextPrompt, setRawTextPrompt] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgressMsg, setScanProgressMsg] = useState("");
+  const [scanProgressPercent, setScanProgressPercent] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // AI Generator state
@@ -352,11 +353,26 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
   const [onlineMaxViolations, setOnlineMaxViolations] = useState<number>(3);
   const [onlineRequireFullscreen, setOnlineRequireFullscreen] = useState<boolean>(true);
   const [onlineBlockCopyPaste, setOnlineBlockCopyPaste] = useState<boolean>(true);
-  const [createdOnlineExamCode, setCreatedOnlineExamCode] = useState<string | null>(null);
-  const [createdShareUrl, setCreatedShareUrl] = useState<string | null>(null);
+  const [createdOnlineExamCode, setCreatedOnlineExamCode] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("phieuhoctap_active_online_exam_code") || null;
+    } catch {
+      return null;
+    }
+  });
+  const [createdShareUrl, setCreatedShareUrl] = useState<string | null>(() => {
+    try {
+      const saved = localStorage.getItem("phieuhoctap_active_online_exam_code");
+      if (saved) {
+        return `https://www.phieuhoctap.online/quiz/${saved}`;
+      }
+    } catch {}
+    return null;
+  });
   const [isPublishingOnline, setIsPublishingOnline] = useState<boolean>(false);
   const [monitoringSubmissions, setMonitoringSubmissions] = useState<any[]>([]);
   const [isLoadingMonitoring, setIsLoadingMonitoring] = useState<boolean>(false);
+  const [inspectedSubmission, setInspectedSubmission] = useState<any | null>(null);
 
   // Publish Online Exam Session Handler
   const handlePublishOnlineExam = async () => {
@@ -387,12 +403,13 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
           },
           questions: activeVariantQuestions
         });
-        const host = window.location.origin;
-        // Default official link for students
+        // Official link for students on phieuhoctap.online
         const officialShareLink = `https://www.phieuhoctap.online/quiz/${roomResult.roomCode}`;
-        const devShareLink = `${host}/eos?code=${roomResult.roomCode}`;
         setCreatedOnlineExamCode(roomResult.roomCode);
         setCreatedShareUrl(officialShareLink);
+        try {
+          localStorage.setItem("phieuhoctap_active_online_exam_code", roomResult.roomCode);
+        } catch (e) {}
         showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${roomResult.roomCode}`);
         fetchMonitoringData(roomResult.roomCode);
         return;
@@ -457,6 +474,24 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       };
 
       try {
+        await setDoc(doc(db, "user_data", `exam_${generatedCode}`), {
+          type: "online_exam",
+          examCode: generatedCode,
+          title: fallbackSession.title,
+          subject: fallbackSession.subject || "Chung",
+          grade: fallbackSession.grade || "12",
+          durationMinutes: fallbackSession.durationMinutes || 45,
+          antiCheat: fallbackSession.antiCheat,
+          dataJson: JSON.stringify(fallbackSession),
+          updatedAt: new Date().toISOString()
+        });
+        await setDoc(doc(db, "user_data", `online_exam_${generatedCode}`), {
+          type: "online_exam",
+          examCode: generatedCode,
+          title: fallbackSession.title,
+          dataJson: JSON.stringify(fallbackSession),
+          updatedAt: new Date().toISOString()
+        });
         await setDoc(doc(db, "online_exams", generatedCode), {
           dataJson: JSON.stringify(fallbackSession)
         });
@@ -476,9 +511,11 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       finalExamCode = generatedCode;
 
       setCreatedOnlineExamCode(finalExamCode);
-      const host = window.location.origin;
       const officialShareLink = `https://www.phieuhoctap.online/quiz/${finalExamCode}`;
       setCreatedShareUrl(officialShareLink);
+      try {
+        localStorage.setItem("phieuhoctap_active_online_exam_code", finalExamCode);
+      } catch (e) {}
 
       addLog("success", `Khởi tạo phòng thi online thành công hoàn tất!`, `Link thí sinh: ${officialShareLink}`);
       showToast(`Đã khởi tạo thành công Phòng Thi Online Bảo Mật: ${finalExamCode}`);
@@ -511,15 +548,23 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
       addLog("warn", `Không thể lấy dữ liệu giám sát qua máy chủ, thử kết nối csdl mây...`, e?.message);
     }
 
-    if (loadedSubmissions === null) {
+    if (loadedSubmissions === null || loadedSubmissions.length === 0) {
       try {
-        const docSnap = await getDoc(doc(db, "online_exams", code));
-        if (docSnap.exists()) {
+        let docSnap = await getDoc(doc(db, "user_data", `exam_${code}`)).catch(() => null);
+        if (!docSnap || !docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "user_data", `online_exam_${code}`)).catch(() => null);
+        }
+        if (!docSnap || !docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "online_exams", code)).catch(() => null);
+        }
+        if (docSnap && docSnap.exists()) {
           const jsonStr = docSnap.data()?.dataJson;
           if (jsonStr) {
-            const session = JSON.parse(jsonStr);
-            loadedSubmissions = session.submissions || [];
-            addLog("info", `Tải dữ liệu giám sát trực tiếp từ csdl mây thành công`, `Tổng bài nộp: ${loadedSubmissions.length}`);
+            const session = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
+            if (Array.isArray(session.submissions)) {
+              loadedSubmissions = session.submissions;
+              addLog("info", `Tải dữ liệu giám sát trực tiếp từ csdl mây thành công`, `Tổng bài nộp: ${loadedSubmissions.length}`);
+            }
           }
         }
       } catch (e: any) {
@@ -701,17 +746,62 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Helper: File Base64 Convert
+  // Helper: File Base64 Convert with smart image compression to prevent timeouts & 413 errors
   const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => {
-        const result = reader.result as string;
-        const base64 = result.split(",")[1];
-        resolve(base64);
+      // If it's not an image (e.g. pdf, docx, txt), read directly
+      if (!file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => {
+          const result = reader.result as string;
+          resolve(result.split(",")[1]);
+        };
+        reader.onerror = (err) => reject(err);
+        return;
+      }
+
+      // Optimize image: downscale high-res camera photos to max 1800px & 0.85 jpeg quality
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const maxDim = 1800;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = () => resolve((reader.result as string).split(",")[1]);
+          reader.onerror = reject;
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        resolve(dataUrl.split(",")[1]);
       };
-      reader.onerror = (err) => reject(err);
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve((reader.result as string).split(",")[1]);
+        reader.onerror = reject;
+      };
+      img.src = objectUrl;
     });
   };
 
@@ -954,13 +1044,17 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     }
 
     setIsScanning(true);
-    setScanProgressMsg("Đang chuẩn bị tệp và kết nối Gemini AI Multimodal OCR...");
+    setScanProgressPercent(12);
+    setScanProgressMsg("Đang chuẩn bị tệp và tối ưu hóa ảnh...");
+
+    let progressTimer: any = null;
 
     try {
       let filesPayload: Array<{ fileBase64: string; mimeType: string; fileName: string }> = [];
 
       if (scanFiles.length > 0) {
-        setScanProgressMsg(`Đang đọc và mã hóa ${scanFiles.length} trang ảnh/tệp đề thi...`);
+        setScanProgressPercent(22);
+        setScanProgressMsg(`Đang đọc và nén tối ưu ${scanFiles.length} trang ảnh/tệp đề thi...`);
         filesPayload = await Promise.all(
           scanFiles.map(async (item) => {
             const base64 = await fileToBase64(item.file);
@@ -973,7 +1067,18 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         );
       }
 
-      setScanProgressMsg(`AI Gemini đang quét OCR ${scanFiles.length > 0 ? `${scanFiles.length} trang ảnh / tệp` : ""} và trích xuất câu hỏi, đáp án...`);
+      setScanProgressPercent(38);
+      setScanProgressMsg(`AI Gemini đang đọc OCR ${scanFiles.length > 0 ? `${scanFiles.length} tệp` : ""} và trích xuất câu hỏi...`);
+
+      // Smooth progress timer ticking from 38% up to 92%
+      progressTimer = setInterval(() => {
+        setScanProgressPercent((prev) => {
+          if (prev < 90) {
+            return prev + Math.floor(Math.random() * 3 + 2);
+          }
+          return prev;
+        });
+      }, 500);
 
       const response = await fetch("/api/parse-exam", {
         method: "POST",
@@ -985,18 +1090,36 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         })
       });
 
+      if (progressTimer) clearInterval(progressTimer);
+
       const contentType = response.headers.get("content-type") || "";
       let resData: any = {};
       if (contentType.includes("application/json")) {
         resData = await response.json();
       } else {
         const text = await response.text();
-        throw new Error(text.includes("GEMINI_API_KEY") ? "Thiếu GEMINI_API_KEY trong cấu hình hệ thống (Secrets)" : "Máy chủ không trả về JSON hợp lệ.");
+        if (response.status === 413 || text.includes("PayloadTooLargeError") || text.includes("too large")) {
+          throw new Error("Dung lượng tệp/ảnh quá lớn. Hệ thống đã tự động nén ảnh, vui lòng thử tải lại hoặc giảm bớt số trang.");
+        }
+        if (response.status === 504 || text.includes("Gateway Time-out") || text.includes("504")) {
+          throw new Error("Máy chủ phản hồi quá thời gian chờ (Timeout). Vui lòng thử lại với ít trang ảnh hơn.");
+        }
+        if (text.includes("GEMINI_API_KEY")) {
+          throw new Error("Thiếu GEMINI_API_KEY trong cấu hình hệ thống (Secrets).");
+        }
+        throw new Error(text.length > 0 && text.length < 150 ? text : `Máy chủ phản hồi mã ${response.status}. Vui lòng thử lại.`);
       }
 
       if (!response.ok || resData.error) {
-        throw new Error(resData.error || "Không thể phân tích đề thi.");
+        const errMsg = resData.error || "Không thể phân tích đề thi.";
+        if (errMsg.includes("503") || errMsg.includes("experiencing high demand") || errMsg.includes("UNAVAILABLE")) {
+          throw new Error("Máy chủ AI tạm thời quá tải do lượng truy cập cao. Vui lòng bấm Thử lại sau 5 giây!");
+        }
+        throw new Error(errMsg);
       }
+
+      setScanProgressPercent(100);
+      setScanProgressMsg("Hoàn tất bóc tách câu hỏi và lập đề thi!");
 
       if (resData.data && resData.data.questions && resData.data.questions.length > 0) {
         const newExam: ExamData = {
@@ -1024,11 +1147,16 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         showToast("Không tìm thấy câu hỏi trắc nghiệm nào trong tài liệu này.");
       }
     } catch (err: any) {
+      if (progressTimer) clearInterval(progressTimer);
       console.error(err);
       showToast(`❌ Lỗi: ${err.message || "Không thể kết nối AI."}`);
     } finally {
-      setIsScanning(false);
-      setScanProgressMsg("");
+      if (progressTimer) clearInterval(progressTimer);
+      setTimeout(() => {
+        setIsScanning(false);
+        setScanProgressMsg("");
+        setScanProgressPercent(0);
+      }, 600);
     }
   };
 
@@ -1855,6 +1983,78 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   </>
                 )}
               </button>
+
+              {/* Real-time Progress Bar right below the upload button */}
+              <AnimatePresence>
+                {isScanning && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0, y: -8 }}
+                    animate={{ opacity: 1, height: "auto", y: 0 }}
+                    exit={{ opacity: 0, height: 0, y: -8 }}
+                    transition={{ duration: 0.25 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="bg-indigo-50/90 dark:bg-slate-950 border border-indigo-200/90 dark:border-indigo-900/60 rounded-2xl p-4 shadow-sm space-y-3">
+                      <div className="flex items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate">
+                              {scanProgressMsg || "Đang phân tích đề thi..."}
+                            </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Gemini 2.5 Flash Vision Multimodal
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <span className="px-2.5 py-1 bg-indigo-600 text-white font-black text-xs rounded-full shadow-xs">
+                            {scanProgressPercent}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Progress Bar Track */}
+                      <div className="w-full h-2.5 bg-indigo-100/80 dark:bg-slate-800 rounded-full overflow-hidden p-0.5 relative">
+                        <div
+                          className="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-300 ease-out relative overflow-hidden"
+                          style={{ width: `${Math.min(100, Math.max(8, scanProgressPercent))}%` }}
+                        >
+                          {/* Subtle light bar glide */}
+                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-pulse" />
+                        </div>
+                      </div>
+
+                      {/* 4 Process Step Milestones */}
+                      <div className="grid grid-cols-4 gap-1 text-[10px] pt-0.5">
+                        <div className={`text-center font-medium transition-colors ${
+                          scanProgressPercent >= 20 ? "text-indigo-700 dark:text-indigo-300 font-bold" : "text-slate-400"
+                        }`}>
+                          <span>1. Nén & Mã hóa</span>
+                        </div>
+                        <div className={`text-center font-medium transition-colors ${
+                          scanProgressPercent >= 40 ? "text-indigo-700 dark:text-indigo-300 font-bold" : "text-slate-400"
+                        }`}>
+                          <span>2. Gửi AI</span>
+                        </div>
+                        <div className={`text-center font-medium transition-colors ${
+                          scanProgressPercent >= 75 ? "text-indigo-700 dark:text-indigo-300 font-bold" : "text-slate-400"
+                        }`}>
+                          <span>3. Bóc tách đề</span>
+                        </div>
+                        <div className={`text-center font-medium transition-colors ${
+                          scanProgressPercent >= 100 ? "text-emerald-600 dark:text-emerald-400 font-black" : "text-slate-400"
+                        }`}>
+                          <span>4. Hoàn tất</span>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Lightbox / High-res Image Preview Modal */}
               <AnimatePresence>
@@ -2870,20 +3070,24 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                   {/* Share Link Column */}
                   <div className="md:col-span-6 space-y-2">
                     <div className="flex items-center justify-between font-bold text-slate-300">
-                      <span>1. Đường Link Gửi Học Sinh (Vào thi ngay):</span>
+                      <span>1. Link Gửi Học Sinh (phieuhoctap.online):</span>
+                      <span className="text-[10px] text-amber-400 font-semibold bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">
+                        Chính thức
+                      </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
                         readOnly
-                        value={createdShareUrl}
+                        value={`https://www.phieuhoctap.online/quiz/${createdOnlineExamCode}`}
                         className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-bold text-amber-300 text-xs select-all focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(createdShareUrl);
-                          showToast("Đã sao chép Đường Link phòng thi cho học sinh!");
+                          const url = `https://www.phieuhoctap.online/quiz/${createdOnlineExamCode}`;
+                          navigator.clipboard.writeText(url);
+                          showToast("Đã sao chép link phòng thi https://www.phieuhoctap.online/quiz cho học sinh!");
                         }}
                         className="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-md active:scale-95"
                       >
@@ -2891,12 +3095,16 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                         <span>Sao chép Link</span>
                       </button>
                     </div>
+
+                    <div className="pt-0.5 flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Học sinh mở link trên sẽ trực tiếp làm bài thi trực tuyến.</span>
+                    </div>
                   </div>
 
                   {/* Share Code Column */}
                   <div className="md:col-span-3 space-y-2">
                     <label className="font-bold text-slate-300 block">
-                      2. Mã Phòng Thi Cho Học Sinh:
+                      2. Mã Phòng Thi:
                     </label>
                     <div className="flex items-center gap-2">
                       <div className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-black text-amber-400 text-sm text-center uppercase tracking-widest">
@@ -2911,7 +3119,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                         className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all border border-slate-700 active:scale-95"
                       >
                         <Copy className="w-4 h-4" />
-                        <span>Chỉ chép mã</span>
+                        <span>Chép mã</span>
                       </button>
                     </div>
                   </div>
@@ -2923,8 +3131,8 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
                     </label>
                     <button
                       type="button"
-                      onClick={() => window.open(`${window.location.origin}/eos?code=${createdOnlineExamCode}`, '_blank')}
-                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-lg active:scale-95 uppercase tracking-wider"
+                      onClick={() => window.open(`${window.location.origin}/quiz/${createdOnlineExamCode}`, '_blank')}
+                      className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-lg active:scale-95 uppercase tracking-wider"
                       title="Mở đề thi trong tab mới để trải nghiệm giao diện học sinh mà không ảnh hưởng Bảng điều khiển"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -2948,136 +3156,299 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
           </div>
 
           {/* REALTIME MONITORING DASHBOARD FOR TEACHER */}
-          {createdOnlineExamCode && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div>
-                  <h4 className="font-black text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
-                    <Users className="w-5 h-5 text-indigo-500" />
-                    <span>Bảng Giám Sát Thí Sinh & Kết Quả Thi Real-time</span>
-                    <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] rounded-full flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
-                      Tự động đồng bộ (4s)
-                    </span>
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Phòng thi: <strong className="text-amber-500">{createdOnlineExamCode}</strong> • Theo dõi trực tiếp học sinh ngay khi vừa tham gia & cập nhật vi phạm tab
-                  </p>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <h4 className="font-black text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
+                  <Users className="w-5 h-5 text-indigo-500" />
+                  <span>Bảng Giám Sát Thí Sinh & Kết Quả Thi Real-time</span>
+                  <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] rounded-full flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
+                    Tự động đồng bộ (3s)
+                  </span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Đang theo dõi phòng: <strong className="text-amber-500 font-mono text-sm">{createdOnlineExamCode || "Chưa chọn phòng"}</strong> • Cập nhật tức thì ngay khi học sinh vào làm bài và nộp bài
+                </p>
+              </div>
+
+              {/* Room Selector & Refresh */}
+              <div className="flex items-center gap-2 w-full lg:w-auto">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl px-2.5 py-1 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-400">Mã phòng:</span>
+                  <input
+                    type="text"
+                    placeholder="VD: TOAN12A1"
+                    defaultValue={createdOnlineExamCode || "TOAN12A1"}
+                    id="exam-monitoring-code-input"
+                    className="bg-transparent border-none text-xs font-mono font-black text-indigo-600 dark:text-amber-400 uppercase w-24 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const inputEl = document.getElementById("exam-monitoring-code-input") as HTMLInputElement;
+                      const code = (inputEl?.value || "TOAN12A1").trim().toUpperCase();
+                      if (code) {
+                        setCreatedOnlineExamCode(code);
+                        setCreatedShareUrl(`https://www.phieuhoctap.online/quiz/${code}`);
+                        try {
+                          localStorage.setItem("phieuhoctap_active_online_exam_code", code);
+                        } catch (e) {}
+                        fetchMonitoringData(code);
+                        showToast(`Đang giám sát phòng thi: ${code}`);
+                      }
+                    }}
+                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                  >
+                    Xem
+                  </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => fetchMonitoringData()}
                   disabled={isLoadingMonitoring}
-                  className="px-4 py-2 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 font-extrabold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all"
+                  className="px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 font-extrabold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all shrink-0"
                 >
                   <RotateCcw className={`w-3.5 h-3.5 ${isLoadingMonitoring ? "animate-spin" : ""}`} />
-                  <span>{isLoadingMonitoring ? "Đang tải..." : "LÀM MỚI DANH SÁCH"}</span>
+                  <span>{isLoadingMonitoring ? "Đang tải..." : "LÀM MỚI"}</span>
                 </button>
               </div>
+            </div>
 
-              {/* Real-time Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-2xl flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base">
-                    {monitoringSubmissions.length}
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tổng Thí Sinh Join</div>
-                    <div className="text-xs font-black text-slate-700 dark:text-slate-200">Đã vào phòng thi</div>
-                  </div>
+            {/* Real-time Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-2xl flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base">
+                  {monitoringSubmissions.length}
                 </div>
-
-                <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 rounded-2xl flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-base animate-pulse">
-                    {monitoringSubmissions.filter((s) => s.status === "in_progress").length}
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Đang Thi Trực Tuyến</div>
-                    <div className="text-xs font-black text-slate-700 dark:text-slate-200">Đang làm bài online</div>
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40 rounded-2xl flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base">
-                    {monitoringSubmissions.filter((s) => s.status === "submitted" || (!s.status && s.overallScore !== undefined && s.overallScore !== null)).length}
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Đã Nộp Bài Thi</div>
-                    <div className="text-xs font-black text-slate-700 dark:text-slate-200">Đã chấm điểm xong</div>
-                  </div>
+                <div>
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tổng Thí Sinh Join</div>
+                  <div className="text-xs font-black text-slate-700 dark:text-slate-200">Đã vào phòng thi</div>
                 </div>
               </div>
 
-              {/* Submissions & Participants Table */}
-              {monitoringSubmissions.length === 0 ? (
-                <div className="text-center py-8 text-xs text-slate-400 italic bg-slate-50/50 dark:bg-slate-900/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-                  Chưa có học sinh nào vào phòng thi. Khi học sinh truy cập link phòng thi, tên học sinh sẽ xuất hiện tức thì tại đây!
+              <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 rounded-2xl flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-base animate-pulse">
+                  {monitoringSubmissions.filter((s) => s.status === "in_progress").length}
                 </div>
-              ) : (
-                <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-black border-b border-slate-200 dark:border-slate-800">
-                        <th className="p-3">STT</th>
-                        <th className="p-3">Trạng Thái</th>
-                        <th className="p-3">Họ và Tên Học Sinh</th>
-                        <th className="p-3">SBD / Lớp</th>
-                        <th className="p-3 text-center">Điểm Số</th>
-                        <th className="p-3 text-center">Thời Gian Làm</th>
-                        <th className="p-3 text-center">Vi Phạm Tab</th>
-                        <th className="p-3 text-right">Thời Điểm</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                      {monitoringSubmissions.map((sub, idx) => {
-                        const isInProgress = sub.status === "in_progress";
-                        return (
-                          <tr key={sub.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-950/40 font-semibold text-slate-800 dark:text-slate-200">
-                            <td className="p-3 font-bold text-slate-400">{idx + 1}</td>
-                            <td className="p-3">
-                              {isInProgress ? (
-                                <span className="px-2.5 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-extrabold rounded-lg text-[11px] flex items-center gap-1.5 w-fit">
-                                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
-                                  ĐANG THI
-                                </span>
-                              ) : (
-                                <span className="px-2.5 py-1 bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold rounded-lg text-[11px] flex items-center gap-1 w-fit">
-                                  ✅ ĐÃ NỘP BÀI
-                                </span>
-                              )}
-                            </td>
-                            <td className="p-3 font-black text-indigo-600 dark:text-indigo-400">{sub.studentName}</td>
-                            <td className="p-3 text-slate-500">{sub.studentSbd || "-"} {sub.studentClass ? `(${sub.studentClass})` : ""}</td>
-                            <td className="p-3 text-center">
-                              {isInProgress ? (
-                                <span className="text-slate-400 font-bold italic text-xs">Đang làm...</span>
-                              ) : (
-                                <span className="px-2.5 py-1 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 font-black rounded-lg text-xs">
-                                  {sub.overallScore !== undefined && sub.overallScore !== null ? `${sub.overallScore} / 10` : "-"}
-                                </span>
-                              )}
-                            </td>
-                            <td className="p-3 text-center font-mono font-bold text-slate-600 dark:text-slate-400">
-                              {Math.floor((sub.timeTakenSeconds || 0) / 60)}m {(sub.timeTakenSeconds || 0) % 60}s
-                            </td>
-                            <td className="p-3 text-center">
-                              <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black ${
-                                (sub.violationCount || 0) > 0 ? "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300" : "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
-                              }`}>
-                                {(sub.violationCount || 0) > 0 ? `${sub.violationCount} lần` : "0 lần"}
+                <div>
+                  <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Đang Thi Trực Tuyến</div>
+                  <div className="text-xs font-black text-slate-700 dark:text-slate-200">Đang làm bài online</div>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/40 rounded-2xl flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base">
+                  {monitoringSubmissions.filter((s) => s.status === "submitted" || (!s.status && s.overallScore !== undefined && s.overallScore !== null)).length}
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Đã Nộp Bài Thi</div>
+                  <div className="text-xs font-black text-slate-700 dark:text-slate-200">Đã chấm điểm xong</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Submissions & Participants Table */}
+            {monitoringSubmissions.length === 0 ? (
+              <div className="text-center py-10 px-4 text-xs text-slate-400 bg-slate-50/50 dark:bg-slate-900/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2">
+                <p className="font-semibold text-slate-600 dark:text-slate-300">
+                  Phòng thi <span className="font-mono font-bold text-indigo-600 dark:text-amber-400">{createdOnlineExamCode}</span> đang mở và sẵn sàng đón học sinh!
+                </p>
+                <p className="text-[11px] italic">
+                  Chưa có học sinh nào kết nối. Ngay khi học sinh mở link và bấm "Bắt đầu làm bài", danh sách sẽ tự động hiện trạng thái <strong>ĐANG THI</strong> (kèm thời gian & vi phạm tab)!
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-black border-b border-slate-200 dark:border-slate-800">
+                      <th className="p-3">STT</th>
+                      <th className="p-3">Trạng Thái</th>
+                      <th className="p-3">Họ và Tên Học Sinh</th>
+                      <th className="p-3">SBD / Lớp</th>
+                      <th className="p-3 text-center">Điểm Số</th>
+                      <th className="p-3 text-center">Thời Gian Làm</th>
+                      <th className="p-3 text-center">Vi Phạm Tab</th>
+                      <th className="p-3 text-right">Thời Điểm</th>
+                      <th className="p-3 text-center">Chi Tiết</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                    {monitoringSubmissions.map((sub, idx) => {
+                      const isInProgress = sub.status === "in_progress";
+                      return (
+                        <tr key={sub.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-950/40 font-semibold text-slate-800 dark:text-slate-200">
+                          <td className="p-3 font-bold text-slate-400">{idx + 1}</td>
+                          <td className="p-3">
+                            {isInProgress ? (
+                              <span className="px-2.5 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-extrabold rounded-lg text-[11px] flex items-center gap-1.5 w-fit">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
+                                ĐANG THI
                               </span>
-                            </td>
-                            <td className="p-3 text-right text-slate-400 text-[11px]">
-                              {isInProgress ? (sub.joinedAt || "Mới tham gia") : (sub.submittedAt || "Đã nộp")}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                            ) : (
+                              <span className="px-2.5 py-1 bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold rounded-lg text-[11px] flex items-center gap-1 w-fit">
+                                ✅ ĐÃ NỘP BÀI
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 font-black text-indigo-600 dark:text-indigo-400">{sub.studentName}</td>
+                          <td className="p-3 text-slate-500">{sub.studentSbd || "-"} {sub.studentClass ? `(${sub.studentClass})` : ""}</td>
+                          <td className="p-3 text-center">
+                            {isInProgress ? (
+                              <span className="text-slate-400 font-bold italic text-xs">Đang làm...</span>
+                            ) : (
+                              <span className="px-2.5 py-1 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 font-black rounded-lg text-xs">
+                                {sub.overallScore !== undefined && sub.overallScore !== null ? `${sub.overallScore} / 10` : "-"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 text-center font-mono font-bold text-slate-600 dark:text-slate-400">
+                            {Math.floor((sub.timeTakenSeconds || 0) / 60)}m {(sub.timeTakenSeconds || 0) % 60}s
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black ${
+                              (sub.violationCount || 0) > 0 ? "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300" : "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                            }`}>
+                              {(sub.violationCount || 0) > 0 ? `${sub.violationCount} lần` : "0 lần"}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right text-slate-400 text-[11px]">
+                            {isInProgress ? (sub.joinedAt || "Mới tham gia") : (sub.submittedAt || "Đã nộp")}
+                          </td>
+                          <td className="p-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setInspectedSubmission(sub)}
+                              className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-950/60 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-all"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>Xem</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* INSPECTION MODAL FOR STUDENT SUBMISSION */}
+          {inspectedSubmission && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
+                      <span>Bài Làm Của Thí Sinh:</span>
+                      <span className="text-indigo-600 dark:text-indigo-400">{inspectedSubmission.studentName}</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      SBD: {inspectedSubmission.studentSbd || "Chưa có"} • Lớp: {inspectedSubmission.studentClass || "Tự do"} • Vi phạm tab: <span className={inspectedSubmission.violationCount > 0 ? "text-rose-500 font-bold" : "text-emerald-500 font-bold"}>{inspectedSubmission.violationCount || 0} lần</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedSubmission(null)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-              )}
+
+                <div className="p-5 overflow-y-auto space-y-4 flex-1">
+                  {/* Status Banner */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-400 uppercase">Trạng Thái</div>
+                      <div className="text-sm font-black text-slate-800 dark:text-slate-100">
+                        {inspectedSubmission.status === "in_progress" ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                            Đang trong phòng thi (chưa nộp)
+                          </span>
+                        ) : (
+                          <span className="text-indigo-600 dark:text-indigo-400">Đã nộp bài hoàn tất</span>
+                        )}
+                      </div>
+                    </div>
+                    {inspectedSubmission.overallScore !== undefined && inspectedSubmission.overallScore !== null && (
+                      <div className="text-right">
+                        <div className="text-[11px] font-bold text-slate-400 uppercase">Điểm Số Đạt Được</div>
+                        <div className="text-xl font-black text-amber-500 font-mono">
+                          {inspectedSubmission.overallScore} / {inspectedSubmission.maxScore || 10}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Detailed Grading List */}
+                  {inspectedSubmission.detailedGrading && inspectedSubmission.detailedGrading.length > 0 ? (
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        Chi Tiết Từng Câu Hỏi ({inspectedSubmission.detailedGrading.length} câu)
+                      </h4>
+                      {inspectedSubmission.detailedGrading.map((g: any, qIdx: number) => (
+                        <div
+                          key={qIdx}
+                          className={`p-3.5 rounded-2xl border ${
+                            g.isCorrect
+                              ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40"
+                              : "bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/40"
+                          } space-y-2`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="font-black text-xs text-slate-800 dark:text-slate-200">
+                              {g.questionNo || `Câu ${qIdx + 1}`}: <span className="font-normal text-slate-600 dark:text-slate-400">{g.questionText}</span>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
+                              g.isCorrect ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
+                            }`}>
+                              {g.isCorrect ? "ĐÚNG" : "SAI"}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200/50 dark:border-slate-800">
+                            <div>
+                              <span className="text-slate-400 font-semibold text-[11px] block">Học sinh chọn:</span>
+                              <span className="font-bold text-slate-700 dark:text-slate-300">{g.studentAnswer || "(Bỏ trống)"}</span>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 font-semibold text-[11px] block">Đáp án chuẩn:</span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400">{g.correctAnswer || "Chưa có"}</span>
+                            </div>
+                          </div>
+                          {g.explanation && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 italic bg-white/60 dark:bg-slate-900/60 p-2 rounded-xl">
+                              💡 {g.explanation}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : inspectedSubmission.status === "in_progress" ? (
+                    <div className="text-center py-6 text-xs text-slate-400 italic">
+                      Học sinh đang trong quá trình làm bài thi trực tuyến. Khi học sinh bấm "NỘP BÀI", kết quả chi tiết từng câu sẽ hiển thị ngay tại đây.
+                    </div>
+                  ) : (
+                    <div className="text-center py-6 text-xs text-slate-400 italic">
+                      Chưa có dữ liệu chấm chi tiết cho bài thi này.
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setInspectedSubmission(null)}
+                    className="px-5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer hover:bg-slate-200"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

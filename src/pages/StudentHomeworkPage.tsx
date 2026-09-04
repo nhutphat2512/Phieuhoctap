@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { Assignment, AssignmentQuestion, AssignmentSubmission } from '../types/assignment';
 import { AssignmentService } from '../services/assignmentService';
+import { db } from '../store';
+import { doc, getDoc } from 'firebase/firestore';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
 
 export default function StudentHomeworkPage() {
@@ -42,6 +44,7 @@ export default function StudentHomeworkPage() {
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [redirectingToExamCode, setRedirectingToExamCode] = useState<string | null>(null);
 
   // Student info
   const [studentName, setStudentName] = useState(() => {
@@ -61,19 +64,72 @@ export default function StudentHomeworkPage() {
     gradeDetails?: Record<string, boolean>;
   } | null>(null);
 
-  // Load assignment by code
+  // Load assignment by code (with smart fallback to Online Exam rooms)
   const fetchAssignment = async (codeToFetch: string) => {
     if (!codeToFetch.trim()) return;
     setLoading(true);
     setLoadError(null);
+    setRedirectingToExamCode(null);
+    const cleanUpper = codeToFetch.trim().toUpperCase();
+
     try {
       // 🔒 BẢO MẬT ĐÁP ÁN: Lấy bài tập với stripAnswers = true để loại bỏ hoàn toàn correctAnswer & explanation khỏi dữ liệu tải về máy học sinh
-      const found = await AssignmentService.getAssignmentByCode(codeToFetch, true);
+      const found = await AssignmentService.getAssignmentByCode(cleanUpper, true);
       if (found) {
         setAssignment(found);
-      } else {
-        setLoadError(`Không tìm thấy bài tập với mã "${codeToFetch}". Vui lòng kiểm tra lại.`);
+        return;
       }
+
+      // 🔍 PHÁT HIỆN THÔNG MINH: Nếu không phải bài tập, kiểm tra xem có phải Phòng Thi Trực Tuyến không
+      // 1. Kiểm tra Firestore Cloud Database (bộ nhớ mây an toàn dùng chung)
+      try {
+        let snap = await getDoc(doc(db, "user_data", `exam_${cleanUpper}`)).catch(() => null);
+        if (!snap || !snap.exists()) {
+          snap = await getDoc(doc(db, "user_data", `online_exam_${cleanUpper}`)).catch(() => null);
+        }
+        if (!snap || !snap.exists()) {
+          snap = await getDoc(doc(db, "online_exams", cleanUpper)).catch(() => null);
+        }
+        if (!snap || !snap.exists()) {
+          snap = await getDoc(doc(db, "online_classes", cleanUpper)).catch(() => null);
+        }
+        if (snap && snap.exists()) {
+          setRedirectingToExamCode(cleanUpper);
+          setTimeout(() => {
+            navigate(`/quiz/${encodeURIComponent(cleanUpper)}`);
+          }, 600);
+          return;
+        }
+      } catch (fsErr) {}
+
+      // 2. Kiểm tra qua Máy chủ API Backend
+      try {
+        const examRes = await fetch(`/api/online-exam/get-student-payload/${encodeURIComponent(cleanUpper)}`);
+        if (examRes.ok) {
+          const examData = await examRes.json();
+          if (examData && (examData.status === "ok" || examData.questions)) {
+            setRedirectingToExamCode(cleanUpper);
+            setTimeout(() => {
+              navigate(`/quiz/${encodeURIComponent(cleanUpper)}`);
+            }, 600);
+            return;
+          }
+        }
+      } catch (err) {}
+
+      // 3. Kiểm tra thêm bản sao lưu offline trong localStorage
+      try {
+        const localExam = localStorage.getItem(`online_exam_${cleanUpper}`);
+        if (localExam) {
+          setRedirectingToExamCode(cleanUpper);
+          setTimeout(() => {
+            navigate(`/quiz/${encodeURIComponent(cleanUpper)}`);
+          }, 600);
+          return;
+        }
+      } catch (err) {}
+
+      setLoadError(`Không tìm thấy bài tập hoặc phòng thi nào với mã "${codeToFetch}". Vui lòng kiểm tra lại.`);
     } catch (e) {
       setLoadError('Không thể tải dữ liệu bài tập. Vui lòng thử lại.');
     } finally {
@@ -209,7 +265,31 @@ export default function StudentHomeworkPage() {
                 </div>
               </div>
 
-              {loadError && (
+              {redirectingToExamCode && (
+                <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 space-y-3 text-center animate-in fade-in duration-300">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center mx-auto animate-bounce">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black text-indigo-900 dark:text-indigo-200">
+                      🎉 Đã tìm thấy Phòng Thi Trực Tuyến: <span className="font-mono text-amber-500">{redirectingToExamCode}</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Đây là mã phòng thi trực tuyến của Giáo viên. Đang tự động chuyển hướng bạn...
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/thi/${encodeURIComponent(redirectingToExamCode)}`)}
+                    className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md shadow-indigo-600/20 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <span>Vào Phòng Thi Trực Tuyến Ngay</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {loadError && !redirectingToExamCode && (
                 <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{loadError}</span>

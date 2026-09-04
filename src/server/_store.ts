@@ -186,16 +186,35 @@ export async function saveExamSession(session: OnlineExamSession): Promise<void>
   saveSessionToDisk(code, session);
 
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
-    await fetch(url, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: {
-          dataJson: { stringValue: JSON.stringify(session) }
-        }
-      })
-    }).catch(err => console.error("Firestore patch catch:", err));
+    const payload = JSON.stringify({
+      fields: {
+        type: { stringValue: "online_exam" },
+        examCode: { stringValue: code },
+        title: { stringValue: session.title || "Bài Thi Trực Tuyến" },
+        dataJson: { stringValue: JSON.stringify(session) },
+        updatedAt: { stringValue: new Date().toISOString() }
+      }
+    });
+
+    // 1. Sync to user_data/exam_${code}
+    await fetch(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/exam_${code}?key=${FIREBASE_API_KEY}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: payload
+      }
+    ).catch(() => {});
+
+    // 2. Sync to user_data/online_exam_${code}
+    await fetch(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/online_exam_${code}?key=${FIREBASE_API_KEY}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: payload
+      }
+    ).catch(() => {});
   } catch (e) {
     console.error("Firestore sync error:", e);
   }
@@ -216,12 +235,17 @@ export async function getExamSession(examCode: string): Promise<OnlineExamSessio
   }
 
   try {
-    let url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
-    let res = await fetch(url).catch(() => null);
+    // Try user_data/exam_${code}
+    let res = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/exam_${code}?key=${FIREBASE_API_KEY}`
+    ).catch(() => null);
+
     if (!res || !res.ok) {
-      url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_classes/${code}?key=${FIREBASE_API_KEY}`;
-      res = await fetch(url).catch(() => null);
+      res = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/online_exam_${code}?key=${FIREBASE_API_KEY}`
+      ).catch(() => null);
     }
+
     if (res && res.ok) {
       const doc = await res.json().catch(() => null);
       const jsonStr = doc?.fields?.dataJson?.stringValue;

@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { useStore, db } from "../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { AssignmentService } from "../services/assignmentService";
 import { MathText } from "../components/Common/MathText";
 import ThemeSeasonSwitcher from "../components/ThemeSeasonSwitcher";
 
@@ -514,7 +515,13 @@ export default function StudentExamPage() {
       try {
         addLog("info", `Đang đọc trực tiếp từ hệ thống mây...`, `Doc: ${cleanCode}`);
         let session: any = null;
-        let docSnap = await getDoc(doc(db, "online_exams", cleanCode)).catch(() => null);
+        let docSnap = await getDoc(doc(db, "user_data", `exam_${cleanCode}`)).catch(() => null);
+        if (!docSnap || !docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "user_data", `online_exam_${cleanCode}`)).catch(() => null);
+        }
+        if (!docSnap || !docSnap.exists()) {
+          docSnap = await getDoc(doc(db, "online_exams", cleanCode)).catch(() => null);
+        }
         if (!docSnap || !docSnap.exists()) {
           docSnap = await getDoc(doc(db, "online_classes", cleanCode)).catch(() => null);
         }
@@ -611,7 +618,19 @@ export default function StudentExamPage() {
       setTimeLeft(totalSecs);
       setTotalDurationSeconds(totalSecs);
     } else {
-      setError(`Không tìm thấy phòng thi với mã "${cleanCode}". Vui lòng kiểm tra lại mã do giáo viên cung cấp.`);
+      // Check if this code is an assignment code
+      AssignmentService.getAssignmentByCode(cleanCode, true).then((ass) => {
+        if (ass) {
+          setError(`Mã "${cleanCode}" là Mã Bài Tập Về Nhà. Hệ thống đang chuyển bạn sang Cổng Làm Bài Tập...`);
+          setTimeout(() => {
+            navigate(`/bai-tap/${encodeURIComponent(cleanCode)}`);
+          }, 1200);
+        } else {
+          setError(`Không tìm thấy phòng thi với mã "${cleanCode}". Vui lòng kiểm tra lại mã do giáo viên cung cấp.`);
+        }
+      }).catch(() => {
+        setError(`Không tìm thấy phòng thi với mã "${cleanCode}". Vui lòng kiểm tra lại mã do giáo viên cung cấp.`);
+      });
       setExamPayload(null);
     }
     setLoading(false);
@@ -627,9 +646,9 @@ export default function StudentExamPage() {
 
     // Verify Passcode / Exam Security Code
     const expectedCode = (examPayload.examCode || "").trim().toUpperCase();
-    const enteredCode = inputPasscode.trim().toUpperCase();
+    const enteredCode = (inputPasscode || expectedCode).trim().toUpperCase();
 
-    if (expectedCode && enteredCode !== expectedCode) {
+    if (expectedCode && enteredCode && enteredCode !== expectedCode) {
       alert(`MÃ BẢO MẬT BÀI THI KHÔNG ĐÚNG!\nVui lòng nhập đúng Mã bảo mật phòng thi (${examPayload.examCode}) để tránh thi hộ.`);
       return;
     }
@@ -654,7 +673,7 @@ export default function StudentExamPage() {
 
     setExamState("in_progress");
 
-    // Immediately register join presence with server real-time monitoring
+    // 1. Immediately register join presence with server real-time monitoring
     fetch("/api/online-exam/join", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -665,6 +684,44 @@ export default function StudentExamPage() {
         studentClass: studentClass.trim()
       })
     }).catch(() => {});
+
+    // 2. Also record live candidate in Firestore user_data for cross-device/serverless monitoring
+    try {
+      const code = (examPayload.examCode || "").toUpperCase();
+      const examDocRef = doc(db, "user_data", `exam_${code}`);
+      getDoc(examDocRef).then((snap) => {
+        if (snap.exists()) {
+          const raw = snap.data();
+          const session = raw.dataJson ? JSON.parse(raw.dataJson) : raw;
+          if (!session.submissions) session.submissions = [];
+          const sbdVal = studentSbd.trim();
+          const nameVal = studentName.trim();
+          const existingIdx = session.submissions.findIndex((s: any) =>
+            s.studentName?.toLowerCase() === nameVal.toLowerCase() &&
+            (sbdVal ? (s.studentSbd || "").toLowerCase() === sbdVal.toLowerCase() : true)
+          );
+          const candObj = {
+            id: `cand_${Date.now()}`,
+            studentName: nameVal,
+            studentSbd: sbdVal || "Đang làm",
+            studentClass: studentClass.trim() || "",
+            status: "in_progress",
+            overallScore: null,
+            maxScore: 10,
+            timeTakenSeconds: 0,
+            violationCount: 0,
+            joinedAt: new Date().toLocaleTimeString("vi-VN"),
+            submittedAt: "Đang làm bài..."
+          };
+          if (existingIdx >= 0) {
+            session.submissions[existingIdx] = { ...session.submissions[existingIdx], ...candObj };
+          } else {
+            session.submissions.unshift(candObj);
+          }
+          setDoc(examDocRef, { ...raw, dataJson: JSON.stringify(session) }, { merge: true }).catch(() => {});
+        }
+      }).catch(() => {});
+    } catch (e) {}
   };
 
   // Heartbeat & Live Sync during exam progress
@@ -672,6 +729,7 @@ export default function StudentExamPage() {
     if (examState !== "in_progress" || !examPayload) return;
 
     const sendHeartbeat = () => {
+      const elapsed = Math.max(0, totalDurationSeconds - timeLeft);
       fetch("/api/online-exam/heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -679,14 +737,14 @@ export default function StudentExamPage() {
           examCode: examPayload.examCode,
           studentName: studentName.trim(),
           studentSbd: studentSbd.trim(),
-          timeTakenSeconds: totalDurationSeconds - timeLeft,
+          timeTakenSeconds: elapsed,
           violationCount
         })
       }).catch(() => {});
     };
 
     sendHeartbeat();
-    const interval = setInterval(sendHeartbeat, 6000);
+    const interval = setInterval(sendHeartbeat, 5000);
     return () => clearInterval(interval);
   }, [examState, examPayload?.examCode, studentName, studentSbd, totalDurationSeconds, timeLeft, violationCount]);
 
@@ -1120,6 +1178,35 @@ export default function StudentExamPage() {
     if (submitResult) {
       addLog("success", `Nộp bài thi thành công! Điểm số: ${submitResult.overallScore}/${submitResult.maxScore}`, `Thí sinh: ${studentName}`);
       
+      // 🌟 Đồng bộ ngay lập tức kết quả nộp bài vào csdl mây user_data để giáo viên thấy điểm ngay tức khắc
+      try {
+        const targetRoomCode = (examPayload?.examCode || examCode || "").toUpperCase();
+        const examDocRef = doc(db, "user_data", `exam_${targetRoomCode}`);
+        getDoc(examDocRef).then((snap) => {
+          if (snap.exists()) {
+            const raw = snap.data();
+            const session = raw.dataJson ? JSON.parse(raw.dataJson) : raw;
+            if (!session.submissions) session.submissions = [];
+            const sbdVal = (studentSbd || "").trim();
+            const nameVal = (studentName || "").trim();
+            const existingIdx = session.submissions.findIndex((s: any) =>
+              s.studentName?.toLowerCase() === nameVal.toLowerCase() &&
+              (sbdVal ? (s.studentSbd || "").toLowerCase() === sbdVal.toLowerCase() : true)
+            );
+            const subRecord = {
+              ...submitResult,
+              status: "submitted"
+            };
+            if (existingIdx >= 0) {
+              session.submissions[existingIdx] = subRecord;
+            } else {
+              session.submissions.unshift(subRecord);
+            }
+            setDoc(examDocRef, { ...raw, dataJson: JSON.stringify(session) }, { merge: true }).catch(() => {});
+          }
+        }).catch(() => {});
+      } catch (e) {}
+
       // Clear saved draft on submission
       try {
         const studentIdentifier = (studentName || studentSbd || "student").trim();
