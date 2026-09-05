@@ -21,6 +21,14 @@
       "destination": "/api/grade?action=batch"
     },
     {
+      "source": "/api/parse-exam",
+      "destination": "/api/parse?action=exam"
+    },
+    {
+      "source": "/api/parse-student-list",
+      "destination": "/api/parse?action=student-list"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
