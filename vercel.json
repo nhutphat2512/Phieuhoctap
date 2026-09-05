@@ -13,6 +13,14 @@
       "destination": "/api/payment?action=create-payment"
     },
     {
+      "source": "/api/grade-submission",
+      "destination": "/api/grade?action=single"
+    },
+    {
+      "source": "/api/grade-batch-submissions",
+      "destination": "/api/grade?action=batch"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
