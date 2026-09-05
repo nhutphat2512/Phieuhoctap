@@ -101,41 +101,61 @@ const StudentRow = React.memo(
     return (
       <div
         className={cn(
-          "flex items-center p-2 sm:px-3 lg:px-3 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850 transition-colors cursor-pointer gap-2 sm:gap-3 w-full group relative",
-          showDropdown ? "z-25" : "z-10",
-          isSelected && "bg-indigo-50/90 dark:bg-indigo-950/80"
+          "border-b border-slate-200/70 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer w-full group relative",
+          showDropdown ? "z-30" : "z-10",
+          isSelected && "bg-indigo-50/80 dark:bg-indigo-950/70 ring-1 ring-inset ring-indigo-500/30"
         )}
         onClick={() => onSelect(student.id)}
       >
-        {/* Name Column - Hiển thị tên linh hoạt theo độ rộng bảng */}
-        <div className="flex-1 min-w-0 pr-1 flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-          <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm block truncate">
-            {student.name || "Chưa nhập tên"}
-          </span>
-          {student.paymentMethod === 'package' && (
-            <span
-              className={cn(
-                "px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-extrabold tracking-tight shrink-0",
-                (student.packageRemainingSessions ?? 0) <= 2
-                  ? "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 animate-pulse"
-                  : "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300"
-              )}
-              title={`Học sinh theo gói buổi (còn ${student.packageRemainingSessions ?? 0} buổi)`}
-            >
-              Gói: {student.packageRemainingSessions ?? 0}b
-            </span>
-          )}
-          {draft?.paymentStatus === 'paid' ? (
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Đã thu học phí" />
-          ) : (
-            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 animate-pulse" title="Còn thiếu học phí" />
-          )}
-        </div>
+        {/* ================= DESKTOP / TABLET ROW (sm and up) ================= */}
+        <div className="hidden sm:flex items-center w-full">
+          {/* 1. Name Column */}
+          <div className="flex-1 min-w-[180px] px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-indigo-500/10 dark:bg-indigo-400/20 text-indigo-700 dark:text-indigo-300 font-black text-xs flex items-center justify-center shrink-0 border border-indigo-500/20">
+              {student.name ? (student.name.trim().charAt(student.name.trim().lastIndexOf(' ') + 1) || student.name.charAt(0)) : '?'}
+            </div>
+            <div className="min-w-0 flex-1 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm truncate">
+                  {student.name || "Chưa nhập tên"}
+                </span>
+                {student.paymentMethod === 'package' && (
+                  <span
+                    className={cn(
+                      "px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-tight shrink-0",
+                      (student.packageRemainingSessions ?? 0) <= 2
+                        ? "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 animate-pulse"
+                        : "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300"
+                    )}
+                    title={`Học sinh theo gói buổi (còn ${student.packageRemainingSessions ?? 0} buổi)`}
+                  >
+                    Gói {student.packageRemainingSessions ?? 0}b
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                {draft?.paymentStatus === 'paid' ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    Đã thu phí
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-500 dark:text-rose-400 whitespace-nowrap">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+                    Chưa thu phí
+                  </span>
+                )}
+                {student.className && (
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">
+                    • {student.className}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
 
-        {/* Cụm thao tác - Đứng sát cạnh tên học sinh */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto sm:ml-0">
-          {/* Attendance (Compact) */}
-          <div className="w-11 sm:w-14 shrink-0 flex flex-col justify-center items-center">
+          {/* 2. Attendance Column */}
+          <div className="w-28 sm:w-32 shrink-0 px-2 py-2 sm:py-2.5 flex items-center justify-center">
             <button
               type="button"
               onClick={(e) => {
@@ -143,27 +163,33 @@ const StudentRow = React.memo(
                 onToggleAttendance(student);
               }}
               className={cn(
-                "w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all border cursor-pointer active:scale-95 shadow-2xs shrink-0",
+                "w-full h-8 sm:h-9 px-1 rounded-xl text-xs font-bold transition-all border cursor-pointer active:scale-95 flex items-center justify-center gap-1 shadow-2xs",
                 !record
-                  ? "bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700"
+                  ? "bg-slate-100/80 border-slate-200 text-slate-400 dark:bg-slate-800 dark:border-slate-700 hover:bg-slate-200/80"
                   : !record.isAbsent
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-400 hover:bg-emerald-100"
-                    : "bg-rose-50 border-rose-200 text-rose-600 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-400 hover:bg-rose-100"
+                    ? "bg-emerald-500 border-emerald-600 text-white shadow-emerald-500/20"
+                    : "bg-rose-500 border-rose-600 text-white shadow-rose-500/20"
               )}
               title="Điểm danh"
             >
               {!record ? (
-                <Square className="w-3.5 h-3.5 opacity-50 text-slate-300 dark:text-slate-500" />
+                <span className="text-[11px] font-medium text-slate-400">---</span>
               ) : !record.isAbsent ? (
-                <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <>
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  <span className="text-[11px] inline">Có mặt</span>
+                </>
               ) : (
-                <span className="font-black text-xs text-rose-600 dark:text-rose-400">X</span>
+                <>
+                  <X className="w-3.5 h-3.5 stroke-[3]" />
+                  <span className="text-[11px] inline">Vắng</span>
+                </>
               )}
             </button>
           </div>
            
-          {/* Homework (Compact) */}
-          <div className="w-12 sm:w-16 shrink-0 flex flex-col justify-center items-center">
+          {/* 3. Homework Column */}
+          <div className="w-24 sm:w-28 shrink-0 px-2 py-2 sm:py-2.5 flex items-center justify-center">
             <button
               type="button"
               onClick={(e) => {
@@ -171,42 +197,43 @@ const StudentRow = React.memo(
                 onCycleHomework(student);
               }}
               className={cn(
-                "w-full h-7 sm:h-8 px-1 rounded-lg text-[9px] sm:text-[10px] font-black tracking-tight transition-all border cursor-pointer active:scale-95 shadow-2xs flex items-center justify-center text-center leading-tight whitespace-nowrap shrink-0",
+                "w-full h-8 sm:h-9 px-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold tracking-tight transition-all border cursor-pointer active:scale-95 shadow-2xs flex items-center justify-center text-center whitespace-nowrap",
                 !record || record.homework === "none"
-                  ? "bg-white border-slate-200 text-slate-400 dark:bg-slate-800 dark:border-slate-700"
+                  ? "bg-slate-100/70 border-slate-200/70 text-slate-400 dark:bg-slate-800/60 dark:border-slate-700/60"
                   : record.homework === "done"
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/40 dark:border-emerald-800"
+                    ? "bg-sky-500/15 border-sky-500/30 text-sky-600 dark:text-sky-300 font-black"
                     : record.homework === "late"
-                      ? "bg-amber-50 border-amber-200 text-amber-600 dark:bg-amber-950/40 dark:border-amber-800"
-                      : "bg-rose-50 border-rose-200 text-rose-600 dark:bg-rose-950/40 dark:border-rose-800"
+                      ? "bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-300 font-black"
+                      : "bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-300 font-black"
               )}
+              title="Trạng thái BTVN"
             >
               {!record || record.homework === "none" ? (
-                 <span>---</span>
+                <span>---</span>
               ) : record.homework === "done" ? (
-                 <span>XONG</span>
+                <span>XONG</span>
               ) : record.homework === "late" ? (
-                 <span>TRỄ</span>
+                <span>TRỄ</span>
               ) : (
-                 <span>THIẾU</span>
+                <span>THIẾU</span>
               )}
             </button>
           </div>
 
-          {/* Session count */}
-          <div className="w-8 sm:w-10 shrink-0 flex flex-col items-center justify-center">
-            <span className="font-extrabold text-slate-700 dark:text-slate-300 text-xs sm:text-sm text-center">
+          {/* 4. Session count Column */}
+          <div className="w-14 sm:w-16 shrink-0 px-1 py-2 sm:py-2.5 flex flex-col items-center justify-center">
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-100 font-black text-xs sm:text-sm flex items-center justify-center font-mono">
               {presentDays}
             </span>
             {periodMode !== 'month' && (
-              <span className="text-[8px] font-bold text-indigo-600 dark:text-indigo-400 leading-none">
-                kỳ này
+              <span className="text-[8px] font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 whitespace-nowrap">
+                kỳ
               </span>
             )}
           </div>
 
-          {/* Actions Column */}
-          <div className="w-8 sm:w-10 shrink-0 flex items-center justify-center relative">
+          {/* 5. Actions Column */}
+          <div className="w-12 shrink-0 px-1 py-2 sm:py-2.5 flex items-center justify-center relative">
             <button
               type="button"
               onClick={(e) => {
@@ -214,150 +241,408 @@ const StudentRow = React.memo(
                 setShowDropdown(!showDropdown);
               }}
               className={cn(
-                "h-7 w-7 sm:h-8 sm:w-8 rounded-lg border text-slate-700 dark:text-slate-200 transition-all active:scale-95 shadow-2xs flex items-center justify-center cursor-pointer shrink-0",
+                "w-8 h-8 rounded-full transition-all active:scale-95 flex items-center justify-center cursor-pointer",
                 showDropdown
-                  ? "bg-indigo-600 text-white border-indigo-600"
-                  : "bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700"
+                  ? "bg-indigo-600 text-white shadow-md"
+                  : "apple-btn-glass text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
               )}
-              title="Menu thao tác chi tiết học sinh"
+              title="Thao tác chi tiết"
             >
               <MoreVertical className="w-4 h-4 shrink-0" />
             </button>
 
-          {showDropdown && (
-            <>
-              {/* Backdrop */}
-              <div 
-                className="fixed inset-0 z-40 bg-transparent" 
+            {/* Desktop Dropdown Popover */}
+            {showDropdown && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40 bg-transparent" 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowDropdown(false);
+                  }}
+                />
+                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-100 divide-y divide-slate-100 dark:divide-slate-800/80">
+                  <div className="py-1 space-y-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const currentStatus = draft?.paymentStatus || 'unpaid';
+                        const nextStatus = currentStatus === 'paid' ? 'unpaid' : 'paid';
+                        useStore.getState().updateDraft(student.id, {
+                          ...draft,
+                          paymentStatus: nextStatus
+                        });
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <span className="text-slate-700 dark:text-slate-300">Trạng thái HP:</span>
+                      </div>
+                      <span className={cn(
+                        "px-2 py-0.5 rounded-md text-[10px] font-black whitespace-nowrap shrink-0",
+                        draft?.paymentStatus === 'paid'
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                      )}>
+                        {draft?.paymentStatus === 'paid' ? "🟢 Đã thu" : "🔴 Còn thiếu"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDropdown(false);
+                        if (student.phone && student.phone.trim()) {
+                          const cleanPhone = student.phone.replace(/\D/g, "");
+                          window.open(`https://zalo.me/${cleanPhone}`, "_blank");
+                        } else {
+                          const phoneInput = prompt(
+                            `Hãy nhập số điện thoại Zalo của phụ huynh bé ${student.name}:`,
+                            ""
+                          );
+                          if (phoneInput && phoneInput.trim()) {
+                            const cleanNum = phoneInput.trim();
+                            const updatedStudent = { ...student, phone: cleanNum };
+                            useStore.getState().updateStudent(updatedStudent);
+                            const cleanPhone = cleanNum.replace(/\D/g, "");
+                            window.open(`https://zalo.me/${cleanPhone}`, "_blank");
+                          }
+                        }
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:text-blue-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <span className="w-4 h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[9px] shrink-0 shadow-xs">Z</span>
+                      <span className="truncate">Chat Zalo {student.phone ? `(${student.phone})` : "(Thêm SĐT)"}</span>
+                    </button>
+                  </div>
+
+                  <div className="py-1 space-y-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDropdown(false);
+                        onEditDraft(student.id);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-4 h-4 text-indigo-500 shrink-0" />
+                      <span>Lập Phiếu & Nhận xét</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDropdown(false);
+                        onEditStudent(student.id);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:text-sky-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <Edit2 className="w-4 h-4 text-sky-500 shrink-0" />
+                      <span>Sửa hồ sơ học sinh</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDropdown(false);
+                        onShowStudentCard(student);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <QrCode className="w-4 h-4 text-amber-500 shrink-0" />
+                      <span>In thẻ QR điểm danh</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDropdown(false);
+                        onDelete(student.id);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
+                      <span>Xoá học sinh khỏi lớp</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* ================= MOBILE ADAPTIVE ROW (< sm) ================= */}
+        <div className="sm:hidden p-3 flex flex-col gap-2.5 w-full">
+          {/* Top Line: Info + Buổi + More */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-full bg-indigo-500/10 dark:bg-indigo-400/20 text-indigo-700 dark:text-indigo-300 font-black text-xs flex items-center justify-center shrink-0 border border-indigo-500/20">
+                {student.name ? (student.name.trim().charAt(student.name.trim().lastIndexOf(' ') + 1) || student.name.charAt(0)) : '?'}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate max-w-[150px]">
+                    {student.name || "Chưa nhập tên"}
+                  </span>
+                  {student.paymentMethod === 'package' && (
+                    <span
+                      className={cn(
+                        "px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-tight shrink-0",
+                        (student.packageRemainingSessions ?? 0) <= 2
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 animate-pulse"
+                          : "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300"
+                      )}
+                    >
+                      Gói {student.packageRemainingSessions ?? 0}b
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  {draft?.paymentStatus === 'paid' ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      Đã thu
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-500 dark:text-rose-400 whitespace-nowrap">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+                      Chưa thu
+                    </span>
+                  )}
+                  {student.className && (
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">
+                      • {student.className}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Session badge + Thao tác */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 font-black text-xs font-mono">
+                {presentDays}b
+              </span>
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setShowDropdown(false);
+                  setShowDropdown(true);
                 }}
-              />
-              <div className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 divide-y divide-slate-100 dark:divide-slate-800/80">
-                
-                {/* Section 1: Chat Zalo & Quick Status */}
-                <div className="py-1 space-y-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const currentStatus = draft?.paymentStatus || 'unpaid';
-                      const nextStatus = currentStatus === 'paid' ? 'unpaid' : 'paid';
-                      useStore.getState().updateDraft(student.id, {
-                        ...draft,
-                        paymentStatus: nextStatus
-                      });
-                    }}
-                    className="w-full text-left px-3 py-2 text-xs font-bold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <span className="text-slate-700 dark:text-slate-300">Trạng thái HP:</span>
-                    </div>
-                    <span className={cn(
-                      "px-2 py-0.5 rounded-md text-[10px] font-black",
-                      draft?.paymentStatus === 'paid'
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                        : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                    )}>
-                      {draft?.paymentStatus === 'paid' ? "🟢 Đã thu" : "🔴 Còn thiếu"}
-                    </span>
-                  </button>
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center active:scale-95 cursor-pointer"
+                title="Thao tác"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDropdown(false);
-                      if (student.phone && student.phone.trim()) {
-                        const cleanPhone = student.phone.replace(/\D/g, "");
-                        window.open(`https://zalo.me/${cleanPhone}`, "_blank");
-                      } else {
-                        const phoneInput = prompt(
-                          `Hãy nhập số điện thoại Zalo của phụ huynh bé ${student.name}:`,
-                          ""
-                        );
-                        if (phoneInput && phoneInput.trim()) {
-                          const cleanNum = phoneInput.trim();
-                          const updatedStudent = { ...student, phone: cleanNum };
-                          useStore.getState().updateStudent(updatedStudent);
-                          const cleanPhone = cleanNum.replace(/\D/g, "");
-                          window.open(`https://zalo.me/${cleanPhone}`, "_blank");
-                        }
-                      }
-                    }}
-                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:text-blue-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <span className="w-4 h-4 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[9px] shrink-0 shadow-xs">Z</span>
-                    <span>Chat Zalo {student.phone ? `(${student.phone})` : "(Thêm SĐT)"}</span>
-                  </button>
-                </div>
+          {/* Bottom Action Bar: Điểm danh & BTVN (Thumb-friendly iOS buttons) */}
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleAttendance(student);
+              }}
+              className={cn(
+                "h-9 px-2 rounded-xl text-xs font-bold transition-all border cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 shadow-2xs",
+                !record
+                  ? "bg-slate-100 border-slate-200 text-slate-500 dark:bg-slate-800 dark:border-slate-700"
+                  : !record.isAbsent
+                    ? "bg-emerald-500 border-emerald-600 text-white shadow-emerald-500/20"
+                    : "bg-rose-500 border-rose-600 text-white shadow-rose-500/20"
+              )}
+            >
+              {!record ? (
+                <span className="text-slate-400 font-medium">Điểm danh: ---</span>
+              ) : !record.isAbsent ? (
+                <>
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  <span>Có mặt</span>
+                </>
+              ) : (
+                <>
+                  <X className="w-3.5 h-3.5 stroke-[3]" />
+                  <span>Vắng</span>
+                </>
+              )}
+            </button>
 
-                {/* Section 2: Management Actions */}
-                <div className="py-1 space-y-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDropdown(false);
-                      onEditDraft(student.id);
-                    }}
-                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <FileText className="w-4 h-4 text-indigo-500 shrink-0" />
-                    <span>Lập Phiếu & Nhận xét</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDropdown(false);
-                      onEditStudent(student.id);
-                    }}
-                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:text-sky-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <Edit2 className="w-4 h-4 text-sky-500 shrink-0" />
-                    <span>Sửa hồ sơ học sinh</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDropdown(false);
-                      onShowStudentCard(student);
-                    }}
-                    className="w-full text-left px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:text-amber-600 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <QrCode className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span>In thẻ QR điểm danh</span>
-                  </button>
-                </div>
-
-                {/* Section 3: Danger Zone */}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDropdown(false);
-                      onDelete(student.id);
-                    }}
-                    className="w-full text-left px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
-                    <span>Xoá học sinh khỏi lớp</span>
-                  </button>
-                </div>
-
-              </div>
-            </>
-          )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCycleHomework(student);
+              }}
+              className={cn(
+                "h-9 px-2 rounded-xl text-xs font-extrabold transition-all border cursor-pointer active:scale-95 shadow-2xs flex items-center justify-center gap-1",
+                !record || record.homework === "none"
+                  ? "bg-slate-100 border-slate-200 text-slate-400 dark:bg-slate-800 dark:border-slate-700"
+                  : record.homework === "done"
+                    ? "bg-sky-500/15 border-sky-500/30 text-sky-600 dark:text-sky-300 font-black"
+                    : record.homework === "late"
+                      ? "bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-300 font-black"
+                      : "bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-300 font-black"
+              )}
+            >
+              <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">BTVN:</span>
+              {!record || record.homework === "none" ? (
+                <span>---</span>
+              ) : record.homework === "done" ? (
+                <span>XONG</span>
+              ) : record.homework === "late" ? (
+                <span>TRỄ</span>
+              ) : (
+                <span>THIẾU</span>
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* ================= MOBILE BOTTOM ACTION SHEET ================= */}
+        {showDropdown && (
+          <div className="sm:hidden fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm animate-fade-in" onClick={(e) => { e.stopPropagation(); setShowDropdown(false); }}>
+            <div 
+              className="w-full bg-white dark:bg-slate-900 rounded-t-3xl p-4 shadow-2xl border-t border-slate-200 dark:border-slate-800 space-y-2 animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Sheet Drag Indicator */}
+              <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2" />
+              
+              {/* Sheet Title */}
+              <div className="px-2 pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <div className="font-extrabold text-slate-900 dark:text-white text-sm">
+                    {student.name}
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    {student.className || "Lớp học"}
+                  </div>
+                </div>
+                <span className={cn(
+                  "px-2.5 py-1 rounded-full text-xs font-black shrink-0 whitespace-nowrap",
+                  draft?.paymentStatus === 'paid'
+                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                    : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                )}>
+                  {draft?.paymentStatus === 'paid' ? "🟢 Đã thu HP" : "🔴 Còn thiếu HP"}
+                </span>
+              </div>
+
+              {/* Action Buttons List */}
+              <div className="space-y-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const currentStatus = draft?.paymentStatus || 'unpaid';
+                    const nextStatus = currentStatus === 'paid' ? 'unpaid' : 'paid';
+                    useStore.getState().updateDraft(student.id, {
+                      ...draft,
+                      paymentStatus: nextStatus
+                    });
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 text-left font-bold text-xs flex items-center justify-between text-slate-800 dark:text-slate-200"
+                >
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    Đổi trạng thái học phí
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-normal">Chạm để chuyển</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDropdown(false);
+                    if (student.phone && student.phone.trim()) {
+                      const cleanPhone = student.phone.replace(/\D/g, "");
+                      window.open(`https://zalo.me/${cleanPhone}`, "_blank");
+                    } else {
+                      const phoneInput = prompt(`Hãy nhập SĐT Zalo của phụ huynh bé ${student.name}:`, "");
+                      if (phoneInput && phoneInput.trim()) {
+                        const cleanNum = phoneInput.trim();
+                        useStore.getState().updateStudent({ ...student, phone: cleanNum });
+                        window.open(`https://zalo.me/${cleanNum.replace(/\D/g, "")}`, "_blank");
+                      }
+                    }
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 text-left font-bold text-xs flex items-center gap-2.5"
+                >
+                  <span className="w-5 h-5 rounded-full bg-[#0068ff] text-white flex items-center justify-center font-black text-[10px] shrink-0">Z</span>
+                  <span>Chat Zalo {student.phone ? `(${student.phone})` : "(Thêm SĐT)"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDropdown(false);
+                    onEditDraft(student.id);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left font-bold text-xs flex items-center gap-2.5 text-slate-800 dark:text-slate-200"
+                >
+                  <FileText className="w-4 h-4 text-indigo-500" />
+                  <span>Lập Phiếu & Nhận xét</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDropdown(false);
+                    onEditStudent(student.id);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left font-bold text-xs flex items-center gap-2.5 text-slate-800 dark:text-slate-200"
+                >
+                  <Edit2 className="w-4 h-4 text-sky-500" />
+                  <span>Sửa hồ sơ học sinh</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDropdown(false);
+                    onShowStudentCard(student);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left font-bold text-xs flex items-center gap-2.5 text-slate-800 dark:text-slate-200"
+                >
+                  <QrCode className="w-4 h-4 text-amber-500" />
+                  <span>In thẻ QR điểm danh</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDropdown(false);
+                    onDelete(student.id);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 text-left font-bold text-xs flex items-center gap-2.5 text-rose-600 dark:text-rose-400"
+                >
+                  <Trash2 className="w-4 h-4 text-rose-500" />
+                  <span>Xoá học sinh khỏi lớp</span>
+                </button>
+              </div>
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={() => setShowDropdown(false)}
+                className="w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 font-extrabold text-xs text-slate-700 dark:text-slate-300 mt-2 active:scale-98 transition-all"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
     );
   }
 );
@@ -1573,19 +1858,19 @@ export function ClassManager({
         </div>
       )}
 
-      {/* Controls */}
-      <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row gap-3 sm:gap-4 items-stretch md:items-end border border-slate-200 dark:border-slate-800 w-full">
+      {/* Controls (Apple Card) */}
+      <div className="apple-card p-3.5 sm:p-5 flex flex-col md:flex-row gap-3 sm:gap-4 items-stretch md:items-end w-full">
         <div className="flex-1 grid grid-cols-3 gap-1.5 sm:gap-3 w-full min-w-0">
           {/* 1. NGÀY */}
           <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1.5 tracking-tight whitespace-nowrap">
               Ngày
             </label>
             <div className="relative w-full">
               <select
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(Number(e.target.value))}
-                className="w-full h-9 sm:h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+                className="w-full h-9 sm:h-10 apple-select pl-2.5 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-black text-indigo-600 dark:text-indigo-400 cursor-pointer appearance-none"
               >
                 {Array.from({ length: daysInMonth }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
@@ -1599,14 +1884,14 @@ export function ClassManager({
 
           {/* 2. THÁNG */}
           <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1.5 tracking-tight whitespace-nowrap">
               Tháng
             </label>
             <div className="relative w-full">
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="w-full h-9 sm:h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+                className="w-full h-9 sm:h-10 apple-select pl-2.5 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 cursor-pointer appearance-none"
               >
                 {Array.from({ length: 12 }).map((_, i) => (
                   <option key={i + 1} value={i + 1}>
@@ -1620,14 +1905,14 @@ export function ClassManager({
 
           {/* 3. NĂM */}
           <div className="min-w-0">
-            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1 tracking-tight whitespace-nowrap">
+            <label className="block text-[10px] sm:text-xs font-black text-slate-500 dark:text-slate-400 uppercase mb-1.5 tracking-tight whitespace-nowrap">
               Năm
             </label>
             <div className="relative w-full">
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="w-full h-9 sm:h-10 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer transition-all shadow-2xs appearance-none"
+                className="w-full h-9 sm:h-10 apple-select pl-2.5 sm:pl-3 pr-6 sm:pr-7 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 cursor-pointer appearance-none"
               >
                 {[
                   currentDate.getFullYear() - 3,
@@ -1647,11 +1932,11 @@ export function ClassManager({
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-3 sm:flex sm:flex-row gap-1.5 sm:gap-2 shrink-0 w-full md:w-auto">
+        <div className="grid grid-cols-3 sm:flex sm:flex-row gap-2 shrink-0 w-full md:w-auto">
           <button
             id="tour-step-add-student"
             onClick={() => onAddNewStudent(selectedClass || undefined)}
-            className="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 ring-1 ring-indigo-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-indigo"
+            className="flex-1 sm:flex-initial apple-btn-indigo px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm gap-1.5 shrink-0 whitespace-nowrap cursor-pointer shadow-md"
           >
             <Plus className="w-4 h-4 shrink-0" /> <span>Thêm HS</span>
           </button>
@@ -1664,7 +1949,7 @@ export function ClassManager({
                 setScanning(true);
               }
             }}
-            className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 ring-1 ring-emerald-500/20 shadow-sm shrink-0 whitespace-nowrap cursor-pointer btn-pulse-emerald"
+            className="flex-1 sm:flex-initial apple-btn-emerald px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm gap-1.5 shrink-0 whitespace-nowrap cursor-pointer shadow-md"
             title="Điểm danh bằng quét mã QR của thẻ học viên tại cửa"
           >
             <QrCode className="w-4 h-4 shrink-0" /> <span className="hidden sm:inline">Điểm danh QR</span><span className="sm:hidden">Quét QR</span>
@@ -1673,10 +1958,10 @@ export function ClassManager({
             type="button"
             onClick={() => setIsHistoryOpen(!isHistoryOpen)}
             className={cn(
-              "flex-1 sm:flex-initial text-white font-bold px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer",
+              "flex-1 sm:flex-initial px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-all",
               isHistoryOpen
-                ? "bg-amber-600 hover:bg-amber-500 ring-1 ring-amber-500/20"
-                : "bg-slate-700 hover:bg-slate-600 ring-1 ring-slate-600/20"
+                ? "apple-btn-amber text-white shadow-md"
+                : "apple-btn-glass"
             )}
             title="Xem chi tiết lịch sử điểm danh và lọc chuyên cần theo học sinh & thời gian"
           >
@@ -1687,13 +1972,13 @@ export function ClassManager({
         </div>
       </div>
 
-      {/* Detailed Attendance History Filter Panel */}
+      {/* Detailed Attendance History Filter Panel (Apple Card) */}
       {isHistoryOpen && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-md space-y-4 animate-fade-in w-full">
+        <div className="apple-card p-4 sm:p-5 space-y-4 animate-fade-in w-full">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-amber-50 dark:bg-amber-950/40 rounded-xl text-amber-600 dark:text-amber-400">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-amber-500/10 dark:bg-amber-400/15 rounded-xl text-amber-600 dark:text-amber-400 border border-amber-500/20">
                 <History className="w-5 h-5" />
               </div>
               <div>
@@ -1707,7 +1992,7 @@ export function ClassManager({
             </div>
             <button
               onClick={() => setIsHistoryOpen(false)}
-              className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 dark:text-slate-500 transition-colors"
+              className="p-1.5 apple-btn-glass rounded-full text-slate-400 dark:text-slate-500 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1724,7 +2009,7 @@ export function ClassManager({
               <select
                 value={historyStudentFilter}
                 onChange={(e) => setHistoryStudentFilter(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full apple-select px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200"
               >
                 <option value="">-- Tất cả học sinh --</option>
                 {students.map((student) => (
@@ -1745,7 +2030,7 @@ export function ClassManager({
                 type="datetime-local"
                 value={historyStartDate}
                 onChange={(e) => setHistoryStartDate(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full apple-input px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200"
               />
             </div>
 
@@ -1953,7 +2238,7 @@ export function ClassManager({
       <div className="flex flex-col gap-3 relative w-full">
         <div id="tour-step-classes-filter" className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 w-full">
           <div className="relative flex-1">
-            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none">
               <Search className="w-4 h-4 text-slate-400" />
             </span>
             <input
@@ -1962,13 +2247,13 @@ export function ClassManager({
               placeholder="Tìm học sinh theo tên..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-9 pr-4 py-2.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-base md:text-sm text-slate-900 dark:text-white transition-all font-medium"
+              className="w-full apple-input pl-10 pr-4 py-2.5 text-base md:text-sm text-slate-900 dark:text-white font-medium"
             />
           </div>
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="w-full sm:w-1/3 lg:w-full xl:w-1/3 min-w-[120px] sm:min-w-[150px] lg:min-w-0 xl:min-w-[150px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-sans"
+            className="w-full sm:w-1/3 lg:w-full xl:w-1/3 min-w-[120px] sm:min-w-[150px] lg:min-w-0 xl:min-w-[150px] apple-select px-3 py-2.5 text-base md:text-sm font-medium text-slate-700 dark:text-slate-300 font-sans"
           >
             <option value="">Tất cả các lớp</option>
             {classes.map((c) => (
@@ -1979,49 +2264,49 @@ export function ClassManager({
           </select>
         </div>
 
-        {/* Bàn quản lý điểm danh và bài tập hàng loạt thế hệ mới */}
+        {/* Bàn quản lý điểm danh và bài tập hàng loạt thế hệ mới (Apple Glass) */}
         {filteredStudents.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100/60 dark:border-indigo-900/40 rounded-xl animate-fade-in text-xs font-bold text-slate-600 dark:text-slate-400">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 apple-glass rounded-2xl animate-fade-in text-xs font-bold text-slate-600 dark:text-slate-400">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] sm:text-xs font-bold text-slate-500 shrink-0">Điểm danh:</span>
               <button
                 type="button"
                 onClick={() => handleBulkAttendance('present')}
-                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] sm:text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
+                className="apple-btn-emerald px-2.5 py-1 text-[10px] sm:text-[11px] whitespace-nowrap cursor-pointer shadow-xs"
               >
                 Có mặt tất cả
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkAttendance('absent')}
-                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[10px] sm:text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
+                className="apple-btn-rose px-2.5 py-1 text-[10px] sm:text-[11px] whitespace-nowrap cursor-pointer shadow-xs"
               >
                 Vắng tất cả
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkAttendance('clear')}
-                className="px-2 py-1 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
+                className="apple-btn-glass px-2 py-1 text-[10px] sm:text-[11px] whitespace-nowrap cursor-pointer"
               >
                 Xoá
               </button>
             </div>
 
-            <div className="hidden sm:block w-px h-4 bg-indigo-200 dark:bg-indigo-900/60" />
+            <div className="hidden sm:block w-px h-4 bg-slate-200 dark:bg-white/10" />
 
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] sm:text-xs font-bold text-slate-500 shrink-0">BTVN:</span>
               <button
                 type="button"
                 onClick={() => handleBulkHomework('done')}
-                className="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[10px] sm:text-[11px] font-black transition-all active:scale-95 cursor-pointer shadow-xs whitespace-nowrap"
+                className="apple-btn-primary px-2.5 py-1 text-[10px] sm:text-[11px] whitespace-nowrap cursor-pointer shadow-xs"
               >
                 Hoàn thành BTVN
               </button>
               <button
                 type="button"
                 onClick={() => handleBulkHomework('clear')}
-                className="px-2 py-1 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
+                className="apple-btn-glass px-2 py-1 text-[10px] sm:text-[11px] whitespace-nowrap cursor-pointer"
               >
                 Chưa làm
               </button>
@@ -2030,13 +2315,15 @@ export function ClassManager({
         )}
       </div>
 
-      {/* List Table - Thu gọn chiều rộng phù hợp, loại bỏ khoảng hở thừa bên phải */}
-      <div className="border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-sm w-full max-w-2xl flex flex-col overflow-visible">
+      {/* List Table - iOS Data Grid Container */}
+      <div className="ios-grid w-full flex flex-col overflow-visible">
         <div className="w-full flex flex-col">
           {/* Table Header */}
-          <div className="flex items-center text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 font-bold p-2 sm:px-3 gap-1 sm:gap-2 uppercase tracking-wider shrink-0 w-full rounded-t-2xl animate-fade-in animate-duration-300">
-            <div className="flex-1 min-w-0 flex items-center gap-1.5 truncate">
-              <span className="whitespace-nowrap">Học sinh</span>
+          {/* 1. Desktop & Tablet Header (sm and up) */}
+          <div className="hidden sm:flex items-center text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100/90 dark:bg-white/5 border-b border-slate-200/80 dark:border-white/10 font-bold uppercase tracking-wider shrink-0 w-full animate-fade-in">
+            {/* 1. Học sinh Header */}
+            <div className="flex-1 min-w-[180px] px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-1.5 min-w-0">
+              <span className="whitespace-nowrap font-extrabold">Học sinh</span>
               {saveStatus === 'saving' && (
                 <span className="normal-case text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/80 px-2 py-0.5 rounded-md animate-pulse whitespace-nowrap">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping" />
@@ -2057,12 +2344,44 @@ export function ClassManager({
               )}
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto sm:ml-0">
-              <div className="w-11 sm:w-14 text-center shrink-0 whitespace-nowrap">Điểm danh</div>
-              <div className="w-12 sm:w-16 text-center shrink-0 whitespace-nowrap">BTVN</div>
-              <div className="w-8 sm:w-10 text-center shrink-0 whitespace-nowrap">Buổi</div>
-              <div className="w-8 sm:w-10 shrink-0 text-center whitespace-nowrap">Khác</div>
+            {/* 2. Điểm danh Header */}
+            <div className="w-28 sm:w-32 py-2.5 sm:py-3 text-center font-extrabold flex items-center justify-center whitespace-nowrap">
+              Điểm danh
             </div>
+
+            {/* 3. BTVN Header */}
+            <div className="w-24 sm:w-28 py-2.5 sm:py-3 text-center font-extrabold flex items-center justify-center whitespace-nowrap">
+              BTVN
+            </div>
+
+            {/* 4. Số buổi Header */}
+            <div className="w-14 sm:w-16 py-2.5 sm:py-3 text-center font-extrabold flex items-center justify-center whitespace-nowrap">
+              Buổi
+            </div>
+
+            {/* 5. Khác Header */}
+            <div className="w-12 py-2.5 sm:py-3 text-center font-extrabold flex items-center justify-center whitespace-nowrap">
+              Khác
+            </div>
+          </div>
+
+          {/* 2. Mobile Section Bar (< sm) */}
+          <div className="sm:hidden px-3 py-2 bg-slate-100/90 dark:bg-white/5 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+            <span className="font-extrabold uppercase text-[10px] tracking-wider text-slate-500 dark:text-slate-400">
+              Danh sách học sinh ({filteredStudents.length})
+            </span>
+            {saveStatus === 'saving' && (
+              <span className="text-[9px] text-indigo-600 dark:text-indigo-400 font-extrabold flex items-center gap-1 bg-indigo-50 dark:bg-indigo-950/80 px-1.5 py-0.5 rounded-md animate-pulse">
+                <span className="w-1 h-1 rounded-full bg-indigo-500 animate-ping" />
+                Đang lưu...
+              </span>
+            )}
+            {saveStatus === 'saved' && (
+              <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded-md">
+                <span className="w-1 h-1 rounded-full bg-emerald-500" />
+                Đã lưu
+              </span>
+            )}
           </div>
 
           {/* Table Body */}
@@ -2075,11 +2394,17 @@ export function ClassManager({
               (Object.entries(groupedStudents) as [string, Student[]][]).map(
                 ([className, classStudents]) => (
                   <React.Fragment key={className}>
-                    {/* Header Nhóm Lớp phân ranh giới */}
-                    <div className="bg-slate-50 dark:bg-slate-800/90 px-3 py-2 flex items-center justify-start gap-3 border-b border-slate-150 dark:border-slate-750 w-full">
-                      <span className="font-bold text-slate-850 dark:text-slate-100 text-xs sm:text-sm truncate">
-                        Lớp: {className} <span className="opacity-70 font-medium text-xs ml-1">({classStudents.length} học sinh)</span>
-                      </span>
+                    {/* Header Nhóm Lớp phân ranh giới - iOS Section Header */}
+                    <div className="bg-slate-100/80 dark:bg-slate-800/90 backdrop-blur-md px-3 sm:px-4 py-2 flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 w-full">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
+                        <span className="font-extrabold text-slate-850 dark:text-slate-100 text-xs sm:text-sm truncate">
+                          Lớp {className}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-bold text-[10px] sm:text-[11px] shrink-0">
+                          {classStudents.length} học sinh
+                        </span>
+                      </div>
 
                       <button
                         onClick={() =>
@@ -2088,7 +2413,7 @@ export function ClassManager({
                             students: classStudents.map((s) => s.id),
                           })
                         }
-                        className="text-[11px] sm:text-xs font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 transition-colors px-2 py-0.5 bg-white dark:bg-slate-900 rounded-lg shadow-2xs border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
+                        className="text-[11px] font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 transition-colors px-2.5 py-1 bg-white/80 dark:bg-slate-900/80 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg shadow-2xs border border-slate-200/60 dark:border-white/10 cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> <span>Xoá Lớp</span>
                       </button>
@@ -2129,11 +2454,11 @@ export function ClassManager({
         </div>
       </div>
 
-      {/* Footer controls */}
+      {/* Footer controls (Apple Buttons) */}
       <div className="pt-2 flex flex-col sm:flex-row gap-3 w-full">
         <button
           onClick={() => setIsCombinedModalOpen(true)}
-          className="flex-1 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 px-4 rounded-xl transition-all active:scale-95 text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md"
+          className="flex-1 w-full apple-btn-indigo py-3 px-4 text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md"
         >
           <Users className="w-4 h-4" /> Tính Gộp Phiếu Học Phí Gia Đình (Nhiều Con)
         </button>
@@ -2141,7 +2466,7 @@ export function ClassManager({
         <button
           onClick={handleBatchDownload}
           disabled={filteredStudents.length === 0}
-          className="flex-1 w-full bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 disabled:bg-slate-400 font-medium py-3 px-4 rounded-xl transition-all active:scale-95 text-sm flex items-center justify-center gap-2 cursor-pointer"
+          className="flex-1 w-full apple-btn-glass py-3 px-4 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
         >
           <Download className="w-4 h-4" /> Xuất ZIP Nhóm / Lớp hiện tại
         </button>

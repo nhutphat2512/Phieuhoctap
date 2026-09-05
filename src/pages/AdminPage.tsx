@@ -1689,15 +1689,15 @@ export default function AdminPage() {
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
+      {/* Sidebar (Apple Glassmorphism) */}
       <div 
-        className={`fixed md:sticky top-0 bottom-0 left-0 bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl border-r border-slate-200/50 dark:border-slate-800/50 flex flex-col z-50 md:z-20 shadow-2xl md:shadow-none transition-all duration-300 h-screen max-h-screen flex-shrink-0 overflow-visible ${
+        className={`fixed md:sticky top-0 bottom-0 left-0 apple-glass border-r border-white/70 dark:border-white/10 flex flex-col z-50 md:z-20 shadow-[4px_0_30px_rgba(0,0,0,0.03)] transition-all duration-300 h-screen max-h-screen flex-shrink-0 overflow-visible ${
           isSidebarCollapsed ? 'md:w-20' : 'md:w-72'
         } ${
           isSidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between relative min-h-[96px] shrink-0 overflow-visible">
+        <div className="p-5 border-b border-white/60 dark:border-white/10 flex items-center justify-between relative min-h-[96px] shrink-0 overflow-visible">
           <div className={`flex items-center transition-all duration-300 ${
             isSidebarCollapsed ? "justify-center gap-0 w-full" : "gap-3"
           }`}>
@@ -1729,7 +1729,7 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-            className="hidden md:flex absolute top-1/2 -right-3.5 -translate-y-1/2 w-7 h-7 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-full items-center justify-center text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 shadow-md hover:shadow-lg hover:scale-110 active:scale-95 transition-all cursor-pointer z-50 pointer-events-auto shrink-0"
+            className="hidden md:flex absolute top-1/2 -right-3.5 -translate-y-1/2 w-7 h-7 bg-white dark:bg-slate-900 border border-white/80 dark:border-white/20 rounded-full items-center justify-center text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 shadow-md hover:shadow-lg hover:scale-110 active:scale-95 transition-all cursor-pointer z-50 pointer-events-auto shrink-0"
             title={isSidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
           >
             {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 shrink-0" /> : <ChevronLeft className="w-4 h-4 shrink-0" />}
@@ -1755,14 +1755,14 @@ export default function AdminPage() {
                   setActiveTab(item.id);
                   setIsSidebarOpen(false);
                 }}
-                className={`flex items-center text-sm font-bold transition-all relative cursor-pointer ${
+                className={`flex items-center text-sm font-bold transition-all relative cursor-pointer active:scale-98 ${
                   isSidebarCollapsed 
                     ? "w-12 h-12 justify-center p-0 rounded-2xl" 
                     : "w-full justify-between px-4 py-3 rounded-2xl"
                 } ${
                   activeTab === item.id 
-                    ? 'bg-indigo-500 text-white shadow-md shadow-indigo-500/25' 
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-indigo-600 text-white shadow-[0_4px_16px_rgba(79,70,229,0.35)]' 
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-white/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white border border-transparent hover:border-white/60 dark:hover:border-white/10 hover:shadow-xs'
                 }`}
                 title={isSidebarCollapsed ? item.label : undefined}
               >
@@ -1847,13 +1847,13 @@ export default function AdminPage() {
 
       {/* Main Content */}
       <div className="flex-1 p-4 sm:p-6 md:p-10 lg:p-14 overflow-y-auto z-10 w-full relative">
-        {/* Responsive Top Bar Navigation with Notification Center */}
-        <div className="flex items-center justify-between pb-4 sm:pb-6 mb-6 border-b border-slate-200 dark:border-slate-800">
+        {/* Responsive Top Bar Navigation with Notification Center (Apple Glassmorphism Taskbar) */}
+        <div className="apple-card px-4 py-3 sm:px-5 sm:py-3.5 mb-6 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}
-              className="md:hidden p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl shadow-sm cursor-pointer"
+              className="md:hidden p-2.5 bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl border border-white/80 dark:border-white/10 text-slate-700 dark:text-slate-300 rounded-2xl shadow-xs cursor-pointer active:scale-95 transition-all"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1861,11 +1861,11 @@ export default function AdminPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
                   Hệ Thống Quản Trị Trung Tâm
                 </span>
               </div>
-              <h1 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
                 Xin chào, <span className="text-indigo-600 dark:text-indigo-400">{isSuperAdminUser(currentUser) ? 'Đoàn Nhựt Phát' : (currentUser?.name || 'Quản trị viên')}</span>
               </h1>
             </div>
@@ -1877,10 +1877,10 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setIsNotifDropdownOpen(!isNotifDropdownOpen)}
-                className={`p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer relative ${
+                className={`p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer relative active:scale-95 ${
                   unreadNotifCount > 0
-                    ? 'bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-955/50 dark:text-indigo-400 dark:border-indigo-800/60 shadow-md shadow-indigo-500/10'
-                    : 'bg-white text-slate-600 border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850'
+                    ? 'bg-indigo-50/80 text-indigo-600 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-400 dark:border-indigo-800/60 shadow-md shadow-indigo-500/10'
+                    : 'bg-white/70 text-slate-600 border-white/80 dark:bg-slate-800/70 dark:text-slate-300 dark:border-white/10 hover:bg-white dark:hover:bg-slate-750 shadow-xs'
                 }`}
                 title="Thông Báo Quản Trị Hệ Thống"
               >
@@ -1894,7 +1894,7 @@ export default function AdminPage() {
 
               {/* Notification Popover Menu */}
               {isNotifDropdownOpen && (
-                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden animate-none">
+                <div className="absolute right-0 mt-3 w-80 sm:w-96 apple-card p-0 shadow-2xl z-50 overflow-hidden animate-none">
                   <div className="p-4 bg-slate-50 dark:bg-slate-955 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Bell className="w-4 h-4 text-indigo-500" />

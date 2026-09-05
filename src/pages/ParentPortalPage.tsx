@@ -135,19 +135,19 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between shadow-xs">
+    <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 flex flex-col font-sans">
+      {/* Top Header (Apple Glassmorphism) */}
+      <header className="sticky top-0 z-40 apple-glass-nav px-4 sm:px-6 py-3.5 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+            <span className="font-black text-base sm:text-lg bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 bg-clip-text text-transparent tracking-tight">
               Cổng Kết Nối Phụ Huynh & Gia Sư
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] border border-indigo-200 dark:border-indigo-800">
+            <span className="px-2.5 py-0.5 rounded-full bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs">
               Dành Cho Phụ Huynh
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block mt-0.5">
             Tìm kiếm Thầy/Cô giáo và gia sư uy tín theo khoảng cách thực tế
           </p>
         </div>
@@ -155,7 +155,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
         {/* Location & Post Job Button */}
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Location selector */}
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/70 dark:bg-slate-800/70 border border-white/80 dark:border-white/10 backdrop-blur-xl text-xs shadow-2xs">
             <span className="text-slate-500 font-medium">Khu vực:</span>
             <select
               value={userLocation.address}
@@ -163,7 +163,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                 const p = VIETNAM_LOCATION_PRESETS.find(x => x.name === e.target.value);
                 if (p) setUserLocation({ address: p.name, lat: p.lat, lng: p.lng });
               }}
-              className="bg-transparent text-slate-800 dark:text-slate-200 font-medium outline-hidden cursor-pointer"
+              className="bg-transparent text-slate-800 dark:text-slate-200 font-semibold outline-hidden cursor-pointer"
             >
               {VIETNAM_LOCATION_PRESETS.map((p, idx) => (
                 <option key={idx} value={p.name}>{p.name}</option>
@@ -174,7 +174,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
           <button
             type="button"
             onClick={() => setIsCreateJobOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition-colors"
+            className="apple-btn-primary px-4 py-2 text-xs cursor-pointer"
           >
             Đăng Tìm Gia Sư
           </button>
@@ -182,7 +182,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
           <button
             type="button"
             onClick={handleLogoutClick}
-            className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs transition-colors"
+            className="apple-btn-glass px-3 py-2 text-xs cursor-pointer"
           >
             Đăng Xuất
           </button>
@@ -191,9 +191,9 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
 
       {/* Main Content */}
       <main className="flex-1 max-w-5xl w-full mx-auto p-3 sm:p-5 space-y-4">
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div className="flex flex-wrap gap-1.5">
+        {/* Navigation Tabs (Apple Segmented Control) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 dark:border-slate-800/60 pb-3">
+          <div className="apple-segmented-track flex flex-wrap gap-1">
             {[
               { id: 'reports', label: 'Báo Cáo Điểm Danh & Học Phí', count: linkedStudentCount > 0 ? `${linkedStudentCount} con` : undefined },
               { id: 'grid', label: 'Danh Sách Gia Sư', count: allFilteredTutors.length },
@@ -206,16 +206,16 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-[14px] text-xs font-bold transition-all cursor-pointer active:scale-95 ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.08)] border border-white/80 dark:border-white/10'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40'
                   }`}
                 >
                   <span>{tab.label}</span>
                   {tab.count !== undefined && (
-                    <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${
-                      isActive ? 'bg-white/25 text-white font-bold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      isActive ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300' : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}>
                       {tab.count}
                     </span>
@@ -227,11 +227,11 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
 
           {activeTab === 'grid' && (
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-              <span>Bán kính:</span>
+              <span className="font-medium">Bán kính:</span>
               <select
                 value={maxDistanceKm}
                 onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-medium"
+                className="px-3 py-1.5 rounded-xl border border-white/80 dark:border-white/10 bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-2xs outline-hidden"
               >
                 <option value={5}>Dưới 5 km</option>
                 <option value={10}>Dưới 10 km</option>
@@ -257,13 +257,13 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm theo tên giáo viên, môn dạy, bằng cấp, khu vực..."
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 outline-hidden"
+                className="flex-1 apple-input px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-200"
               />
 
               <select
                 value={subjectFilter}
                 onChange={(e) => setSubjectFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 outline-hidden"
+                className="apple-select px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-200"
               >
                 <option value="all">Tất Cả Môn Học</option>
                 <option value="Toán">Toán Học</option>
@@ -283,58 +283,58 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                   return (
                     <div
                       key={tutor.id}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs flex flex-col justify-between"
+                      className="apple-card apple-card-hover overflow-hidden flex flex-col justify-between p-0 shadow-xs group"
                     >
-                      <div className="relative h-40 bg-slate-200 dark:bg-slate-800">
+                      <div className="relative h-44 bg-slate-200 dark:bg-slate-800 overflow-hidden">
                         <img
                           src={tutor.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"}
                           alt={tutor.fullName}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
 
-                        <div className="absolute top-2 inset-x-2 flex items-center justify-between text-xs text-white">
-                          <span className="px-2 py-0.5 rounded bg-slate-900/80 text-[11px]">
+                        <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between text-xs text-white">
+                          <span className="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-[10px] font-bold">
                             Cách {formatDistance(dist)}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-amber-500 text-[11px] font-bold">
-                            {tutor.rating.toFixed(1)}/5.0
+                          <span className="px-2.5 py-1 rounded-full bg-amber-500/90 backdrop-blur-md text-[10px] font-black shadow-xs">
+                            ★ {tutor.rating.toFixed(1)}/5.0
                           </span>
                         </div>
 
-                        <div className="absolute bottom-2 inset-x-2 text-white">
-                          <h4 className="text-sm font-bold truncate">{tutor.fullName}</h4>
-                          <p className="text-xs text-amber-300 font-semibold">
+                        <div className="absolute bottom-2.5 inset-x-2.5 text-white">
+                          <h4 className="text-sm font-black truncate drop-shadow-xs">{tutor.fullName}</h4>
+                          <p className="text-xs text-amber-300 font-bold drop-shadow-xs">
                             {tutor.hourlyRate.toLocaleString('vi-VN')} đ/{tutor.rateUnit}
                           </p>
                         </div>
                       </div>
 
-                      <div className="p-3 space-y-2 flex-1 flex flex-col justify-between text-xs">
-                        <p className="text-slate-600 dark:text-slate-300 line-clamp-2">
+                      <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between text-xs">
+                        <p className="text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
                           {tutor.headline}
                         </p>
 
                         <div className="flex flex-wrap gap-1">
                           {tutor.subjects.slice(0, 3).map((s, idx) => (
-                            <span key={idx} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px]">
+                            <span key={idx} className="px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-white/10 text-slate-700 dark:text-slate-300 text-[10px] font-semibold">
                               {s}
                             </span>
                           ))}
                         </div>
 
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div className="pt-2.5 border-t border-slate-100 dark:border-white/10">
                           <button
                             type="button"
                             onClick={() => handleConnectTutor(tutor)}
                             disabled={isLiked}
-                            className={`w-full py-1.5 px-3 rounded-xl font-semibold text-xs text-center transition-colors ${
+                            className={`w-full py-2 px-3 rounded-2xl font-bold text-xs text-center transition-all cursor-pointer ${
                               isLiked
-                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 cursor-default'
-                                : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 cursor-default border border-emerald-300/50'
+                                : 'apple-btn-primary'
                             }`}
                           >
-                            {isLiked ? 'Đã Gửi Yêu Cầu' : 'Gửi Yêu Cầu Kết Nối'}
+                            {isLiked ? '✓ Đã Gửi Yêu Cầu' : 'Gửi Yêu Cầu Kết Nối'}
                           </button>
                         </div>
                       </div>

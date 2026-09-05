@@ -475,7 +475,7 @@ export default function LoginPage() {
         </div>
 
         {/* Card Box */}
-        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6 rounded-3xl shadow-xl transition-colors duration-200">
+        <div className="apple-card p-5 sm:p-6 shadow-2xl transition-colors duration-200">
           {config?.maintenanceMode && (
             <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
@@ -483,16 +483,14 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Navigation Tabs */}
+          {/* Navigation Tabs (Apple Segmented Control) */}
           {!successMsg && !isForgotPassword && (
-            <div className="grid grid-cols-2 bg-slate-100 dark:bg-slate-950/70 p-1 rounded-2xl mb-5 border border-slate-200/60 dark:border-slate-800/60">
+            <div className="apple-segmented-group p-1 mb-5">
               <button
                 onClick={() => { setIsRegister(false); setError(''); }}
                 type="button"
-                className={`flex items-center justify-center gap-2 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                  !isRegister 
-                    ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-slate-200/50 dark:border-slate-700/50' 
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                className={`apple-segmented-btn flex items-center justify-center gap-2 py-2 text-xs sm:text-sm font-bold ${
+                  !isRegister ? 'active' : ''
                 }`}
               >
                 <LogIn className="w-4 h-4 shrink-0" />
@@ -501,10 +499,8 @@ export default function LoginPage() {
               <button
                 onClick={() => { setIsRegister(true); setError(''); }}
                 type="button"
-                className={`flex items-center justify-center gap-2 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                  isRegister 
-                    ? 'bg-white dark:bg-slate-800 text-teal-600 dark:text-teal-400 shadow-sm border border-slate-200/50 dark:border-slate-700/50' 
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                className={`apple-segmented-btn flex items-center justify-center gap-2 py-2 text-xs sm:text-sm font-bold ${
+                  isRegister ? 'active' : ''
                 }`}
               >
                 <UserPlus className="w-4 h-4 shrink-0" />

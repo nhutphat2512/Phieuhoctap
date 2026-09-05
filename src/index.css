@@ -561,5 +561,361 @@ body {
   animation: pulse-ring-amber 2.8s infinite cubic-bezier(0.4, 0, 0.6, 1);
 }
 
+/* ========================================================
+   iOS DESIGN SYSTEM & APPLE COMPONENT TOKENS
+   ======================================================== */
+.ios-grid {
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+}
+
+.dark .ios-grid {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: rgba(20, 26, 43, 0.88);
+  box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.45);
+}
+
+/* Apple iOS Segmented Control */
+.apple-segmented-group {
+  background: rgba(241, 245, 249, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 16px;
+  padding: 4px;
+  display: inline-flex;
+}
+
+.dark .apple-segmented-group {
+  background: rgba(15, 23, 42, 0.75);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Apple iOS Form Inputs */
+.apple-input {
+  background: rgba(248, 250, 252, 0.8);
+  border: 1px solid rgba(203, 213, 225, 0.7);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #1e293b;
+  transition: all 0.2s ease;
+}
+
+.apple-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.dark .apple-input {
+  background: rgba(30, 41, 59, 0.6);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+}
+
+.dark .apple-input:focus {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+}
+
+/* Apple Timetable Grid (Thời Khóa Biểu) */
+.ios-timetable-grid {
+  display: grid;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 24px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(28px);
+}
+
+.dark .ios-timetable-grid {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.ios-timetable-cell {
+  border-right: 1px solid rgba(226, 232, 240, 0.8);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  transition: background-color 0.15s ease;
+}
+
+.ios-timetable-cell:last-child {
+  border-right: none;
+}
+
+.dark .ios-timetable-cell {
+  border-right-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Apple Card & Glassmorphism System */
+.apple-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 10px 36px 0 rgba(0, 0, 0, 0.05), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+  border-radius: 22px;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .apple-card {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 14px 44px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+.apple-card-hover {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.apple-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 42px 0 rgba(0, 0, 0, 0.09), 0 2px 6px 0 rgba(0, 0, 0, 0.03);
+  border-color: rgba(255, 255, 255, 0.95);
+}
+.dark .apple-card-hover:hover {
+  box-shadow: 0 20px 50px 0 rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Apple Frosted Glass Navigation Bar */
+.apple-glass-nav {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.04);
+}
+
+.dark .apple-glass-nav {
+  background: rgba(11, 15, 29, 0.82);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 8px 28px -2px rgba(0, 0, 0, 0.45);
+}
+
+/* Apple Floating Island / Dock */
+.apple-floating-dock {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 16px 48px -4px rgba(0, 0, 0, 0.14), 0 2px 8px 0 rgba(0, 0, 0, 0.04);
+  border-radius: 28px;
+}
+
+.dark .apple-floating-dock {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 52px -4px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.apple-floating-dock-safe {
+  bottom: max(0.75rem, calc(0.5rem + env(safe-area-inset-bottom, 0px)));
+}
+
+/* Apple Pill Buttons */
+.apple-btn-primary {
+  background: linear-gradient(180deg, #0077ED 0%, #0062C4 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px 0 rgba(0, 113, 227, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.apple-btn-primary:hover {
+  background: linear-gradient(180deg, #1a85f4 0%, #006fdc 100%);
+  box-shadow: 0 6px 20px 0 rgba(0, 113, 227, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transform: translateY(-1px);
+}
+.apple-btn-primary:active {
+  transform: scale(0.97);
+  box-shadow: 0 2px 8px 0 rgba(0, 113, 227, 0.3);
+}
+
+.apple-btn-emerald {
+  background: linear-gradient(180deg, #34C759 0%, #28A745 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px 0 rgba(52, 199, 89, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.apple-btn-emerald:hover {
+  background: linear-gradient(180deg, #3dd764 0%, #2db84d 100%);
+  box-shadow: 0 6px 20px 0 rgba(52, 199, 89, 0.45);
+  transform: translateY(-1px);
+}
+.apple-btn-emerald:active {
+  transform: scale(0.97);
+}
+
+.apple-btn-rose {
+  background: linear-gradient(180deg, #FF3B30 0%, #E02B20 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px 0 rgba(255, 59, 48, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.apple-btn-rose:hover {
+  background: linear-gradient(180deg, #ff5147 0%, #eb3328 100%);
+  box-shadow: 0 6px 20px 0 rgba(255, 59, 48, 0.45);
+  transform: translateY(-1px);
+}
+.apple-btn-rose:active {
+  transform: scale(0.97);
+}
+
+.apple-btn-amber {
+  background: linear-gradient(180deg, #FF9500 0%, #E67E00 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px 0 rgba(255, 149, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.apple-btn-amber:hover {
+  background: linear-gradient(180deg, #ffa31a 0%, #f08500 100%);
+  box-shadow: 0 6px 20px 0 rgba(255, 149, 0, 0.45);
+  transform: translateY(-1px);
+}
+.apple-btn-amber:active {
+  transform: scale(0.97);
+}
+
+.apple-btn-indigo {
+  background: linear-gradient(180deg, #5856D6 0%, #4745BA 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px 0 rgba(88, 86, 214, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.apple-btn-indigo:hover {
+  background: linear-gradient(180deg, #6866e3 0%, #5250c9 100%);
+  box-shadow: 0 6px 20px 0 rgba(88, 86, 214, 0.45);
+  transform: translateY(-1px);
+}
+.apple-btn-indigo:active {
+  transform: scale(0.97);
+}
+
+.apple-btn-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #1e293b;
+  font-weight: 600;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dark .apple-btn-glass {
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f1f5f9;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.apple-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+  transform: translateY(-1px);
+}
+.dark .apple-btn-glass:hover {
+  background: rgba(51, 65, 85, 0.85);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.apple-btn-glass:active {
+  transform: scale(0.97);
+}
+
+/* Apple Segmented Control Track */
+.apple-segmented-track {
+  background: rgba(226, 232, 240, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 18px;
+  padding: 4px;
+}
+.dark .apple-segmented-track {
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+/* Apple Inputs & Selects */
+.apple-input, .apple-select {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  border-radius: 14px;
+  color: #0f172a;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.dark .apple-input, .dark .apple-select {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.apple-input:focus, .apple-select:focus {
+  outline: none;
+  border-color: #0071e3;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+/* Apple Badges */
+.apple-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
 
 

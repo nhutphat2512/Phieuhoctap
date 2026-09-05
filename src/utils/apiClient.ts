@@ -32,33 +32,37 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}): Pro
 
   // 1. Thử gọi đường dẫn tương đối trước (/api/...)
   try {
-    const primaryRes = await fetch(cleanEndpoint, options);
+    const primaryRes = await fetch(cleanEndpoint, {
+      ...options,
+      credentials: "same-origin"
+    });
     const contentType = primaryRes.headers.get("content-type") || "";
 
-    // Nếu trả về JSON hợp lệ hoặc thành công (200 - 299) và không phải là trang HTML lỗi của Vercel
-    if (primaryRes.ok && !contentType.includes("text/html")) {
+    // Nếu là JSON (kể cả mã 200, 400, 500) -> đây là phản hồi thật từ API backend, trả về ngay
+    if (contentType.includes("application/json")) {
       return primaryRes;
     }
 
-    // Nếu trả về lỗi hoặc HTML (Vercel 404 NOT_FOUND / SPA fallback)
+    // Nếu trả về HTML hoặc plain text (ví dụ Vercel 404 NOT_FOUND hkg1::... hoặc trang HTML fallback)
     const cloned = primaryRes.clone();
     const text = await cloned.text().catch(() => "");
-    if (!isVercelNotFoundError(primaryRes.status, text) && primaryRes.ok) {
+
+    // Nếu là phản hồi hợp lệ không phải lỗi 404 Vercel
+    if (!isVercelNotFoundError(primaryRes.status, text) && primaryRes.status !== 404) {
       return primaryRes;
     }
-    console.warn(`Local endpoint returned status ${primaryRes.status}, falling back to live Cloud Run backend...`);
-  } catch (err) {
-    // Nếu fetch tương đối gặp lỗi mạng hoặc CORS bị chặn, chuyển sang fallback
-    console.warn("Relative API fetch failed, switching to live backend fallback:", err);
+
+    console.warn(`Local endpoint returned ${primaryRes.status} (Vercel Not Found / HTML), attempting live fallback...`);
+  } catch (err: any) {
+    console.warn("Relative API fetch encountered error, attempting live fallback:", err);
   }
 
-  // 2. Tự động chuyển sang Cloud Run Live Server nếu Vercel gặp lỗi NOT_FOUND hoặc timeout
+  // 2. Thử kết nối live backend dự phòng nếu có
   const fallbackUrls = [
     `${PRIMARY_LIVE_API_BASE}${cleanEndpoint}`,
     `${BACKUP_LIVE_API_BASE}${cleanEndpoint}`
   ];
 
-  let lastError: any = null;
   for (const fallbackUrl of fallbackUrls) {
     try {
       const fallbackRes = await fetch(fallbackUrl, {
@@ -67,20 +71,17 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}): Pro
       });
 
       const fbContentType = fallbackRes.headers.get("content-type") || "";
-      const isHtml = fbContentType.includes("text/html");
-
-      if (fallbackRes.status !== 404 && !isHtml) {
+      if (fbContentType.includes("application/json") || (fallbackRes.status < 400 && !fbContentType.includes("text/html"))) {
         return fallbackRes;
       }
-    } catch (fbErr) {
-      lastError = fbErr;
-      console.warn(`Fallback to ${fallbackUrl} failed, trying next candidate...`, fbErr);
+    } catch {
+      // bỏ qua lỗi live preview nếu không khả dụng từ domain bên ngoài
     }
   }
 
+  // 3. Nếu vẫn không thể gọi được API
   throw new Error(
-    lastError?.message ||
-    "Không thể kết nối đến máy chủ xử lý AI. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau giây lát."
+    `Máy chủ chưa sẵn sàng dịch vụ AI (${cleanEndpoint}). Nếu đang triển khai trên Vercel, vui lòng Redeploy phiên bản mới nhất và đảm bảo đã thêm GEMINI_API_KEY trong Environment Variables.`
   );
 }
 

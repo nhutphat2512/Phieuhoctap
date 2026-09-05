@@ -93,78 +93,10 @@ import {
   FileCheck,
   CheckSquare,
   FlaskConical,
-  Compass
+  LayoutDashboard,
+  Settings,
+  UserPlus
 } from "lucide-react";
-import { GuidedTour, TourStep } from "../components/Common/GuidedTour";
-
-const getTeacherTourSteps = (actions: {
-  openSidebar: () => void;
-  closeSidebar: () => void;
-  goToWorkspace: () => void;
-}): TourStep[] => [
-  {
-    targetId: "tour-step-sidebar-navigation",
-    title: "1. Menu Quản Lý Toàn Diện",
-    description: "Toàn bộ khu vực làm việc gồm Cấu hình lớp & In phiếu, Điểm danh QR, Soạn đề thi AI, Phòng học online và Đối soát học phí được bố trí tiện lợi tại đây.",
-    position: "right",
-    badge: "Tổng Quan",
-    onBeforeStep: () => actions.openSidebar()
-  },
-  {
-    targetId: "tour-step-classes-filter",
-    title: "2. Chọn Lớp Học & Tìm Kiếm",
-    description: "Lọc học sinh theo từng khối lớp hoặc tìm kiếm nhanh theo họ tên để xem và cập nhật tình trạng học tập tức thì.",
-    position: "bottom",
-    badge: "Lọc Dữ Liệu",
-    onBeforeStep: () => {
-      actions.goToWorkspace();
-      actions.closeSidebar();
-    }
-  },
-  {
-    targetId: "tour-step-add-student",
-    title: "3. Thêm Học Sinh Mới",
-    description: "Thêm nhanh hồ sơ học sinh, số điện thoại phụ huynh, học phí theo buổi và tạo mã định danh QR cá nhân.",
-    position: "bottom",
-    badge: "Học Viên",
-    onBeforeStep: () => {
-      actions.goToWorkspace();
-      actions.closeSidebar();
-    }
-  },
-  {
-    targetId: "qr-scanner-tab-trigger",
-    title: "4. Quét Mã Điểm Danh & Báo Zalo",
-    description: "Quét thẻ QR của học sinh qua camera. Hệ thống tự động ghi nhận chuyên cần và sẵn sàng gửi báo cáo cho phụ huynh.",
-    position: "right",
-    badge: "Chuyên Cần",
-    onBeforeStep: () => actions.openSidebar()
-  },
-  {
-    targetId: "exam-tab-trigger",
-    title: "5. Soạn Đề AI & Phòng Thi EOS",
-    description: "Tạo ngân hàng đề trắc nghiệm / tự luận với AI và mở phòng thi trực tuyến có công nghệ chống gian lận Anti-Cheat.",
-    position: "right",
-    badge: "Khảo Thí AI",
-    onBeforeStep: () => actions.openSidebar()
-  },
-  {
-    targetId: "online-tab-trigger",
-    title: "6. Phòng Học Online & Google Meet",
-    description: "Khởi tạo buổi học trực tuyến, chia sẻ phòng học và phát bảng viết tương tác cho học sinh.",
-    position: "right",
-    badge: "Lớp Online",
-    onBeforeStep: () => actions.openSidebar()
-  },
-  {
-    targetId: "dashboard-tab-trigger",
-    title: "7. Đối Soát Học Phí & VietQR",
-    description: "Báo cáo tổng hợp số buổi học, tự động tính học phí và cung cấp mã VietQR động để phụ huynh thanh toán chuẩn xác.",
-    position: "right",
-    badge: "Tài Chính",
-    onBeforeStep: () => actions.openSidebar()
-  }
-];
 
 export default function TeacherPage() {
   const {
@@ -208,9 +140,6 @@ export default function TeacherPage() {
   const [paymentModalStatus, setPaymentModalStatus] = useState<'idle' | 'verifying' | 'success' | 'failed'>('idle');
   const [paymentOrderCode, setPaymentOrderCode] = useState<string | null>(null);
   const [mobileImageModalUrl, setMobileImageModalUrl] = useState<string | null>(null);
-
-  // 🧭 Guided Tour State
-  const [isGuidedTourOpen, setIsGuidedTourOpen] = useState(false);
 
   // 🏛️ ROOM CREATION STATE & ROBUST FIRESTORE ERROR HANDLING
   const [isCreatingRoom, setIsCreatingRoom] = useState<boolean>(false);
@@ -621,25 +550,6 @@ export default function TeacherPage() {
     return () => window.removeEventListener("resize", handleWindowResize);
   }, []);
 
-  const tourSteps = useMemo(() => {
-    return getTeacherTourSteps({
-      openSidebar: () => {
-        setIsSidebarCollapsed(false);
-        if (window.innerWidth < 1024) {
-          setIsMobileSidebarOpen(true);
-        }
-      },
-      closeSidebar: () => {
-        if (window.innerWidth < 1024) {
-          setIsMobileSidebarOpen(false);
-        }
-      },
-      goToWorkspace: () => {
-        setActiveTab('workspace');
-      }
-    });
-  }, []);
-
   // Mascot Donate States
   const [isDonateModalOpen, setIsDonateModalOpen] = useState(false);
   const [mascotModalTab, setMascotModalTab] = useState<'donate' | 'premium'>('donate');
@@ -677,6 +587,20 @@ export default function TeacherPage() {
 
   // 🚀 Floating Action Button (FAB) & Quick Action Modals States
   const [isFabOpen, setIsFabOpen] = useState(false);
+  const [isCreateDockMenuOpen, setIsCreateDockMenuOpen] = useState(false);
+  const createDockMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isCreateDockMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (createDockMenuRef.current && !createDockMenuRef.current.contains(e.target as Node)) {
+        setIsCreateDockMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isCreateDockMenuOpen]);
+
   const [isQuickWorksheetModalOpen, setIsQuickWorksheetModalOpen] = useState(false);
   const [isQuickPaymentModalOpen, setIsQuickPaymentModalOpen] = useState(false);
   const [isCombinedReceiptModalOpen, setIsCombinedReceiptModalOpen] = useState(false);
@@ -945,7 +869,7 @@ export default function TeacherPage() {
     }
   };
 
-  // 🚀 Helper functions for FAB Quick Action Modals
+  // ������ Helper functions for FAB Quick Action Modals
   const getStudentDraftTotalFee = (student: Student) => {
     const storeDraft = drafts[student.id] || {};
     const presentDays = storeDraft.attendedDays?.filter((d: any) => !d.isAbsent) || [];
@@ -984,50 +908,39 @@ export default function TeacherPage() {
   return (
     <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 flex flex-col lg:flex-row font-sans transition-colors duration-300">
       
-      {/* 📱 Mobile Top Header */}
-      <header className="lg:hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/60 dark:border-slate-800/60 sticky top-0 z-[48] transition-all shadow-xs h-14 flex items-center justify-between px-2.5 sm:px-4 w-full shrink-0">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      {/* 📱 Mobile Top Header (Apple Glassmorphism) */}
+      <header className="lg:hidden apple-glass-nav sticky top-0 z-[48] transition-all h-14 flex items-center justify-between px-3 sm:px-4 w-full shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="p-1.5 sm:p-2 bg-slate-100 dark:bg-slate-850 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-200/50 dark:border-slate-750 text-slate-650 dark:text-slate-350 cursor-pointer active:scale-95 transition-all shrink-0"
+            className="p-2 bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-750 rounded-2xl border border-white/80 dark:border-white/10 text-slate-700 dark:text-slate-200 cursor-pointer active:scale-95 transition-all shadow-xs shrink-0"
             aria-label="Mở menu"
           >
             <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
           
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <img
               src="/logo.png"
               alt="Logo"
-              className="h-7 sm:h-8 w-auto object-contain shrink-0"
+              className="h-7 sm:h-8 w-auto object-contain shrink-0 drop-shadow-xs"
               onError={(e) => {
                 e.currentTarget.src = "/mascot.png";
               }}
             />
-            <span className="text-xs sm:text-sm font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent whitespace-nowrap truncate">
+            <span className="text-xs sm:text-sm font-black bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 bg-clip-text text-transparent whitespace-nowrap truncate tracking-tight">
               Phiếu Học Tập
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* 🧭 Guided Tour Manual Trigger */}
-          <button
-            type="button"
-            onClick={() => setIsGuidedTourOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Bắt đầu chuyến hướng dẫn sử dụng từng bước (Guided Tour)"
-          >
-            <Compass className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span className="hidden sm:inline">Hướng Dẫn Tour</span>
-          </button>
-
           {/* 🧪 Demo Lab Dedicated Page Launcher */}
           <button
             type="button"
             onClick={() => navigate("/demo-lab")}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-purple-500/15 to-indigo-500/15 hover:from-purple-500/25 hover:to-indigo-500/25 border border-purple-300/40 dark:border-purple-700/40 text-purple-700 dark:text-purple-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-purple-50/80 dark:bg-purple-950/50 hover:bg-purple-100/90 dark:hover:bg-purple-900/60 border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95"
             title="Mở phòng thực nghiệm & tương tác công nghệ"
           >
             <FlaskConical className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
@@ -1041,23 +954,21 @@ export default function TeacherPage() {
               setProfileModalTab("notifications");
               setIsProfileModalOpen(true);
             }}
-            className="p-1.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-150 dark:border-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer relative shrink-0"
+            className="p-2 bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-750 rounded-2xl border border-white/80 dark:border-white/10 text-slate-700 dark:text-slate-200 cursor-pointer relative shrink-0 shadow-xs active:scale-95 transition-all"
             title="Thông báo hệ thống"
           >
             <Bell className="w-4 h-4 text-indigo-500" />
             {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce shadow-xs" />
             )}
           </button>
-
-          <ThemeSeasonSwitcher />
 
           <button
             onClick={() => {
               setProfileModalTab("profile");
               setIsProfileModalOpen(true);
             }}
-            className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden border border-white/20 shrink-0"
+            className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden border border-white/40 dark:border-white/20 shrink-0 cursor-pointer active:scale-95 transition-all"
           >
             {currentUser.avatarUrl ? (
               <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
@@ -1068,10 +979,10 @@ export default function TeacherPage() {
         </div>
       </header>
 
-      {/* 🗺️ Left Sidebar Navigation Collapsible */}
+      {/* 🗺️ Left Sidebar Navigation Collapsible (Apple Glassmorphism) */}
       <aside
         id="tour-step-sidebar-navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl border-r border-slate-200/50 dark:border-slate-800/50 transition-all duration-300 shadow-xl lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col apple-glass border-r border-white/60 dark:border-white/10 transition-all duration-300 shadow-[4px_0_30px_rgba(0,0,0,0.04)] lg:shadow-none ${
           isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${
           isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-72"
@@ -1611,35 +1522,6 @@ export default function TeacherPage() {
 
           {/* Quick links at bottom */}
           <div className="space-y-1 pt-0.5">
-            {/* 🧭 Guided Tour Trigger */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsGuidedTourOpen(true);
-                setIsMobileSidebarOpen(false);
-              }}
-              className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30 relative ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "justify-center p-2.5 gap-0"
-                  : "px-3 py-2 gap-2.5"
-              }`}
-              title="Hướng dẫn sử dụng từng bước (Guided Tour)"
-            >
-              <Compass className="w-4 h-4 shrink-0 text-indigo-500" />
-              <span className={`truncate text-xs font-bold transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
-                isSidebarCollapsed && !isMobileSidebarOpen
-                  ? "opacity-0 max-w-0"
-                  : "opacity-100 max-w-[200px]"
-              }`}>
-                Hướng Dẫn Tour
-              </span>
-              <span className={`px-1.5 py-0.5 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[8px] font-black rounded-full border border-indigo-500/30 ${
-                isSidebarCollapsed && !isMobileSidebarOpen ? "absolute top-1 right-1" : "ml-auto"
-              }`}>
-                TOUR
-              </span>
-            </button>
-
             <button
               type="button"
               onClick={() => toggleMascot(!showMascot)}
@@ -1693,19 +1575,19 @@ export default function TeacherPage() {
 
           <div 
             onClick={() => setIsProfileModalOpen(true)}
-            className={`w-full flex items-center rounded-xl text-left cursor-pointer transition-all duration-300 active:scale-98 overflow-hidden ${
+            className={`w-full flex items-center rounded-2xl text-left cursor-pointer transition-all duration-300 active:scale-98 overflow-hidden apple-card shadow-xs ${
               isUserPremium(currentUser)
-                ? "hover:bg-amber-500/5 dark:hover:bg-amber-950/10 border border-transparent"
-                : "border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-850/65"
+                ? "hover:bg-amber-500/10 dark:hover:bg-amber-950/20 border border-amber-300/60 dark:border-amber-500/30"
+                : "hover:bg-white/90 dark:hover:bg-slate-800/80"
             } ${
-              isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center p-1 gap-0" : "p-1.5 gap-2.5"
+              isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center p-1.5 gap-0" : "p-2 gap-2.5"
             }`}
             title="Sửa thông tin tài khoản & QR ngân hàng"
           >
-            <div className={`w-8 sm:w-9 h-8 sm:h-9 rounded-lg text-white flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 overflow-hidden ${
+            <div className={`w-8 sm:w-9 h-8 sm:h-9 rounded-xl text-white flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 overflow-hidden ${
               isUserPremium(currentUser)
                 ? "bg-gradient-to-tr from-amber-500 to-yellow-400 border border-amber-300 shadow-sm ring-2 ring-amber-400/50"
-                : "bg-gradient-to-tr from-indigo-500 to-violet-500 border border-white/20 shadow-md"
+                : "bg-gradient-to-tr from-indigo-500 to-violet-500 border border-white/40 shadow-sm"
             }`}>
               {currentUser.avatarUrl ? (
                 <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
@@ -1749,7 +1631,7 @@ export default function TeacherPage() {
           <button
             type="button"
             onClick={toggleTheme}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-slate-600 dark:text-slate-350 hover:bg-slate-100/80 dark:hover:bg-slate-850/65 ${
+            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-slate-600 dark:text-slate-350 hover:bg-white/80 dark:hover:bg-slate-800/80 border border-transparent hover:border-white/60 dark:hover:border-white/10 hover:shadow-xs active:scale-98 ${
               isSidebarCollapsed && !isMobileSidebarOpen
                 ? "justify-center p-3 gap-0"
                 : "px-3.5 py-3 gap-3"
@@ -1822,9 +1704,73 @@ export default function TeacherPage() {
         />
       )}
 
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0 ${
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] ${
         isSidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-72"
       }`}>
+
+        {/* Top Frosted Glass Header */}
+        <header className="hidden lg:flex sticky top-0 z-40 apple-glass-nav px-6 py-2.5 items-center justify-between transition-all">
+          <div className="flex items-center gap-3">
+            {/* Active Tab Title */}
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-indigo-50/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs border border-indigo-200/60 dark:border-indigo-800/60 shadow-2xs">
+                {activeTab === 'workspace' ? 'Cấu Hình Lớp & In Phiếu' :
+                 activeTab === 'school' ? 'Quản Lý Giảng Dạy & Điểm Danh' :
+                 activeTab === 'qr' ? 'Điểm Danh QR Siêu Tốc' :
+                 activeTab === 'seating' ? 'Sơ Đồ Lớp Học & Chỗ Ngồi' :
+                 activeTab === 'schedule' ? 'Thời Khóa Biểu & Lịch Dạy' :
+                 activeTab === 'repository' ? 'Kho Đề & Học Liệu' :
+                 activeTab === 'exam' ? 'Soạn Đề & Chấm Bài Tự Động' :
+                 activeTab === 'assignment' ? 'Giao Bài Tập & Thu Bài' :
+                 activeTab === 'online' ? 'Lớp Học Trực Tuyến' :
+                 activeTab === 'dashboard' ? 'Báo Cáo & Thống Kê' :
+                 activeTab === 'premium' ? 'Gói Nâng Cấp Pro / VIP' :
+                 activeTab === 'tutor-match' ? 'Kết Nối Gia Sư' : 'Không gian làm việc'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {/* Notification Bell */}
+            <button
+              type="button"
+              onClick={() => {
+                setProfileModalTab("notifications");
+                setIsProfileModalOpen(true);
+              }}
+              className="apple-btn-glass p-2 relative cursor-pointer"
+              title="Thông báo hệ thống"
+            >
+              <Bell className="w-4 h-4 text-indigo-500" />
+              {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce" />
+              )}
+            </button>
+
+            <ThemeSeasonSwitcher />
+
+            {/* Teacher Profile Pill */}
+            <button
+              type="button"
+              onClick={() => {
+                setProfileModalTab("profile");
+                setIsProfileModalOpen(true);
+              }}
+              className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/70 dark:bg-slate-800/70 border border-white/80 dark:border-white/10 hover:bg-white dark:hover:bg-slate-750 transition-all cursor-pointer shadow-2xs active:scale-95"
+            >
+              <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-[10px] overflow-hidden">
+                {currentUser.avatarUrl ? (
+                  <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  initials
+                )}
+              </div>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[120px] truncate">
+                {currentUser.name}
+              </span>
+            </button>
+          </div>
+        </header>
 
       <AnimatePresence mode="wait">
         {isLoading ? (
@@ -2079,8 +2025,21 @@ export default function TeacherPage() {
             />
           </div>
 
-        <div className={`lg:col-span-5 self-start h-fit min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md p-3 sm:p-5 space-y-3 relative lg:sticky lg:top-[120px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
+        <div className={`lg:col-span-5 self-start h-fit min-w-0 apple-card p-3 sm:p-5 space-y-3 relative lg:sticky lg:top-[68px] z-10 ${selectedStudentId ? "block" : "hidden lg:block"}`}>
           
+          {/* Preview Panel Titlebar */}
+          <div className="flex items-center justify-between pb-2 border-b border-slate-150/60 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 tracking-wide flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-indigo-500" />
+                Xem Trước & Đánh Giá Phiếu
+              </span>
+            </div>
+            <span className="apple-badge bg-indigo-50/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/50 dark:border-indigo-800/50">
+              Live Preview
+            </span>
+          </div>
+
           <AnimatePresence mode="wait">
             {selectedStudentId && localDraft ? (
               <motion.div
@@ -2097,7 +2056,7 @@ export default function TeacherPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedStudentId(undefined)}
-                      className="lg:hidden flex items-center justify-center gap-1 py-1 px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-bold text-[11px] shrink-0 border border-slate-200/60 dark:border-slate-700 shadow-xs cursor-pointer active:scale-95 transition-all"
+                      className="lg:hidden apple-btn-glass py-1 px-2.5 text-[11px] gap-1 shrink-0 cursor-pointer"
                       title="Quay lại danh sách"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
@@ -2117,22 +2076,22 @@ export default function TeacherPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 text-[11px] font-black shadow-xs shrink-0 select-none ml-auto">
+                  <div className="flex items-center gap-1 apple-segmented-track text-[11px] font-black shrink-0 select-none ml-auto">
                     <button 
                       type="button"
                       onClick={() => setZoomOffset(prev => Math.max(-0.4, parseFloat((prev - 0.05).toFixed(3))))} 
-                      className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
+                      className="w-7 h-7 apple-btn-glass rounded-lg font-mono font-bold text-sm"
                       title="Thu nhỏ xem dưới dạng thu gọn"
                     >
                       -
                     </button>
-                    <span className="min-w-[42px] text-center text-slate-700 dark:text-slate-300 font-mono text-xs font-black">
+                    <span className="min-w-[40px] text-center text-slate-700 dark:text-slate-300 font-mono text-xs font-black">
                       {Math.round(zoomLevel * 100)}%
                     </span>
                     <button 
                       type="button"
                       onClick={() => setZoomOffset(prev => Math.min(0.4, parseFloat((prev + 0.05).toFixed(3))))}
-                      className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm cursor-pointer active:scale-90 select-none transition-all font-mono font-bold text-sm"
+                      className="w-7 h-7 apple-btn-glass rounded-lg font-mono font-bold text-sm"
                       title="Phóng to để nhìn chữ siêu lớn"
                     >
                       +
@@ -3292,134 +3251,248 @@ export default function TeacherPage() {
         </div>
       )}
 
-      {/* 📱 Mobile Bottom Navigation Bar */}
-      <nav aria-label="Điều hướng trang di động" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-lg select-none touch-manipulation">
-        {/* Tab 1: Lớp Học */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('workspace');
-            setIsMobileSidebarOpen(false);
-          }}
-          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 ${
-            activeTab === 'workspace'
-              ? "text-indigo-600 dark:text-indigo-400 font-black"
-              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
-          }`}
-        >
-          <div className={`p-1.5 rounded-xl transition-all ${
-            activeTab === 'workspace' ? 'bg-indigo-50 dark:bg-indigo-950/70 shadow-xs' : ''
-          }`}>
-            <Calendar className="w-5 h-5" />
-          </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lớp Học</span>
-        </button>
+      {/* 🍏 iOS Floating Dock at Bottom of Screen (Apple Glassmorphism + Safe-Area Insets) */}
+      <div 
+        ref={createDockMenuRef}
+        className="fixed z-40 left-1/2 -translate-x-1/2 w-[calc(100%-1.25rem)] max-w-md sm:max-w-lg pointer-events-none select-none transition-all duration-300 apple-floating-dock-safe"
+        style={{
+          bottom: "max(0.75rem, calc(0.5rem + env(safe-area-inset-bottom, 0px)))"
+        }}
+      >
+        {/* iOS Action Sheet for 'Create' button */}
+        <AnimatePresence>
+          {isCreateDockMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.94 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="pointer-events-auto mb-3 mx-auto w-full max-w-xs sm:max-w-sm apple-card p-3 shadow-2xl border border-white/60 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-3xl"
+            >
+              <div className="flex items-center justify-between px-2 pb-2 mb-1.5 border-b border-slate-150/70 dark:border-slate-800/80">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <Plus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Tạo Nhanh Tác Vụ</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateDockMenuOpen(false)}
+                  className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  title="Đóng menu"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
-        {/* Tab 2: Trường Học */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('school');
-            setIsMobileSidebarOpen(false);
-          }}
-          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
-            activeTab === 'school'
-              ? "text-blue-600 dark:text-blue-400 font-black"
-              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
-          }`}
-        >
-          <div className={`p-1.5 rounded-xl transition-all ${
-            activeTab === 'school' ? 'bg-blue-50 dark:bg-blue-950/70 shadow-xs' : ''
-          }`}>
-            <School className={`w-5 h-5 ${activeTab === 'school' ? 'text-blue-600 dark:text-blue-400' : 'text-blue-500'}`} />
-          </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Trường Học</span>
-        </button>
+              <div className="grid grid-cols-2 gap-2">
+                {/* 1. Tạo Phiếu Học Tập */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreateDockMenuOpen(false);
+                    setQuickSearchTerm("");
+                    setIsQuickWorksheetModalOpen(true);
+                  }}
+                  className="flex flex-col items-start p-2.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/50 border border-indigo-200/60 dark:border-indigo-800/50 transition-all cursor-pointer group active:scale-95 text-left"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs mb-1.5 group-hover:scale-105 transition-transform">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <span className="text-[11px] font-bold text-indigo-900 dark:text-indigo-200 leading-tight">
+                    Phiếu Nhận Xét
+                  </span>
+                  <span className="text-[9px] text-indigo-600/80 dark:text-indigo-400/80 mt-0.5">
+                    Tạo phiếu học tập
+                  </span>
+                </button>
 
-        {/* Tab 3: Kho Đề & Học Liệu (NEW ON TASKBAR) */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('repository');
-            setIsMobileSidebarOpen(false);
-          }}
-          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
-            activeTab === 'repository'
-              ? "text-emerald-600 dark:text-emerald-400 font-black"
-              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
-          }`}
-        >
-          <div className={`p-1.5 rounded-xl transition-all relative ${
-            activeTab === 'repository' ? 'bg-emerald-50 dark:bg-emerald-950/70 shadow-xs' : ''
-          }`}>
-            <FolderArchive className={`w-5 h-5 ${activeTab === 'repository' ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-500'}`} />
-            <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold text-emerald-600 dark:text-emerald-400">Kho Đề</span>
-        </button>
+                {/* 2. Thêm Học Sinh Mới */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreateDockMenuOpen(false);
+                    setEditingStudentId(undefined);
+                    setIsStudentModalOpen(true);
+                  }}
+                  className="flex flex-col items-start p-2.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/80 dark:hover:bg-teal-900/50 border border-teal-200/60 dark:border-teal-800/50 transition-all cursor-pointer group active:scale-95 text-left"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs mb-1.5 group-hover:scale-105 transition-transform">
+                    <UserPlus className="w-4 h-4" />
+                  </div>
+                  <span className="text-[11px] font-bold text-teal-900 dark:text-teal-200 leading-tight">
+                    Học Sinh Mới
+                  </span>
+                  <span className="text-[9px] text-teal-600/80 dark:text-teal-400/80 mt-0.5">
+                    Thêm hồ sơ & QR
+                  </span>
+                </button>
 
-        {/* Tab 4: Đề AI */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('exam');
-            setIsMobileSidebarOpen(false);
-          }}
-          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
-            activeTab === 'exam'
-              ? "text-purple-600 dark:text-purple-400 font-black"
-              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
-          }`}
-        >
-          <div className={`p-1.5 rounded-xl transition-all ${
-            activeTab === 'exam' ? 'bg-purple-50 dark:bg-purple-950/70 shadow-xs' : ''
-          }`}>
-            <Sparkles className={`w-5 h-5 ${activeTab === 'exam' ? 'text-purple-600 dark:text-purple-400' : 'text-purple-500'}`} />
-          </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Đề AI</span>
-        </button>
+                {/* 3. Soạn Đề Thi AI */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreateDockMenuOpen(false);
+                    setActiveTab('exam');
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className="flex flex-col items-start p-2.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 hover:bg-purple-100/80 dark:hover:bg-purple-900/50 border border-purple-200/60 dark:border-purple-800/50 transition-all cursor-pointer group active:scale-95 text-left"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-xs mb-1.5 group-hover:scale-105 transition-transform">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <span className="text-[11px] font-bold text-purple-900 dark:text-purple-200 leading-tight">
+                    Soạn Đề AI
+                  </span>
+                  <span className="text-[9px] text-purple-600/80 dark:text-purple-400/80 mt-0.5">
+                    Đề trắc nghiệm & tự luận
+                  </span>
+                </button>
 
-        {/* Tab 5: Lịch Dạy */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('schedule');
-            setIsMobileSidebarOpen(false);
-          }}
-          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
-            activeTab === 'schedule'
-              ? "text-amber-600 dark:text-amber-400 font-black"
-              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
-          }`}
-        >
-          <div className={`p-1.5 rounded-xl transition-all ${
-            activeTab === 'schedule' ? 'bg-amber-50 dark:bg-amber-950/70 shadow-xs' : ''
-          }`}>
-            <Clock className={`w-5 h-5 ${activeTab === 'schedule' ? 'text-amber-600 dark:text-amber-400' : 'text-amber-500'}`} />
-          </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lịch Dạy</span>
-        </button>
+                {/* 4. Thêm Lịch Dạy */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreateDockMenuOpen(false);
+                    setActiveTab('schedule');
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className="flex flex-col items-start p-2.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 border border-amber-200/60 dark:border-amber-800/50 transition-all cursor-pointer group active:scale-95 text-left"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-xs mb-1.5 group-hover:scale-105 transition-transform">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200 leading-tight">
+                    Lịch & Ca Học
+                  </span>
+                  <span className="text-[9px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">
+                    Thời khóa biểu 7 ngày
+                  </span>
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Tab 6: Tất Cả / Menu */}
-        <button
-          type="button"
-          onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-          className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 relative ${
-            ['qr', 'online', 'dashboard', 'premium'].includes(activeTab) || isMobileSidebarOpen
-              ? "text-indigo-600 dark:text-indigo-400 font-black"
-              : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-700 dark:hover:text-slate-200"
-          }`}
+        {/* Primary Dock Bar */}
+        <nav 
+          aria-label="Thanh điều hướng nổi iOS" 
+          className="pointer-events-auto apple-floating-dock px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between touch-manipulation shadow-2xl relative"
         >
-          <div className={`p-1.5 rounded-xl transition-all ${
-            ['qr', 'online', 'dashboard', 'premium'].includes(activeTab) || isMobileSidebarOpen
-              ? 'bg-indigo-50 dark:bg-indigo-950/70 shadow-xs' 
-              : ''
-          }`}>
-            <Grid className="w-5 h-5" />
+          {/* Action 1: Lớp Học (Workspace) */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('workspace');
+              setIsMobileSidebarOpen(false);
+              setIsCreateDockMenuOpen(false);
+            }}
+            className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all duration-200 cursor-pointer active:scale-90 relative ${
+              activeTab === 'workspace'
+                ? "text-indigo-600 dark:text-indigo-400 font-black"
+                : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+            title="Quản lý lớp học & in phiếu"
+          >
+            <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+              activeTab === 'workspace' ? 'bg-indigo-600 text-white shadow-[0_4px_12px_rgba(79,70,229,0.35)] scale-105' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}>
+              <LayoutGrid className={`w-4.5 h-4.5 ${activeTab === 'workspace' ? 'text-white' : ''}`} />
+            </div>
+            <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lớp Học</span>
+          </button>
+
+          {/* Action 2: Dashboard (Báo Cáo / Thống Kê) */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('dashboard');
+              setIsMobileSidebarOpen(false);
+              setIsCreateDockMenuOpen(false);
+            }}
+            className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all duration-200 cursor-pointer active:scale-90 relative ${
+              activeTab === 'dashboard'
+                ? "text-indigo-600 dark:text-indigo-400 font-black"
+                : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+            title="Báo cáo & Thống kê doanh thu, sĩ số"
+          >
+            <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+              activeTab === 'dashboard' ? 'bg-indigo-600 text-white shadow-[0_4px_12px_rgba(79,70,229,0.35)] scale-105' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}>
+              <LayoutDashboard className={`w-4.5 h-4.5 ${activeTab === 'dashboard' ? 'text-white' : ''}`} />
+            </div>
+            <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Dashboard</span>
+          </button>
+
+          {/* Action 3: Create (Tạo Mới) - Central Primary Elevated Action Button */}
+          <div className="flex flex-col items-center justify-center px-1.5 sm:px-3">
+            <button
+              type="button"
+              onClick={() => setIsCreateDockMenuOpen(!isCreateDockMenuOpen)}
+              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl sm:rounded-3xl flex items-center justify-center text-white shadow-[0_6px_20px_rgba(99,102,241,0.5)] transition-all duration-300 cursor-pointer active:scale-90 relative group ${
+                isCreateDockMenuOpen
+                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 rotate-45 scale-105"
+                  : "bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-600 hover:scale-105"
+              }`}
+              title="Tạo mới: Phiếu bài tập, Học sinh, Đề AI, Lịch dạy"
+            >
+              <Plus className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300" />
+            </button>
+            <span className="text-[10px] mt-0.5 tracking-tight leading-none font-extrabold text-indigo-600 dark:text-indigo-400">
+              Create
+            </span>
           </div>
-          <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Thêm</span>
-        </button>
-      </nav>
+
+          {/* Action 4: Lịch Dạy (Schedule) */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('schedule');
+              setIsMobileSidebarOpen(false);
+              setIsCreateDockMenuOpen(false);
+            }}
+            className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all duration-200 cursor-pointer active:scale-90 relative ${
+              activeTab === 'schedule'
+                ? "text-amber-600 dark:text-amber-400 font-black"
+                : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+            title="Lịch dạy & thời khóa biểu"
+          >
+            <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+              activeTab === 'schedule' ? 'bg-amber-600 text-white shadow-[0_4px_12px_rgba(217,119,6,0.35)] scale-105' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}>
+              <Clock className={`w-4.5 h-4.5 ${activeTab === 'schedule' ? 'text-white' : ''}`} />
+            </div>
+            <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Lịch Dạy</span>
+          </button>
+
+          {/* Apple Vertical Divider */}
+          <div className="h-6 w-px bg-slate-200/80 dark:bg-slate-700/80 mx-0.5 shrink-0" />
+
+          {/* Action 5: Settings (Cài Đặt) */}
+          <button
+            type="button"
+            onClick={() => {
+              setProfileModalTab("profile");
+              setIsProfileModalOpen(true);
+              setIsCreateDockMenuOpen(false);
+            }}
+            className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all duration-200 cursor-pointer active:scale-90 relative ${
+              isProfileModalOpen
+                ? "text-indigo-600 dark:text-indigo-400 font-black"
+                : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+            title="Cài đặt hệ thống, tài khoản & mã VietQR"
+          >
+            <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+              isProfileModalOpen ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 shadow-[0_4px_12px_rgba(0,0,0,0.25)] scale-105' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}>
+              <Settings className="w-4.5 h-4.5" />
+            </div>
+            <span className="text-[10px] mt-0.5 tracking-tight leading-none font-bold">Settings</span>
+          </button>
+        </nav>
+      </div>
 
       {/* App Download / Installation Modal (PWA & Native Guides) */}
       <AppInstallModal
@@ -3497,23 +3570,6 @@ export default function TeacherPage() {
         selectedYear={currentYear}
         classesList={classesList}
         drafts={drafts}
-      />
-
-      {/* 🧭 Step-by-Step Guided Tour for Teachers */}
-      <GuidedTour
-        steps={tourSteps}
-        isOpen={isGuidedTourOpen}
-        onClose={() => {
-          setIsGuidedTourOpen(false);
-          if (window.innerWidth < 1024) setIsMobileSidebarOpen(false);
-        }}
-        onComplete={() => {
-          setIsGuidedTourOpen(false);
-          if (window.innerWidth < 1024) setIsMobileSidebarOpen(false);
-          try {
-            localStorage.setItem("has_seen_teacher_guided_tour", "true");
-          } catch (e) {}
-        }}
       />
     </div>
   );
