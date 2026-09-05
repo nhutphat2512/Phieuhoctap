@@ -14,6 +14,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).end();
   }
 
+  if (req.method === "GET") {
+    return res.status(200).json({
+      status: "ok",
+      endpoint: "/api/polish-announcement",
+      hasKey: !!process.env.GEMINI_API_KEY
+    });
+  }
+
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed" });
   }

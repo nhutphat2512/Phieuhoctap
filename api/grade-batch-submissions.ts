@@ -1,14 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { GoogleGenAI, Type } from "@google/genai";
 
-export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: "25mb"
-    }
-  }
-};
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -20,6 +12,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
+  }
+
+  if (req.method === "GET") {
+    return res.status(200).json({
+      status: "ok",
+      endpoint: "/api/grade-batch-submissions",
+      hasKey: !!process.env.GEMINI_API_KEY
+    });
   }
 
   if (req.method !== "POST") {

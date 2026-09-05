@@ -2,14 +2,6 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
 
-export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: "25mb"
-    }
-  }
-};
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -21,6 +13,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
+  }
+
+  if (req.method === "GET") {
+    return res.status(200).json({
+      status: "ok",
+      endpoint: "/api/parse-exam",
+      hasKey: !!process.env.GEMINI_API_KEY,
+      message: "Dịch vụ AI Quét & Soạn Đề Thi đang hoạt động bình thường."
+    });
   }
 
   if (req.method !== "POST") {
@@ -115,7 +116,7 @@ HÃY THỰC HIỆN CÁC BƯỚC SAU:
 3. Chuẩn hóa mỗi câu hỏi thành cấu trúc trắc nghiệm 4 lựa chọn rõ ràng:
    - options: mảng 4 phương án [A, B, C, D]
    - correctAnswer: chỉ số đáp án đúng (0 = A, 1 = B, 2 = C, 3 = D)
-   - explanation: lời giải chi tiết giải thích rõ ràng từng bước tại sao chọn đáp án đó
+   - explanation: Lời giải ngắn gọn 1-2 câu giải thích đáp án đúng (không viết quá dài dòng để phản hồi nhanh)
    - difficulty: mức độ nhận thức ("Easy" - Nhận biết, "Medium" - Thông hiểu, "Hard" - Vận dụng cao)
 4. Xác định tiêu đề đề thi chuẩn, môn học, khối lớp và thời lượng thi dự kiến (phút).
 ${docxExtractedTexts.length > 0 ? `\n--- VĂN BẢN TRÍCH XUẤT TỪ TỆP ĐÍNH KÈM ---\n${docxExtractedTexts.join("\n\n")}\n--- HẾT VĂN BẢN ĐÍNH KÈM ---` : ""}
@@ -128,7 +129,7 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
       return res.status(400).json({ error: "Vui lòng tải lên ít nhất 1 ảnh đề thi, tệp PDF, Word hoặc dán nội dung đề thi." });
     }
 
-    const modelsToTry = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
+    const modelsToTry = ["gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"];
     let response: any = null;
     let lastAiErr: any = null;
 

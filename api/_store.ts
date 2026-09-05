@@ -131,3 +131,7 @@ export async function getExamSession(examCode: string): Promise<OnlineExamSessio
   }
   return null;
 }
+
+export default function handler(req: any, res: any) {
+  return res.status(200).json({ status: "ok", service: "exam-store" });
+}

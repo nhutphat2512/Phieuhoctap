@@ -846,6 +846,15 @@ ${rawText}
   });
 
   // API Route: AI Quét - Soạn & Trích xuất Đề Thi Siêu Tốc (OCR & Exam Parser - Hỗ trợ nhiều ảnh/tệp lên tới 5 tệp)
+  app.get("/api/parse-exam", (req, res) => {
+    res.json({
+      status: "ok",
+      endpoint: "/api/parse-exam",
+      geminiConfigured: !!process.env.GEMINI_API_KEY,
+      message: "Dịch vụ AI Quét & Soạn Đề Thi đang hoạt động bình thường."
+    });
+  });
+
   app.post("/api/parse-exam", async (req, res) => {
     const { files, fileBase64, mimeType, fileName, rawText, promptCustom } = req.body;
 
@@ -937,9 +946,9 @@ HÃY THỰC HIỆN CÁC BƯỚC SAU:
 2. Trích xuất toàn bộ câu hỏi trắc nghiệm hoặc tự luận từ TẤT CẢ CÁC TRANG/HÌNH ẢNH theo đúng thứ tự logic xuyên suốt toàn bộ đề thi (không bỏ sót bất kỳ câu hỏi nào).
 3. Chuẩn hóa mỗi câu hỏi thành cấu trúc trắc nghiệm 4 lựa chọn rõ ràng:
    - options: mảng 4 phương án [A, B, C, D]
-   - correctAnswer: chỉ số đáp án đúng (0 = A, 1 = B, 2 = C, 3 = D)
-   - explanation: lời giải chi tiết giải thích rõ ràng từng bước tại sao chọn đáp án đó
-   - difficulty: mức độ nhận thức ("Easy" - Nhận biết, "Medium" - Thông hiểu, "Hard" - Vận dụng cao)
+   - correctAnswer: chỉ số đáp án đúng: 0 tương ứng A, 1 tương ứng B, 2 tương ứng C, 3 tương ứng D
+   - explanation: Lời giải ngắn gọn 1-2 câu giải thích đáp án đúng (không viết quá dài dòng để phản hồi siêu nhanh)
+   - difficulty: mức độ nhận thức: Easy (Nhận biết), Medium (Thông hiểu), Hard (Vận dụng cao)
 4. Xác định tiêu đề đề thi chuẩn, môn học, khối lớp và thời lượng thi dự kiến (phút).
 ${docxExtractedTexts.length > 0 ? `\n--- VĂN BẢN TRÍCH XUẤT TỪ TỆP ĐÍNH KÈM ---\n${docxExtractedTexts.join("\n\n")}\n--- HẾT VĂN BẢN ĐÍNH KÈM ---` : ""}
 ${rawText ? `\n--- VĂN BẢN / ĐỀ THI DO NGƯỜI DÙNG CUNG CẤP ---\n${rawText}\n--- HẾT ---` : ""}
@@ -951,7 +960,7 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
         return res.status(400).json({ error: "Vui lòng tải lên ít nhất 1 ảnh đề thi (hỗ trợ tối đa 5 ảnh/tệp), tệp PDF, Word hoặc dán nội dung đề thi." });
       }
 
-      const modelsToTry = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
+      const modelsToTry = ["gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"];
       let response: any = null;
       let lastAiErr: any = null;
 
@@ -1052,7 +1061,7 @@ ${promptCustom ? `\nYêu cầu bổ sung đặc biệt của giáo viên: ${prom
 
 Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số đáp án đúng (0=A, 1=B, 2=C, 3=D) và lời giải giải thích cặn kẽ.`;
 
-      const modelsToTry = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
+      const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite"];
       let response: any = null;
       let lastAiErr: any = null;
 
