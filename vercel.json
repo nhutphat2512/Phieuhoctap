@@ -1,6 +1,18 @@
 {
   "rewrites": [
     {
+      "source": "/api/create-payment-link",
+      "destination": "/api/payment?action=create-payment-link"
+    },
+    {
+      "source": "/api/check-payment-status",
+      "destination": "/api/payment?action=check-payment-status"
+    },
+    {
+      "source": "/api/create-payment",
+      "destination": "/api/payment?action=create-payment"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
