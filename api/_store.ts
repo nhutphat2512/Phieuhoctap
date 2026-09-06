@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 export interface AntiCheatConfig {
   lockTab: boolean;
@@ -25,7 +24,10 @@ export interface Submission {
   studentName: string;
   studentSbd: string;
   studentClass?: string;
-  overallScore: number;
+  status?: string;
+  joinedAt?: string;
+  lastActiveAt?: string;
+  overallScore?: number | null;
   maxScore: number;
   timeTakenSeconds: number;
   violationCount: number;
@@ -48,7 +50,7 @@ export interface OnlineExamSession {
 const memoryStore: Record<string, OnlineExamSession> = {};
 
 function getTmpFilePath(code: string): string {
-  const safeCode = (code || "").replace(/[^A-Z0-9_-]/g, "");
+  const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
   return path.join("/tmp", `online_exam_${safeCode}.json`);
 }
 
@@ -74,49 +76,175 @@ function saveSessionToTmp(code: string, session: OnlineExamSession) {
   }
 }
 
-const FIREBASE_PROJECT_ID = "ceremonial-sanctuary-bsjh2";
-const FIREBASE_API_KEY = "AIzaSyAR4q7hMz_T2l0UclmfKcZ6pUnSrvjxasc";
+function getPersistentFilePath(code: string): string {
+  const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
+  const dataDir = path.join(process.cwd(), "data", "exams");
+  if (!fs.existsSync(dataDir)) {
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+    } catch (e) {}
+  }
+  return path.join(dataDir, `${safeCode}.json`);
+}
 
-export async function saveExamSession(session: OnlineExamSession): Promise<void> {
+function loadSessionFromDisk(code: string): OnlineExamSession | null {
   try {
-    const code = (session.examCode || "").toUpperCase().trim();
-    if (!code) return;
-    memoryStore[code] = session;
+    const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
+    const persistentPath = getPersistentFilePath(safeCode);
+    if (fs.existsSync(persistentPath)) {
+      const data = fs.readFileSync(persistentPath, "utf-8");
+      if (data) return JSON.parse(data);
+    }
+    const tmpPath = getTmpFilePath(safeCode);
+    if (fs.existsSync(tmpPath)) {
+      const data = fs.readFileSync(tmpPath, "utf-8");
+      if (data) return JSON.parse(data);
+    }
+  } catch (e) {
+    console.error(`Error reading disk exam file for ${code}:`, e);
+  }
+  return null;
+}
 
-    saveSessionToTmp(code, session);
+function saveSessionToDisk(code: string, session: OnlineExamSession) {
+  try {
+    const safeCode = code.replace(/[^A-Z0-9_-]/g, "");
+    saveSessionToTmp(safeCode, session);
+    const persistentPath = getPersistentFilePath(safeCode);
+    fs.writeFileSync(persistentPath, JSON.stringify(session, null, 2), "utf-8");
+  } catch (e) {
+    console.error(`Error writing disk exam file for ${code}:`, e);
+  }
+}
 
-    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "phieu-hoc-tap";
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "AIzaSyCPjXhg6_2oIKMzOwy6G8nNjc-c22pkjyU";
+
+export async function saveStudentDraft(examCode: string, studentIdentifier: string, draft: any): Promise<void> {
+  const code = (examCode || "").toUpperCase().trim();
+  const safeStudent = (studentIdentifier || "anonymous").replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase();
+  if (!code || !safeStudent) return;
+
+  const key = `${code}_${safeStudent}`;
+  const tmpPath = path.join("/tmp", `draft_${key}.json`);
+
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(draft), "utf-8");
+  } catch (e) {
+    console.error("Error saving draft to tmp:", e);
+  }
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_drafts/${key}?key=${FIREBASE_API_KEY}`;
     await fetch(url, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         fields: {
-          dataJson: { stringValue: JSON.stringify(session) }
+          dataJson: { stringValue: JSON.stringify(draft) }
         }
       })
-    }).catch(err => console.error("Firestore patch catch:", err));
+    }).catch(err => console.error("Firestore draft patch catch:", err));
   } catch (e) {
-    console.error("saveExamSession error:", e);
+    console.error("Firestore draft sync error:", e);
+  }
+}
+
+export async function getStudentDraft(examCode: string, studentIdentifier: string): Promise<any | null> {
+  const code = (examCode || "").toUpperCase().trim();
+  const safeStudent = (studentIdentifier || "anonymous").replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase();
+  if (!code || !safeStudent) return null;
+
+  const key = `${code}_${safeStudent}`;
+  const tmpPath = path.join("/tmp", `draft_${key}.json`);
+
+  try {
+    if (fs.existsSync(tmpPath)) {
+      const data = fs.readFileSync(tmpPath, "utf-8");
+      if (data) return JSON.parse(data);
+    }
+  } catch (e) {}
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exam_drafts/${key}?key=${FIREBASE_API_KEY}`;
+    const res = await fetch(url).catch(() => null);
+    if (res && res.ok) {
+      const doc = await res.json().catch(() => null);
+      const jsonStr = doc?.fields?.dataJson?.stringValue;
+      if (jsonStr) {
+        return JSON.parse(jsonStr);
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+export async function saveExamSession(session: OnlineExamSession): Promise<void> {
+  const code = (session.examCode || "").toUpperCase().trim();
+  if (!code) return;
+  memoryStore[code] = session;
+
+  saveSessionToDisk(code, session);
+
+  try {
+    const payload = JSON.stringify({
+      fields: {
+        type: { stringValue: "online_exam" },
+        examCode: { stringValue: code },
+        title: { stringValue: session.title || "Bài Thi Trực Tuyến" },
+        dataJson: { stringValue: JSON.stringify(session) },
+        updatedAt: { stringValue: new Date().toISOString() }
+      }
+    });
+
+    await fetch(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/exam_${code}?key=${FIREBASE_API_KEY}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: payload
+      }
+    ).catch(() => {});
+
+    await fetch(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/online_exam_${code}?key=${FIREBASE_API_KEY}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: payload
+      }
+    ).catch(() => {});
+  } catch (e) {
+    console.error("Firestore sync error:", e);
   }
 }
 
 export async function getExamSession(examCode: string): Promise<OnlineExamSession | null> {
+  const code = (examCode || "").toUpperCase().trim();
+  if (!code) return null;
+
+  if (memoryStore[code]) {
+    return memoryStore[code];
+  }
+
+  const diskSession = loadSessionFromDisk(code);
+  if (diskSession) {
+    memoryStore[code] = diskSession;
+    return diskSession;
+  }
+
   try {
-    const code = (examCode || "").toUpperCase().trim();
-    if (!code) return null;
+    let res = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/exam_${code}?key=${FIREBASE_API_KEY}`
+    ).catch(() => null);
 
-    if (memoryStore[code]) {
-      return memoryStore[code];
+    if (!res || !res.ok) {
+      res = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/user_data/online_exam_${code}?key=${FIREBASE_API_KEY}`
+      ).catch(() => null);
     }
 
-    const tmpSession = loadSessionFromTmp(code);
-    if (tmpSession) {
-      memoryStore[code] = tmpSession;
-      return tmpSession;
-    }
-
-    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/online_exams/${code}?key=${FIREBASE_API_KEY}`;
-    const res = await fetch(url).catch(() => null);
     if (res && res.ok) {
       const doc = await res.json().catch(() => null);
       const jsonStr = doc?.fields?.dataJson?.stringValue;
@@ -128,11 +256,9 @@ export async function getExamSession(examCode: string): Promise<OnlineExamSessio
       }
     }
   } catch (e) {
-    console.error("getExamSession error:", e);
+    console.error("Firestore fetch error:", e);
   }
   return null;
 }
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
-  return res.status(200).json({ status: "ok", service: "exam-store" });
-}
+// Module này là helper lưu trữ dùng nội bộ cho /api/exam.ts

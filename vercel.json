@@ -1,6 +1,46 @@
 {
   "rewrites": [
     {
+      "source": "/api/generate-questions",
+      "destination": "/api/ai-content?action=generate-questions"
+    },
+    {
+      "source": "/api/polish-announcement",
+      "destination": "/api/ai-content?action=polish-announcement"
+    },
+    {
+      "source": "/api/parse-exam",
+      "destination": "/api/ai-analysis?action=parse-exam"
+    },
+    {
+      "source": "/api/parse-student-list",
+      "destination": "/api/ai-analysis?action=parse-student-list"
+    },
+    {
+      "source": "/api/grade-submission",
+      "destination": "/api/ai-analysis?action=grade-submission"
+    },
+    {
+      "source": "/api/grade-batch-submissions",
+      "destination": "/api/ai-analysis?action=grade-batch-submissions"
+    },
+    {
+      "source": "/api/parse",
+      "destination": "/api/ai-analysis?action=parse-exam"
+    },
+    {
+      "source": "/api/grade",
+      "destination": "/api/ai-analysis?action=grade-submission"
+    },
+    {
+      "source": "/api/proxy-qr",
+      "destination": "/api/payment?action=proxy-qr"
+    },
+    {
+      "source": "/api/create-payment",
+      "destination": "/api/payment?action=create-payment"
+    },
+    {
       "source": "/api/create-payment-link",
       "destination": "/api/payment?action=create-payment-link"
     },
@@ -9,27 +49,67 @@
       "destination": "/api/payment?action=check-payment-status"
     },
     {
-      "source": "/api/create-payment",
-      "destination": "/api/payment?action=create-payment"
+      "source": "/api/online-exam/get-student-payload/:examCode",
+      "destination": "/api/exam?action=payload&examCode=:examCode"
     },
     {
-      "source": "/api/grade-submission",
-      "destination": "/api/grade?action=single"
+      "source": "/api/online-exam/get-student-payload",
+      "destination": "/api/exam?action=payload"
     },
     {
-      "source": "/api/grade-batch-submissions",
-      "destination": "/api/grade?action=batch"
+      "source": "/api/online-exam/monitoring/:examCode",
+      "destination": "/api/exam?action=monitoring&examCode=:examCode"
     },
     {
-      "source": "/api/parse-exam",
-      "destination": "/api/parse?action=exam"
+      "source": "/api/online-exam/monitoring",
+      "destination": "/api/exam?action=monitoring"
     },
     {
-      "source": "/api/parse-student-list",
-      "destination": "/api/parse?action=student-list"
+      "source": "/api/online-exam/server-time",
+      "destination": "/api/exam?action=server-time"
     },
     {
-      "source": "/(.*)",
+      "source": "/api/online-exam/get-draft",
+      "destination": "/api/exam?action=get-draft"
+    },
+    {
+      "source": "/api/online-exam/save-draft",
+      "destination": "/api/exam?action=save-draft"
+    },
+    {
+      "source": "/api/online-exam/join",
+      "destination": "/api/exam?action=join"
+    },
+    {
+      "source": "/api/online-exam/heartbeat",
+      "destination": "/api/exam?action=heartbeat"
+    },
+    {
+      "source": "/api/online-exam/sync",
+      "destination": "/api/exam?action=sync"
+    },
+    {
+      "source": "/api/online-exam/create",
+      "destination": "/api/exam?action=create"
+    },
+    {
+      "source": "/api/online-exam/submit",
+      "destination": "/api/exam?action=submit"
+    },
+    {
+      "source": "/api/online-exam/:action",
+      "destination": "/api/exam?action=:action"
+    },
+    {
+      "source": "/api/online-exam",
+      "destination": "/api/exam"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/:path*"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

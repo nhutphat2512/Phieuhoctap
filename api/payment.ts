@@ -1,110 +1,141 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { PayOS } from '@payos/node';
-import crypto from 'crypto';
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { PayOS } from "@payos/node";
+import crypto from "crypto";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
   res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    "Access-Control-Allow-Headers",
+    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
   );
 
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return res.status(200).end();
   }
 
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
+  if (req.method === "GET") {
+    return res.status(200).json({
+      status: "ok",
+      service: "payment",
+      actions: ["create-payment", "create-payment-link", "check-payment-status"]
+    });
   }
 
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method Not Allowed" });
+  }
+
+  let body = req.body;
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch (e) {}
+  }
+
+  const action = (req.query.action as string) || "";
   const {
     orderPayload,
     orderCode,
+    emailPayload,
     amount,
     description,
     cancelUrl,
-    returnUrl,
-    payosClientId,
-    payosApiKey,
-    payosChecksumKey,
-    emailPayload
-  } = req.body || {};
+    returnUrl
+  } = body || {};
 
-  const action = req.query.action as string;
-
-  const clientId = payosClientId || '1fa23c2b-5636-45ef-a2d6-f864b528ccfa';
-  const apiKey = payosApiKey || 'e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87';
-  const checksumKey = payosChecksumKey || 'e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016';
+  const clientId = process.env.PAYOS_CLIENT_ID || body?.payosClientId || "1fa23c2b-5636-45ef-a2d6-f864b528ccfa";
+  const apiKey = process.env.PAYOS_API_KEY || body?.payosApiKey || "e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87";
+  const checksumKey = process.env.PAYOS_CHECKSUM_KEY || body?.payosChecksumKey || "e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016";
 
   try {
-    if (action === 'create-payment-link' || (amount && (cancelUrl || returnUrl))) {
+    // -------------------------------------------------------------
+    // ACTION 1: create-payment-link (Legacy PayOS payment link creation)
+    // -------------------------------------------------------------
+    if (action === "create-payment-link" || (amount && cancelUrl && returnUrl)) {
+      if (!clientId || !apiKey || !checksumKey) {
+        return res.status(400).json({ error: "Thiếu thông tin kết nối PayOS (clientId, apiKey, checksumKey)" });
+      }
+
       const payOS = new PayOS({ clientId, apiKey, checksumKey });
       const paymentLinkRes = await payOS.paymentRequests.create({
         orderCode: Number(orderCode),
         amount: Number(amount),
-        description: description || '',
-        cancelUrl: cancelUrl || '',
-        returnUrl: returnUrl || ''
+        description: description || "Thanh toan VIP",
+        cancelUrl,
+        returnUrl
       });
-      return res.status(200).json({ status: 'ok', data: paymentLinkRes });
+
+      return res.status(200).json({ status: "ok", data: paymentLinkRes });
     }
 
-    if (action === 'check-payment-status' && !emailPayload) {
+    // -------------------------------------------------------------
+    // ACTION 2: check-payment-status
+    // -------------------------------------------------------------
+    if (action === "check-payment-status" || (action === "" && orderCode && !orderPayload && !emailPayload && !amount)) {
+      if (!clientId || !apiKey || !checksumKey) {
+        return res.status(400).json({ error: "Thiếu thông tin kết nối PayOS" });
+      }
+
       const payOS = new PayOS({ clientId, apiKey, checksumKey });
       const paymentInfo = await payOS.paymentRequests.get(Number(orderCode));
-      return res.status(200).json({ status: 'ok', data: paymentInfo });
+      return res.status(200).json({ status: "ok", data: paymentInfo });
     }
 
+    // -------------------------------------------------------------
+    // ACTION 3: create-payment (Unified flow used by useStore)
+    // -------------------------------------------------------------
+    // Luồng 3A: Tạo đơn thanh toán
     if (orderPayload) {
       if (orderPayload.description) {
         orderPayload.description = orderPayload.description
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/đ/g, 'd')
-          .replace(/Đ/g, 'D')
-          .replace(/[^a-zA-Z0-9 ]/g, '')
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D")
+          .replace(/[^a-zA-Z0-9 ]/g, "")
           .slice(0, 25);
       }
 
       const sortedKeys = Object.keys(orderPayload).sort();
-      const signString = sortedKeys.map(key => `${key}=${orderPayload[key]}`).join('&');
-      const signature = crypto.createHmac('sha256', checksumKey).update(signString).digest('hex');
+      const signString = sortedKeys.map(key => `${key}=${orderPayload[key]}`).join("&");
+      const signature = crypto.createHmac("sha256", checksumKey).update(signString).digest("hex");
 
-      const response = await fetch('https://api-merchant.payos.vn/v2/payment-requests', {
-        method: 'POST',
+      const finalPayload = { ...orderPayload, signature };
+
+      const response = await fetch("https://api-merchant.payos.vn/v2/payment-requests", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          'x-client-id': clientId,
-          'x-api-key': apiKey
+          "Content-Type": "application/json",
+          "x-client-id": clientId,
+          "x-api-key": apiKey
         },
-        body: JSON.stringify({ ...orderPayload, signature })
+        body: JSON.stringify(finalPayload)
       });
       const data = await response.json();
       return res.status(response.status).json(data);
     }
 
+    // Luồng 3B: Kiểm tra trạng thái trả về để kích hoạt VIP + gửi email qua server
     if (orderCode) {
       const response = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
-        method: 'GET',
+        method: "GET",
         headers: {
-          'x-client-id': clientId,
-          'x-api-key': apiKey
+          "x-client-id": clientId,
+          "x-api-key": apiKey
         }
       });
       const data = await response.json();
 
-      if (data && data.data && data.data.status === 'PAID' && emailPayload) {
+      if (data && data.data && data.data.status === "PAID" && emailPayload) {
         try {
-          await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+          await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              service_id: 'service_5mu2gfm',
-              template_id: 'template_ed7lam3',
-              user_id: 'O8Ky1P7kGCTgJqN1X',
-              accessToken: 'AwrxqFTHC7gv5ntpZ4L56',
+              service_id: process.env.EMAILJS_SERVICE_ID || "service_5mu2gfm",
+              template_id: process.env.EMAILJS_TEMPLATE_ID || "template_ed7lam3",
+              user_id: process.env.EMAILJS_PUBLIC_KEY || "O8Ky1P7kGCTgJqN1X",
+              accessToken: process.env.EMAILJS_PRIVATE_KEY || "AwrxqFTHC7gv5ntpZ4L56",
               template_params: {
                 user_name: emailPayload.customerName,
                 to_name: emailPayload.customerName,
@@ -113,21 +144,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 to_email: emailPayload.customerEmail,
                 email: emailPayload.customerEmail,
                 user_email: emailPayload.customerEmail,
-                message: 'Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!',
-                expiry_date: new Date(emailPayload.expiresAtStr).toLocaleDateString('vi-VN')
+                message: "Tài khoản của bạn đã được kích hoạt thành công tính năng Premium VIP!",
+                expiry_date: new Date(emailPayload.expiresAtStr).toLocaleDateString("vi-VN")
               }
             })
           });
         } catch (mailErr) {
-          console.error('Lỗi gửi mail từ server nền:', mailErr);
+          console.error("Lỗi gửi mail qua EmailJS từ server:", mailErr);
         }
       }
 
       return res.status(response.status).json(data);
     }
 
-    return res.status(400).json({ error: 'Tham số không hợp lệ' });
+    return res.status(400).json({ error: "Tham số không hợp lệ hoặc thiếu dữ liệu thanh toán." });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Lỗi xử lý thanh toán' });
+    console.error("Payment API error:", err);
+    return res.status(500).json({ error: err.message || "Lỗi xử lý giao dịch thanh toán." });
   }
 }
