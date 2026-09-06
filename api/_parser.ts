@@ -48,8 +48,11 @@ export function parseExamInternal(params: {
   rawText?: string;
   fileName?: string;
   promptCustom?: string;
+  subject?: string;
+  grade?: string;
+  title?: string;
 }): ParsedExamResult {
-  const { docxExtractedTexts = [], rawText = "", fileName = "", promptCustom = "" } = params;
+  const { docxExtractedTexts = [], rawText = "", fileName = "", promptCustom = "", subject: inputSubject, grade: inputGrade, title: inputTitle } = params;
 
   // Hợp nhất toàn bộ văn bản đầu vào
   let combinedText = normalizeExamText(
@@ -57,17 +60,34 @@ export function parseExamInternal(params: {
   );
 
   // 1. Nhận diện tiêu đề, môn học, khối lớp và thời lượng thi
-  let subject = "Toán Học";
-  let grade = "Lớp 10";
+  let subject = inputSubject && inputSubject !== "Toán Học" ? inputSubject : "Toán Học";
+  let grade = inputGrade || "Lớp 10";
   let durationMinutes = 45;
-  let title = fileName ? fileName.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ") : "Đề Thi Trắc Nghiệm Chuẩn";
+  let title = inputTitle || (fileName ? fileName.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ") : "Đề Thi Trắc Nghiệm Chuẩn");
 
-  const searchScope = (title + " " + combinedText.substring(0, 3000)).toLowerCase();
+  const searchScope = (title + " " + (inputSubject || "") + " " + combinedText.substring(0, 4000)).toLowerCase();
+
+  // Nhận diện các tín hiệu Tiếng Anh (English) chuyên sâu
+  const englishKeywords = [
+    /\b(choose|which|what|where|when|who|whom|whose|why|how)\b/i,
+    /\b(pronunciation|pronounced|underlined|stress|syllable)\b/i,
+    /\b(synonym|antonym|closest in meaning|opposite in meaning)\b/i,
+    /\b(passage|read the following|according to the passage)\b/i,
+    /\b(sentence|mark the letter|following questions|best answer)\b/i,
+    /\b(grammar|vocabulary|correct option|fill in the blank)\b/i,
+    /\b(question\s*\d+)\b/i,
+    /\b(tiếng anh|tieng anh|english|\bta\b|ngoại ngữ|anh văn)\b/i,
+    /\b(the|is|are|was|were|have|has|had|will|would|can|could|should|since|because|although)\b/i
+  ];
+  let englishMatchCount = 0;
+  for (const rgx of englishKeywords) {
+    if (rgx.test(searchScope)) englishMatchCount++;
+  }
 
   const subjects: Record<string, RegExp> = {
+    "Tiếng Anh": /tiếng anh|tieng anh|english|ngoại ngữ|anh văn|\bta\b/i,
     "Toán Học": /toán|hình học|đại số|giải tích|toan\b/i,
     "Ngữ Văn": /ngữ văn|văn học|tiếng việt|ngu van\b/i,
-    "Tiếng Anh": /tiếng anh|tieng anh|english\b/i,
     "Vật Lý": /vật lý|vật lí|physics|vat ly\b/i,
     "Hóa Học": /hóa học|hoa hoc|chemistry\b/i,
     "Sinh Học": /sinh học|sinh hoc|biology\b/i,
@@ -78,17 +98,28 @@ export function parseExamInternal(params: {
     "Công Nghệ": /công nghệ|cong nghe\b/i
   };
 
-  for (const [sName, regex] of Object.entries(subjects)) {
-    if (regex.test(searchScope)) {
-      subject = sName;
-      break;
+  // Nếu có từ 2 tín hiệu tiếng Anh trở lên hoặc tên file / nội dung chỉ rõ môn Anh
+  if (englishMatchCount >= 2 || /tiếng anh|tieng anh|english|ngoại ngữ|anh văn|\bta\b/i.test(searchScope)) {
+    subject = "Tiếng Anh";
+  } else {
+    for (const [sName, regex] of Object.entries(subjects)) {
+      if (regex.test(searchScope)) {
+        subject = sName;
+        break;
+      }
     }
   }
 
+  if (inputSubject && (inputSubject.toLowerCase().includes("anh") || inputSubject.toLowerCase().includes("english"))) {
+    subject = "Tiếng Anh";
+  }
+
   // Khối lớp
-  const gradeMatch = searchScope.match(/(?:lớp|khối)\s*(1[0-2]|[1-9])/i);
+  const gradeMatch = searchScope.match(/(?:lớp|khối|grade)\s*(1[0-2]|[1-9])/i);
   if (gradeMatch) {
     grade = `Lớp ${gradeMatch[1]}`;
+  } else if (inputGrade) {
+    grade = inputGrade;
   }
 
   // Thời gian thi (ví dụ: 45 phút, 60 phút, 90 phút, 45')
@@ -273,9 +304,12 @@ export function parseExamInternal(params: {
         { q: "Trong đoạn trích 'Đất Nước' (Nguyễn Khoa Điềm), Đất Nước được cảm nhận trên những phương diện nào?", opts: ["Không gian địa lý, thời gian lịch sử và phong tục văn hóa", "Chỉ trên phương diện địa lý lãnh thổ", "Chỉ qua các cuộc chiến tranh vệ quốc", "Qua thần thoại và truyền thuyết cổ tích"], ans: 0, exp: "Nguyễn Khoa Điềm tiếp cận Đất Nước toàn diện: Không gian - Thời gian - Bản sắc văn hóa dân gian." }
       ],
       "Tiếng Anh": [
-        { q: "Choose the word with different pronunciation of the underlined part:", opts: ["walked", "watched", "stopped", "wanted"], ans: 3, exp: "'wanted' phát âm đuôi -ed là /ɪd/, các từ còn lại phát âm là /t/." },
+        { q: "Choose the word whose underlined part is pronounced differently from the others:", opts: ["walked", "watched", "stopped", "wanted"], ans: 3, exp: "'wanted' phát âm đuôi -ed là /ɪd/, các từ còn lại phát âm là /t/." },
         { q: "If it _______ tomorrow, we will postpone the outdoor sports activity.", opts: ["rains", "will rain", "rained", "has rained"], ans: 0, exp: "Mệnh đề if ở câu điều kiện loại 1 chia thì hiện tại đơn (rains)." },
-        { q: "She has been learning English _______ she was eight years old.", opts: ["since", "for", "from", "in"], ans: 0, exp: "'Since' đi với mốc thời gian trong quá khứ ở thì hiện tại hoàn thành." }
+        { q: "She has been learning English _______ she was eight years old.", opts: ["since", "for", "from", "in"], ans: 0, exp: "'Since' đi với mốc thời gian trong quá khứ ở thì hiện tại hoàn thành." },
+        { q: "Choose the word with a different primary stress position:", opts: ["develop", "understand", "consider", "remember"], ans: 1, exp: "'understand' có trọng âm rơi vào âm tiết thứ 3, các từ còn lại có trọng âm rơi vào âm tiết thứ 2." },
+        { q: "Mark the letter A, B, C or D to indicate the word CLOSEST in meaning to the underlined word: 'The government is trying to eradicate poverty in rural areas.'", opts: ["eliminate", "increase", "maintain", "protect"], ans: 0, exp: "'eradicate' (xóa bỏ, triệt tiêu) đồng nghĩa với 'eliminate'." },
+        { q: "Peter: 'Would you like to join our English speaking club this weekend?' - Mary: '_______'", opts: ["Yes, I'd love to.", "No, thanks, I am full.", "You are welcome.", "Never mind."], ans: 0, exp: "Đáp lại lời mời thân mật tham gia câu lạc bộ, ta dùng 'Yes, I'd love to.'." }
       ]
     };
 

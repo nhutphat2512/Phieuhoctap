@@ -15,11 +15,69 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).end();
   }
 
+  // =========================================================================
+  // GET: XỬ LÝ PROXY MÃ QR HOẶC KIỂM TRA TRẠNG THÁI THANH TOÁN
+  // =========================================================================
   if (req.method === "GET") {
+    const action = ((req.query.action as string) || "").toLowerCase();
+    const { url, bank, accountNo, template, amount, desc, accountName, orderCode } = req.query;
+
+    // 1. Luồng Proxy QR (VietQR hoặc URL ảnh mã QR)
+    if (action === "proxy-qr" || url || (bank && accountNo)) {
+      try {
+        let targetUrl = "";
+        if (url) {
+          targetUrl = String(url);
+        } else if (bank && accountNo) {
+          const tmpl = template || "compact";
+          targetUrl = `https://img.vietqr.io/image/${bank}-${accountNo}-${tmpl}.png`;
+          const params = new URLSearchParams();
+          if (amount) params.append("amount", String(amount));
+          if (desc) params.append("addInfo", String(desc));
+          if (accountName) params.append("accountName", String(accountName));
+          const qs = params.toString();
+          if (qs) targetUrl += `?${qs}`;
+        } else {
+          return res.status(400).json({ error: "Vui lòng cung cấp URL mã QR hoặc thông tin tài khoản ngân hàng." });
+        }
+
+        const response = await fetch(targetUrl);
+        if (!response.ok) {
+          return res.status(response.status).json({ error: "Không thể tải hình ảnh mã QR từ nhà cung cấp." });
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const contentType = response.headers.get("content-type") || "image/png";
+
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=43200");
+        return res.status(200).send(buffer);
+      } catch (qrErr: any) {
+        console.error("proxy-qr error:", qrErr);
+        return res.status(500).json({ error: qrErr.message || "Lỗi proxy hình ảnh mã QR." });
+      }
+    }
+
+    // 2. Tra cứu trạng thái đơn hàng qua GET query orderCode
+    if (orderCode) {
+      try {
+        const clientId = process.env.PAYOS_CLIENT_ID || "1fa23c2b-5636-45ef-a2d6-f864b528ccfa";
+        const apiKey = process.env.PAYOS_API_KEY || "e6551c84-5dcf-40ab-b8c4-98f8ddcc7a87";
+        const checksumKey = process.env.PAYOS_CHECKSUM_KEY || "e37b9738a0aa61c14a984f272e87174c738f034f80acf990b691d62477977016";
+
+        const payOS = new PayOS({ clientId, apiKey, checksumKey });
+        const paymentInfo = await payOS.paymentRequests.get(Number(orderCode));
+        return res.status(200).json({ status: "ok", data: paymentInfo });
+      } catch (getPayErr: any) {
+        return res.status(500).json({ error: getPayErr?.message || "Lỗi kiểm tra trạng thái thanh toán." });
+      }
+    }
+
     return res.status(200).json({
       status: "ok",
       service: "payment",
-      actions: ["create-payment", "create-payment-link", "check-payment-status"]
+      actions: ["create-payment", "create-payment-link", "check-payment-status", "proxy-qr"]
     });
   }
 
@@ -27,12 +85,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method Not Allowed" });
   }
 
+  // =========================================================================
+  // POST: TẠO ĐƠN HÀNG, TẠO LINK THANH TOÁN, XÁC THỰC WEBHOOK/CALLBACK
+  // =========================================================================
   let body = req.body;
   if (typeof body === "string") {
     try { body = JSON.parse(body); } catch (e) {}
   }
 
-  const action = (req.query.action as string) || "";
+  const action = ((req.query.action as string) || "").toLowerCase();
   const {
     orderPayload,
     orderCode,
@@ -49,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     // -------------------------------------------------------------
-    // ACTION 1: create-payment-link (Legacy PayOS payment link creation)
+    // ACTION 1: create-payment-link (PayOS payment link creation)
     // -------------------------------------------------------------
     if (action === "create-payment-link" || (amount && cancelUrl && returnUrl)) {
       if (!clientId || !apiKey || !checksumKey) {
@@ -84,7 +145,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // -------------------------------------------------------------
     // ACTION 3: create-payment (Unified flow used by useStore)
     // -------------------------------------------------------------
-    // Luồng 3A: Tạo đơn thanh toán
     if (orderPayload) {
       if (orderPayload.description) {
         orderPayload.description = orderPayload.description
@@ -115,7 +175,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(response.status).json(data);
     }
 
-    // Luồng 3B: Kiểm tra trạng thái trả về để kích hoạt VIP + gửi email qua server
+    // -------------------------------------------------------------
+    // ACTION 4: Đồng bộ trạng thái đơn hàng & gửi email kích hoạt VIP
+    // -------------------------------------------------------------
     if (orderCode) {
       const response = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
         method: "GET",

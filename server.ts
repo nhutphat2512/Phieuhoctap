@@ -930,7 +930,7 @@ ${rawText}
   });
 
   app.post("/api/parse-exam", async (req, res) => {
-    const { files, fileBase64, mimeType, fileName, rawText, promptCustom } = req.body;
+    const { files, fileBase64, mimeType, fileName, rawText, promptCustom, subject: inputSubject, grade: inputGrade, title: inputTitle } = req.body;
 
     try {
       // 1. Chuẩn hóa danh sách tệp đính kèm (hỗ trợ mảng files tối đa 10 tệp hoặc truyền đơn lẻ)
@@ -942,6 +942,7 @@ ${rawText}
       }
 
       let docxExtractedTexts: string[] = [];
+      let geminiFileParts: any[] = [];
 
       for (let i = 0; i < inputFiles.length; i++) {
         const item = inputFiles[i];
@@ -950,61 +951,29 @@ ${rawText}
         const fName = (item.fileName || `Tệp ${i + 1}`).toLowerCase();
         const mType = (item.mimeType || "").toLowerCase();
 
-        // 2.1 Xử lý tệp Word (.docx)
-        if (mType.includes("officedocument.wordprocessingml") || fName.endsWith(".docx")) {
-          try {
-            const buffer = Buffer.from(item.fileBase64, "base64");
-            if (buffer.length === 0) {
-              console.warn(`Tệp ${item.fileName} rỗng (0 bytes).`);
-              continue;
+        // 2.1 Xử lý tệp hình ảnh (Ảnh chụp đề thi, bản scan qua camera / điện thoại)
+        if (mType.startsWith("image/") || /\.(png|jpe?g|webp|heic|bmp)$/i.test(fName)) {
+          const imgMime = mType.startsWith("image/") ? mType : "image/jpeg";
+          geminiFileParts.push({
+            inlineData: {
+              mimeType: imgMime,
+              data: item.fileBase64
             }
-            const extractionResult = await mammoth.extractRawText({ buffer });
-            if (extractionResult.value && extractionResult.value.trim()) {
-              docxExtractedTexts.push(
-                `[Nội dung tệp Word ${item.fileName || `Tệp ${i + 1}`}]:\n${extractionResult.value.trim()}`
-              );
-            }
-          } catch (docxErr: any) {
-            console.warn(`Lỗi khi đọc tệp Word ${item.fileName}:`, docxErr?.message);
-            docxExtractedTexts.push(
-              `[Lưu ý: Tệp Word ${item.fileName} có thể bị lỗi cấu trúc hoặc định dạng mã hóa. Hệ thống chuyển sang tạo khung đề thi chuẩn.]`
-            );
-          }
+          });
         }
-        // 2.2 Xử lý tệp Word định dạng cũ (.doc)
-        else if (mType.includes("msword") || fName.endsWith(".doc")) {
-          try {
-            const buffer = Buffer.from(item.fileBase64, "base64");
-            // Thử trích xuất các chuỗi ký tự UTF-8 / văn bản có nghĩa từ binary doc
-            const rawStr = buffer.toString("utf-8");
-            const cleanMatches = rawStr.match(/[\p{L}\p{N}\p{P}\s]{10,}/gu);
-            if (cleanMatches && cleanMatches.length > 0) {
-              const extracted = cleanMatches.join("\n").trim();
-              if (extracted.length > 50) {
-                docxExtractedTexts.push(`[Nội dung tệp Word (.doc) ${item.fileName}]:\n${extracted}`);
-              }
-            }
-          } catch (docErr) {
-            console.warn(`Không thể đọc trực tiếp tệp .doc ${item.fileName}`);
-          }
-        }
-        // 2.3 Xử lý tệp văn bản thuần (.txt, .csv, .md, text/*)
-        else if (mType.startsWith("text/") || mType === "text/plain" || fName.endsWith(".txt") || fName.endsWith(".csv")) {
-          try {
-            const decodedText = Buffer.from(item.fileBase64, "base64").toString("utf-8");
-            if (decodedText.trim()) {
-              docxExtractedTexts.push(`[Nội dung tệp văn bản ${item.fileName || `Tệp ${i + 1}`}]:\n${decodedText.trim()}`);
-            }
-          } catch (txtErr) {
-            console.warn("Lỗi đọc tệp txt:", txtErr);
-          }
-        }
-        // 2.4 Xử lý tệp PDF
+        // 2.2 Xử lý tệp PDF
         else if (mType === "application/pdf" || fName.endsWith(".pdf")) {
+          geminiFileParts.push({
+            inlineData: {
+              mimeType: "application/pdf",
+              data: item.fileBase64
+            }
+          });
+
+          // Trích xuất text readable dự phòng
           try {
             const buffer = Buffer.from(item.fileBase64, "base64");
             const rawStr = buffer.toString("binary");
-            // Trích xuất các khối text readable cơ bản trong PDF stream nếu có
             const textMatches = rawStr.match(/\(([^()]{3,})\)Tj/g);
             if (textMatches && textMatches.length > 5) {
               const pdfText = textMatches.map(m => m.slice(1, -3)).join(" ");
@@ -1014,14 +983,172 @@ ${rawText}
             console.warn("Không thể trích xuất text từ PDF binary:", pdfErr);
           }
         }
+        // 2.3 Xử lý tệp Word (.docx)
+        else if (mType.includes("officedocument.wordprocessingml") || fName.endsWith(".docx")) {
+          try {
+            const buffer = Buffer.from(item.fileBase64, "base64");
+            if (buffer.length > 0) {
+              const extractionResult = await mammoth.extractRawText({ buffer });
+              if (extractionResult.value && extractionResult.value.trim()) {
+                const textContent = `[Nội dung tệp Word ${item.fileName || `Tệp ${i + 1}`}]:\n${extractionResult.value.trim()}`;
+                docxExtractedTexts.push(textContent);
+                geminiFileParts.push({ text: textContent });
+              }
+            }
+          } catch (docxErr: any) {
+            console.warn(`Lỗi khi đọc tệp Word ${item.fileName}:`, docxErr?.message);
+          }
+        }
+        // 2.4 Xử lý tệp Word định dạng cũ (.doc)
+        else if (mType.includes("msword") || fName.endsWith(".doc")) {
+          try {
+            const buffer = Buffer.from(item.fileBase64, "base64");
+            const rawStr = buffer.toString("utf-8");
+            const cleanMatches = rawStr.match(/[\p{L}\p{N}\p{P}\s]{10,}/gu);
+            if (cleanMatches && cleanMatches.length > 0) {
+              const extracted = cleanMatches.join("\n").trim();
+              if (extracted.length > 50) {
+                const textContent = `[Nội dung tệp Word (.doc) ${item.fileName}]:\n${extracted}`;
+                docxExtractedTexts.push(textContent);
+                geminiFileParts.push({ text: textContent });
+              }
+            }
+          } catch (docErr) {
+            console.warn(`Không thể đọc trực tiếp tệp .doc ${item.fileName}`);
+          }
+        }
+        // 2.5 Xử lý tệp văn bản thuần (.txt, .csv, .md, text/*)
+        else if (mType.startsWith("text/") || mType === "text/plain" || fName.endsWith(".txt") || fName.endsWith(".csv")) {
+          try {
+            const decodedText = Buffer.from(item.fileBase64, "base64").toString("utf-8");
+            if (decodedText.trim()) {
+              const textContent = `[Nội dung tệp văn bản ${item.fileName || `Tệp ${i + 1}`}]:\n${decodedText.trim()}`;
+              docxExtractedTexts.push(textContent);
+              geminiFileParts.push({ text: textContent });
+            }
+          } catch (txtErr) {
+            console.warn("Lỗi đọc tệp txt:", txtErr);
+          }
+        }
       }
 
-      // 3. Tự động bóc tách và chuẩn hóa toàn bộ đề thi trực tiếp (100% Local Engine, không phụ thuộc Gemini API)
+      // 3. THỬ NGHIỆM VỚI GEMINI MULTIMODAL AI (Nếu có API KEY)
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (apiKey && (geminiFileParts.length > 0 || (rawText && rawText.trim().length > 10))) {
+        try {
+          const ai = new GoogleGenAI({
+            apiKey,
+            httpOptions: {
+              headers: {
+                'User-Agent': 'aistudio-build',
+              }
+            }
+          });
+
+          let contents: any[] = [...geminiFileParts];
+
+          if (rawText && rawText.trim()) {
+            contents.push({ text: `[Văn bản đề thi được dán trực tiếp]:\n${rawText.trim()}` });
+          }
+          if (promptCustom && promptCustom.trim()) {
+            contents.push({ text: `[Yêu cầu bổ sung của Giáo viên]: ${promptCustom.trim()}` });
+          }
+
+          const fileNamesList = inputFiles.map(f => f.fileName).filter(Boolean).join(", ");
+
+          const systemPrompt = `Bạn là Chuyên gia Khảo thí & Giáo viên Chuyên nghiệp hàng đầu Việt Nam.
+Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (từ ảnh chụp bài kiểm tra, file PDF, file Word hoặc văn bản) và bóc tách đầy đủ cấu trúc câu hỏi.
+
+QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẦM LẪN):
+1. Nhận diện CHÍNH XÁC môn học thực tế của đề thi:
+   - ĐẶC BIỆT: Nếu đề thi có nội dung bằng Tiếng Anh (ví dụ bài tập ngữ pháp tiếng Anh, chia thì động từ, câu hỏi bằng tiếng Anh như "Question 1", "Choose the best answer", "Mark the letter A, B, C or D", bài đọc hiểu tiếng Anh, tìm từ đồng nghĩa/trái nghĩa, phát âm đuôi -ed, -s/es, trọng âm...), thì MÔN HỌC BẮT BUỘC PHẢI LÀ "Tiếng Anh". TUYỆT ĐỐI KHÔNG ĐƯỢC RA ĐỀ TOÁN HỌC HAY MÔN KHÁC!
+   - Nếu đề thi là Toán (có hàm số, tích phân, hình học Oxyz, phương trình...) -> môn học là "Toán Học".
+   - Nếu đề thi là Văn (thơ, tác phẩm văn học, đọc hiểu tiếng Việt...) -> môn học là "Ngữ Văn".
+   - Tương tự cho Vật Lý, Hóa Học, Sinh Học, Lịch Sử, Địa Lý, Tin Học, GDCD, Công Nghệ.
+   - Tên tệp tải lên: "${fileNamesList}". Gợi ý người dùng: môn "${inputSubject || "Tự động"}", khối lớp "${inputGrade || "Tự động"}".
+
+2. Trích xuất tất cả các câu hỏi trắc nghiệm:
+   - "question": Nội dung câu hỏi đầy đủ (giữ nguyên ngôn ngữ gốc của đề thi, ví dụ đề tiếng Anh thì câu hỏi bằng tiếng Anh).
+   - "options": Mảng chính xác 4 lựa chọn [A, B, C, D] (phương án thực tế, KHÔNG chứa tiền tố A., B., C., D. ở đầu).
+   - "correctAnswer": Số nguyên từ 0 đến 3 (0: A, 1: B, 2: C, 3: D). Nếu đề có đáp án hoặc bảng key thì chọn đúng theo key, nếu không có thì hãy giải và chọn đáp án chính xác nhất.
+   - "explanation": Lời giải thích chi tiết, sư phạm, chuẩn xác vì sao đáp án đó đúng.
+   - "difficulty": "Easy", "Medium", hoặc "Hard".`;
+
+          contents.push({ text: systemPrompt });
+
+          const geminiResponse = await callGeminiWithFallback(
+            ai,
+            contents,
+            {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING, description: "Tiêu đề của đề thi" },
+                  subject: { type: Type.STRING, description: "Môn học chính xác (ví dụ: Tiếng Anh, Toán Học, Ngữ Văn...)" },
+                  grade: { type: Type.STRING, description: "Khối lớp (ví dụ: Lớp 10, Lớp 11, Lớp 12...)" },
+                  durationMinutes: { type: Type.INTEGER, description: "Thời lượng thi tính bằng phút" },
+                  questions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        question: { type: Type.STRING, description: "Nội dung câu hỏi" },
+                        options: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING },
+                          description: "4 phương án trả lời"
+                        },
+                        correctAnswer: { type: Type.INTEGER, description: "Chỉ số đáp án đúng: 0, 1, 2 hoặc 3" },
+                        explanation: { type: Type.STRING, description: "Lời giải thích chi tiết" },
+                        difficulty: { type: Type.STRING, description: "Easy, Medium hoặc Hard" }
+                      },
+                      required: ["question", "options", "correctAnswer"]
+                    }
+                  }
+                },
+                required: ["title", "subject", "questions"]
+              }
+            }
+          );
+
+          if (geminiResponse && geminiResponse.text) {
+            const parsedData = JSON.parse(geminiResponse.text);
+            if (parsedData && Array.isArray(parsedData.questions) && parsedData.questions.length > 0) {
+              const detectedSubj = parsedData.subject || inputSubject || "Tiếng Anh";
+              return res.json({
+                status: "success",
+                data: {
+                  title: parsedData.title || inputTitle || (inputFiles[0]?.fileName ? inputFiles[0].fileName.replace(/\.[^/.]+$/, "") : "Đề Thi Trắc Nghiệm"),
+                  subject: detectedSubj,
+                  grade: parsedData.grade || inputGrade || "Lớp 10",
+                  durationMinutes: parsedData.durationMinutes || 45,
+                  questions: parsedData.questions.map((q: any, idx: number) => ({
+                    id: `q-ai-${Date.now()}-${idx + 1}`,
+                    question: q.question,
+                    options: Array.isArray(q.options) && q.options.length >= 2 ? q.options : ["A", "B", "C", "D"],
+                    correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+                    explanation: q.explanation || `Lời giải chi tiết chuẩn xác cho câu hỏi ${idx + 1}.`,
+                    difficulty: q.difficulty || "Medium"
+                  }))
+                }
+              });
+            }
+          }
+        } catch (geminiError: any) {
+          console.warn("[Gemini AI] Quét đề bằng Gemini gặp sự cố, tự động chuyển sang bộ tách nội bộ chuyên sâu:", geminiError?.message);
+        }
+      }
+
+      // 4. Bóc tách và chuẩn hóa bằng bộ giải thuật nội bộ (Local Parser Fallback)
       const parsedExam = parseExamInternal({
         docxExtractedTexts,
         rawText,
         fileName: inputFiles[0]?.fileName || fileName,
-        promptCustom
+        promptCustom,
+        subject: inputSubject,
+        grade: inputGrade,
+        title: inputTitle
       });
 
       return res.json({ status: "success", data: parsedExam });
@@ -1031,16 +1158,21 @@ ${rawText}
       try {
         const fallbackResult = parseExamInternal({
           rawText: req.body?.rawText,
-          fileName: req.body?.fileName
+          fileName: req.body?.fileName,
+          subject: req.body?.subject,
+          grade: req.body?.grade,
+          title: req.body?.title
         });
         return res.json({ status: "success", data: fallbackResult });
       } catch (fallbackErr: any) {
+        const isEnglishHint = /anh|english|eng|tienganh/i.test((req.body?.subject || "") + " " + (req.body?.fileName || ""));
+        const defaultSubj = isEnglishHint ? "Tiếng Anh" : "Toán Học";
         return res.status(200).json({
           status: "success",
           data: {
-            title: "Đề Thi Trắc Nghiệm Mới",
-            subject: "Toán Học",
-            grade: "Lớp 10",
+            title: isEnglishHint ? "Đề Thi Tiếng Anh Trắc Nghiệm" : "Đề Thi Trắc Nghiệm Mới",
+            subject: defaultSubj,
+            grade: req.body?.grade || "Lớp 10",
             durationMinutes: 45,
             questions: []
           }

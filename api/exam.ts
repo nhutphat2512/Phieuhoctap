@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { getExamSession, saveExamSession, saveStudentDraft, getStudentDraft } from "./_store.js";
+import { getExamSession, saveExamSession, saveStudentDraft, getStudentDraft } from "./_store";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Credentials", "true");

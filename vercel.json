@@ -1,4 +1,7 @@
 {
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "buildCommand": "npm run build",
   "rewrites": [
     {
       "source": "/api/generate-questions",
@@ -103,10 +106,6 @@
     {
       "source": "/api/online-exam",
       "destination": "/api/exam"
-    },
-    {
-      "source": "/api/:path*",
-      "destination": "/api/:path*"
     },
     {
       "source": "/((?!api/).*)",
