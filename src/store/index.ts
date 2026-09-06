@@ -1542,7 +1542,6 @@ export const useStore = create<AppState>()(
 
           // 2. Quét kiểm tra trùng Email hoặc SĐT trong Firestore teachers
           try {
-            const { getDocs, collection } = await import("firebase/firestore");
             const teachersSnap = await getDocs(collection(db, "teachers"));
             teachersSnap.forEach((snap) => {
               const rawData = snap.data() as User;

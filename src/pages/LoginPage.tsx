@@ -23,6 +23,7 @@ import { Turnstile } from '../components/Turnstile';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
+import { getDoc, doc, getFirestore } from 'firebase/firestore';
 
 // 🎨 HÀM BĂM MẬT KHẨU BẢO MẬT (SHA-256): Mã hóa một chiều chống f12 đọc trộm mật khẩu thô
 const hashPassword = async (password: string): Promise<string> => {
@@ -109,7 +110,6 @@ export default function LoginPage() {
       
       setIsLoading(true);
       try {
-        const { getDoc, doc, getFirestore } = await import("firebase/firestore");
         const db = getFirestore();
         const usernameNormalized = forgotUsername.trim().toLowerCase();
         const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));
@@ -155,7 +155,6 @@ export default function LoginPage() {
 
       setIsLoading(true);
       try {
-        const { getDoc, doc, getFirestore } = await import("firebase/firestore");
         const db = getFirestore();
         const usernameNormalized = forgotUsername.trim().toLowerCase();
         const userDocSnap = await getDoc(doc(db, "teachers", usernameNormalized));

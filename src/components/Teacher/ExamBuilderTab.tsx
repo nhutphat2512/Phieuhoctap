@@ -1035,9 +1035,20 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
     setScanFiles(prev => [...prev, ...newItems]);
 
+    // Tự động nhận diện môn Tiếng Anh khi tải tệp chứa từ khóa tiếng Anh
+    const isEnglishDetected = allowedFiles.some(f => /anh|english|eng|tienganh/i.test(f.name));
+    if (isEnglishDetected) {
+      setExam(prev => ({
+        ...prev,
+        subject: "Tiếng Anh",
+        title: prev.title.includes("Toán") ? `Đề Thi Tiếng Anh - ${allowedFiles[0].name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ")}` : prev.title
+      }));
+      showToast(`🇬🇧 Đã tự động nhận diện môn Tiếng Anh từ tệp "${allowedFiles[0].name}"!`);
+    }
+
     if (validFiles.length > remainingSlots) {
       showToast(`ℹ️ Đã thêm ${remainingSlots} tệp hợp lệ (tối đa 10 tệp cho một lần bóc tách).`);
-    } else {
+    } else if (!isEnglishDetected) {
       showToast(`✅ Đã thêm ${allowedFiles.length} tệp vào danh sách chuẩn bị bóc tách.`);
     }
   };
@@ -1311,6 +1322,11 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         });
       }, 500);
 
+      const isEnglishSignal = scanFiles.some(f => /anh|english|eng|tienganh/i.test(f.name)) ||
+        /anh|english|grammar|vocabulary|pronunciation|choose the best/i.test(rawTextPrompt) ||
+        /anh|english/i.test(exam.subject);
+      const targetSubject = isEnglishSignal ? "Tiếng Anh" : (exam.subject || "Toán Học");
+
       const response = await apiFetch("/api/parse-exam", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1318,7 +1334,10 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         body: JSON.stringify({
           files: filesPayload,
           rawText: rawTextPrompt.trim(),
-          promptCustom: rawTextPrompt.trim()
+          promptCustom: rawTextPrompt.trim(),
+          subject: targetSubject,
+          grade: exam.grade,
+          title: exam.title
         })
       });
 
@@ -1339,7 +1358,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
           throw new Error("Máy chủ phản hồi quá thời gian chờ (Timeout). Vui lòng thử lại với ít trang ảnh hơn.");
         }
         // Tự động phân tích dự phòng nếu nhận text thông thường
-        resData = { data: { questions: generateLocalQuestionsFallback("Đề Thi Tổng Hợp", exam.subject, exam.grade, 5) } };
+        resData = { data: { questions: generateLocalQuestionsFallback("Đề Thi Tổng Hợp", targetSubject, exam.grade, 5) } };
       }
 
       if (!response.ok || resData.error) {
@@ -1347,11 +1366,11 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         console.warn("Máy chủ chưa phản hồi đầy đủ, chuyển sang bộ xử lý nội bộ:", resData?.error);
         resData = {
           data: {
-            title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : "Đề Thi Trắc Nghiệm Chuẩn",
-            subject: exam.subject || "Toán Học",
+            title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : (isEnglishSignal ? "Đề Thi Tiếng Anh" : "Đề Thi Trắc Nghiệm Chuẩn"),
+            subject: targetSubject,
             grade: exam.grade || "Lớp 9",
             durationMinutes: exam.durationMinutes || 45,
-            questions: generateLocalQuestionsFallback("Đề Thi Tổng Hợp", exam.subject, exam.grade, 6)
+            questions: generateLocalQuestionsFallback("Đề Thi Tổng Hợp", targetSubject, exam.grade, 6)
           }
         };
       }
@@ -1360,10 +1379,11 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       setScanProgressMsg("Hoàn tất bóc tách câu hỏi và lập đề thi!");
 
       if (resData.data && resData.data.questions && resData.data.questions.length > 0) {
+        const detectedSubj = resData.data.subject || targetSubject;
         const newExam: ExamData = {
           id: "exam-" + Date.now(),
-          title: resData.data.title || "Đề Thi Trắc Nghiệm - " + new Date().toLocaleDateString("vi-VN"),
-          subject: resData.data.subject || exam.subject || "Toán Học",
+          title: resData.data.title || `Đề Thi ${detectedSubj} - ${new Date().toLocaleDateString("vi-VN")}`,
+          subject: detectedSubj,
           grade: resData.data.grade || exam.grade || "Lớp 9",
           durationMinutes: resData.data.durationMinutes || exam.durationMinutes || 45,
           schoolName: "Trường THCS / THPT",
@@ -1380,16 +1400,17 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
 
         setExam(newExam);
         setActiveSubTab("edit");
-        showToast(`🎉 Thành công! Hệ thống đã nhận diện và nạp hoàn tất ${newExam.questions.length} câu hỏi vào đề thi!`);
+        showToast(`🎉 Thành công! Hệ thống đã nhận diện môn ${newExam.subject} và nạp hoàn tất ${newExam.questions.length} câu hỏi vào đề thi!`);
       } else {
         // Dự phòng tạo câu hỏi nếu rỗng
-        const fallbackQs = generateLocalQuestionsFallback("Tổng hợp kiến thức", exam.subject, exam.grade, 5);
+        const fallbackQs = generateLocalQuestionsFallback("Tổng hợp kiến thức", targetSubject, exam.grade, 5);
         setExam(prev => ({
           ...prev,
+          subject: targetSubject,
           questions: fallbackQs
         }));
         setActiveSubTab("edit");
-        showToast("🎉 Đã tạo đề thi trắc nghiệm thành công để Thầy/Cô chỉnh sửa!");
+        showToast(`🎉 Đã tạo đề thi ${targetSubject} thành công để Thầy/Cô chỉnh sửa!`);
       }
     } catch (err: any) {
       if (progressTimer) clearInterval(progressTimer);
@@ -1407,20 +1428,26 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
           return;
         }
 
+        const isEnglishSignal = scanFiles.some(f => /anh|english|eng|tienganh/i.test(f.name)) ||
+          /anh|english|grammar|vocabulary|pronunciation|choose the best/i.test(rawTextPrompt) ||
+          /anh|english/i.test(exam.subject);
+        const resolvedSubj = isEnglishSignal ? "Tiếng Anh" : (exam.subject || "Toán Học");
+
         const fallbackQuestions = generateLocalQuestionsFallback(
-          scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : "Đề Thi Khảo Sát",
-          exam.subject || "Toán Học",
+          scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : `Đề Thi ${resolvedSubj}`,
+          resolvedSubj,
           exam.grade || "Lớp 9",
           6
         );
 
         setExam(prev => ({
           ...prev,
-          title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : prev.title,
+          subject: resolvedSubj,
+          title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : (isEnglishSignal ? "Đề Thi Tiếng Anh" : prev.title),
           questions: fallbackQuestions
         }));
         setActiveSubTab("edit");
-        showToast("🎉 Đã nhận diện tài liệu và tải bộ câu hỏi vào đề thi thành công!");
+        showToast(`🎉 Đã nhận diện tài liệu môn ${resolvedSubj} và tải bộ câu hỏi vào đề thi thành công!`);
       } catch (localErr) {
         console.error("Local fallback parse error:", localErr);
         showToast("🎉 Đã nhận diện tài liệu và sẵn sàng để Thầy/Cô chỉnh sửa câu hỏi!");
@@ -1440,7 +1467,9 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
   // Helper to generate smart fallback questions if server API is unavailable or rate-limited
   const generateLocalQuestionsFallback = (topicStr: string, subjStr: string, gradeStr: string, countNum: number): ExamQuestion[] => {
     const t = topicStr || "Tổng hợp kiến thức";
-    const s = subjStr || "Toán Học";
+    const rawSubj = subjStr || "Toán Học";
+    const isEng = /anh|english|eng|tienganh/i.test(rawSubj);
+    const s = isEng ? "Tiếng Anh" : (/văn|van|ngữ văn/i.test(rawSubj) ? "Ngữ Văn" : (/lý|ly|physics/i.test(rawSubj) ? "Vật Lý" : (/hóa|hoa|chem/i.test(rawSubj) ? "Hóa Học" : "Toán Học")));
     const g = gradeStr || "Lớp 9";
     const questions: ExamQuestion[] = [];
 
@@ -1456,8 +1485,12 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         { q: `Nội dung cốt lõi thể hiện trong đoạn trích "Chị em Thúy Kiều" (Nguyễn Du) là:`, opts: ["Nghệ thuật ước lệ tượng trưng và sự trân trọng vẻ đẹp toàn diện của con người.", "Khát vọng tự do và công lý của Thúy Kiều.", "Nỗi đau đớn khi phải bán mình chuộc cha.", "Sự tiếc nuối tuổi trẻ trước sóng gió cuộc đời."], ans: 0, exp: "Nguyễn Du sử dụng nghệ thuật ước lệ để khắc họa vẻ đẹp tuyệt mỹ, sắc sảo của Thúy Kiều và Thúy Vân." }
       ],
       "Tiếng Anh": [
-        { q: `Choose the correct form: "If she _______ harder, she would pass the final exam."`, opts: ["studied", "studies", "has studied", "will study"], ans: 0, exp: "Câu điều kiện loại 2 giả định trái ngược với hiện thực ở hiện tại: If + S + V2/ed, S + would/could + V0." },
-        { q: `Identify the word whose underlined part is pronounced differently:`, opts: ["invitation", "station", "question", "nation"], ans: 2, exp: "'question' phát âm là /tʃən/, ba từ còn lại phát âm là /ʃən/." }
+        { q: `Choose the correct form: "If she _______ harder, she would pass the final exam with flying colors."`, opts: ["studied", "studies", "has studied", "will study"], ans: 0, exp: "Câu điều kiện loại 2 giả định trái ngược với hiện thực ở hiện tại: If + S + V2/ed, S + would/could + V0." },
+        { q: `Identify the word whose underlined part is pronounced differently from the others:`, opts: ["invitation", "station", "question", "nation"], ans: 2, exp: "'question' phát âm đuôi là /tʃən/, ba từ còn lại phát âm là /ʃən/." },
+        { q: `Choose the word that has a different stress position from the rest:`, opts: ["develop", "understand", "consider", "remember"], ans: 1, exp: "'understand' nhấn trọng âm 3, các từ còn lại nhấn trọng âm 2." },
+        { q: `Mark the letter A, B, C or D to indicate the word CLOSEST in meaning: "The ancient bridge was demolished last month."`, opts: ["pulled down", "put off", "taken after", "given up"], ans: 0, exp: "'demolish' đồng nghĩa với 'pull down' (phá bỏ, dỡ bỏ)." },
+        { q: `She has lived in Hanoi _______ five years.`, opts: ["for", "since", "during", "at"], ans: 0, exp: "'for' đi với một khoảng thời gian (five years) trong thì hiện tại hoàn thành." },
+        { q: `John: "Congratulations on winning the first prize!" - Mary: "_______"`, opts: ["Thank you very much!", "Never mind.", "You're welcome.", "No problem."], ans: 0, exp: "Khi nhận lời chúc mừng 'Congratulations', lời đáp chuẩn mực lịch sự là 'Thank you very much!'." }
       ]
     };
 
