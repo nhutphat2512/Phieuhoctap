@@ -8,7 +8,7 @@ import emailjs from '@emailjs/browser';
 import { sha256Sync } from '../utils/hash';
 import { EncryptionService } from '../services/encryptionService';
 import { ResourceCategory, FileType, ResourceFolder, ResourceItem } from '../types/resource';
-import { presetFolders, presetResources } from '../data/presetResources';
+import { presetFolders, presetResources, PRESET_DEMO_RESOURCE_IDS } from '../data/presetResources';
 import { SeasonTheme, SeasonTwoColors, SeasonThemeCustomMap } from '../utils/themeSeasons';
 import { TutorProfile, ParentJobPost, TutorMatchInteraction, GeoLocation, SwipeAction } from '../types/tutorMatch';
 import { presetTutors, presetParentJobs } from '../data/presetTutorMatches';
@@ -468,6 +468,7 @@ export interface PremiumRequest {
 
 export interface SystemConfig {
   commentBank: string[];
+  logoUrl?: string;
   premiumPrice?: number;
   premiumYearPrice?: number;
   premiumLifetimePrice?: number;
@@ -795,6 +796,38 @@ const mockTeachers: User[] = [];
 
 const mockStudents: Student[] = [];
 
+// 🧹 Dọn dẹp hoàn toàn và triệt để các dữ liệu tài liệu demo cũ khỏi LocalStorage của trình duyệt
+if (typeof window !== 'undefined') {
+  try {
+    const raw = localStorage.getItem('phieuhoctap-storage-v2');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.state) {
+        let changed = false;
+        if (Array.isArray(parsed.state.resources)) {
+          const cleaned = parsed.state.resources.filter((r: any) => r && r.id && !PRESET_DEMO_RESOURCE_IDS.has(r.id));
+          if (cleaned.length !== parsed.state.resources.length) {
+            parsed.state.resources = cleaned;
+            changed = true;
+          }
+        }
+        if (Array.isArray(parsed.state.resourceFolders)) {
+          const cleaned = parsed.state.resourceFolders.filter((f: any) => f && f.id && !PRESET_DEMO_RESOURCE_IDS.has(f.id));
+          if (cleaned.length !== parsed.state.resourceFolders.length) {
+            parsed.state.resourceFolders = cleaned;
+            changed = true;
+          }
+        }
+        if (changed) {
+          localStorage.setItem('phieuhoctap-storage-v2', JSON.stringify(parsed));
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export const useStore = create<AppState>()(
   persist(
     (set, get) => ({
@@ -803,8 +836,8 @@ export const useStore = create<AppState>()(
       students: mockStudents,
       certificates: [],
       schedules: [], // 📅 NEW
-      resources: presetResources, // 📚 KHO HỌC LIỆU & ĐỀ THI
-      resourceFolders: presetFolders, // 📂 THƯ MỤC HỌC LIỆU
+      resources: [], // 📚 KHO HỌC LIỆU & ĐỀ THI (Để trống hoàn toàn)
+      resourceFolders: [], // 📂 THƯ MỤC HỌC LIỆU (Để trống hoàn toàn)
       premiumRequests: [],
       drafts: {},
       deletedIds: [],
@@ -1435,6 +1468,8 @@ export const useStore = create<AppState>()(
                 students: user.role === 'admin' ? get().students : [],
                 certificates: user.role === 'admin' ? get().certificates : [],
                 schedules: user.role === 'admin' ? get().schedules : [],
+                resources: user.role === 'admin' ? (get().resources || []).filter(r => !PRESET_DEMO_RESOURCE_IDS.has(r.id)) : [],
+                resourceFolders: user.role === 'admin' ? (get().resourceFolders || []).filter(f => !PRESET_DEMO_RESOURCE_IDS.has(f.id)) : [],
                 drafts: user.role === 'admin' ? get().drafts : {}
               });
               get().addSecurityLog({
@@ -1541,7 +1576,7 @@ export const useStore = create<AppState>()(
         } catch (e) {
           console.error("Failed to sign out of Firebase Auth on logout:", e);
         }
-        set({ currentUser: null, students: [], certificates: [], drafts: {}, deletedIds: [], users: mockTeachers, googleAccessToken: null });
+        set({ currentUser: null, students: [], certificates: [], schedules: [], resources: [], resourceFolders: [], drafts: {}, deletedIds: [], users: mockTeachers, googleAccessToken: null });
       },
       
       getLastLocalMutationTime: () => lastLocalMutationTime,
@@ -2763,14 +2798,14 @@ export const useStore = create<AppState>()(
               }
               if (Array.isArray(d.resources)) {
                 d.resources.forEach((res: ResourceItem) => {
-                  if (res && res.id) {
+                  if (res && res.id && !PRESET_DEMO_RESOURCE_IDS.has(res.id)) {
                     allResources.push({ ...res, teacherId: res.teacherId || teacherId });
                   }
                 });
               }
               if (Array.isArray(d.resourceFolders)) {
                 d.resourceFolders.forEach((f: ResourceFolder) => {
-                  if (f && f.id) {
+                  if (f && f.id && !PRESET_DEMO_RESOURCE_IDS.has(f.id)) {
                     allResourceFolders.push({ ...f, teacherId: f.teacherId || teacherId });
                   }
                 });
@@ -2808,8 +2843,8 @@ export const useStore = create<AppState>()(
                 const tStudents = (latestState.students || []).filter(s => s && (s.teacherId === tId || (!s.teacherId && tId === state.currentUser?.id)));
                 const tCertificates = (latestState.certificates || []).filter(c => c && (c.teacherId === tId || (!c.teacherId && tId === state.currentUser?.id)));
                 const tSchedules = (latestState.schedules || []).filter(sch => sch && (sch.teacherId === tId || (!sch.teacherId && tId === state.currentUser?.id)));
-                const tResources = (latestState.resources || []).filter(res => res && (res.teacherId === tId || (!res.teacherId && tId === state.currentUser?.id)));
-                const tResourceFolders = (latestState.resourceFolders || []).filter(f => f && (f.teacherId === tId || (!f.teacherId && tId === state.currentUser?.id)));
+                const tResources = (latestState.resources || []).filter(res => res && (res.teacherId === tId || (!res.teacherId && tId === state.currentUser?.id)) && !PRESET_DEMO_RESOURCE_IDS.has(res.id));
+                const tResourceFolders = (latestState.resourceFolders || []).filter(f => f && (f.teacherId === tId || (!f.teacherId && tId === state.currentUser?.id)) && !PRESET_DEMO_RESOURCE_IDS.has(f.id));
                 
                 const encryptedStudents = tStudents.map(s => EncryptionService.encryptStudent(s));
                 const encryptedCerts = tCertificates.map(c => EncryptionService.encryptCertificate(c));
@@ -2855,15 +2890,15 @@ export const useStore = create<AppState>()(
             });
 
             const mergedResourcesMap = new Map<string, ResourceItem>();
-            [...presetResources, ...allResources, ...(get().resources || [])].forEach(r => {
-              if (r && r.id && !allDeletedIds.includes(r.id)) {
+            [...allResources, ...(get().resources || [])].forEach(r => {
+              if (r && r.id && !allDeletedIds.includes(r.id) && !PRESET_DEMO_RESOURCE_IDS.has(r.id)) {
                 mergedResourcesMap.set(r.id, r);
               }
             });
 
             const mergedFoldersMap = new Map<string, ResourceFolder>();
-            [...presetFolders, ...allResourceFolders, ...(get().resourceFolders || [])].forEach(f => {
-              if (f && f.id && !allDeletedIds.includes(f.id)) {
+            [...allResourceFolders, ...(get().resourceFolders || [])].forEach(f => {
+              if (f && f.id && !allDeletedIds.includes(f.id) && !PRESET_DEMO_RESOURCE_IDS.has(f.id)) {
                 mergedFoldersMap.set(f.id, f);
               }
             });
@@ -2896,8 +2931,8 @@ export const useStore = create<AppState>()(
               const myStudents = (latestState.students || []).filter(s => s && s.teacherId === userId);
               const myCertificates = (latestState.certificates || []).filter(c => c && c.teacherId === userId);
               const mySchedules = (latestState.schedules || []).filter(s => s && s.teacherId === userId);
-              const myResources = (latestState.resources || []).filter(r => r && (r.teacherId === userId || !r.teacherId));
-              const myResourceFolders = (latestState.resourceFolders || []).filter(f => f && (f.teacherId === userId || !f.teacherId));
+              const myResources = (latestState.resources || []).filter(r => r && (r.teacherId === userId || !r.teacherId) && !PRESET_DEMO_RESOURCE_IDS.has(r.id));
+              const myResourceFolders = (latestState.resourceFolders || []).filter(f => f && (f.teacherId === userId || !f.teacherId) && !PRESET_DEMO_RESOURCE_IDS.has(f.id));
               
               const myDrafts = { ...latestState.drafts };
               Object.keys(myDrafts).forEach(studentId => {
@@ -3005,11 +3040,11 @@ export const useStore = create<AppState>()(
                   const serverSchedules = Array.isArray(data.schedules) ? data.schedules.filter(s => s) : [];
                   const finalMySchedules = serverSchedules.filter(s => s && s.id && !mergedDeletedIds.includes(s.id));
                   
-                  const serverResources = Array.isArray(data.resources) ? data.resources.filter(r => r) : [];
-                  const finalMyResources = (serverResources.length > 0 ? serverResources : prev.resources || presetResources).filter(r => r && r.id && !mergedDeletedIds.includes(r.id));
+                  const serverResources = Array.isArray(data.resources) ? data.resources.filter(r => r && !PRESET_DEMO_RESOURCE_IDS.has(r.id)) : [];
+                  const finalMyResources = (serverResources.length > 0 ? serverResources : (prev.resources || []).filter(r => !PRESET_DEMO_RESOURCE_IDS.has(r.id))).filter(r => r && r.id && !mergedDeletedIds.includes(r.id));
 
-                  const serverFolders = Array.isArray(data.resourceFolders) ? data.resourceFolders.filter(f => f) : [];
-                  const finalMyFolders = (serverFolders.length > 0 ? serverFolders : (prev.resourceFolders !== undefined ? prev.resourceFolders : presetFolders)).filter(f => f && f.id && !mergedDeletedIds.includes(f.id));
+                  const serverFolders = Array.isArray(data.resourceFolders) ? data.resourceFolders.filter(f => f && !PRESET_DEMO_RESOURCE_IDS.has(f.id)) : [];
+                  const finalMyFolders = (serverFolders.length > 0 ? serverFolders : (prev.resourceFolders || []).filter(f => !PRESET_DEMO_RESOURCE_IDS.has(f.id))).filter(f => f && f.id && !mergedDeletedIds.includes(f.id));
 
                   const myPremiumRequestsInState = (prev.premiumRequests || []).filter(r => r && r.userId === userId);
                   const serverDrafts = data.drafts || {};
@@ -3036,6 +3071,8 @@ export const useStore = create<AppState>()(
                   students: [],
                   certificates: [],
                   schedules: [],
+                  resources: [],
+                  resourceFolders: [],
                   drafts: {},
                   tutorProfiles: serverTutorProfiles.length > 0 ? serverTutorProfiles : prev.tutorProfiles,
                   parentJobs: serverParentJobs.length > 0 ? serverParentJobs : prev.parentJobs,
@@ -3060,6 +3097,8 @@ export const useStore = create<AppState>()(
         students: state.students,
         certificates: state.certificates,
         schedules: state.schedules,
+        resources: (state.resources || []).filter(r => r && r.id && !PRESET_DEMO_RESOURCE_IDS.has(r.id)),
+        resourceFolders: (state.resourceFolders || []).filter(f => f && f.id && !PRESET_DEMO_RESOURCE_IDS.has(f.id)),
         premiumRequests: state.premiumRequests,
         drafts: state.drafts,
         config: state.config,
@@ -3094,6 +3133,16 @@ export const useStore = create<AppState>()(
               }
               if (Array.isArray(s.schedules)) {
                 s.schedules = s.schedules.filter((sch: any) => sch !== null && sch !== undefined && typeof sch === 'object' && sch.id);
+              }
+              if (Array.isArray(s.resources)) {
+                s.resources = s.resources.filter((r: any) => r && r.id && !PRESET_DEMO_RESOURCE_IDS.has(r.id));
+              } else {
+                s.resources = [];
+              }
+              if (Array.isArray(s.resourceFolders)) {
+                s.resourceFolders = s.resourceFolders.filter((f: any) => f && f.id && !PRESET_DEMO_RESOURCE_IDS.has(f.id));
+              } else {
+                s.resourceFolders = [];
               }
               if (Array.isArray(s.premiumRequests)) {
                 s.premiumRequests = s.premiumRequests.filter((pr: any) => pr !== null && pr !== undefined && typeof pr === 'object' && pr.id);

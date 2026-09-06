@@ -92,7 +92,6 @@ import {
   FolderArchive,
   FileCheck,
   CheckSquare,
-  FlaskConical,
   LayoutDashboard,
   Settings,
   UserPlus
@@ -869,7 +868,7 @@ export default function TeacherPage() {
     }
   };
 
-  // ������ Helper functions for FAB Quick Action Modals
+  // 🚀 Helper functions for FAB Quick Action Modals
   const getStudentDraftTotalFee = (student: Student) => {
     const storeDraft = drafts[student.id] || {};
     const presentDays = storeDraft.attendedDays?.filter((d: any) => !d.isAbsent) || [];
@@ -933,49 +932,6 @@ export default function TeacherPage() {
               Phiếu Học Tập
             </span>
           </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* 🧪 Demo Lab Dedicated Page Launcher */}
-          <button
-            type="button"
-            onClick={() => navigate("/demo-lab")}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-purple-50/80 dark:bg-purple-950/50 hover:bg-purple-100/90 dark:hover:bg-purple-900/60 border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95"
-            title="Mở phòng thực nghiệm & tương tác công nghệ"
-          >
-            <FlaskConical className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span className="hidden md:inline">Demo Lab</span>
-          </button>
-
-          {/* 🔔 Mobile Notification Bell */}
-          <button
-            type="button"
-            onClick={() => {
-              setProfileModalTab("notifications");
-              setIsProfileModalOpen(true);
-            }}
-            className="p-2 bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-750 rounded-2xl border border-white/80 dark:border-white/10 text-slate-700 dark:text-slate-200 cursor-pointer relative shrink-0 shadow-xs active:scale-95 transition-all"
-            title="Thông báo hệ thống"
-          >
-            <Bell className="w-4 h-4 text-indigo-500" />
-            {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce shadow-xs" />
-            )}
-          </button>
-
-          <button
-            onClick={() => {
-              setProfileModalTab("profile");
-              setIsProfileModalOpen(true);
-            }}
-            className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-xs overflow-hidden border border-white/40 dark:border-white/20 shrink-0 cursor-pointer active:scale-95 transition-all"
-          >
-            {currentUser.avatarUrl ? (
-              <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-            ) : (
-              initials
-            )}
-          </button>
         </div>
       </header>
 
@@ -1573,95 +1529,119 @@ export default function TeacherPage() {
             </a>
           </div>
 
-          <div 
-            onClick={() => setIsProfileModalOpen(true)}
-            className={`w-full flex items-center rounded-2xl text-left cursor-pointer transition-all duration-300 active:scale-98 overflow-hidden apple-card shadow-xs ${
-              isUserPremium(currentUser)
-                ? "hover:bg-amber-500/10 dark:hover:bg-amber-950/20 border border-amber-300/60 dark:border-amber-500/30"
-                : "hover:bg-white/90 dark:hover:bg-slate-800/80"
-            } ${
-              isSidebarCollapsed && !isMobileSidebarOpen ? "justify-center p-1.5 gap-0" : "p-2 gap-2.5"
-            }`}
-            title="Sửa thông tin tài khoản & QR ngân hàng"
-          >
-            <div className={`w-8 sm:w-9 h-8 sm:h-9 rounded-xl text-white flex items-center justify-center font-bold text-xs sm:text-sm shrink-0 overflow-hidden ${
-              isUserPremium(currentUser)
-                ? "bg-gradient-to-tr from-amber-500 to-yellow-400 border border-amber-300 shadow-sm ring-2 ring-amber-400/50"
-                : "bg-gradient-to-tr from-indigo-500 to-violet-500 border border-white/40 shadow-sm"
-            }`}>
-              {currentUser.avatarUrl ? (
-                <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-              ) : (
-                initials
-              )}
-            </div>
-            
-            <div className={`flex flex-col min-w-0 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-              isSidebarCollapsed && !isMobileSidebarOpen ? "opacity-0 max-w-0" : "opacity-100 max-w-[150px] pr-1"
-            }`}>
-              <div className="flex items-center gap-1 min-w-0">
-                <span className={`text-xs font-black truncate ${
+          <div className="h-px bg-slate-200/60 dark:bg-slate-800/80 my-2" />
+
+          {/* User Profile & Notification Bell merged into ONE unified card */}
+          {isSidebarCollapsed && !isMobileSidebarOpen ? (
+            <div className="flex flex-col items-center gap-2 w-full">
+              <div 
+                onClick={() => {
+                  setProfileModalTab("profile");
+                  setIsProfileModalOpen(true);
+                }}
+                className={`w-9 h-9 rounded-2xl cursor-pointer transition-all duration-300 active:scale-95 overflow-hidden flex items-center justify-center relative ${
                   isUserPremium(currentUser)
-                    ? "text-amber-600 dark:text-amber-400 font-black drop-shadow-[0_1px_4px_rgba(245,158,11,0.2)]"
-                    : "text-slate-800 dark:text-slate-100"
-                }`}>
-                  {currentUser.name}
-                </span>
-                {isUserPremium(currentUser) ? (
-                  <span className="inline-flex items-center px-1.5 py-0.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 text-[8px] font-extrabold rounded-full uppercase tracking-wider shrink-0 scale-90 origin-left border border-amber-300 shadow-sm shadow-amber-500/20">
-                    PRO
-                  </span>
+                    ? "bg-gradient-to-tr from-amber-500 to-yellow-400 border border-amber-300 shadow-sm ring-2 ring-amber-400/50"
+                    : "bg-gradient-to-tr from-indigo-500 to-violet-500 border border-white/40 shadow-sm"
+                }`}
+                title={`${currentUser.name} - Thông tin tài khoản & QR`}
+              >
+                {currentUser.avatarUrl ? (
+                  <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="inline-flex items-center px-1 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 text-[8px] font-black rounded uppercase tracking-wider shrink-0 scale-90 origin-left">
-                    THƯỜNG
-                  </span>
+                  <span className="font-bold text-xs text-white">{initials}</span>
+                )}
+                {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-3 h-3 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce" />
                 )}
               </div>
-              <span className={`text-[9px] font-bold uppercase tracking-wide truncate block ${
-                isUserPremium(currentUser)
-                  ? "text-amber-500/90 dark:text-amber-400/90"
-                  : "text-indigo-500 dark:text-indigo-400"
-              }`}>
-                Cấu Hình Thông Tin & QR
-              </span>
             </div>
-          </div>
+          ) : (
+            <div 
+              className={`w-full flex items-center justify-between rounded-2xl p-2 transition-all duration-300 apple-card shadow-xs border ${
+                isUserPremium(currentUser)
+                  ? "hover:bg-amber-500/10 dark:hover:bg-amber-950/20 border-amber-300/60 dark:border-amber-500/30"
+                  : "hover:bg-white/90 dark:hover:bg-slate-800/80 border-white/60 dark:border-white/10"
+              }`}
+            >
+              {/* Left: Avatar + Info (opens profile) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileModalTab("profile");
+                  setIsProfileModalOpen(true);
+                }}
+                className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer active:scale-98 transition-transform"
+                title="Sửa thông tin tài khoản & QR ngân hàng"
+              >
+                <div className={`w-8.5 h-8.5 rounded-xl text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${
+                  isUserPremium(currentUser)
+                    ? "bg-gradient-to-tr from-amber-500 to-yellow-400 border border-amber-300 shadow-sm ring-2 ring-amber-400/50"
+                    : "bg-gradient-to-tr from-indigo-500 to-violet-500 border border-white/40 shadow-sm"
+                }`}>
+                  {currentUser.avatarUrl ? (
+                    <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    initials
+                  )}
+                </div>
+                
+                <div className="flex flex-col min-w-0 flex-1 overflow-hidden whitespace-nowrap pr-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className={`text-xs font-black truncate ${
+                      isUserPremium(currentUser)
+                        ? "text-amber-600 dark:text-amber-400 font-black drop-shadow-[0_1px_4px_rgba(245,158,11,0.2)]"
+                        : "text-slate-800 dark:text-slate-100"
+                    }`}>
+                      {currentUser.name}
+                    </span>
+                    {isUserPremium(currentUser) ? (
+                      <span className="inline-flex items-center px-1.5 py-0.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 text-[8px] font-extrabold rounded-full uppercase tracking-wider shrink-0 border border-amber-300 shadow-xs">
+                        PRO
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-1 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 text-[8px] font-black rounded uppercase tracking-wider shrink-0">
+                        THƯỜNG
+                      </span>
+                    )}
+                  </div>
+                  <span className={`text-[9.5px] font-bold uppercase tracking-wide truncate block mt-0.5 ${
+                    isUserPremium(currentUser)
+                      ? "text-amber-500/90 dark:text-amber-400/90"
+                      : "text-indigo-500 dark:text-indigo-400"
+                  }`}>
+                    Cấu Hình Thông Tin & QR
+                  </span>
+                </div>
+              </button>
 
-          <div className="h-px bg-slate-150/40 dark:bg-slate-800/40 my-2 transition-all duration-300" />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={`w-full flex items-center rounded-2xl text-sm font-black transition-all duration-300 cursor-pointer text-slate-600 dark:text-slate-350 hover:bg-white/80 dark:hover:bg-slate-800/80 border border-transparent hover:border-white/60 dark:hover:border-white/10 hover:shadow-xs active:scale-98 ${
-              isSidebarCollapsed && !isMobileSidebarOpen
-                ? "justify-center p-3 gap-0"
-                : "px-3.5 py-3 gap-3"
-            }`}
-            title="Đổi màu nền tối / sáng"
-          >
-            {theme === "dark" ? (
-              <>
-                <Sun className="w-5 h-5 shrink-0 text-amber-500 group-hover:rotate-45 transition-transform" />
-                <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed && !isMobileSidebarOpen
-                    ? "opacity-0 max-w-0"
-                    : "opacity-100 max-w-[200px]"
-                }`}>
-                  Giao diện sáng
-                </span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-5 h-5 shrink-0 text-slate-500 dark:text-slate-400 group-hover:-rotate-12 transition-transform" />
-                <span className={`truncate text-sm font-black transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed && !isMobileSidebarOpen
-                    ? "opacity-0 max-w-0"
-                    : "opacity-100 max-w-[200px]"
-                }`}>
-                  Giao diện tối
-                </span>
-              </>
-            )}
-          </button>
+              {/* Right: Notification Bell button embedded right inside the same card */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setProfileModalTab("notifications");
+                  setIsProfileModalOpen(true);
+                }}
+                className="p-1.5 rounded-xl hover:bg-slate-100/90 dark:hover:bg-slate-700/70 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer relative shrink-0 transition-all active:scale-90 ml-1 border border-transparent hover:border-slate-200/80 dark:hover:border-slate-700/80"
+                title="Thông báo hệ thống"
+              >
+                <Bell className="w-4 h-4 text-indigo-500" />
+                {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-rose-500 text-white text-[8px] font-black border-2 border-white dark:border-slate-900 rounded-full flex items-center justify-center animate-bounce">
+                    {adminNotifications.filter(n => !n.isRead).length}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Integrated Theme & Season Switcher into Light/Dark Interface */}
+          <ThemeSeasonSwitcher
+            sidebarMode
+            isSidebarCollapsed={isSidebarCollapsed && !isMobileSidebarOpen}
+            placement="top"
+          />
 
           <button
             type="button"
@@ -1693,7 +1673,6 @@ export default function TeacherPage() {
               {isConfirmingLogout ? "Đăng xuất?" : "Đăng xuất"}
             </span>
           </button>
-
         </div>
       </aside>
 
@@ -1704,73 +1683,9 @@ export default function TeacherPage() {
         />
       )}
 
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] ${
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-10 ${
         isSidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-72"
       }`}>
-
-        {/* Top Frosted Glass Header */}
-        <header className="hidden lg:flex sticky top-0 z-40 apple-glass-nav px-6 py-2.5 items-center justify-between transition-all">
-          <div className="flex items-center gap-3">
-            {/* Active Tab Title */}
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-indigo-50/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs border border-indigo-200/60 dark:border-indigo-800/60 shadow-2xs">
-                {activeTab === 'workspace' ? 'Cấu Hình Lớp & In Phiếu' :
-                 activeTab === 'school' ? 'Quản Lý Giảng Dạy & Điểm Danh' :
-                 activeTab === 'qr' ? 'Điểm Danh QR Siêu Tốc' :
-                 activeTab === 'seating' ? 'Sơ Đồ Lớp Học & Chỗ Ngồi' :
-                 activeTab === 'schedule' ? 'Thời Khóa Biểu & Lịch Dạy' :
-                 activeTab === 'repository' ? 'Kho Đề & Học Liệu' :
-                 activeTab === 'exam' ? 'Soạn Đề & Chấm Bài Tự Động' :
-                 activeTab === 'assignment' ? 'Giao Bài Tập & Thu Bài' :
-                 activeTab === 'online' ? 'Lớp Học Trực Tuyến' :
-                 activeTab === 'dashboard' ? 'Báo Cáo & Thống Kê' :
-                 activeTab === 'premium' ? 'Gói Nâng Cấp Pro / VIP' :
-                 activeTab === 'tutor-match' ? 'Kết Nối Gia Sư' : 'Không gian làm việc'}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {/* Notification Bell */}
-            <button
-              type="button"
-              onClick={() => {
-                setProfileModalTab("notifications");
-                setIsProfileModalOpen(true);
-              }}
-              className="apple-btn-glass p-2 relative cursor-pointer"
-              title="Thông báo hệ thống"
-            >
-              <Bell className="w-4 h-4 text-indigo-500" />
-              {adminNotifications && adminNotifications.filter(n => !n.isRead).length > 0 && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white dark:border-slate-900 rounded-full animate-bounce" />
-              )}
-            </button>
-
-            <ThemeSeasonSwitcher />
-
-            {/* Teacher Profile Pill */}
-            <button
-              type="button"
-              onClick={() => {
-                setProfileModalTab("profile");
-                setIsProfileModalOpen(true);
-              }}
-              className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/70 dark:bg-slate-800/70 border border-white/80 dark:border-white/10 hover:bg-white dark:hover:bg-slate-750 transition-all cursor-pointer shadow-2xs active:scale-95"
-            >
-              <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-500 text-white flex items-center justify-center font-bold text-[10px] overflow-hidden">
-                {currentUser.avatarUrl ? (
-                  <img src={currentUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  initials
-                )}
-              </div>
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[120px] truncate">
-                {currentUser.name}
-              </span>
-            </button>
-          </div>
-        </header>
 
       <AnimatePresence mode="wait">
         {isLoading ? (
@@ -3251,10 +3166,10 @@ export default function TeacherPage() {
         </div>
       )}
 
-      {/* 🍏 iOS Floating Dock at Bottom of Screen (Apple Glassmorphism + Safe-Area Insets) */}
+      {/* 🍏 iOS Floating Dock at Bottom of Screen (Active ONLY on Mobile & Tablet, hidden on Laptop/PC) */}
       <div 
         ref={createDockMenuRef}
-        className="fixed z-40 left-1/2 -translate-x-1/2 w-[calc(100%-1.25rem)] max-w-md sm:max-w-lg pointer-events-none select-none transition-all duration-300 apple-floating-dock-safe"
+        className="lg:hidden fixed z-40 left-1/2 -translate-x-1/2 w-[calc(100%-1.25rem)] max-w-md sm:max-w-lg pointer-events-none select-none transition-all duration-300 apple-floating-dock-safe"
         style={{
           bottom: "max(0.75rem, calc(0.5rem + env(safe-area-inset-bottom, 0px)))"
         }}

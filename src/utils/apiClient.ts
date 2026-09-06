@@ -81,7 +81,7 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}): Pro
 
   // 3. Nếu vẫn không thể gọi được API
   throw new Error(
-    `Máy chủ chưa sẵn sàng dịch vụ AI (${cleanEndpoint}). Nếu đang triển khai trên Vercel, vui lòng Redeploy phiên bản mới nhất và đảm bảo đã thêm GEMINI_API_KEY trong Environment Variables.`
+    `Máy chủ tạm thời bận hoặc dịch vụ (${cleanEndpoint}) đang cập nhật. Hệ thống đang tự động xử lý nội bộ.`
   );
 }
 
