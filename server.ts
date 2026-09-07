@@ -7,10 +7,10 @@ import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store";
-import { generateSecure6DigitOtp, checkRateLimit, recordOtpSend, verifyOtpCode } from "./src/server/otpService";
-import { sendOtpVerificationEmail } from "./src/server/mailSender";
-import { parseExamInternal, parseStudentListInternal, gradeSubmissionInternal } from "./api/_parser";
+import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store.ts";
+import { generateSecure6DigitOtp, checkRateLimit, recordOtpSend, verifyOtpCode } from "./src/server/otpService.ts";
+import { sendOtpVerificationEmail } from "./src/server/mailSender.ts";
+import { parseExamInternal, parseStudentListInternal, gradeSubmissionInternal } from "./api/_parser.ts";
 
 async function startServer() {
   const app = express();
@@ -1059,12 +1059,14 @@ ${rawText}
           const systemPrompt = `Bạn là Chuyên gia Khảo thí & Giáo viên Chuyên nghiệp hàng đầu Việt Nam.
 Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (từ ảnh chụp bài kiểm tra, file PDF, file Word hoặc văn bản) và bóc tách đầy đủ cấu trúc câu hỏi.
 
-QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẦM LẪN):
-1. Nhận diện CHÍNH XÁC môn học thực tế của đề thi:
-   - ĐẶC BIỆT: Nếu đề thi có nội dung bằng Tiếng Anh (ví dụ bài tập ngữ pháp tiếng Anh, chia thì động từ, câu hỏi bằng tiếng Anh như "Question 1", "Choose the best answer", "Mark the letter A, B, C or D", bài đọc hiểu tiếng Anh, tìm từ đồng nghĩa/trái nghĩa, phát âm đuôi -ed, -s/es, trọng âm...), thì MÔN HỌC BẮT BUỘC PHẢI LÀ "Tiếng Anh". TUYỆT ĐỐI KHÔNG ĐƯỢC RA ĐỀ TOÁN HỌC HAY MÔN KHÁC!
-   - Nếu đề thi là Toán (có hàm số, tích phân, hình học Oxyz, phương trình...) -> môn học là "Toán Học".
-   - Nếu đề thi là Văn (thơ, tác phẩm văn học, đọc hiểu tiếng Việt...) -> môn học là "Ngữ Văn".
-   - Tương tự cho Vật Lý, Hóa Học, Sinh Học, Lịch Sử, Địa Lý, Tin Học, GDCD, Công Nghệ.
+QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẬM LẪN SANG TOÁN HỌC NẾU TÀI LIỆU LÀ MÔN KHÁC):
+1. Nhận diện CHÍNH XÁC môn học thực tế của đề thi từ tài liệu được tải lên:
+   - ĐẶC BIỆT 1: NẾU TÀI LIỆU CÓ CHỮ "MLN", "Mác - Lênin", "Triết học", "Duy vật biện chứng", "Duy vật lịch sử", "Kinh tế chính trị", "Chủ nghĩa xã hội khoa học", "Tư tưởng Hồ Chí Minh" -> MÔN HỌC BẮT BUỘC PHẢI LÀ "Triết Học Mác - Lênin", KHỐI LỚP LÀ "Đại Học". TUYỆT ĐỐI KHÔNG ĐƯỢC ĐỔI THÀNH TOÁN HỌC!
+   - ĐẶC BIỆT 2: NẾU TÀI LIỆU LÀ NGỮ VĂN (thơ ca, tác phẩm văn học, phân tích văn học, đoạn trích, nhà thơ, nhà văn, nhân vật...) -> MÔN HỌC BẮT BUỘC LÀ "Ngữ Văn".
+   - ĐẶC BIỆT 3: NẾU TÀI LIỆU LÀ LỊCH SỬ (chiến dịch, khởi nghĩa, cách mạng, hiệp định, triều đại, mốc sự kiện...) -> MÔN HỌC BẮT BUỘC LÀ "Lịch Sử".
+   - ĐẶC BIỆT 4: NẾU TÀI LIỆU CÓ NỘI DUNG TIẾNG ANH (ngữ pháp, đọc hiểu tiếng Anh, ngữ âm, từ vựng, Question 1...) -> MÔN HỌC BẮT BUỘC LÀ "Tiếng Anh".
+   - Tương tự với Địa Lý, Hóa Học, Vật Lý, Sinh Học, Tin Học, Giáo Dục Kinh Tế & Pháp Luật.
+   - CHỈ KHI NÀO TÀI LIỆU LÀ ĐỀ THI TOÁN THỰC SỰ (có phương trình, tích phân, hàm số, hình học...) MỚI ĐẶT LÀ "Toán Học".
    - Tên tệp tải lên: "${fileNamesList}". Gợi ý người dùng: môn "${inputSubject || "Tự động"}", khối lớp "${inputGrade || "Tự động"}".
 
 2. Trích xuất tất cả các câu hỏi trắc nghiệm:
