@@ -44,6 +44,11 @@ interface SanitizedQuestion {
   question: string;
   type: string;
   options: string[];
+  imageUrl?: string;
+  imageCaption?: string;
+  diagramSvg?: string;
+  tableMarkdown?: string;
+  points?: number;
 }
 
 interface ExamPayload {
@@ -1058,7 +1063,11 @@ export default function StudentExamPage() {
       // Perform local grading against secretQuestions or public examPayload.questions
       const questionsToGrade = secretQuestions.length > 0 ? secretQuestions : (examPayload.questions || []);
       const totalQ = Math.max(1, questionsToGrade.length);
-      const pointsPerQuestion = 10 / totalQ;
+      const hasCustomPoints = questionsToGrade.some((q: any) => typeof q.points === "number" && q.points > 0);
+      const totalExamMaxPoints = hasCustomPoints
+        ? questionsToGrade.reduce((acc: number, q: any) => acc + (typeof q.points === "number" && q.points > 0 ? q.points : 0), 0)
+        : 10;
+      const defaultPointsPerQ = 10 / totalQ;
       let overallEarned = 0;
       const detailedGrading: any[] = [];
       const letters = ["A", "B", "C", "D", "E", "F"];
@@ -1066,6 +1075,9 @@ export default function StudentExamPage() {
       questionsToGrade.forEach((q: any, idx: number) => {
         const qNum = idx + 1;
         const qType = q.type || (q.tfAnswers ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq");
+        const qPointVal = (typeof q.points === "number" && q.points > 0)
+          ? q.points
+          : (hasCustomPoints ? 0 : defaultPointsPerQ);
 
         if (qType === "mcq") {
           const rawSel = mcqAnswers[idx] !== undefined ? mcqAnswers[idx] : mcqAnswers[q.id];
@@ -1073,7 +1085,7 @@ export default function StudentExamPage() {
           const correct = q.correctAnswer !== undefined && q.correctAnswer !== null ? Number(q.correctAnswer) : undefined;
 
           const isCorrect = selected !== undefined && !isNaN(selected) && correct !== undefined && !isNaN(correct) && selected === correct;
-          if (isCorrect) overallEarned += pointsPerQuestion;
+          if (isCorrect) overallEarned += qPointVal;
 
           detailedGrading.push({
             questionNo: `Câu ${qNum}`,
@@ -1081,6 +1093,8 @@ export default function StudentExamPage() {
             studentAnswer: selected !== undefined && !isNaN(selected) ? `${letters[selected] || selected}. ${q.options?.[selected] || ""}` : "(Bỏ trống)",
             correctAnswer: correct !== undefined && !isNaN(correct) ? `${letters[correct] || correct}. ${q.options?.[correct] || ""}` : "(Đã nộp)",
             isCorrect,
+            pointsAchieved: isCorrect ? qPointVal : 0,
+            maxPoints: qPointVal,
             explanation: q.explanation || ""
           });
         } else if (qType === "tf" || qType === "true_false") {
@@ -1097,7 +1111,7 @@ export default function StudentExamPage() {
 
           const ratio = correctSubCount / Math.max(1, subOptions.length);
           const isCorrect = ratio === 1;
-          overallEarned += pointsPerQuestion * ratio;
+          overallEarned += qPointVal * ratio;
 
           const studentAnsStr = studentAnswers.length > 0
             ? studentAnswers.map((v: boolean, i: number) => `${subOptions[i] || i + 1}: ${v === true ? "ĐÚNG" : v === false ? "SAI" : "-"}`).join(" | ")
@@ -1111,6 +1125,8 @@ export default function StudentExamPage() {
             studentAnswer: studentAnsStr,
             correctAnswer: correctAnsStr,
             isCorrect,
+            pointsAchieved: Math.round(qPointVal * ratio * 100) / 100,
+            maxPoints: qPointVal,
             explanation: q.explanation || ""
           });
         } else if (qType === "short" || qType === "short_answer") {
@@ -1118,7 +1134,7 @@ export default function StudentExamPage() {
           const expectedAns = String(q.shortAnswerKey || "").trim();
 
           const isCorrect = expectedAns !== "" && studentAns.toLowerCase() === expectedAns.toLowerCase();
-          if (isCorrect) overallEarned += pointsPerQuestion;
+          if (isCorrect) overallEarned += qPointVal;
 
           detailedGrading.push({
             questionNo: `Câu ${qNum}`,
@@ -1126,12 +1142,15 @@ export default function StudentExamPage() {
             studentAnswer: studentAns || "(Bỏ trống)",
             correctAnswer: expectedAns || "(Không có)",
             isCorrect,
+            pointsAchieved: isCorrect ? qPointVal : 0,
+            maxPoints: qPointVal,
             explanation: q.explanation || ""
           });
         }
       });
 
-      const overallScore = Math.min(10, Math.round(overallEarned * 100) / 100);
+      const maxScore = hasCustomPoints ? (Math.round(totalExamMaxPoints * 100) / 100) : 10;
+      const overallScore = Math.min(maxScore, Math.max(0, Math.round(overallEarned * 100) / 100));
 
       submitResult = {
         id: "sub_" + Date.now(),
@@ -1139,7 +1158,7 @@ export default function StudentExamPage() {
         studentSbd: studentSbd || "SBD000",
         studentClass: studentClass || "Tự do",
         overallScore,
-        maxScore: 10,
+        maxScore,
         timeTakenSeconds,
         violationCount,
         submittedAt: new Date().toLocaleTimeString("vi-VN") + " - " + new Date().toLocaleDateString("vi-VN"),
@@ -1986,6 +2005,11 @@ export default function StudentExamPage() {
                                   CHƯA LÀM
                                 </span>
                               )}
+                              {typeof q.points === "number" && q.points > 0 && (
+                                <span className="text-[10px] bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-black px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-700/60">
+                                  {q.points} điểm
+                                </span>
+                              )}
                             </div>
                             <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-relaxed">
                               <MathText text={q.question} />
@@ -1993,6 +2017,34 @@ export default function StudentExamPage() {
                           </div>
                         </div>
                       </div>
+
+                      {/* SVG Diagram or Question Image / Table for Students */}
+                      {q.diagramSvg && (
+                        <div className="my-3 p-3.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                          <div
+                            className="w-full max-w-sm flex items-center justify-center overflow-x-auto py-1"
+                            dangerouslySetInnerHTML={{ __html: q.diagramSvg }}
+                          />
+                        </div>
+                      )}
+                      {q.imageUrl && (
+                        <div className="my-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                          <img
+                            src={q.imageUrl}
+                            alt={q.imageCaption || `Hình ảnh câu hỏi C${idx + 1}`}
+                            className="max-h-72 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white shadow-xs"
+                            referrerPolicy="no-referrer"
+                          />
+                          {q.imageCaption && (
+                            <p className="text-xs text-center text-slate-500 italic mt-1.5">{q.imageCaption}</p>
+                          )}
+                        </div>
+                      )}
+                      {q.tableMarkdown && (
+                        <div className="my-3 overflow-x-auto p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 font-mono text-xs whitespace-pre-wrap">
+                          {q.tableMarkdown}
+                        </div>
+                      )}
 
                       {/* True / False Interactive View */}
                       {qType === "true_false" ? (

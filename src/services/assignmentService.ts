@@ -179,7 +179,9 @@ export const AssignmentService = {
       studentName: string;
       studentClass: string;
       answers: Record<string, string>;
+      subAnswers?: Record<string, Record<string, boolean>>;
       essayAnswers?: Record<string, string>;
+      attachedImages?: string[];
     }
   ): Promise<{
     submission: AssignmentSubmission;
@@ -201,6 +203,7 @@ export const AssignmentService = {
       const gradeResult = AssignmentService.autoGradeQuestions(
         fullAssignment.questions,
         submissionData.answers,
+        submissionData.subAnswers,
         fullAssignment.maxScore
       );
       finalScore = gradeResult.score;
@@ -218,7 +221,9 @@ export const AssignmentService = {
       submittedAt: new Date().toISOString(),
       isLate,
       answers: submissionData.answers,
+      subAnswers: submissionData.subAnswers,
       essayAnswers: submissionData.essayAnswers,
+      attachedImages: submissionData.attachedImages,
       score: finalScore,
       maxScore: fullAssignment.maxScore || 10,
       status: autoGraded ? 'graded' : 'submitted',
@@ -262,12 +267,13 @@ export const AssignmentService = {
   },
 
   // Grade student submission
-  gradeSubmission: async (submissionId: string, score: number, teacherFeedback?: string): Promise<void> => {
+  gradeSubmission: async (submissionId: string, score: number, teacherFeedback?: string, annotatedImage?: string): Promise<void> => {
     const list = getLocalSubmissions();
     const idx = list.findIndex(s => s.id === submissionId);
     if (idx >= 0) {
       list[idx].score = score;
       list[idx].teacherFeedback = teacherFeedback;
+      if (annotatedImage) list[idx].annotatedImage = annotatedImage;
       list[idx].status = 'graded';
       setLocalSubmissions(list);
     }
@@ -276,6 +282,7 @@ export const AssignmentService = {
       await setDoc(doc(db, 'assignment_submissions', submissionId), {
         score,
         teacherFeedback: teacherFeedback || '',
+        ...(annotatedImage ? { annotatedImage } : {}),
         status: 'graded'
       }, { merge: true });
     } catch (e) {
@@ -283,34 +290,100 @@ export const AssignmentService = {
     }
   },
 
-  // Calculate automated score for Quiz / Multiple Choice
+  // Calculate automated score for Quiz / Multiple Choice / True-False 4 items / Short Answer
   autoGradeQuestions: (
     questions: AssignmentQuestion[],
     answers: Record<string, string>,
-    maxScore: number = 10
+    subAnswersOrMaxScore?: Record<string, Record<string, boolean>> | number,
+    possibleMaxScore?: number
   ): { score: number; autoGraded: boolean; details: Record<string, boolean> } => {
+    let subAnswers: Record<string, Record<string, boolean>> | undefined = undefined;
+    let maxScore = 10;
+
+    if (typeof subAnswersOrMaxScore === 'number') {
+      maxScore = subAnswersOrMaxScore;
+    } else {
+      subAnswers = subAnswersOrMaxScore;
+      if (typeof possibleMaxScore === 'number') {
+        maxScore = possibleMaxScore;
+      }
+    }
     let totalPoints = 0;
     let earnedPoints = 0;
     let hasEssay = false;
     const details: Record<string, boolean> = {};
 
     questions.forEach(q => {
-      totalPoints += q.points || 1;
-      if (q.type === 'multiple_choice' || q.type === 'true_false') {
+      const qPoints = q.points || 1;
+      totalPoints += qPoints;
+
+      if (q.type === 'multiple_choice') {
         const studentAns = (answers[q.id] ?? '').toString().trim().toLowerCase();
         const correctAns = (q.correctAnswer ?? '').toString().trim().toLowerCase();
         const isCorrect = studentAns === correctAns;
         details[q.id] = isCorrect;
         if (isCorrect) {
-          earnedPoints += q.points || 1;
+          earnedPoints += qPoints;
+        }
+      } else if (q.type === 'true_false') {
+        // Kiểm tra xem có 4 ý a, b, c, d không
+        if (q.subQuestions && q.subQuestions.length > 0) {
+          const studentSub = subAnswers?.[q.id] || {};
+          let correctCount = 0;
+          let customEarned = 0;
+          let hasCustomPoints = false;
+
+          q.subQuestions.forEach(sub => {
+            const studentVal = studentSub[sub.label] ?? studentSub[sub.id];
+            const isSubCorrect = studentVal === sub.correctAnswer;
+            details[`${q.id}_${sub.label}`] = isSubCorrect;
+            if (isSubCorrect) {
+              correctCount++;
+              if (typeof sub.points === 'number' && sub.points > 0) {
+                customEarned += sub.points;
+                hasCustomPoints = true;
+              }
+            } else if (typeof sub.points === 'number') {
+              hasCustomPoints = true;
+            }
+          });
+
+          if (hasCustomPoints) {
+            earnedPoints += customEarned;
+            details[q.id] = correctCount === q.subQuestions.length;
+          } else {
+            // Theo chuẩn thang điểm Bộ Giáo Dục GDPT 2025:
+            // Đúng 1 ý: 0.1 * qPoints
+            // Đúng 2 ý: 0.25 * qPoints
+            // Đúng 3 ý: 0.5 * qPoints
+            // Đúng 4 ý: 1.0 * qPoints
+            let ratio = 0;
+            if (correctCount === 1) ratio = 0.1;
+            else if (correctCount === 2) ratio = 0.25;
+            else if (correctCount === 3) ratio = 0.5;
+            else if (correctCount === 4) ratio = 1.0;
+
+            earnedPoints += ratio * qPoints;
+            details[q.id] = correctCount === q.subQuestions.length;
+          }
+        } else {
+          // Single True / False
+          const studentAns = (answers[q.id] ?? '').toString().trim().toLowerCase();
+          const correctAns = (q.correctAnswer ?? '').toString().trim().toLowerCase();
+          const isCorrect = studentAns === correctAns;
+          details[q.id] = isCorrect;
+          if (isCorrect) {
+            earnedPoints += qPoints;
+          }
         }
       } else if (q.type === 'short_answer') {
         const studentAns = (answers[q.id] ?? '').toString().trim().toLowerCase();
         const correctAns = (q.correctAnswer ?? '').toString().trim().toLowerCase();
-        const isCorrect = studentAns.length > 0 && studentAns === correctAns;
+        const acceptableKeys = correctAns.split(/[/;|,]/).map(k => k.trim().toLowerCase());
+        const isCorrect = studentAns.length > 0 && acceptableKeys.includes(studentAns);
         details[q.id] = isCorrect;
         if (isCorrect) {
-          earnedPoints += q.points || 1;
+          earnedPoints += qPoints;
         }
       } else {
         hasEssay = true;

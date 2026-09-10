@@ -17,6 +17,11 @@ export interface Question {
   shortAnswerKey?: string;
   tfAnswers?: boolean[];
   explanation?: string;
+  imageUrl?: string;
+  imageCaption?: string;
+  diagramSvg?: string;
+  tableMarkdown?: string;
+  points?: number;
 }
 
 export interface Submission {

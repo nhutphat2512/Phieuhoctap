@@ -102,6 +102,11 @@ export interface ExamQuestion {
   tfAnswers?: boolean[]; // [true, false, true, true] for True/False
   shortAnswerKey?: string; // "12.5" or "-3" for Short Answer
   locked?: boolean; // Khóa vị trí không tráo câu
+  imageUrl?: string; // Link ảnh chụp / cắt từ đề thi hoặc ảnh minh họa
+  imageCaption?: string; // Chú thích cho ảnh
+  diagramSvg?: string; // Vector SVG minh họa hình vẽ (hình học, đồ thị, sơ đồ)
+  tableMarkdown?: string; // Bảng số liệu, bảng biến thiên định dạng Markdown
+  points?: number; // Điểm số của câu hỏi (VD: 0.25, 0.5, 1.0, 2.0)
 }
 
 export interface ExamData {
@@ -113,6 +118,7 @@ export interface ExamData {
   schoolName?: string;
   createdDate: string;
   questions: ExamQuestion[];
+  totalMaxPoints?: number;
 }
 
 export interface ExamVariant {
@@ -208,59 +214,277 @@ const PRESET_EXAMS_BANK: Record<string, ExamData> = {
   },
   toan12_2026: {
     id: "preset-toan12-2026",
-    title: "Đề Thi Mẫu Môn Toán Lớp 12 GDPT 2026+ (Cấp 3 - THPT - 3 Phần)",
+    title: "Đề Thi Tham Khảo Tốt Nghiệp THPT 2026 - Môn Toán (Mã đề 0101)",
     subject: "Toán Học",
     grade: "Lớp 12",
     durationMinutes: 90,
-    schoolName: "Trường THPT Chuyên Lê Hồng Phong",
+    schoolName: "Bộ Giáo Dục và Đào Tạo - Kỳ Thi Tốt Nghiệp THPT 2026",
     createdDate: new Date().toLocaleDateString("vi-VN"),
     questions: [
+      // PHẦN I: Trắc nghiệm 4 lựa chọn (12 câu)
       {
-        id: "q1",
-        question: "PHẦN I (Trắc nghiệm 4 lựa chọn) - CÂU 1: Cho hàm số y = f(x) có bảng biến thiên trên [-3; 3]. Tìm số điểm cực trị của hàm số?",
+        id: "p1_q1",
+        question: "Cho cấp số cộng $(u_n)$ với số hạng đầu $u_1 = 3$ và công sai $d = 4$. Giá trị của số hạng thứ hai $u_2$ bằng:",
         type: "mcq",
-        options: ["1 điểm", "2 điểm", "3 điểm", "0 điểm"],
-        correctAnswer: 1,
-        explanation: "Từ bảng biến thiên, f'(x) đổi dấu 2 lần tại x = -1 và x = 1 nên hàm số có 2 điểm cực trị.",
+        options: ["7", "12", "-1", "1"],
+        correctAnswer: 0,
+        explanation: "Theo công thức cấp số cộng: $u_2 = u_1 + d = 3 + 4 = 7$.",
         difficulty: "Easy",
         bloomLevel: "Nhận biết"
       },
       {
-        id: "q2",
-        question: "PHẦN I (Trắc nghiệm 4 lựa chọn) - CÂU 2: Trong không gian Oxyz, cho mặt phẳng (P): 2x - y + 3z - 1 = 0. Véctơ nào sau đây là véctơ pháp tuyến của (P)?",
+        id: "p1_q2",
+        question: "Họ nguyên hàm của hàm số $f(x) = 3x^2 + \\sin x$ là:",
         type: "mcq",
-        options: ["n⃗ = (2; -1; 3)", "n⃗ = (2; 1; 3)", "n⃗ = (-2; 1; 3)", "n⃗ = (2; -1; -1)"],
+        options: ["$x^3 - \\cos x + C$", "$x^3 + \\cos x + C$", "$6x - \\cos x + C$", "$x^3 - \\sin x + C$"],
         correctAnswer: 0,
-        explanation: "Véctơ pháp tuyến của (P): Ax + By + Cz + D = 0 là n⃗ = (A; B; C) = (2; -1; 3).",
+        explanation: "Ta có $\\int (3x^2 + \\sin x)dx = x^3 - \\cos x + C$.",
         difficulty: "Easy",
         bloomLevel: "Nhận biết"
       },
       {
-        id: "q3",
-        question: "PHẦN II (Trắc nghiệm Đúng/Sai) - CÂU 1: Cho hàm số y = x³ - 3x + 2. Xét tính đúng/sai của các phát biểu sau:",
-        type: "true_false",
-        options: [
-          "a) Hàm số đã cho đồng biến trên các khoảng (-∞; -1) và (1; +∞).",
-          "b) Điểm cực đại của đồ thị hàm số là (1; 0).",
-          "c) Giá trị lớn nhất của hàm số trên đoạn [0; 2] bằng 4.",
-          "d) Đồ thị hàm số cắt trục hoành tại đúng 2 điểm phân biệt."
-        ],
-        tfAnswers: [true, false, true, true],
+        id: "p1_q3",
+        question: "Nghiệm của phương trình $\\log_2(x - 1) = 3$ là:",
+        type: "mcq",
+        options: ["$x = 9$", "$x = 7$", "$x = 8$", "$x = 10$"],
         correctAnswer: 0,
-        explanation: "a) y' = 3x² - 3 = 0 <=> x = ±1. Hàm số đồng biến trên (-∞; -1) và (1; +∞) -> ĐÚNG. b) Cực đại tại x = -1, y = 4 -> SAI. c) f(0)=2, f(1)=0, f(2)=4 => Max = 4 -> ĐÚNG. d) x³ - 3x + 2 = 0 <=> (x - 1)²(x + 2) = 0 có 2 nghiệm x=1, x=-2 -> ĐÚNG.",
+        explanation: "Điều kiện $x > 1$. Phương trình tương đương: $x - 1 = 2^3 = 8 \\Leftrightarrow x = 9$.",
+        difficulty: "Easy",
+        bloomLevel: "Nhận biết"
+      },
+      {
+        id: "p1_q4",
+        question: "Trong không gian $Oxyz$, cho hai điểm $A(1; 2; 3)$ và $B(3; 0; 3)$. Tọa độ của vectơ $\\vec{AB}$ là:",
+        type: "mcq",
+        options: ["$(2; -2; 0)$", "$(4; 2; 6)$", "$(2; 2; 0)$", "$(1; -1; 0)$"],
+        correctAnswer: 0,
+        explanation: "$\\vec{AB} = (x_B - x_A; y_B - y_A; z_B - z_A) = (3-1; 0-2; 3-3) = (2; -2; 0)$.",
+        difficulty: "Easy",
+        bloomLevel: "Nhận biết"
+      },
+      {
+        id: "p1_q5",
+        question: "Tập nghiệm của bất phương trình $2^{x-1} < 8$ là:",
+        type: "mcq",
+        options: ["$(-\\infty; 4)$", "$(4; +\\infty)$", "$(-\\infty; 3)$", "$(3; +\\infty)$"],
+        correctAnswer: 0,
+        explanation: "$2^{x-1} < 2^3 \\Leftrightarrow x - 1 < 3 \\Leftrightarrow x < 4$.",
+        difficulty: "Easy",
+        bloomLevel: "Nhận biết"
+      },
+      {
+        id: "p1_q6",
+        question: "Giới hạn $\\lim_{x \\to 2} \\frac{x^2 - 4}{x - 2}$ bằng:",
+        type: "mcq",
+        options: ["4", "2", "0", "Vô cùng"],
+        correctAnswer: 0,
+        explanation: "$\\lim_{x \\to 2} \\frac{(x-2)(x+2)}{x-2} = \\lim_{x \\to 2} (x+2) = 4$.",
+        difficulty: "Easy",
+        bloomLevel: "Nhận biết"
+      },
+      {
+        id: "p1_q7",
+        question: "Cho hình lập phương $ABCD.A'B'C'D'$ có cạnh bằng $a$. Góc giữa hai đường thẳng $A'B$ và $B'C$ bằng bao nhiêu?",
+        type: "mcq",
+        options: ["$60^\\circ$", "$90^\\circ$", "$45^\\circ$", "$30^\\circ$"],
+        correctAnswer: 0,
+        diagramSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 210" class="w-64 h-52 stroke-slate-800 dark:stroke-slate-200 fill-none"><line x1="50" y1="150" x2="90" y2="110" stroke-dasharray="4 3" stroke-width="1.5"/><line x1="90" y1="110" x2="190" y2="110" stroke-dasharray="4 3" stroke-width="1.5"/><line x1="90" y1="110" x2="90" y2="30" stroke-dasharray="4 3" stroke-width="1.5"/><line x1="50" y1="150" x2="150" y2="150" stroke-width="1.5"/><line x1="150" y1="150" x2="190" y2="110" stroke-width="1.5"/><polygon points="50,70 150,70 190,30 90,30" stroke-width="1.5" class="fill-indigo-500/10"/><line x1="50" y1="150" x2="50" y2="70" stroke-width="1.5"/><line x1="150" y1="150" x2="150" y2="70" stroke-width="1.5"/><line x1="190" y1="110" x2="190" y2="30" stroke-width="1.5"/><line x1="50" y1="70" x2="150" y2="150" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="3 2"/><line x1="150" y1="70" x2="190" y2="110" stroke="#ef4444" stroke-width="2.5"/><text x="32" y="160" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">A</text><text x="156" y="160" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">B</text><text x="196" y="115" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">C</text><text x="80" y="105" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">D</text><text x="32" y="65" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">A'</text><text x="156" y="65" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">B'</text><text x="196" y="28" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">C'</text><text x="80" y="25" class="fill-slate-900 dark:fill-slate-100 font-bold text-xs">D'</text></svg>`,
+        imageCaption: "Hình lập phương ABCD.A'B'C'D' với 2 đường chéo mặt A'B và B'C",
+        explanation: "Vì $B'C // A'D$, góc giữa $A'B$ và $B'C$ chính là góc giữa $A'B$ và $A'D$. Tam giác $A'BD$ có 3 cạnh là 3 đường chéo của các mặt hình vuông bằng nhau ($A'B = BD = A'D = a\\sqrt{2}$) nên tam giác $A'BD$ đều. Do đó $\\widehat{BA'D} = 60^\\circ$.",
         difficulty: "Medium",
         bloomLevel: "Thông hiểu"
       },
       {
-        id: "q4",
-        question: "PHẦN III (Trả lời ngắn / Điền đáp số) - CÂU 1: Cho khối chóp S.ABCD có đáy ABCD là hình vuông cạnh a = 2. Biết SA ⊥ (ABCD) và SA = 3. Tính thể tích V của khối chóp S.ABCD?",
-        type: "short_answer",
-        options: [],
-        shortAnswerKey: "4",
+        id: "p1_q8",
+        question: "Cho hàm số $f(x)$ có đạo hàm $f'(x) = x(x-1)(x+2)^2$. Số điểm cực trị của hàm số đã cho là:",
+        type: "mcq",
+        options: ["2", "3", "1", "0"],
         correctAnswer: 0,
-        explanation: "Thể tích khối chóp V = (1/3) * S_đáy * h = (1/3) * (2²) * 3 = 4.",
+        explanation: "Phương trình $f'(x) = 0$ có các nghiệm $x = 0, x = 1, x = -2$. Trong đó $x = -2$ là nghiệm bội chẵn nên $f'(x)$ không đổi dấu khi qua $x = -2$. Chỉ có $x = 0$ và $x = 1$ làm $f'(x)$ đổi dấu, vậy hàm số có đúng 2 điểm cực trị.",
+        difficulty: "Medium",
+        bloomLevel: "Thông hiểu"
+      },
+      {
+        id: "p1_q9",
+        question: "Trong không gian $Oxyz$, cho mặt phẳng $(P): 2x - y + 3z - 1 = 0$. Vectơ nào sau đây là một vectơ pháp tuyến của $(P)$?",
+        type: "mcq",
+        options: ["$\\vec{n} = (2; -1; 3)$", "$\\vec{n} = (2; 1; 3)$", "$\\vec{n} = (-2; 1; 3)$", "$\\vec{n} = (2; -1; -1)$"],
+        correctAnswer: 0,
+        explanation: "Mặt phẳng $Ax + By + Cz + D = 0$ có vectơ pháp tuyến $\\vec{n} = (A; B; C) = (2; -1; 3)$.",
+        difficulty: "Easy",
+        bloomLevel: "Nhận biết"
+      },
+      {
+        id: "p1_q10",
+        question: "Cho hàm số $y = f(x)$ có bảng biến thiên như hình vẽ. Tiệm cận đứng và tiệm cận ngang của đồ thị hàm số lần lượt là:",
+        type: "mcq",
+        options: ["$x = 1$ và $y = -2$", "$x = -2$ và $y = 1$", "$x = 1$ và $y = 2$", "$x = -1$ và $y = -2$"],
+        correctAnswer: 0,
+        diagramSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" class="w-full max-w-md stroke-slate-800 dark:stroke-slate-200 fill-none"><rect x="5" y="5" width="310" height="110" rx="6" stroke-width="1.5" class="fill-slate-50 dark:fill-slate-900"/><line x1="5" y1="35" x2="315" y2="35" stroke-width="1.5"/><line x1="5" y1="65" x2="315" y2="65" stroke-width="1.5"/><line x1="55" y1="5" x2="55" y2="115" stroke-width="1.5"/><text x="25" y="25" class="fill-slate-800 dark:fill-slate-100 font-bold text-xs italic">x</text><text x="70" y="25" class="fill-slate-600 dark:fill-slate-300 text-xs">-∞</text><text x="175" y="25" class="fill-slate-800 dark:fill-slate-100 font-bold text-xs">1</text><text x="285" y="25" class="fill-slate-600 dark:fill-slate-300 text-xs">+∞</text><text x="25" y="53" class="fill-slate-800 dark:fill-slate-100 font-bold text-xs italic">y'</text><text x="110" y="53" class="fill-emerald-600 font-bold text-sm">+</text><line x1="178" y1="35" x2="178" y2="115" stroke-width="1.2"/><line x1="182" y1="35" x2="182" y2="115" stroke-width="1.2"/><text x="245" y="53" class="fill-emerald-600 font-bold text-sm">+</text><text x="25" y="95" class="fill-slate-800 dark:fill-slate-100 font-bold text-xs italic">y</text><text x="65" y="105" class="fill-slate-600 dark:fill-slate-300 text-[11px]">-2</text><line x1="80" y1="102" x2="165" y2="75" stroke-width="1.5" stroke="#4f46e5"/><text x="160" y="73" class="fill-slate-600 dark:fill-slate-300 text-[11px]">+∞</text><text x="195" y="108" class="fill-slate-600 dark:fill-slate-300 text-[11px]">-∞</text><line x1="215" y1="105" x2="280" y2="78" stroke-width="1.5" stroke="#4f46e5"/><text x="285" y="75" class="fill-slate-600 dark:fill-slate-300 text-[11px]">-2</text></svg>`,
+        imageCaption: "Bảng biến thiên hàm số có tiệm cận đứng x = 1 và tiệm cận ngang y = -2",
+        explanation: "Từ bảng biến thiên: $\\lim_{x \\to 1^-} y = +\\infty \\Rightarrow$ đường thẳng $x = 1$ là tiệm cận đứng. Khi $x \\to \\pm\\infty$, $y \\to -2 \\Rightarrow$ đường thẳng $y = -2$ là tiệm cận ngang.",
+        difficulty: "Medium",
+        bloomLevel: "Thông hiểu"
+      },
+      {
+        id: "p1_q11",
+        question: "Cho hai biến cố độc lập $A$ và $B$ với $P(A) = 0.4$ và $P(B) = 0.5$. Xác suất của biến cố giao $P(A \\cap B)$ là:",
+        type: "mcq",
+        options: ["0.2", "0.9", "0.1", "0.45"],
+        correctAnswer: 0,
+        explanation: "Do hai biến cố $A$ và $B$ độc lập nên $P(A \\cap B) = P(A) \\cdot P(B) = 0.4 \\times 0.5 = 0.2$.",
+        difficulty: "Easy",
+        bloomLevel: "Nhận biết"
+      },
+      {
+        id: "p1_q12",
+        question: "Bảng ghép nhóm dưới đây thống kê thời gian học trực tuyến trong tuần của 40 học sinh lớp 12. Nhóm chứa mốt của mẫu số liệu là:",
+        type: "mcq",
+        options: ["[10; 15)", "[5; 10)", "[15; 20)", "[0; 5)"],
+        correctAnswer: 0,
+        tableMarkdown: "| Thời gian (giờ) | [0; 5) | [5; 10) | [10; 15) | [15; 20) | [20; 25) |\n| :--- | :---: | :---: | :---: | :---: | :---: |\n| Số học sinh | 4 | 12 | 14 | 8 | 2 |",
+        explanation: "Tần số lớn nhất là 14 ứng với nhóm $[10; 15)$. Do đó nhóm chứa mốt là $[10; 15)$.",
+        difficulty: "Medium",
+        bloomLevel: "Thông hiểu"
+      },
+
+      // PHẦN II: Trắc nghiệm Đúng / Sai (4 câu)
+      {
+        id: "p2_q1",
+        question: "Cho hàm số bậc ba $y = f(x) = x^3 - 3x^2 + 2$. Xét tính Đúng/Sai của các mệnh đề sau:",
+        type: "true_false",
+        options: [
+          "a) Hàm số nghịch biến trên khoảng (0; 2).",
+          "b) Điểm cực đại của đồ thị hàm số là (0; 2).",
+          "c) Giá trị lớn nhất của hàm số trên đoạn [-1; 3] bằng 2.",
+          "d) Đường thẳng y = m cắt đồ thị hàm số tại 3 điểm phân biệt khi và chỉ khi -2 < m < 2."
+        ],
+        tfAnswers: [true, true, true, true],
+        correctAnswer: 0,
+        explanation: "a) $y' = 3x^2 - 6x = 3x(x-2) < 0$ trên $(0; 2) \\Rightarrow$ ĐÚNG. b) Cực đại tại $x = 0, y = 2 \\Rightarrow$ ĐÚNG. c) $f(-1)=-2, f(0)=2, f(2)=-2, f(3)=2 \\Rightarrow \\max = 2 \\Rightarrow$ ĐÚNG. d) Cực đại là 2, cực tiểu là -2, cắt tại 3 điểm khi $-2 < m < 2 \\Rightarrow$ ĐÚNG.",
         difficulty: "Hard",
         bloomLevel: "Vận dụng"
+      },
+      {
+        id: "p2_q2",
+        question: "Trong không gian $Oxyz$, cho điểm $A(1; 2; -1)$, mặt phẳng $(P): x + 2y - 2z + 5 = 0$ và đường thẳng $d: \\frac{x-1}{2} = \\frac{y+1}{1} = \\frac{z}{2}$. Xét tính Đúng/Sai:",
+        type: "true_false",
+        options: [
+          "a) Vectơ chỉ phương của đường thẳng d là u = (2; 1; 2).",
+          "b) Điểm A thuộc mặt phẳng (P).",
+          "c) Khoảng cách từ điểm A đến mặt phẳng (P) bằng 4.",
+          "d) Đường thẳng d song song với mặt phẳng (P)."
+        ],
+        tfAnswers: [true, false, true, true],
+        correctAnswer: 0,
+        explanation: "a) Đúng: $\\vec{u} = (2; 1; 2)$. b) Thay tọa độ $A: 1 + 2(2) - 2(-1) + 5 = 12 \\neq 0 \\Rightarrow$ SAI. c) $d(A, P) = \\frac{|1 + 4 + 2 + 5|}{\\sqrt{1+4+4}} = \\frac{12}{3} = 4 \\Rightarrow$ ĐÚNG. d) $\\vec{n}_P \\cdot \\vec{u}_d = 1(2) + 2(1) - 2(2) = 0$, điểm $(1; -1; 0) \\in d$ không thuộc $(P) \\Rightarrow d // (P) \\Rightarrow$ ĐÚNG.",
+        difficulty: "Hard",
+        bloomLevel: "Vận dụng"
+      },
+      {
+        id: "p2_q3",
+        question: "Một hộp chứa 10 quả cầu gồm 6 quả màu đỏ và 4 quả màu xanh. Lấy ngẫu nhiên đồng thời 3 quả cầu từ hộp. Xét tính Đúng/Sai:",
+        type: "true_false",
+        options: [
+          "a) Số phần tử của không gian mẫu là C(10, 3) = 120.",
+          "b) Xác suất để lấy được cả 3 quả màu đỏ bằng 1/6.",
+          "c) Xác suất để lấy được ít nhất 1 quả màu xanh bằng 5/6.",
+          "d) Xác suất để lấy được 3 quả cùng màu bằng 1/4."
+        ],
+        tfAnswers: [true, true, true, false],
+        correctAnswer: 0,
+        explanation: "a) $n(\\Omega) = C_{10}^3 = 120 \\Rightarrow$ ĐÚNG. b) $P = C_6^3 / 120 = 20/120 = 1/6 \\Rightarrow$ ĐÚNG. c) Biến cố đối: cả 3 quả đỏ có xác suất $1/6 \\Rightarrow P = 1 - 1/6 = 5/6 \\Rightarrow$ ĐÚNG. d) Cùng màu: cả 3 đỏ hoặc cả 3 xanh: $(C_6^3 + C_4^3)/120 = 24/120 = 1/5 \\neq 1/4 \\Rightarrow$ SAI.",
+        difficulty: "Hard",
+        bloomLevel: "Vận dụng"
+      },
+      {
+        id: "p2_q4",
+        question: "Một doanh nghiệp sản xuất một loại sản phẩm với hàm tổng chi phí $C(x) = 2x^2 + 40x + 1800$ (nghìn đồng), với $x > 0$. Chi phí trung bình là $\\overline{C}(x) = \\frac{C(x)}{x}$. Xét tính Đúng/Sai:",
+        type: "true_false",
+        options: [
+          "a) Hàm chi phí trung bình là C̄(x) = 2x + 40 + 1800/x.",
+          "b) Khi doanh nghiệp sản xuất 20 sản phẩm thì chi phí trung bình là 170 nghìn đồng/sản phẩm.",
+          "c) Chi phí trung bình đạt giá trị nhỏ nhất khi sản xuất 30 sản phẩm.",
+          "d) Chi phí trung bình nhỏ nhất là 150 nghìn đồng/sản phẩm."
+        ],
+        tfAnswers: [true, true, true, false],
+        correctAnswer: 0,
+        explanation: "a) Đúng. b) $\\overline{C}(20) = 2(20) + 40 + 1800/20 = 170 \\Rightarrow$ ĐÚNG. c) $\\overline{C}'(x) = 2 - 1800/x^2 = 0 \\Leftrightarrow x = 30 \\Rightarrow$ ĐÚNG. d) $\\overline{C}(30) = 2(30) + 40 + 1800/30 = 160 \\neq 150 \\Rightarrow$ SAI.",
+        difficulty: "Expert",
+        bloomLevel: "Vận dụng cao"
+      },
+
+      // PHẦN III: Trắc nghiệm Trả Lời Ngắn (6 câu)
+      {
+        id: "p3_q1",
+        question: "Tìm giá trị nhỏ nhất của hàm số $y = x + \\frac{9}{x}$ trên khoảng $(0; +\\infty)$.",
+        type: "short_answer",
+        options: [],
+        shortAnswerKey: "6",
+        correctAnswer: 0,
+        explanation: "Theo bất đẳng thức Cauchy: $x + \\frac{9}{x} \\ge 2\\sqrt{x \\cdot \\frac{9}{x}} = 6$. Đẳng thức xảy ra khi $x = 3$.",
+        difficulty: "Medium",
+        bloomLevel: "Thông hiểu"
+      },
+      {
+        id: "p3_q2",
+        question: "Cho hình chóp tứ giác đều $S.ABCD$ có cạnh đáy bằng 4, chiều cao $SO = 6$. Thể tích khối chóp $S.ABCD$ bằng bao nhiêu?",
+        type: "short_answer",
+        options: [],
+        shortAnswerKey: "32",
+        correctAnswer: 0,
+        explanation: "Thể tích $V = \\frac{1}{3} S_{đáy} \\cdot h = \\frac{1}{3} \\cdot 4^2 \\cdot 6 = 32$.",
+        difficulty: "Medium",
+        bloomLevel: "Thông hiểu"
+      },
+      {
+        id: "p3_q3",
+        question: "Một hạt cườm trang trí bằng gỗ có dạng khối tròn xoay được tiện quanh trục $Ox$. Mặt ngoài cong theo $y = \\sqrt{4 - x^2}$ (đối xứng qua gốc tọa độ), ở giữa được khoét một lỗ trụ tròn có bán kính $r = 1$ cm dọc theo trục $Ox$. Thể tích phần gỗ còn lại của hạt cườm là bao nhiêu $\\pi$ cm³? (Làm tròn đến 2 chữ số thập phân, ví dụ: 5.33)",
+        type: "short_answer",
+        options: [],
+        shortAnswerKey: "5.33",
+        diagramSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" class="w-64 h-44 stroke-slate-800 dark:stroke-slate-200 fill-none"><line x1="20" y1="80" x2="220" y2="80" stroke-dasharray="3 3" stroke-width="1"/><text x="222" y="83" class="fill-slate-600 dark:fill-slate-400 text-[10px]">x</text><ellipse cx="120" cy="80" rx="70" ry="50" stroke-width="1.5" class="fill-amber-500/20"/><rect x="60" y="65" width="120" height="30" rx="3" stroke-width="1.5" stroke="#ef4444" class="fill-white dark:fill-slate-900"/><text x="100" y="84" class="fill-rose-600 font-bold text-[10px]">Lỗ khoét r=1</text><line x1="120" y1="30" x2="120" y2="130" stroke-dasharray="2 2" stroke-width="1"/><text x="123" y="25" class="fill-slate-600 dark:fill-slate-400 text-[10px]">y</text></svg>`,
+        imageCaption: "Khối tròn xoay hạt cườm elip khoét lỗ trụ r = 1 cm dọc trục Ox",
+        correctAnswer: 0,
+        explanation: "Giao điểm $4 - x^2 = 1^2 \\Rightarrow x = \\pm\\sqrt{3}$. Thể tích: $V = \\pi \\int_{-\\sqrt{3}}^{\\sqrt{3}} (4 - x^2 - 1)dx = \\pi [3x - x^3/3]_{-\\sqrt{3}}^{\\sqrt{3}} = 4\\sqrt{3}\\pi \\approx 5.33\\pi$.",
+        difficulty: "Expert",
+        bloomLevel: "Vận dụng cao"
+      },
+      {
+        id: "p3_q4",
+        question: "Khung đèn hình đa giác đều 12 đỉnh $A_1A_2...A_{12}$ nội tiếp đường tròn. Tại các đỉnh gắn bóng đèn gồm 4 bóng đỏ (tại $A_1, A_4, A_7, A_{10}$) và 8 bóng xanh ở các đỉnh còn lại. Chọn ngẫu nhiên 3 đỉnh của đa giác. Có bao nhiêu tam giác tạo thành có đúng 1 đỉnh gắn bóng đèn màu đỏ?",
+        type: "short_answer",
+        options: [],
+        shortAnswerKey: "112",
+        diagramSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="w-52 h-52 stroke-slate-800 dark:stroke-slate-200 fill-none"><circle cx="100" cy="100" r="70" stroke-dasharray="3 3" stroke-width="1"/><polygon points="100,30 135,39 161,65 170,100 161,135 135,161 100,170 65,161 39,135 30,100 39,65 65,39" stroke-width="1.5" class="stroke-indigo-600"/><circle cx="100" cy="30" r="5" class="fill-rose-500 stroke-rose-600"/><circle cx="170" cy="100" r="5" class="fill-rose-500 stroke-rose-600"/><circle cx="100" cy="170" r="5" class="fill-rose-500 stroke-rose-600"/><circle cx="30" cy="100" r="5" class="fill-rose-500 stroke-rose-600"/><circle cx="135" cy="39" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="161" cy="65" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="161" cy="135" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="135" cy="161" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="65" cy="161" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="39" cy="135" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="39" cy="65" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><circle cx="65" cy="39" r="3.5" class="fill-emerald-500 stroke-emerald-600"/><text x="95" y="20" class="fill-rose-600 font-bold text-[10px]">A₁</text><text x="175" y="103" class="fill-rose-600 font-bold text-[10px]">A₄</text><text x="95" y="185" class="fill-rose-600 font-bold text-[10px]">A₇</text><text x="12" y="103" class="fill-rose-600 font-bold text-[10px]">A₁₀</text></svg>`,
+        imageCaption: "Đa giác đều 12 đỉnh với 4 đỉnh đỏ A1, A4, A7, A10 và 8 đỉnh xanh",
+        correctAnswer: 0,
+        explanation: "Chọn 1 đỉnh màu đỏ từ 4 đỉnh: $C_4^1 = 4$. Chọn 2 đỉnh màu xanh từ 8 đỉnh: $C_8^2 = 28$. Vì các đỉnh nằm trên đường tròn nên không có 3 điểm nào thẳng hàng, mỗi bộ 3 đỉnh luôn tạo thành tam giác. Vậy số tam giác là $4 \\times 28 = 112$.",
+        difficulty: "Expert",
+        bloomLevel: "Vận dụng cao"
+      },
+      {
+        id: "p3_q5",
+        question: "Bác An đi chợ mua ba loại nông sản gồm: Rau muống (bó), Bí xanh (kg) và Cà chua (kg) trong ba ngày với đơn giá mỗi loại không đổi (theo bảng). Hỏi vào ngày Thứ Năm, bác An mua 2 bó rau muống, 2 kg bí xanh và 2 kg cà chua thì phải trả tất cả bao nhiêu nghìn đồng?",
+        type: "short_answer",
+        options: [],
+        shortAnswerKey: "90",
+        tableMarkdown: "| Ngày mua | Rau muống (bó) | Bí xanh (kg) | Cà chua (kg) | Tổng tiền (nghìn đồng) |\n| :--- | :---: | :---: | :---: | :---: |\n| Thứ Hai | 2 | 3 | 1 | 85 |\n| Thứ Ba | 3 | 2 | 2 | 95 |\n| Thứ Tư | 1 | 4 | 3 | 120 |",
+        correctAnswer: 0,
+        explanation: "Gọi $x, y, z$ là đơn giá. Hệ: $2x+3y+z=85; 3x+2y+2z=95; x+4y+3z=120$. Giải hệ được $x=10, y=15, z=20$ (nghìn đồng). Ngày Thứ Năm: $2(10) + 2(15) + 2(20) = 90$ nghìn đồng.",
+        difficulty: "Hard",
+        bloomLevel: "Vận dụng"
+      },
+      {
+        id: "p3_q6",
+        question: "Hai xạ thủ độc lập cùng bắn vào một mục tiêu, mỗi người bắn một viên đạn. Xác suất bắn trúng mục tiêu của xạ thủ thứ nhất là 0.8, của xạ thủ thứ hai là 0.7. Xác suất để mục tiêu bị trúng ít nhất một viên đạn bằng bao nhiêu?",
+        type: "short_answer",
+        options: [],
+        shortAnswerKey: "0.94",
+        correctAnswer: 0,
+        explanation: "Xác suất cả hai xạ thủ đều bắn trượt là: $P = (1 - 0.8) \\times (1 - 0.7) = 0.2 \\times 0.3 = 0.06$. Do đó xác suất mục tiêu bị trúng ít nhất một viên đạn là: $1 - 0.06 = 0.94$.",
+        difficulty: "Medium",
+        bloomLevel: "Thông hiểu"
       }
     ]
   }
@@ -278,40 +502,11 @@ const EMPTY_EXAM: ExamData = {
   questions: []
 };
 
-// Kiểm tra xem đề thi có phải là đề thi mẫu, dữ liệu demo cũ hoặc fallback tự sinh hay không
+// Kiểm tra xem đề thi có phải là dữ liệu rác cũ cần dọn dẹp hay không
 const isExamSampleOrFallback = (data: any): boolean => {
   if (!data) return true;
-  if (data.id?.startsWith("preset-") || data.id === "preset-toan12-2026") return true;
-  if (data.title?.includes("Đề Thi Mẫu")) return true;
-  if (data.title === "CCM" || data.title?.toLowerCase().includes("ccm")) return true;
-  if (data.title?.startsWith("Đề Thi Mới")) return true;
-  if (
-    data.schoolName === "Trường THCS / THPT" ||
-    data.schoolName === "Trường THPT Chuyên Lê Hồng Phong" ||
-    data.schoolName === "Trường THCS Chu Văn An" ||
-    data.schoolName === "Trường Tiểu Học Nguyễn Bỉnh Khiêm"
-  ) return true;
-  if (Array.isArray(data.questions) && data.questions.length > 0) {
-    const hasSampleQuestion = data.questions.some((q: any) => {
-      const text = (q.question || "").toLowerCase();
-      return (
-        text.includes("nghiệm của phương trình 2^(x - 1)") ||
-        text.includes("nghiệm của phương trình 2^(x-1)") ||
-        text.includes("cho hàm số y = f(x) liên tục trên r") ||
-        text.includes("trong không gian oxyz") ||
-        text.includes("tập xác định của hàm số y = log") ||
-        text.includes("tích phân") ||
-        text.includes("triết học mác") ||
-        text.includes("chiến dịch điện biên phủ") ||
-        text.includes("chuyện người con gái nam xương") ||
-        text.includes("tam giác abc vuông tại a") ||
-        text.includes("phần i (trắc nghiệm 4 lựa chọn)") ||
-        text.includes("lời giải chi tiết chuẩn xác") ||
-        text.includes("chưa có lời giải chi tiết cho câu hỏi này")
-      );
-    });
-    if (hasSampleQuestion) return true;
-  }
+  if (data.id === "old-dummy-sample" || data.id === "ccm-dummy") return true;
+  if (data.title === "CCM" && (!data.questions || data.questions.length === 0)) return true;
   return false;
 };
 
@@ -339,7 +534,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     return EMPTY_EXAM;
   });
 
-  // Dọn dẹp dứt điểm dữ liệu mẫu fallback cũ còn sót lại trong bộ nhớ trình duyệt ngay khi load
+  // Dọn dẹp dữ liệu rác cũ còn sót lại trong bộ nhớ trình duyệt ngay khi load
   useEffect(() => {
     const saved = localStorage.getItem("ai_studio_current_exam");
     let needsWipe = false;
@@ -353,19 +548,21 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         needsWipe = true;
       }
     }
-    if (needsWipe || isExamSampleOrFallback(exam)) {
+    if (needsWipe) {
       localStorage.removeItem("ai_studio_current_exam");
       setExam(EMPTY_EXAM);
       setVariants([]);
     }
   }, []);
 
-  // Save changes to localStorage (chỉ lưu đề do người dùng tự tạo hoặc quét thực tế, không lưu đề mẫu)
+  // Save changes to localStorage
   useEffect(() => {
     if (!exam.title && exam.questions.length === 0) {
       localStorage.removeItem("ai_studio_current_exam");
-    } else if (!isExamSampleOrFallback(exam)) {
-      localStorage.setItem("ai_studio_current_exam", JSON.stringify(exam));
+    } else {
+      try {
+        localStorage.setItem("ai_studio_current_exam", JSON.stringify(exam));
+      } catch (e) {}
     }
   }, [exam]);
 
@@ -421,6 +618,11 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
   const [editShortAnswerKey, setEditShortAnswerKey] = useState("");
   const [editExplanation, setEditExplanation] = useState("");
   const [editBloomLevel, setEditBloomLevel] = useState<"Nhận biết" | "Thông hiểu" | "Vận dụng" | "Vận dụng cao">("Thông hiểu");
+  const [editImageUrl, setEditImageUrl] = useState("");
+  const [editImageCaption, setEditImageCaption] = useState("");
+  const [editDiagramSvg, setEditDiagramSvg] = useState("");
+  const [editTableMarkdown, setEditTableMarkdown] = useState("");
+  const [editPoints, setEditPoints] = useState<string>("");
 
   // Student Online Simulator State
   const [selectedVariantCode, setSelectedVariantCode] = useState<string>("101");
@@ -1157,9 +1359,9 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
     if (validFiles.length === 0) return;
 
-    const remainingSlots = 10 - scanFiles.length;
+    const remainingSlots = 50 - scanFiles.length;
     if (remainingSlots <= 0) {
-      showToast("⚠️ Đã đạt giới hạn tối đa 10 tệp đề thi cho một lần bóc tách!");
+      showToast("⚠️ Đã đạt giới hạn tối đa 50 tệp đề thi cho một lần bóc tách!");
       return;
     }
 
@@ -1220,7 +1422,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     }
 
     if (validFiles.length > remainingSlots) {
-      showToast(`ℹ️ Đã thêm ${remainingSlots} tệp hợp lệ (tối đa 10 tệp cho một lần bóc tách).`);
+      showToast(`ℹ️ Đã thêm ${remainingSlots} tệp hợp lệ (tối đa 50 tệp cho một lần bóc tách).`);
     } else {
       showToast(`✅ Đã thêm ${allowedFiles.length} tệp vào danh sách chuẩn bị bóc tách.`);
     }
@@ -1292,13 +1494,10 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
     showToast("Đã điền nội dung đề mẫu. Thầy/Cô có thể bấm 'Tách câu hỏi ngay'!");
   };
 
-  const handleParseLocalText = () => {
-    if (!rawTextPrompt.trim()) {
-      showToast("Vui lòng dán nội dung câu hỏi đề thi vào khung trước khi bấm tách!");
-      return;
-    }
+  const extractQuestionsFromText = (inputText: string): ExamQuestion[] => {
+    if (!inputText || !inputText.trim()) return [];
 
-    let raw = rawTextPrompt.trim()
+    let raw = inputText.trim()
       .normalize("NFC")
       .replace(/[\uFEFF\u200B\u200C\u200D\u00A0]/g, " ")
       .replace(/\r\n/g, "\n")
@@ -1320,15 +1519,28 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         answerKeyMap[qNum] = optLetter === "A" ? 0 : optLetter === "B" ? 1 : optLetter === "C" ? 2 : 3;
       });
 
+      // Chỉ cắt bỏ nếu bảng đáp án thực sự nằm ở cuối và phía sau KHÔNG còn câu hỏi nào
       const tableIndex = raw.search(answerTableRegex);
       if (tableIndex > 100) {
-        raw = raw.substring(0, tableIndex).trim();
+        const remainingText = raw.substring(tableIndex);
+        const questionsAfterTable = [...remainingText.matchAll(/(?:^|\n)\s*(?:(?:Câu|Bài|Question|Q\.?)\s*\d+|\d+[\s.:\)\/\-]+[A-ZÀ-Ỹa-zà-ỹ])/gi)];
+        if (questionsAfterTable.length <= 2) {
+          raw = raw.substring(0, tableIndex).trim();
+        }
       }
     }
 
-    // 2. Chia các khối câu hỏi
-    const questionHeaderRegex = /(?=(?:^|\n)\s*(?:(?:Câu|Bài|Question|Q\.?)\s*\d+[\s.:\)-]+|\[(?:Câu\s*)?\d+\][\s.:\)-]*|\(\s*(?:Câu\s*)?\d+\s*\)[\s.:\)-]*|\d+[\s.:\)-]+(?=[A-ZÀ-Ỹa-zà-ỹ0-9"“'\[\(])))/i;
-    const qBlocks = raw.split(questionHeaderRegex);
+    // 2. Chia các khối câu hỏi (Hỗ trợ 50, 80, 100+ câu hỏi)
+    const questionHeaderRegex = /(?=(?:^|\n|\s{3,}|\t)\s*(?:(?:Câu|Bài|Question|Q\.?)\s*\d+[\s.:\)\/\-]*|\[(?:Câu\s*)?\d+\][\s.:\)\/\-]*|\(\s*(?:Câu\s*)?\d+\s*\)[\s.:\)\/\-]*|\d+[\s.:\)\/\-]+(?=[A-ZÀ-Ỹa-zà-ỹ0-9"“'\[\(])))/i;
+    let qBlocks = raw.split(questionHeaderRegex);
+
+    // Nếu không tách được theo format "Câu 1:", thử tách theo các đoạn văn bản
+    if (qBlocks.length <= 1) {
+      const paragraphBlocks = raw.split(/\n\s*\n+/).filter(b => b.trim().length > 10);
+      if (paragraphBlocks.length > 1) {
+        qBlocks = paragraphBlocks;
+      }
+    }
     const extractedQuestions: ExamQuestion[] = [];
 
     for (let i = 0; i < qBlocks.length; i++) {
@@ -1336,13 +1548,13 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       if (!block || block.length < 5) continue;
 
       let qNumber = extractedQuestions.length + 1;
-      const numMatch = block.match(/^(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*(\d+)/i);
+      const numMatch = block.match(/^(?:(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*(\d+)|\(?\[?(\d+)[\)\]]?[\s.:\/\-])/i);
       if (numMatch) {
-        qNumber = parseInt(numMatch[1], 10);
+        qNumber = parseInt(numMatch[1] || numMatch[2], 10);
       }
 
-      // Tìm các phương án A, B, C, D
-      const optPattern = /(?:^|\n|\s{2,}|\t|\b)([\*]?[A-D][\*]?)[.:\)\-]\s*/gi;
+      // Tìm các phương án A, B, C, D (hỗ trợ A., B., C., D. hoặc a., b., c., d. hoặc A/, B/, C/, D/)
+      const optPattern = /(?:^|\n|\s{2,}|\t|\b)(?:[\(\[]?[\*]?([A-Da-d])[\*]?[\)\]]?)[.:\)\/\-]\s*|(?:^|\n|\s{2,}|\t|\b)\(([\*]?[A-Da-d][\*]?)\)\s*/gi;
       const optMatches = [...block.matchAll(optPattern)];
 
       let qText = block;
@@ -1351,14 +1563,14 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       let explanation = "Lời giải chi tiết chuẩn xác.";
 
       // Đáp án có dấu sao *A. hoặc A*.
-      const starMatch = block.match(/(?:^|\n|\s{2,}|\t)(?:\*([A-D])|([A-D])\*)[.:\)\-]/i);
+      const starMatch = block.match(/(?:^|\n|\s{2,}|\t)(?:\*([A-Da-d])|([A-Da-d])\*)[.:\)\/\-]/i);
       if (starMatch) {
         const starLetter = (starMatch[1] || starMatch[2]).toUpperCase();
         correctAnswer = starLetter === "A" ? 0 : starLetter === "B" ? 1 : starLetter === "C" ? 2 : 3;
       }
 
       // Đáp án inline
-      const inlineAnsMatch = block.match(/(?:Đáp\s*án|Đ\/A|Key|Answer|Chọn|ĐA|Đáp\s*số)[\s.:]+([A-D])/i);
+      const inlineAnsMatch = block.match(/(?:Đáp\s*án|Đ\/A|Key|Answer|Chọn|ĐA|Đáp\s*số)[\s.:]+([A-Da-d])/i);
       if (inlineAnsMatch) {
         const letter = inlineAnsMatch[1].toUpperCase();
         correctAnswer = letter === "A" ? 0 : letter === "B" ? 1 : letter === "C" ? 2 : letter === "D" ? 3 : 0;
@@ -1373,7 +1585,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       }
 
       if (optMatches.length >= 2) {
-        const firstOptIndex = block.search(/(?:^|\n|\s{2,}|\t)(?:[\*]?[A-D][\*]?)[.:\)\-]/i);
+        const firstOptIndex = block.search(/(?:^|\n|\s{2,}|\t)(?:[\(\[]?[\*]?[A-Da-d][\*]?[\)\]]?)[.:\)\/\-]/i);
         if (firstOptIndex > 0) {
           qText = block.substring(0, firstOptIndex).trim();
         }
@@ -1381,7 +1593,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         const foundOpts: Record<string, string> = {};
         for (let oIdx = 0; oIdx < optMatches.length; oIdx++) {
           const currentMatch = optMatches[oIdx];
-          const rawLetter = currentMatch[1].replace(/\*/g, "").toUpperCase();
+          const rawLetter = (currentMatch[1] || currentMatch[2] || "").replace(/[\*\(\)\[\]]/g, "").toUpperCase();
           const startIdx = currentMatch.index! + currentMatch[0].length;
           const endIdx = oIdx + 1 < optMatches.length ? optMatches[oIdx + 1].index! : block.length;
           let optContent = block.substring(startIdx, endIdx).trim();
@@ -1400,7 +1612,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       }
 
       qText = qText
-        .replace(/^(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*\d+[\s.:\)-]+/i, "")
+        .replace(/^(?:(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*\d+[\s.:\)\/\-]+|\(?\[?\d+[\)\]]?[\s.:\/\-]+)/i, "")
         .replace(/^\([0-9,.]+\s*(?:điểm|đ)\)[\s.:-]*/i, "")
         .replace(/^\[[0-9,.]+\s*(?:điểm|đ)\][\s.:-]*/i, "")
         .replace(/^\((?:NB|TH|VD|VDC)\)[\s.:-]*/i, "")
@@ -1420,6 +1632,17 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       });
     }
 
+    return extractedQuestions;
+  };
+
+  const handleParseLocalText = () => {
+    if (!rawTextPrompt.trim()) {
+      showToast("Vui lòng dán nội dung câu hỏi đề thi vào khung trước khi bấm tách!");
+      return;
+    }
+
+    const extractedQuestions = extractQuestionsFromText(rawTextPrompt);
+
     if (extractedQuestions.length === 0) {
       showToast("⚠️ Chưa nhận diện được câu hỏi trắc nghiệm trong văn bản. Thầy/Cô vui lòng bổ sung nội dung hoặc tạo câu hỏi mới.");
       setActiveSubTab("edit");
@@ -1432,12 +1655,12 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
     }));
 
     setActiveSubTab("edit");
-    showToast(`🎉 Đã nhận diện và nạp thành công ${extractedQuestions.length} câu hỏi vào đề thi!`);
+    showToast(`🎉 Đã nhận diện và nạp thành công toàn bộ ${extractedQuestions.length} câu hỏi vào đề thi!`);
   };
 
   const handleScanExam = async () => {
     if (scanFiles.length === 0 && !rawTextPrompt.trim()) {
-      showToast("Vui lòng tải lên ít nhất 1 ảnh/tệp đề thi (tối đa 5 tệp) hoặc dán văn bản đề thi!");
+      showToast("Vui lòng tải lên ít nhất 1 ảnh/tệp đề thi hoặc dán văn bản đề thi!");
       return;
     }
 
@@ -1465,6 +1688,37 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
     }, 60000);
 
     try {
+      let preExtractedRaw = rawTextPrompt.trim();
+
+      // Đọc trước nội dung từ các tệp .docx, .txt, .csv trên trình duyệt để luôn sẵn sàng phân tích
+      for (const item of scanFiles) {
+        const lower = item.name.toLowerCase();
+        if (lower.endsWith(".docx")) {
+          try {
+            const ab = await item.file.arrayBuffer();
+            const mRes = await mammoth.extractRawText({ arrayBuffer: ab });
+            if (mRes.value && mRes.value.trim()) {
+              preExtractedRaw = preExtractedRaw ? preExtractedRaw + "\n\n" + mRes.value.trim() : mRes.value.trim();
+            }
+          } catch (e) {
+            console.warn("Client extract docx error:", e);
+          }
+        } else if (lower.endsWith(".txt") || lower.endsWith(".csv")) {
+          try {
+            const t = await item.file.text();
+            if (t && t.trim()) {
+              preExtractedRaw = preExtractedRaw ? preExtractedRaw + "\n\n" + t.trim() : t.trim();
+            }
+          } catch (e) {
+            console.warn("Client read txt error:", e);
+          }
+        }
+      }
+
+      if (preExtractedRaw && preExtractedRaw !== rawTextPrompt) {
+        setRawTextPrompt(preExtractedRaw);
+      }
+
       let filesPayload: Array<{ fileBase64: string; mimeType: string; fileName: string }> = [];
 
       if (scanFiles.length > 0) {
@@ -1472,9 +1726,16 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         filesPayload = await Promise.all(
           scanFiles.map(async (item) => {
             const base64 = await fileToBase64(item.file);
+            const lower = item.name.toLowerCase();
+            let mime = item.file.type || "";
+            if (lower.endsWith(".docx")) mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            else if (lower.endsWith(".doc")) mime = "application/msword";
+            else if (lower.endsWith(".pdf")) mime = "application/pdf";
+            else if (lower.endsWith(".txt") || lower.endsWith(".csv")) mime = "text/plain";
+            else if (/\.(jpe?g|png|webp|heic|bmp)$/i.test(lower)) mime = mime || "image/jpeg";
             return {
               fileBase64: base64,
-              mimeType: item.file.type || (item.file.name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : item.file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+              mimeType: mime || "image/jpeg",
               fileName: item.name
             };
           })
@@ -1493,7 +1754,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         });
       }, 500);
 
-      const detectedContext = detectSubjectFromContext(scanFiles, rawTextPrompt, exam.subject);
+      const detectedContext = detectSubjectFromContext(scanFiles, preExtractedRaw || rawTextPrompt, exam.subject);
       const targetSubject = (detectedContext.subject && detectedContext.subject !== "Đề Thi Tổng Hợp")
         ? detectedContext.subject
         : (exam.subject && exam.subject !== "Toán Học" ? exam.subject : "Toán Học");
@@ -1505,8 +1766,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         signal: abortController.signal,
         body: JSON.stringify({
           files: filesPayload,
-          rawText: rawTextPrompt.trim(),
-          promptCustom: rawTextPrompt.trim(),
+          rawText: (preExtractedRaw || rawTextPrompt).trim(),
+          promptCustom: (preExtractedRaw || rawTextPrompt).trim(),
           subject: targetSubject,
           grade: targetGrade,
           title: exam.title
@@ -1527,14 +1788,13 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
           throw new Error("Dung lượng tệp/ảnh quá lớn. Hệ thống đã tự động nén ảnh, vui lòng thử tải lại hoặc giảm bớt số trang.");
         }
         if (response.status === 504 || text.includes("Gateway Time-out") || text.includes("504")) {
-          throw new Error("Máy chủ phản hồi quá thời gian chờ (Timeout). Vui lòng thử lại với ít trang ảnh hơn.");
+          throw new Error("Máy chủ phản hồi quá thời gian chờ (Timeout).");
         }
-        // Nếu nhận text thông thường không parse được
         resData = { data: { questions: [] } };
       }
 
       if (!response.ok || resData.error) {
-        console.warn("Máy chủ chưa phản hồi đầy đủ hoặc không tìm thấy câu hỏi:", resData?.error);
+        console.warn("Máy chủ chưa phản hồi đầy đủ:", resData?.error);
         resData = {
           data: {
             title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : "",
@@ -1563,17 +1823,47 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
           questions: resData.data.questions.map((q: any, idx: number) => ({
             id: `q-${Date.now()}-${idx}`,
             question: q.question,
-            options: Array.isArray(q.options) && q.options.length === 4 ? q.options : ["A", "B", "C", "D"],
+            type: q.type || (Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq"),
+            options: Array.isArray(q.options) && q.options.length >= 2 ? q.options : ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
             correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+            tfAnswers: Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? q.tfAnswers : undefined,
+            shortAnswerKey: q.shortAnswerKey || undefined,
+            imageUrl: q.imageUrl || undefined,
+            imageCaption: q.imageCaption || undefined,
+            diagramSvg: q.diagramSvg || undefined,
+            tableMarkdown: q.tableMarkdown || undefined,
             explanation: q.explanation || "Lời giải chi tiết chuẩn xác.",
+            bloomLevel: q.bloomLevel || (idx < 6 ? "Nhận biết" : idx < 14 ? "Thông hiểu" : "Vận dụng"),
             difficulty: q.difficulty || "Medium"
           }))
         };
 
         setExam(newExam);
         setActiveSubTab("edit");
-        showToast(`🎉 Thành công! Đã nạp ${newExam.questions.length} câu hỏi vào đề thi!`);
+        showToast(`🎉 Thành công! Đã nạp đầy đủ ${newExam.questions.length} câu hỏi vào đề thi!`);
       } else {
+        // Thử dự phòng trích xuất cục bộ từ preExtractedRaw nếu server chưa có kết quả
+        const fallbackText = (preExtractedRaw || rawTextPrompt || "").trim();
+        if (fallbackText.length > 15) {
+          const clientQuestions = extractQuestionsFromText(fallbackText);
+          if (clientQuestions.length > 0) {
+            const newExam: ExamData = {
+              id: "exam-" + Date.now(),
+              title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : `Đề Thi ${targetSubject}`,
+              subject: targetSubject,
+              grade: targetGrade || exam.grade || "Lớp 10",
+              durationMinutes: exam.durationMinutes || 45,
+              schoolName: "",
+              createdDate: new Date().toLocaleDateString("vi-VN"),
+              questions: clientQuestions
+            };
+            setExam(newExam);
+            setActiveSubTab("edit");
+            showToast(`🎉 Đã trích xuất thành công ${clientQuestions.length} câu hỏi từ tài liệu!`);
+            return;
+          }
+        }
+
         // Tệp hoặc văn bản không chứa câu hỏi trắc nghiệm hợp lệ -> Để trống danh sách câu hỏi
         setExam({
           id: "exam-" + Date.now(),
@@ -1597,9 +1887,19 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       console.warn("Quá trình quét đề gặp sự cố:", err);
 
       try {
-        if (rawTextPrompt && rawTextPrompt.trim().length > 15) {
-          handleParseLocalText();
-          return;
+        const fallbackText = (rawTextPrompt || "").trim();
+        if (fallbackText.length > 15) {
+          const clientQuestions = extractQuestionsFromText(fallbackText);
+          if (clientQuestions.length > 0) {
+            setExam(prev => ({
+              ...prev,
+              title: scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "") : prev.title,
+              questions: clientQuestions
+            }));
+            setActiveSubTab("edit");
+            showToast(`🎉 Đã tự động trích xuất ${clientQuestions.length} câu hỏi từ nội dung tài liệu!`);
+            return;
+          }
         }
 
         // Đặt đề thi trống, không tự động sinh câu hỏi mẫu
@@ -1985,10 +2285,16 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
     setEditShortAnswerKey(q.shortAnswerKey || "");
     setEditExplanation(q.explanation || "");
     setEditBloomLevel(q.bloomLevel || "Thông hiểu");
+    setEditImageUrl(q.imageUrl || "");
+    setEditImageCaption(q.imageCaption || "");
+    setEditDiagramSvg(q.diagramSvg || "");
+    setEditTableMarkdown(q.tableMarkdown || "");
+    setEditPoints(q.points !== undefined && q.points !== null ? String(q.points) : "");
   };
 
   const handleSaveQuestion = () => {
     if (!editingQuestionId) return;
+    const parsedPoints = editPoints.trim() !== "" && !isNaN(Number(editPoints)) && Number(editPoints) >= 0 ? Number(editPoints) : undefined;
     setExam((prev) => ({
       ...prev,
       questions: prev.questions.map((q) =>
@@ -2001,8 +2307,13 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
               correctAnswer: editCorrectIdx,
               tfAnswers: editTfAnswers,
               shortAnswerKey: editShortAnswerKey,
+              imageUrl: editImageUrl ? editImageUrl.trim() : undefined,
+              imageCaption: editImageCaption ? editImageCaption.trim() : undefined,
+              diagramSvg: editDiagramSvg ? editDiagramSvg.trim() : undefined,
+              tableMarkdown: editTableMarkdown ? editTableMarkdown.trim() : undefined,
               explanation: editExplanation,
-              bloomLevel: editBloomLevel
+              bloomLevel: editBloomLevel,
+              points: parsedPoints
             }
           : q
       )
@@ -2027,6 +2338,42 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
     showToast("🗑️ Đã xóa trắng toàn bộ thông tin đề thi và câu hỏi!");
   };
 
+  // Bulk Points Distribution Handlers
+  const handleDistributePointsEvenly = (targetTotal = 10) => {
+    if (exam.questions.length === 0) return;
+    const each = Math.round((targetTotal / exam.questions.length) * 100) / 100;
+    setExam((prev) => ({
+      ...prev,
+      questions: prev.questions.map((q) => ({
+        ...q,
+        points: each
+      }))
+    }));
+    showToast(`🎯 Đã chia đều ${targetTotal} điểm cho ${exam.questions.length} câu hỏi (${each}đ/câu)!`);
+  };
+
+  const handleDistributePointsMoET = () => {
+    if (exam.questions.length === 0) return;
+    setExam((prev) => ({
+      ...prev,
+      questions: prev.questions.map((q) => {
+        let p = 0.25;
+        if (q.type === "true_false") p = 1.0;
+        else if (q.type === "short_answer") p = 0.5;
+        else p = 0.25;
+        return { ...q, points: p };
+      })
+    }));
+    showToast("🎯 Đã thiết lập điểm theo chuẩn Bộ GD&ĐT (MCQ: 0.25đ, Đúng/Sai: 1.0đ, Trả lời ngắn: 0.5đ)!");
+  };
+
+  const handleUpdateSingleQuestionPoints = (qId: string, pts: number | undefined) => {
+    setExam((prev) => ({
+      ...prev,
+      questions: prev.questions.map((q) => (q.id === qId ? { ...q, points: pts } : q))
+    }));
+  };
+
   const handleAddNewQuestion = () => {
     const newQ: ExamQuestion = {
       id: "q-custom-" + Date.now(),
@@ -2036,7 +2383,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
       correctAnswer: 0,
       explanation: "Lời giải chi tiết...",
       difficulty: "Medium",
-      bloomLevel: "Thông hiểu"
+      bloomLevel: "Thông hiểu",
+      points: 0.25
     };
     setExam((prev) => ({
       ...prev,
@@ -2051,13 +2399,19 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
     if (activeVar.questions.length === 0) return;
 
     let totalPoints = 0;
+    const hasCustomPoints = activeVar.questions.some((q) => typeof q.points === "number" && q.points > 0);
+    const totalMaxPoints = hasCustomPoints
+      ? activeVar.questions.reduce((acc, q) => acc + (typeof q.points === "number" && q.points > 0 ? q.points : 0), 0)
+      : 10;
+    const defaultPointsPerQ = 10 / Math.max(1, activeVar.questions.length);
 
     activeVar.questions.forEach((q, idx) => {
       const qType = q.type || "mcq";
+      const qPt = (typeof q.points === "number" && q.points > 0) ? q.points : (hasCustomPoints ? 0 : defaultPointsPerQ);
 
       if (qType === "mcq") {
         if (studentMcqAnswers[idx] === q.correctAnswer) {
-          totalPoints += 1;
+          totalPoints += qPt;
         }
       } else if (qType === "true_false") {
         const studentTf = studentTfAnswers[idx] || [];
@@ -2070,23 +2424,22 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
         }
         // Vietnam GDPT 2026 scoring rule for True/False:
         // 1 sub-item = 0.1, 2 sub-items = 0.25, 3 sub-items = 0.5, 4 sub-items = 1.0 point
-        if (correctSubCount === 4) totalPoints += 1.0;
-        else if (correctSubCount === 3) totalPoints += 0.5;
-        else if (correctSubCount === 2) totalPoints += 0.25;
-        else if (correctSubCount === 1) totalPoints += 0.1;
+        const ratio = correctSubCount === 4 ? 1.0 : correctSubCount === 3 ? 0.5 : correctSubCount === 2 ? 0.25 : correctSubCount === 1 ? 0.1 : 0;
+        totalPoints += qPt * ratio;
       } else if (qType === "short_answer") {
         const studentAns = (studentShortAnswers[idx] || "").trim().toLowerCase();
         const keyAns = (q.shortAnswerKey || "").trim().toLowerCase();
-        if (studentAns && keyAns && (studentAns === keyAns || keyAns.split(",").map(s => s.trim()).includes(studentAns))) {
-          totalPoints += 1;
+        if (studentAns && keyAns && (studentAns === keyAns || keyAns.split(",").map((s) => s.trim()).includes(studentAns))) {
+          totalPoints += qPt;
         }
       }
     });
 
-    const score = (totalPoints / activeVar.questions.length) * 10;
-    setStudentScore(Number(score.toFixed(1)));
+    const score = hasCustomPoints ? Number(totalPoints.toFixed(2)) : Number(((totalPoints / activeVar.questions.length) * 10).toFixed(1));
+    const maxSc = hasCustomPoints ? Number(totalMaxPoints.toFixed(2)) : 10;
+    setStudentScore(score);
     setExamSubmitted(true);
-    showToast(`🎯 Nộp bài thành công! Điểm số của bạn: ${score.toFixed(1)} / 10`);
+    showToast(`🎯 Nộp bài thành công! Điểm số của bạn: ${score} / ${maxSc}`);
   };
 
   return (
@@ -2751,74 +3104,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
 
           </div>
 
-          {/* Card 3: NGÂN HÀNG ĐỀ THI MẪU (APPLE PRESETS GALLERY) */}
-          <div className="backdrop-blur-2xl bg-white/60 dark:bg-slate-900/50 border border-white/60 dark:border-white/10 rounded-[28px] p-5 sm:p-6 space-y-3.5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <BookOpen className="w-4 h-4 text-[#0071e3] dark:text-blue-400" />
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 tracking-wide uppercase">
-                  Đề Thi Mẫu Chuẩn GDPT 2026+ (1-Click Dùng Thử Nhanh)
-                </h4>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => handleLoadPreset("toan5")}
-                className="p-3.5 bg-white/80 dark:bg-slate-900/80 hover:bg-blue-50/80 dark:hover:bg-slate-800/80 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-2xl text-left cursor-pointer transition-all space-y-1 group active:scale-98 shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#0071e3]">
-                    Cấp 1: Toán Lớp 5
-                  </span>
-                  <span className="text-[10px] bg-emerald-100/80 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
-                    3 câu
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                  Đề mẫu tiêu chuẩn Tiểu Học (Cấp 1)
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleLoadPreset("toan9")}
-                className="p-3.5 bg-white/80 dark:bg-slate-900/80 hover:bg-blue-50/80 dark:hover:bg-slate-800/80 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-2xl text-left cursor-pointer transition-all space-y-1 group active:scale-98 shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#0071e3]">
-                    Cấp 2: Toán Lớp 9
-                  </span>
-                  <span className="text-[10px] bg-amber-100/80 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
-                    3 câu
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                  Đề mẫu chất lượng THCS (Cấp 2)
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleLoadPreset("toan12_2026")}
-                className="p-3.5 bg-white/80 dark:bg-slate-900/80 hover:bg-blue-50/80 dark:hover:bg-slate-800/80 backdrop-blur-md border border-blue-200/80 dark:border-blue-800/60 rounded-2xl text-left cursor-pointer transition-all space-y-1 group active:scale-98 shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#0071e3] dark:text-blue-400">
-                    Cấp 3: Toán 12 (GDPT 2026+)
-                  </span>
-                  <span className="text-[10px] bg-blue-100/80 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded-full font-bold">
-                    4 câu / 3 phần
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                  Trắc nghiệm + Đúng/Sai + Điền đáp số
-                </p>
-              </button>
-            </div>
-          </div>
-
           {/* Lightbox / High-res Image Preview Modal */}
           <AnimatePresence>
             {selectedPreviewImage && (
@@ -2936,6 +3221,52 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
             </div>
           </div>
 
+          {/* Points Overview & Quick Distribution Bar */}
+          {exam.questions.length > 0 && (
+            <div className="bg-gradient-to-r from-amber-50/90 via-orange-50/70 to-indigo-50/90 dark:from-amber-950/30 dark:via-slate-900 dark:to-indigo-950/30 border border-amber-200/80 dark:border-amber-900/50 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-xs shrink-0">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                      Cơ cấu điểm số đề thi
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500 text-slate-950 shadow-2xs">
+                      Tổng: {Math.round(exam.questions.reduce((acc, q) => acc + (typeof q.points === "number" && !isNaN(q.points) ? q.points : (10 / Math.max(1, exam.questions.length))), 0) * 100) / 100} điểm
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {exam.questions.filter((q) => typeof q.points === "number" && q.points > 0).length} / {exam.questions.length} câu đã được thiết lập điểm riêng biệt.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap self-end sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => handleDistributePointsEvenly(10)}
+                  className="px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-amber-100/80 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800/80 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all active:scale-95"
+                  title="Chia đều tổng 10 điểm cho tất cả các câu trong đề"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Chia đều 10 điểm</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDistributePointsMoET}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+                  title="Chuẩn Bộ GD&ĐT: MCQ 0.25đ, Đúng/Sai 1.0đ, Trả lời ngắn 0.5đ"
+                >
+                  <Award className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Chuẩn Bộ GD&ĐT 2026</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Questions Cards List with Bloom Badge & Lock Position Toggle */}
           <div className="space-y-4">
             {exam.questions.length === 0 ? (
@@ -2976,35 +3307,61 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                 key={q.id || idx}
                 className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs hover:border-indigo-300 dark:hover:border-slate-700 transition-all space-y-3"
               >
-                <div className="flex items-start justify-between gap-3">
+                {/* Header bar: Badges and Action Controls */}
+                <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800/60 flex-wrap">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white font-black text-xs flex items-center justify-center shadow-xs shrink-0">
                       C{idx + 1}
                     </span>
 
                     {/* Question Format Badge */}
                     {q.type === "true_false" ? (
-                      <span className="text-[10px] bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-extrabold px-2 py-0.5 rounded-md border border-purple-300 dark:border-purple-800 shrink-0">
-                        Phần II: Đúng / Sai
+                      <span className="text-[11px] bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-extrabold px-2.5 py-1 rounded-lg border border-purple-300 dark:border-purple-800 shrink-0">
+                        Phần II: Đúng / Sai (4 ý)
                       </span>
                     ) : q.type === "short_answer" ? (
-                      <span className="text-[10px] bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-extrabold px-2 py-0.5 rounded-md border border-amber-300 dark:border-amber-800 shrink-0">
+                      <span className="text-[11px] bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-extrabold px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-800 shrink-0">
                         Phần III: Trả Lời Ngắn
                       </span>
                     ) : (
-                      <span className="text-[10px] bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-extrabold px-2 py-0.5 rounded-md border border-blue-300 dark:border-blue-800 shrink-0">
-                        Phần I: MCQ
+                      <span className="text-[11px] bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-extrabold px-2.5 py-1 rounded-lg border border-blue-300 dark:border-blue-800 shrink-0">
+                        Phần I: MCQ (4 chọn)
                       </span>
                     )}
-
-                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                      <MathText text={q.question} />
-                    </span>
 
                     {/* Bloom Level Badge */}
                     <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 shrink-0">
                       {q.bloomLevel || "Thông hiểu"}
                     </span>
+
+                    {/* Has Diagram/Image Indicator */}
+                    {(q.diagramSvg || q.imageUrl) && (
+                      <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shrink-0">
+                        <ImageIcon className="w-3 h-3" />
+                        <span>Có hình minh họa</span>
+                      </span>
+                    )}
+
+                    {/* Individual Question Point Inline Input */}
+                    <div className="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-200 shrink-0">
+                      <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:inline">Điểm:</span>
+                      <input
+                        type="number"
+                        step="0.05"
+                        min="0"
+                        max="10"
+                        value={q.points !== undefined && q.points !== null ? q.points : ""}
+                        placeholder="0.25"
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? undefined : Number(e.target.value);
+                          handleUpdateSingleQuestionPoints(q.id, val);
+                        }}
+                        className="w-13 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/80 rounded-lg px-1 py-0.5 text-center font-black text-xs text-amber-700 dark:text-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                        title="Nhập số điểm riêng cho câu hỏi này"
+                      />
+                      <span className="text-[10px] font-black text-amber-600 dark:text-amber-400">đ</span>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
@@ -3026,7 +3383,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       type="button"
                       onClick={() => handleOpenEditQuestion(q)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
-                      title="Sửa câu hỏi này"
+                      title="Sửa câu hỏi, chèn hình hoặc đổi đáp án"
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
@@ -3042,22 +3399,68 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   </div>
                 </div>
 
+                {/* Primary Question Content with Clear Typography & KaTeX */}
+                <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-relaxed pl-1 py-1">
+                  <MathText text={q.question} />
+                </div>
+
+                {/* SVG Vector Diagram (Geometry, Coordinate Systems, Function Graphs) */}
+                {q.diagramSvg && (
+                  <div className="my-3 p-4 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                    <div className="text-[11px] font-bold text-slate-500 mb-1 flex items-center gap-1.5 self-start">
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Hình vẽ minh họa (Vector SVG):</span>
+                    </div>
+                    <div
+                      className="w-full max-w-md flex items-center justify-center overflow-x-auto py-2"
+                      dangerouslySetInnerHTML={{ __html: q.diagramSvg }}
+                    />
+                  </div>
+                )}
+
+                {/* Image Illustration (Scanned/Cropped or Uploaded) */}
+                {q.imageUrl && (
+                  <div className="my-3 p-3 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                    <img
+                      src={q.imageUrl}
+                      alt={q.imageCaption || `Hình ảnh câu hỏi C${idx + 1}`}
+                      className="max-h-72 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white shadow-xs"
+                      referrerPolicy="no-referrer"
+                    />
+                    {q.imageCaption && (
+                      <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 italic mt-1.5">{q.imageCaption}</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Table Data / Variation Table Markdown */}
+                {q.tableMarkdown && (
+                  <div className="my-3 p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                    <div className="text-[11px] font-bold text-slate-500 mb-1">Bảng số liệu / Bảng biến thiên:</div>
+                    <div className="font-mono text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                      {q.tableMarkdown}
+                    </div>
+                  </div>
+                )}
+
                 {/* Content Body Based on Question Type */}
                 {q.type === "true_false" ? (
-                  <div className="space-y-1.5 pl-9">
+                  <div className="space-y-1.5 pl-1">
                     {(q.options || []).map((opt, optIdx) => {
                       const isTrue = q.tfAnswers ? q.tfAnswers[optIdx] : true;
+                      const subLetters = ["a)", "b)", "c)", "d)"];
                       return (
                         <div
                           key={optIdx}
-                          className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
+                          className="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
                         >
-                          <span>
+                          <span className="leading-relaxed">
+                            <strong className="mr-2 text-purple-600 dark:text-purple-400 font-black">{subLetters[optIdx] || ""}</strong>
                             <MathText text={opt} />
                           </span>
                           <span
-                            className={`px-2.5 py-0.5 rounded-md font-black text-[10px] ${
-                              isTrue ? "bg-emerald-500/20 text-emerald-600" : "bg-rose-500/20 text-rose-600"
+                            className={`px-3 py-1 rounded-lg font-black text-xs shrink-0 ${
+                              isTrue ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800" : "bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-800"
                             }`}
                           >
                             {isTrue ? "ĐÚNG" : "SAI"}
@@ -3067,7 +3470,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                     })}
                   </div>
                 ) : q.type === "short_answer" ? (
-                  <div className="pl-9">
+                  <div className="pl-1">
                     <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-extrabold flex items-center justify-between">
                       <span>Đáp số đúng / Từ khóa ngắn:</span>
                       <span className="font-black text-sm text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border">
@@ -3077,20 +3480,20 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   </div>
                 ) : (
                   /* Options 2x2 grid for MCQ */
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-9">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-1">
                     {q.options.map((opt, optIdx) => {
                       const isCorrect = optIdx === q.correctAnswer;
                       const letters = ["A", "B", "C", "D"];
                       return (
                         <div
                           key={optIdx}
-                          className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-between ${
+                          className={`px-3 py-2.5 rounded-xl text-xs font-semibold border flex items-center justify-between ${
                             isCorrect
                               ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 font-extrabold"
                               : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
                           }`}
                         >
-                          <span>
+                          <span className="leading-relaxed">
                             <strong className="mr-1.5">{letters[optIdx]}.</strong>
                             <MathText text={opt} />
                           </span>
@@ -3103,8 +3506,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
 
                 {/* Explanation block */}
                 {q.explanation && (
-                  <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-855">
-                    <strong className="text-indigo-600 dark:text-indigo-400 mr-1">Lời giải:</strong>
+                  <div className="pl-1 text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                    <strong className="text-indigo-600 dark:text-indigo-400 mr-1.5">Lời giải chi tiết:</strong>
                     <MathText text={q.explanation} />
                   </div>
                 )}
@@ -3496,6 +3899,33 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       <span>Câu {idx + 1}: </span>
                       <MathText text={q.question} />
                     </p>
+
+                    {/* Printable Diagram / Image / Table */}
+                    {q.diagramSvg && (
+                      <div className="py-2 flex justify-center">
+                        <div
+                          className="max-w-xs flex justify-center overflow-hidden"
+                          dangerouslySetInnerHTML={{ __html: q.diagramSvg }}
+                        />
+                      </div>
+                    )}
+                    {q.imageUrl && (
+                      <div className="py-2 flex flex-col items-center">
+                        <img
+                          src={q.imageUrl}
+                          alt={q.imageCaption || `Hình ảnh câu ${idx + 1}`}
+                          className="max-h-52 object-contain border border-slate-300 rounded"
+                        />
+                        {q.imageCaption && (
+                          <p className="text-[10px] italic text-slate-500 mt-1">{q.imageCaption}</p>
+                        )}
+                      </div>
+                    )}
+                    {q.tableMarkdown && (
+                      <div className="py-1 overflow-x-auto text-xs font-mono bg-slate-50 p-2 border border-slate-300 rounded">
+                        {q.tableMarkdown}
+                      </div>
+                    )}
 
                     {qType === "true_false" ? (
                       <div className="space-y-1 pl-4 text-xs font-medium">
@@ -5365,6 +5795,60 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                 </select>
               </div>
 
+              {/* Điểm số riêng của câu hỏi */}
+              <div className="space-y-2 p-3.5 bg-amber-50/60 dark:bg-amber-950/30 rounded-2xl border border-amber-200/80 dark:border-amber-800/60">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-amber-500" />
+                    <span>Điểm số của câu hỏi này</span>
+                  </label>
+                  <span className="text-[11px] font-black text-amber-700 dark:text-amber-300">
+                    {editPoints && !isNaN(Number(editPoints)) ? `${Number(editPoints)} điểm` : "Mặc định (Chia đều)"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    max="10"
+                    placeholder="VD: 0.25, 0.5, 1.0..."
+                    value={editPoints}
+                    onChange={(e) => setEditPoints(e.target.value)}
+                    className="flex-1 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/80 rounded-xl px-3.5 py-2 text-xs font-black text-amber-800 dark:text-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
+                  />
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {["0.25", "0.5", "0.75", "1.0", "2.0"].map((pt) => (
+                      <button
+                        key={pt}
+                        type="button"
+                        onClick={() => setEditPoints(pt)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                          editPoints === pt
+                            ? "bg-amber-500 text-slate-950 border-amber-500 font-black shadow-xs scale-105"
+                            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100/60"
+                        }`}
+                      >
+                        {pt}đ
+                      </button>
+                    ))}
+                    {editPoints && (
+                      <button
+                        type="button"
+                        onClick={() => setEditPoints("")}
+                        className="px-2 py-1.5 rounded-lg text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
+                        title="Hủy điểm riêng, dùng điểm tự động"
+                      >
+                        Mặc định
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[10px] text-amber-700/90 dark:text-amber-400/90 leading-normal">
+                  💡 Thầy/Cô có thể gán điểm số cụ thể cho từng câu (VD: trắc nghiệm 0.25đ, trả lời ngắn 0.5đ, câu khó 1.0đ).
+                </p>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-[11px] font-extrabold text-slate-600 dark:text-slate-400">Lời giải chi tiết</label>
                 <textarea
@@ -5373,6 +5857,91 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   onChange={(e) => setEditExplanation(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs font-medium"
                 />
+              </div>
+
+              {/* Visuals: Image & SVG Diagram & Table */}
+              <div className="space-y-3 p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>Hình vẽ minh họa / Đồ thị câu hỏi</span>
+                  </label>
+                  <span className="text-[10px] text-slate-400">Tùy chọn</span>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Nhập đường link ảnh (URL) hoặc dán ảnh..."
+                      value={editImageUrl}
+                      onChange={(e) => setEditImageUrl(e.target.value)}
+                      className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-medium"
+                    />
+                    <label className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer flex items-center gap-1 shrink-0">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Chọn tệp</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === "string") {
+                                setEditImageUrl(reader.result);
+                              }
+                            };
+                            reader.readAsDataURL(f);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {editImageUrl && (
+                    <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <img src={editImageUrl} alt="Preview" className="h-16 w-auto object-contain rounded-lg border" />
+                      <button
+                        type="button"
+                        onClick={() => setEditImageUrl("")}
+                        className="px-2.5 py-1 text-[11px] bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100 font-bold"
+                      >
+                        Xóa ảnh
+                      </button>
+                    </div>
+                  )}
+
+                  <input
+                    type="text"
+                    placeholder="Chú thích ảnh (ví dụ: Hình 1: Đồ thị hàm số y = f(x))..."
+                    value={editImageCaption}
+                    onChange={(e) => setEditImageCaption(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 italic"
+                  />
+
+                  {/* SVG Diagram Code */}
+                  <div className="pt-1 space-y-1">
+                    <label className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-amber-500" />
+                      <span>Mã hình vẽ vector SVG (Hình học không gian, đồ thị...):</span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder='<svg viewBox="0 0 200 200">...</svg>'
+                      value={editDiagramSvg}
+                      onChange={(e) => setEditDiagramSvg(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 font-mono text-[10px]"
+                    />
+                    {editDiagramSvg && (
+                      <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border flex items-center justify-center">
+                        <div dangerouslySetInnerHTML={{ __html: editDiagramSvg }} className="max-w-[200px]" />
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="flex gap-2 pt-2">

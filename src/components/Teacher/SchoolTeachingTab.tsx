@@ -31,8 +31,10 @@ import {
   Flag,
   Flame,
   Waves,
-  Sliders
+  Sliders,
+  UploadCloud
 } from "lucide-react";
+import { ExcelImportModal, ImportedStudentItem } from "./ExcelImportModal";
 
 // Duck SVG Component for River Race
 const DuckSVG = ({ className = "w-9 h-9", isLeader = false }: { className?: string; isLeader?: boolean }) => (
@@ -181,6 +183,7 @@ export function SchoolTeachingTab() {
 
   // Student Modal state
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+  const [isExcelImportModalOpen, setIsExcelImportModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<SchoolGradeItem | null>(null);
   const [studentFormName, setStudentFormName] = useState("");
   const [studentFormSbd, setStudentFormSbd] = useState("");
@@ -347,6 +350,30 @@ export function SchoolTeachingTab() {
       showToast(`Đã thêm học sinh mới: ${created.name}`);
     }
     setIsStudentModalOpen(false);
+  };
+
+  const handleImportExcelStudents = (imported: ImportedStudentItem[], mode: 'append' | 'replace') => {
+    const formatted: SchoolGradeItem[] = imported.map((item, idx) => ({
+      id: `s-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+      name: item.name,
+      sbd: item.sbd,
+      tx1: item.tx1,
+      tx2: item.tx2,
+      tx3: item.tx3,
+      gk: item.gk,
+      ck: item.ck,
+      behavior: item.behavior,
+      comment: item.comment,
+      stars: 0
+    }));
+
+    if (mode === 'replace') {
+      setStudents(formatted);
+      showToast(`📊 Đã nhập và thay thế toàn bộ danh sách ${formatted.length} học sinh từ file Excel!`);
+    } else {
+      setStudents((prev) => [...prev, ...formatted]);
+      showToast(`📊 Đã thêm thành công ${formatted.length} học sinh từ file Excel vào lớp!`);
+    }
   };
 
   const handleDeleteStudent = (sId: string, sName: string) => {
@@ -906,6 +933,16 @@ export function SchoolTeachingTab() {
               </div>
 
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsExcelImportModalOpen(true)}
+                  className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-black text-xs rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer transition-all hover:scale-105"
+                  title="Nhập danh sách học sinh từ file Excel hoặc dán bảng"
+                >
+                  <UploadCloud className="w-4 h-4" />
+                  <span>Nhập Từ File Excel</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleOpenAddStudent}
@@ -2147,6 +2184,15 @@ export function SchoolTeachingTab() {
             </motion.div>
           </div>
         )}
+
+        {/* Excel Import Modal */}
+        <ExcelImportModal
+          isOpen={isExcelImportModalOpen}
+          onClose={() => setIsExcelImportModalOpen(false)}
+          classNameTitle={selectedClass}
+          subjectTitle={selectedSubject}
+          onImportSuccess={handleImportExcelStudents}
+        />
       </AnimatePresence>
 
     </div>
