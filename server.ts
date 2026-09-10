@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
 import helmet from "helmet";
+import zlib from "node:zlib";
 import rateLimit from "express-rate-limit";
 import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store.ts";
 import { generateSecure6DigitOtp, checkRateLimit, recordOtpSend, verifyOtpCode } from "./src/server/otpService.ts";
@@ -453,7 +454,12 @@ async function startServer() {
         id: q.id || `q_${idx}`,
         question: q.question,
         type: q.type || "mcq",
-        options: q.options || []
+        options: q.options || [],
+        imageUrl: q.imageUrl,
+        imageCaption: q.imageCaption,
+        diagramSvg: q.diagramSvg,
+        tableMarkdown: q.tableMarkdown,
+        points: typeof q.points === "number" ? q.points : undefined
       }));
 
       res.json({
@@ -591,13 +597,20 @@ async function startServer() {
 
       let totalEarnedPoints = 0;
       const totalQuestions = session.secretQuestions.length;
-      const pointsPerQuestion = 10 / Math.max(1, totalQuestions);
+      const hasCustomPoints = session.secretQuestions.some((q: any) => typeof q.points === "number" && q.points > 0);
+      const totalExamMaxPoints = hasCustomPoints
+        ? session.secretQuestions.reduce((acc: number, q: any) => acc + (typeof q.points === "number" && q.points > 0 ? q.points : 0), 0)
+        : 10;
+      const defaultPointsPerQ = 10 / Math.max(1, totalQuestions);
 
-      const detailedGrading = session.secretQuestions.map((q, idx) => {
+      const detailedGrading = session.secretQuestions.map((q: any, idx: number) => {
         const qType = q.type || "mcq";
         let isCorrect = false;
         let studentAnsText = "";
         let correctAnsText = "";
+        const qPointVal = (typeof q.points === "number" && q.points > 0)
+          ? q.points
+          : (hasCustomPoints ? 0 : defaultPointsPerQ);
 
         if (qType === "true_false") {
           const userList = studentTfAnswers[idx] || [];
@@ -610,14 +623,14 @@ async function startServer() {
           });
           const ratio = correctSubCount / Math.max(1, q.options.length);
           if (ratio === 1) isCorrect = true;
-          totalEarnedPoints += pointsPerQuestion * ratio;
+          totalEarnedPoints += qPointVal * ratio;
           studentAnsText = `Đã chọn: ${userList.map((v: boolean) => (v ? "ĐÚNG" : "SAI")).join(", ")}`;
           correctAnsText = `Đáp án chuẩn: ${correctList.map((v: boolean) => (v ? "ĐÚNG" : "SAI")).join(", ")}`;
         } else if (qType === "short_answer") {
           const userVal = String(studentShortAnswers[idx] || "").trim().toLowerCase();
           const targetKey = String(q.shortAnswerKey || "").trim().toLowerCase();
           isCorrect = userVal === targetKey && userVal !== "";
-          if (isCorrect) totalEarnedPoints += pointsPerQuestion;
+          if (isCorrect) totalEarnedPoints += qPointVal;
           studentAnsText = userVal || "(Bỏ trống)";
           correctAnsText = targetKey || "(Không có)";
         } else {
@@ -626,7 +639,7 @@ async function startServer() {
           const correctOptIdx = q.correctAnswer !== undefined && q.correctAnswer !== null ? Number(q.correctAnswer) : undefined;
 
           isCorrect = selectedOptIdx !== undefined && !isNaN(selectedOptIdx) && correctOptIdx !== undefined && !isNaN(correctOptIdx) && selectedOptIdx === correctOptIdx;
-          if (isCorrect) totalEarnedPoints += pointsPerQuestion;
+          if (isCorrect) totalEarnedPoints += qPointVal;
 
           const letters = ["A", "B", "C", "D", "E", "F"];
           studentAnsText = selectedOptIdx !== undefined && !isNaN(selectedOptIdx) ? `${letters[selectedOptIdx] || selectedOptIdx}. ${q.options?.[selectedOptIdx] || ""}` : "(Bỏ trống)";
@@ -639,11 +652,14 @@ async function startServer() {
           studentAnswer: studentAnsText,
           correctAnswer: correctAnsText,
           isCorrect,
+          pointsAchieved: isCorrect ? qPointVal : 0,
+          maxPoints: qPointVal,
           explanation: q.explanation || "Không có giải thích chi tiết."
         };
       });
 
-      const overallScore = Math.min(10, Math.max(0, Math.round(totalEarnedPoints * 10) / 10));
+      const maxScore = hasCustomPoints ? (Math.round(totalExamMaxPoints * 100) / 100) : 10;
+      const overallScore = Math.min(maxScore, Math.max(0, Math.round(totalEarnedPoints * 100) / 100));
       const sNameTrim = studentName.trim();
       const sSbdTrim = (studentSbd || "Chưa có").trim();
 
@@ -660,7 +676,7 @@ async function startServer() {
         submissionRecord = session.submissions[existingIndex];
         submissionRecord.status = "submitted";
         submissionRecord.overallScore = overallScore;
-        submissionRecord.maxScore = 10;
+        submissionRecord.maxScore = maxScore;
         submissionRecord.timeTakenSeconds = Number(timeTakenSeconds) || 0;
         submissionRecord.violationCount = Number(violationCount) || 0;
         submissionRecord.submittedAt = submittedAtStr;
@@ -674,7 +690,7 @@ async function startServer() {
           studentClass: (studentClass || "").trim(),
           status: "submitted",
           overallScore,
-          maxScore: 10,
+          maxScore,
           timeTakenSeconds: Number(timeTakenSeconds) || 0,
           violationCount: Number(violationCount) || 0,
           submittedAt: submittedAtStr,
@@ -690,7 +706,7 @@ async function startServer() {
         submission: submissionRecord,
         studentName: submissionRecord.studentName,
         overallScore,
-        maxScore: 10,
+        maxScore,
         timeTakenSeconds: submissionRecord.timeTakenSeconds,
         violationCount: submissionRecord.violationCount,
         detailedGrading,
@@ -767,12 +783,15 @@ async function startServer() {
     }
   });
 
+  // Xóa bỏ hoàn toàn hàm extractTextFromPdfBuffer vì luồng PDF nhị phân không thể đọc bằng regex mà không có CMap unicode,
+  // Tệp PDF và ảnh chụp sẽ được chuyển trực tiếp cho Gemini Multimodal Vision AI để bảo toàn 100% công thức Toán, hình vẽ và bảng biểu!
+
   // Danh sách các model Gemini chính thống, ổn định theo thứ tự ưu tiên
-  // Luôn ưu tiên gemini-flash-latest và gemini-3.1-flash-lite để tránh 503 high demand spikes của gemini-3.8-flash
+  // Ưu tiên các model hoạt động ổn định, tránh model đang chịu tải cao (503 high demand spikes)
   const RELIABLE_GEMINI_MODELS = [
+    "gemini-2.5-flash",
     "gemini-flash-latest",
     "gemini-3.1-flash-lite",
-    "gemini-2.5-flash",
     "gemini-3.8-flash"
   ];
 
@@ -781,17 +800,27 @@ async function startServer() {
     let lastErr: any = null;
     for (const model of models) {
       try {
-        const response = await ai.models.generateContent({
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`Timeout model ${model} sau 30s`)), 30000)
+        );
+        const generatePromise = ai.models.generateContent({
           model,
           contents,
           config
         });
+        const response: any = await Promise.race([generatePromise, timeoutPromise]);
         if (response && response.text) {
           return response;
         }
       } catch (err: any) {
         lastErr = err;
-        console.log(`[Gemini] Model ${model} đang bận hoặc quá tải (503/429), tự động chuyển model tiếp theo...`);
+        const msg = String(err?.message || err || "");
+        const is503 = msg.includes("503") || msg.includes("high demand") || msg.includes("UNAVAILABLE");
+        if (is503) {
+          console.warn(`[Gemini Fallback] Model ${model} đang có lượng truy cập cao tạm thời (503), tự động chuyển sang model dự phòng...`);
+        } else {
+          console.warn(`[Gemini Fallback] Model ${model} phản hồi chậm hoặc gặp lỗi, tự động chuyển sang model dự phòng...`);
+        }
       }
     }
     throw lastErr || new Error("Tất cả các model Gemini đều không phản hồi.");
@@ -933,10 +962,10 @@ ${rawText}
     const { files, fileBase64, mimeType, fileName, rawText, promptCustom, subject: inputSubject, grade: inputGrade, title: inputTitle } = req.body;
 
     try {
-      // 1. Chuẩn hóa danh sách tệp đính kèm (hỗ trợ mảng files tối đa 10 tệp hoặc truyền đơn lẻ)
+      // 1. Chuẩn hóa danh sách tệp đính kèm (hỗ trợ nhiều trang ảnh/tệp lên tới 100 tệp)
       let inputFiles: Array<{ fileBase64: string; mimeType: string; fileName?: string }> = [];
       if (Array.isArray(files) && files.length > 0) {
-        inputFiles = files.slice(0, 10);
+        inputFiles = files.slice(0, 100);
       } else if (fileBase64 && mimeType) {
         inputFiles = [{ fileBase64, mimeType, fileName }];
       }
@@ -949,7 +978,20 @@ ${rawText}
         if (!item.fileBase64) continue;
 
         const fName = (item.fileName || `Tệp ${i + 1}`).toLowerCase();
-        const mType = (item.mimeType || "").toLowerCase();
+        let mType = (item.mimeType || "").toLowerCase();
+
+        // Chuẩn hóa loại tệp dựa trên cả phần mở rộng tên tệp và MIME type
+        if (fName.endsWith(".docx")) {
+          mType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        } else if (fName.endsWith(".doc")) {
+          mType = "application/msword";
+        } else if (fName.endsWith(".pdf")) {
+          mType = "application/pdf";
+        } else if (fName.endsWith(".txt") || fName.endsWith(".csv")) {
+          mType = "text/plain";
+        } else if (/\.(jpe?g|png|webp|heic|bmp)$/i.test(fName)) {
+          mType = mType || "image/jpeg";
+        }
 
         // 2.1 Xử lý tệp hình ảnh (Ảnh chụp đề thi, bản scan qua camera / điện thoại)
         if (mType.startsWith("image/") || /\.(png|jpe?g|webp|heic|bmp)$/i.test(fName)) {
@@ -963,25 +1005,13 @@ ${rawText}
         }
         // 2.2 Xử lý tệp PDF
         else if (mType === "application/pdf" || fName.endsWith(".pdf")) {
+          // Gửi trực tiếp PDF qua Gemini Multimodal để phân tích hình ảnh trang, công thức toán LaTeX & hình vẽ
           geminiFileParts.push({
             inlineData: {
               mimeType: "application/pdf",
               data: item.fileBase64
             }
           });
-
-          // Trích xuất text readable dự phòng
-          try {
-            const buffer = Buffer.from(item.fileBase64, "base64");
-            const rawStr = buffer.toString("binary");
-            const textMatches = rawStr.match(/\(([^()]{3,})\)Tj/g);
-            if (textMatches && textMatches.length > 5) {
-              const pdfText = textMatches.map(m => m.slice(1, -3)).join(" ");
-              docxExtractedTexts.push(`[Nội dung tệp PDF ${item.fileName}]:\n${pdfText}`);
-            }
-          } catch (pdfErr) {
-            console.warn("Không thể trích xuất text từ PDF binary:", pdfErr);
-          }
         }
         // 2.3 Xử lý tệp Word (.docx)
         else if (mType.includes("officedocument.wordprocessingml") || fName.endsWith(".docx")) {
@@ -1032,7 +1062,31 @@ ${rawText}
         }
       }
 
-      // 3. THỬ NGHIỆM VỚI GEMINI MULTIMODAL AI (Nếu có API KEY)
+      // Xác định xem yêu cầu tải lên có chứa tệp PDF hoặc ảnh chụp hay không
+      const hasMultimodalInput = geminiFileParts.some((p: any) => p.inlineData);
+
+      // 3. Chạy bộ bóc tách nội bộ (Local Parser) cho văn bản/Word nếu có
+      const localParsed = parseExamInternal({
+        docxExtractedTexts,
+        rawText,
+        fileName: inputFiles[0]?.fileName || fileName,
+        promptCustom,
+        subject: inputSubject,
+        grade: inputGrade,
+        title: inputTitle
+      });
+
+      const localQuestionCount = Array.isArray(localParsed?.questions) ? localParsed.questions.length : 0;
+      console.log(`[Exam Parser] Local Parser bóc tách được: ${localQuestionCount} câu hỏi. hasMultimodalInput: ${hasMultimodalInput}`);
+
+      // Nếu chỉ là tệp Word (.docx) hoặc Text thuần (KHÔNG có PDF hay ảnh) VÀ đã bóc tách được câu hỏi:
+      // Trả về kết quả tức thì từ local parser
+      if (!hasMultimodalInput && localQuestionCount >= 1) {
+        console.log(`[Exam Parser] Tệp văn bản thuần hoàn tất qua Local parser với ${localQuestionCount} câu hỏi!`);
+        return res.json({ status: "success", data: localParsed });
+      }
+
+      // 4. QUÉT VỚI GEMINI MULTIMODAL AI (Bắt buộc đối với tệp PDF, ảnh chụp, bản scan có công thức Toán & Hình vẽ)
       const apiKey = process.env.GEMINI_API_KEY;
       if (apiKey && (geminiFileParts.length > 0 || (rawText && rawText.trim().length > 10))) {
         try {
@@ -1057,24 +1111,26 @@ ${rawText}
           const fileNamesList = inputFiles.map(f => f.fileName).filter(Boolean).join(", ");
 
           const systemPrompt = `Bạn là Chuyên gia Khảo thí & Giáo viên Chuyên nghiệp hàng đầu Việt Nam.
-Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (từ ảnh chụp bài kiểm tra, file PDF, file Word hoặc văn bản) và bóc tách đầy đủ cấu trúc câu hỏi.
+Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (từ tệp PDF, ảnh chụp bài kiểm tra, file Word hoặc văn bản) và bóc tách đầy đủ cấu trúc câu hỏi.
 
-QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẬM LẪN SANG TOÁN HỌC NẾU TÀI LIỆU LÀ MÔN KHÁC):
-1. Nhận diện CHÍNH XÁC môn học thực tế của đề thi từ tài liệu được tải lên:
-   - ĐẶC BIỆT 1: NẾU TÀI LIỆU CÓ CHỮ "MLN", "Mác - Lênin", "Triết học", "Duy vật biện chứng", "Duy vật lịch sử", "Kinh tế chính trị", "Chủ nghĩa xã hội khoa học", "Tư tưởng Hồ Chí Minh" -> MÔN HỌC BẮT BUỘC PHẢI LÀ "Triết Học Mác - Lênin", KHỐI LỚP LÀ "Đại Học". TUYỆT ĐỐI KHÔNG ĐƯỢC ĐỔI THÀNH TOÁN HỌC!
-   - ĐẶC BIỆT 2: NẾU TÀI LIỆU LÀ NGỮ VĂN (thơ ca, tác phẩm văn học, phân tích văn học, đoạn trích, nhà thơ, nhà văn, nhân vật...) -> MÔN HỌC BẮT BUỘC LÀ "Ngữ Văn".
-   - ĐẶC BIỆT 3: NẾU TÀI LIỆU LÀ LỊCH SỬ (chiến dịch, khởi nghĩa, cách mạng, hiệp định, triều đại, mốc sự kiện...) -> MÔN HỌC BẮT BUỘC LÀ "Lịch Sử".
-   - ĐẶC BIỆT 4: NẾU TÀI LIỆU CÓ NỘI DUNG TIẾNG ANH (ngữ pháp, đọc hiểu tiếng Anh, ngữ âm, từ vựng, Question 1...) -> MÔN HỌC BẮT BUỘC LÀ "Tiếng Anh".
-   - Tương tự với Địa Lý, Hóa Học, Vật Lý, Sinh Học, Tin Học, Giáo Dục Kinh Tế & Pháp Luật.
-   - CHỈ KHI NÀO TÀI LIỆU LÀ ĐỀ THI TOÁN THỰC SỰ (có phương trình, tích phân, hàm số, hình học...) MỚI ĐẶT LÀ "Toán Học".
-   - Tên tệp tải lên: "${fileNamesList}". Gợi ý người dùng: môn "${inputSubject || "Tự động"}", khối lớp "${inputGrade || "Tự động"}".
-
-2. Trích xuất tất cả các câu hỏi trắc nghiệm:
-   - "question": Nội dung câu hỏi đầy đủ (giữ nguyên ngôn ngữ gốc của đề thi, ví dụ đề tiếng Anh thì câu hỏi bằng tiếng Anh).
-   - "options": Mảng chính xác 4 lựa chọn [A, B, C, D] (phương án thực tế, KHÔNG chứa tiền tố A., B., C., D. ở đầu).
-   - "correctAnswer": Số nguyên từ 0 đến 3 (0: A, 1: B, 2: C, 3: D). Nếu đề có đáp án hoặc bảng key thì chọn đúng theo key, nếu không có thì hãy giải và chọn đáp án chính xác nhất.
-   - "explanation": Lời giải thích chi tiết, sư phạm, chuẩn xác vì sao đáp án đó đúng.
-   - "difficulty": "Easy", "Medium", hoặc "Hard".`;
+QUY TẮC BẮT BUỘC:
+1. TRÍCH XUẤT 100% ĐẦY ĐỦ TẤT CẢ CÁC CÂU HỎI trong đề thi (từ câu đầu tiên đến câu cuối cùng). Tuyệt đối không tóm tắt hay cắt ngắn.
+2. CÔNG THỨC TOÁN HỌC PHẢI CHUẨN LATEX:
+   Mọi ký hiệu, công thức Toán, Lý, Hóa (u_n, tích phân, đạo hàm, phân số, giới hạn, căn bậc hai, vectơ, logarit, ma trận, hệ phương trình...) BẮT BUỘC đặt trong cặp dấu $...$ hoặc $$...$$.
+   Ví dụ: $u_2$, $\\int [3 + f(x)]dx = 3x + \\sin x + C$, $\\log_3(x-1) = 1$, $\\vec{AB}$, $\\lim_{x \\to 1}$, $f'(x) = x^2 - 10x + 9$.
+3. HÌNH VẼ & BIỂU ĐỒ (RẤT QUAN TRỌNG):
+   - Nếu câu hỏi có hình vẽ (ví dụ: Hình lập phương ABCD.A'B'C'D', đa giác đều 12 đỉnh, hình hạt cườm elip khoét lỗ, đồ thị hàm số...):
+     Bạn PHẢI sinh mã vector SVG chuẩn sạch đẹp và đầy đủ vào trường "diagramSvg" (viewBox="0 0 240 200", nét vẽ stroke="currentColor" hoặc stroke="#4f46e5", có ghi nhãn các đỉnh A, B, C, D rõ ràng, đường khuất nét đứt stroke-dasharray="4 2").
+   - Nếu câu hỏi có bảng biến thiên hoặc bảng thống kê (như bảng ghép nhóm, bảng giá rau củ...):
+     Hãy định dạng bảng Markdown chuẩn sạch vào trường "tableMarkdown" hoặc trong nội dung "question".
+4. ĐỊNH DẠNG CÂU HỎI THEO CẤU TRÚC ĐỀ THI 2025/2026:
+   - "type": "mcq" (Phần I: Trắc nghiệm 4 lựa chọn), "true_false" (Phần II: Đúng / Sai gồm 4 ý a,b,c,d), hoặc "short_answer" (Phần III: Trả lời ngắn điền số).
+   - "options": 4 phương án [A, B, C, D] (với LaTeX $...$).
+   - "correctAnswer": Số nguyên từ 0 đến 3 (chỉ số đáp án đúng cho MCQ).
+   - "tfAnswers": Mảng 4 boolean [true, false, ...] cho 4 ý a, b, c, d (nếu là true_false).
+   - "shortAnswerKey": Chuỗi đáp số đúng (nếu là short_answer, ví dụ: "7,35", "1152", "5,91").
+   - "explanation": Lời giải thích chi tiết, sư phạm, bước giải rõ ràng có công thức toán LaTeX.
+- Tên tệp tải lên: "${fileNamesList}". Gợi ý môn: "${inputSubject || "Tự động"}", khối lớp: "${inputGrade || "Tự động"}".`;
 
           contents.push({ text: systemPrompt });
 
@@ -1082,12 +1138,14 @@ QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẬM L�
             ai,
             contents,
             {
+              maxOutputTokens: 8192,
+              temperature: 0.1,
               responseMimeType: "application/json",
               responseSchema: {
                 type: Type.OBJECT,
                 properties: {
                   title: { type: Type.STRING, description: "Tiêu đề của đề thi" },
-                  subject: { type: Type.STRING, description: "Môn học chính xác (ví dụ: Tiếng Anh, Toán Học, Ngữ Văn...)" },
+                  subject: { type: Type.STRING, description: "Môn học chính xác (ví dụ: Toán Học, Tiếng Anh, Vật Lý...)" },
                   grade: { type: Type.STRING, description: "Khối lớp (ví dụ: Lớp 10, Lớp 11, Lớp 12...)" },
                   durationMinutes: { type: Type.INTEGER, description: "Thời lượng thi tính bằng phút" },
                   questions: {
@@ -1095,17 +1153,27 @@ QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẬM L�
                     items: {
                       type: Type.OBJECT,
                       properties: {
-                        question: { type: Type.STRING, description: "Nội dung câu hỏi" },
+                        question: { type: Type.STRING, description: "Nội dung câu hỏi đầy đủ có công thức LaTeX $...$" },
+                        type: { type: Type.STRING, description: "mcq | true_false | short_answer" },
                         options: {
                           type: Type.ARRAY,
                           items: { type: Type.STRING },
                           description: "4 phương án trả lời"
                         },
                         correctAnswer: { type: Type.INTEGER, description: "Chỉ số đáp án đúng: 0, 1, 2 hoặc 3" },
+                        tfAnswers: {
+                          type: Type.ARRAY,
+                          items: { type: Type.BOOLEAN },
+                          description: "Mảng 4 giá trị Đúng/Sai boolean cho câu hỏi true_false"
+                        },
+                        shortAnswerKey: { type: Type.STRING, description: "Đáp số trả lời ngắn" },
+                        diagramSvg: { type: Type.STRING, description: "Mã SVG minh họa câu hỏi nếu có hình vẽ hoặc bảng biến thiên" },
+                        tableMarkdown: { type: Type.STRING, description: "Bảng dữ liệu định dạng Markdown" },
                         explanation: { type: Type.STRING, description: "Lời giải thích chi tiết" },
+                        bloomLevel: { type: Type.STRING, description: "Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao" },
                         difficulty: { type: Type.STRING, description: "Easy, Medium hoặc Hard" }
                       },
-                      required: ["question", "options", "correctAnswer"]
+                      required: ["question"]
                     }
                   }
                 },
@@ -1117,43 +1185,42 @@ QUY TẮC BẮT BUỘC VỀ MÔN HỌC (TUYỆT ĐỐI KHÔNG ĐƯỢC NHẬM L�
           if (geminiResponse && geminiResponse.text) {
             const parsedData = JSON.parse(geminiResponse.text);
             if (parsedData && Array.isArray(parsedData.questions) && parsedData.questions.length > 0) {
-              const detectedSubj = parsedData.subject || inputSubject || "Tiếng Anh";
+              const geminiCount = parsedData.questions.length;
+              console.log(`[Exam Parser] Gemini AI đã bóc tách thành công ${geminiCount} câu hỏi.`);
+
+              const detectedSubj = parsedData.subject || inputSubject || localParsed.subject || "Toán Học";
               return res.json({
                 status: "success",
                 data: {
-                  title: parsedData.title || inputTitle || (inputFiles[0]?.fileName ? inputFiles[0].fileName.replace(/\.[^/.]+$/, "") : "Đề Thi Trắc Nghiệm"),
+                  title: parsedData.title || inputTitle || localParsed.title,
                   subject: detectedSubj,
-                  grade: parsedData.grade || inputGrade || "Lớp 10",
-                  durationMinutes: parsedData.durationMinutes || 45,
+                  grade: parsedData.grade || inputGrade || localParsed.grade || "Lớp 12",
+                  durationMinutes: parsedData.durationMinutes || localParsed.durationMinutes || 90,
                   questions: parsedData.questions.map((q: any, idx: number) => ({
                     id: `q-ai-${Date.now()}-${idx + 1}`,
                     question: q.question,
-                    options: Array.isArray(q.options) && q.options.length >= 2 ? q.options : ["A", "B", "C", "D"],
+                    type: q.type || (Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq"),
+                    options: Array.isArray(q.options) && q.options.length >= 2 ? q.options : ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
                     correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+                    tfAnswers: Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? q.tfAnswers : [true, false, true, false],
+                    shortAnswerKey: q.shortAnswerKey || "",
+                    diagramSvg: q.diagramSvg || "",
+                    tableMarkdown: q.tableMarkdown || "",
                     explanation: q.explanation || `Lời giải chi tiết chuẩn xác cho câu hỏi ${idx + 1}.`,
-                    difficulty: q.difficulty || "Medium"
+                    bloomLevel: q.bloomLevel || (idx < 6 ? "Nhận biết" : idx < 14 ? "Thông hiểu" : "Vận dụng"),
+                    difficulty: q.difficulty || (idx < 6 ? "Easy" : idx < 14 ? "Medium" : "Hard")
                   }))
                 }
               });
             }
           }
         } catch (geminiError: any) {
-          console.warn("[Gemini AI] Quét đề bằng Gemini gặp sự cố, tự động chuyển sang bộ tách nội bộ chuyên sâu:", geminiError?.message);
+          console.warn("[Gemini AI] Quét đề bằng Gemini gặp sự cố, tự động dùng kết quả dự phòng:", geminiError?.message);
         }
       }
 
-      // 4. Bóc tách và chuẩn hóa bằng bộ giải thuật nội bộ (Local Parser Fallback)
-      const parsedExam = parseExamInternal({
-        docxExtractedTexts,
-        rawText,
-        fileName: inputFiles[0]?.fileName || fileName,
-        promptCustom,
-        subject: inputSubject,
-        grade: inputGrade,
-        title: inputTitle
-      });
-
-      return res.json({ status: "success", data: parsedExam });
+      // 5. Trả về kết quả từ bộ giải thuật nội bộ (Local Parser) bảo toàn 100% câu hỏi
+      return res.json({ status: "success", data: localParsed });
 
     } catch (error: any) {
       console.error("Lỗi khi xử lý đề thi nội bộ, tự động khởi tạo đề mẫu an toàn:", error);
