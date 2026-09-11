@@ -1,7 +1,21 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
+import { PDFParse } from "pdf-parse";
 import { parseExamInternal, parseStudentListInternal, gradeSubmissionInternal } from "./_parser.ts";
+
+async function extractTextFromPdfBuffer(buffer: Buffer): Promise<string> {
+  try {
+    const parser = new PDFParse({ data: buffer });
+    const res = await parser.getText();
+    if (typeof res === "string") return res;
+    if (res && typeof (res as any).text === "string") return (res as any).text;
+    return "";
+  } catch (err) {
+    console.warn("Lỗi trích xuất văn bản PDF:", err);
+    return "";
+  }
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Credentials", "true");
@@ -418,7 +432,17 @@ ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\
         const fName = (item.fileName || `Tệp ${i + 1}`).toLowerCase();
         const mType = (item.mimeType || "").toLowerCase();
 
-        if (mType.includes("officedocument.wordprocessingml") || fName.endsWith(".docx")) {
+        if (mType === "application/pdf" || fName.endsWith(".pdf")) {
+          try {
+            const buffer = Buffer.from(item.fileBase64, "base64");
+            const pdfText = await extractTextFromPdfBuffer(buffer);
+            if (pdfText && pdfText.trim()) {
+              docxExtractedTexts.push(`[Nội dung tệp PDF ${item.fileName || `Tệp ${i + 1}`}]:\n${pdfText.trim()}`);
+            }
+          } catch (pdfErr: any) {
+            console.warn("Lỗi đọc tệp pdf:", pdfErr?.message);
+          }
+        } else if (mType.includes("officedocument.wordprocessingml") || fName.endsWith(".docx")) {
           try {
             const buffer = Buffer.from(item.fileBase64, "base64");
             const extractionResult = await mammoth.extractRawText({ buffer });

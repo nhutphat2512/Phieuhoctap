@@ -5,13 +5,132 @@ import { PayOS } from "@payos/node";
 import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
+import { PDFParse } from "pdf-parse";
 import helmet from "helmet";
 import zlib from "node:zlib";
+import JSZip from "jszip";
 import rateLimit from "express-rate-limit";
 import { saveExamSession, getExamSession, saveStudentDraft, getStudentDraft } from "./src/server/_store.ts";
 import { generateSecure6DigitOtp, checkRateLimit, recordOtpSend, verifyOtpCode } from "./src/server/otpService.ts";
 import { sendOtpVerificationEmail } from "./src/server/mailSender.ts";
 import { parseExamInternal, parseStudentListInternal, gradeSubmissionInternal } from "./api/_parser.ts";
+
+async function extractTextFromPdfBuffer(buffer: Buffer): Promise<string> {
+  try {
+    const parser = new PDFParse({ data: buffer });
+    const res = await parser.getText();
+    if (typeof res === "string") return res;
+    if (res && typeof (res as any).text === "string") return (res as any).text;
+    return "";
+  } catch (err) {
+    console.warn("Lỗi trích xuất văn bản PDF:", err);
+    return "";
+  }
+}
+
+function getJpegDimensions(buf: Buffer): { width: number; height: number } | null {
+  try {
+    let p = 2;
+    while (p < buf.length - 8) {
+      if (buf[p] !== 0xFF) { p++; continue; }
+      const marker = buf[p + 1];
+      if (marker === 0xC0 || marker === 0xC2) {
+        const height = buf.readUInt16BE(p + 5);
+        const width = buf.readUInt16BE(p + 7);
+        return { width, height };
+      }
+      if (marker === 0xDA || marker === 0xD9) break;
+      const len = buf.readUInt16BE(p + 2);
+      p += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function extractOptionsFromQuestionText(text: string): { question: string; options: string[] } | null {
+  if (!text) return null;
+  const optPattern = /(?:^|\n|\s{2,}|\t)(?:[\(\[]?([A-D])[\)\]]?)[.:\)\/\-]\s*|(?:^|\n|\s{2,}|\t)\(([A-D])\)\s*/g;
+  const matches = [...text.matchAll(optPattern)];
+  if (matches.length >= 2) {
+    const firstIdx = matches[0].index!;
+    const cleanQ = text.substring(0, firstIdx).trim();
+    const found: Record<string, string> = {};
+    for (let i = 0; i < matches.length; i++) {
+      const letter = (matches[i][1] || matches[i][2] || "").toUpperCase();
+      const start = matches[i].index! + matches[i][0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index! : text.length;
+      let optText = text.substring(start, end).trim();
+      optText = optText.replace(/(?:Lời\s*giải|Hướng\s*dẫn|Đ\/A|Đáp\s*án)[\s\S]*/i, "").trim();
+      found[letter] = optText;
+    }
+    if (found["A"] && found["B"]) {
+      return {
+        question: cleanQ,
+        options: [
+          found["A"] || "",
+          found["B"] || "",
+          found["C"] || "",
+          found["D"] || ""
+        ]
+      };
+    }
+  }
+  return null;
+}
+
+function extractImagesFromPdf(buffer: Buffer): string[] {
+  try {
+    const images: string[] = [];
+    let pos = 0;
+    while ((pos = buffer.indexOf(Buffer.from([0xFF, 0xD8, 0xFF]), pos)) !== -1) {
+      const end = buffer.indexOf(Buffer.from([0xFF, 0xD9]), pos);
+      if (end !== -1 && (end - pos) > 1000) {
+        const imgBuf = buffer.subarray(pos, end + 2);
+        const dims = getJpegDimensions(imgBuf);
+        // Bỏ qua ảnh nếu đó là toàn bộ trang tài liệu A4 (width > 600 && height > 750) hoặc dung lượng quá lớn (> 300KB)
+        const isFullPageScan = (dims && dims.width > 600 && dims.height > 750 && (dims.height / dims.width > 1.15 || dims.width / dims.height > 1.15)) || imgBuf.length > 300000;
+        if (!isFullPageScan) {
+          images.push(`data:image/jpeg;base64,${imgBuf.toString("base64")}`);
+        }
+        pos = end + 2;
+      } else {
+        pos += 3;
+      }
+      if (images.length >= 25) break;
+    }
+    return images;
+  } catch (e) {
+    return [];
+  }
+}
+
+async function extractImagesFromDocx(buffer: Buffer): Promise<string[]> {
+  try {
+    const zip = await JSZip.loadAsync(buffer);
+    const mediaFiles = Object.keys(zip.files).filter((k) =>
+      k.startsWith("word/media/") && /\.(png|jpe?g|webp|gif|bmp)$/i.test(k)
+    );
+    mediaFiles.sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, "") || "0", 10);
+      const numB = parseInt(b.replace(/\D/g, "") || "0", 10);
+      return numA - numB;
+    });
+    const images: string[] = [];
+    for (const f of mediaFiles) {
+      const file = zip.file(f);
+      if (file) {
+        const ext = f.split(".").pop()?.toLowerCase() || "png";
+        const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
+        const b64 = await file.async("base64");
+        images.push(`data:${mime};base64,${b64}`);
+      }
+      if (images.length >= 25) break;
+    }
+    return images;
+  } catch (e) {
+    return [];
+  }
+}
 
 async function startServer() {
   const app = express();
@@ -789,24 +908,27 @@ async function startServer() {
   // Danh sách các model Gemini chính thống, ổn định theo thứ tự ưu tiên
   // Ưu tiên các model hoạt động ổn định, tránh model đang chịu tải cao (503 high demand spikes)
   const RELIABLE_GEMINI_MODELS = [
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     "gemini-flash-latest",
-    "gemini-3.1-flash-lite",
-    "gemini-3.8-flash"
+    "gemini-3.1-flash-lite"
   ];
 
-  async function callGeminiWithFallback(ai: any, contents: any, config: any, customModels?: string[]) {
+  async function callGeminiWithFallback(ai: any, contents: any, config: any, customModels?: string[], customTimeoutMs?: number) {
     const models = customModels || RELIABLE_GEMINI_MODELS;
     let lastErr: any = null;
+    const timeoutDuration = customTimeoutMs || 55000;
     for (const model of models) {
       try {
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`Timeout model ${model} sau 30s`)), 30000)
+          setTimeout(() => reject(new Error(`Timeout model ${model} sau ${Math.round(timeoutDuration / 1000)}s`)), timeoutDuration)
         );
+        const modelConfig = { ...config };
+        // Tắt thinkingBudget để model phản hồi siêu tốc, không bị treo timeout khi xử lý file lớn
+        modelConfig.thinkingConfig = { thinkingBudget: 0 };
         const generatePromise = ai.models.generateContent({
           model,
           contents,
-          config
+          config: modelConfig
         });
         const response: any = await Promise.race([generatePromise, timeoutPromise]);
         if (response && response.text) {
@@ -819,7 +941,7 @@ async function startServer() {
         if (is503) {
           console.warn(`[Gemini Fallback] Model ${model} đang có lượng truy cập cao tạm thời (503), tự động chuyển sang model dự phòng...`);
         } else {
-          console.warn(`[Gemini Fallback] Model ${model} phản hồi chậm hoặc gặp lỗi, tự động chuyển sang model dự phòng...`);
+          console.warn(`[Gemini Fallback] Model ${model} phản hồi chậm hoặc gặp lỗi:`, msg, ", tự động chuyển sang model dự phòng...");
         }
       }
     }
@@ -972,6 +1094,7 @@ ${rawText}
 
       let docxExtractedTexts: string[] = [];
       let geminiFileParts: any[] = [];
+      const extractedImages: string[] = [];
 
       for (let i = 0; i < inputFiles.length; i++) {
         const item = inputFiles[i];
@@ -1002,22 +1125,46 @@ ${rawText}
               data: item.fileBase64
             }
           });
+          extractedImages.push(`data:${imgMime};base64,${item.fileBase64}`);
         }
         // 2.2 Xử lý tệp PDF
         else if (mType === "application/pdf" || fName.endsWith(".pdf")) {
-          // Gửi trực tiếp PDF qua Gemini Multimodal để phân tích hình ảnh trang, công thức toán LaTeX & hình vẽ
+          // BẮT BUỘC nạp dữ liệu PDF vào geminiFileParts để Gemini Multimodal có thể nhìn thấy trọn vẹn cả trang đề thi (kể cả khi là ảnh scan, hình vẽ hình học) và trang đáp án
           geminiFileParts.push({
             inlineData: {
               mimeType: "application/pdf",
               data: item.fileBase64
             }
           });
+          try {
+            const buffer = Buffer.from(item.fileBase64, "base64");
+            if (buffer.length > 0) {
+              // Trích xuất ảnh nhúng từ PDF (sơ đồ hình học, đồ thị)
+              const pdfImages = extractImagesFromPdf(buffer);
+              if (pdfImages.length > 0) {
+                extractedImages.push(...pdfImages);
+              }
+              const pdfText = await extractTextFromPdfBuffer(buffer);
+              if (pdfText && pdfText.trim().length > 30) {
+                const textContent = `[Nội dung văn bản trích xuất từ tệp PDF ${item.fileName || `Tệp ${i + 1}`}]:\n${pdfText.trim()}`;
+                docxExtractedTexts.push(textContent);
+                geminiFileParts.push({ text: textContent });
+              }
+            }
+          } catch (pdfErr: any) {
+            console.warn(`Lỗi khi trích xuất text từ PDF ${item.fileName}:`, pdfErr?.message);
+          }
         }
         // 2.3 Xử lý tệp Word (.docx)
         else if (mType.includes("officedocument.wordprocessingml") || fName.endsWith(".docx")) {
           try {
             const buffer = Buffer.from(item.fileBase64, "base64");
             if (buffer.length > 0) {
+              // Trích xuất toàn bộ ảnh nhúng trong file Word (hình học, đồ thị)
+              const docxImages = await extractImagesFromDocx(buffer);
+              if (docxImages.length > 0) {
+                extractedImages.push(...docxImages);
+              }
               const extractionResult = await mammoth.extractRawText({ buffer });
               if (extractionResult.value && extractionResult.value.trim()) {
                 const textContent = `[Nội dung tệp Word ${item.fileName || `Tệp ${i + 1}`}]:\n${extractionResult.value.trim()}`;
@@ -1062,10 +1209,39 @@ ${rawText}
         }
       }
 
-      // Xác định xem yêu cầu tải lên có chứa tệp PDF hoặc ảnh chụp hay không
-      const hasMultimodalInput = geminiFileParts.some((p: any) => p.inlineData);
+      // Hàm kiểm tra chất lượng kết quả bóc tách nội bộ (Local Parser)
+      const isExamParseHighQuality = (parsed: any): boolean => {
+        if (!parsed || !Array.isArray(parsed.questions) || parsed.questions.length === 0) return false;
+        const qs = parsed.questions;
 
-      // 3. Chạy bộ bóc tách nội bộ (Local Parser) cho văn bản/Word nếu có
+        // 1. Nếu có tệp PDF hoặc ảnh đa phương thức, BẮT BUỘC dùng Gemini AI để nhận diện hình học và công thức Toán
+        if (hasMultimodalInput) return false;
+
+        // 2. Nếu câu hỏi bị cắt vụn từ phần "Lời giải" / "Hướng dẫn giải" / "Chọn A"
+        const solutionAsQuestion = qs.some((q: any) => {
+          const t = (q.question || "").trim();
+          return /^(?:Chọn\s+[A-D]|Lời\s*giải|Hướng\s*dẫn\s*giải|Đ\/A|Giải\s*:|Ta\s*có|Suy\s*ra)/i.test(t);
+        });
+        if (solutionAsQuestion) return false;
+
+        // 3. Nếu câu hỏi có chứa rác hoặc câu quá ngắn (< 20 ký tự) không có nội dung chữ nghĩa thực tế
+        const garbageCount = qs.filter((q: any) => (q.question || "").length < 18 || !/[\p{L}]{3,}/u.test(q.question || "")).length;
+        if (garbageCount > 0) return false;
+
+        // 4. Nếu là câu trắc nghiệm MCQ nhưng phương án bị dùng placeholder mặc định ("Phương án A", "Phương án B")
+        const mcqQuestions = qs.filter((q: any) => !q.type || q.type === "mcq");
+        if (mcqQuestions.length > 0) {
+          const placeholderCount = mcqQuestions.filter((q: any) =>
+            !Array.isArray(q.options) ||
+            q.options.length < 2 ||
+            q.options.some((opt: string) => typeof opt === "string" && opt.startsWith("Phương án "))
+          ).length;
+          if (placeholderCount / mcqQuestions.length > 0.25) return false;
+        }
+        return true;
+      };
+
+      // 3. Chạy bộ bóc tách nội bộ (Local Parser) siêu tốc cho văn bản / Word
       const localParsed = parseExamInternal({
         docxExtractedTexts,
         rawText,
@@ -1077,16 +1253,17 @@ ${rawText}
       });
 
       const localQuestionCount = Array.isArray(localParsed?.questions) ? localParsed.questions.length : 0;
-      console.log(`[Exam Parser] Local Parser bóc tách được: ${localQuestionCount} câu hỏi. hasMultimodalInput: ${hasMultimodalInput}`);
+      const isLocalHighQuality = isExamParseHighQuality(localParsed);
+      const hasMultimodalInput = geminiFileParts.some((p: any) => p.inlineData);
+      console.log(`[Exam Parser] Local Parser: ${localQuestionCount} câu. Đạt chuẩn cao: ${isLocalHighQuality}. HasMultimodal: ${hasMultimodalInput}`);
 
-      // Nếu chỉ là tệp Word (.docx) hoặc Text thuần (KHÔNG có PDF hay ảnh) VÀ đã bóc tách được câu hỏi:
-      // Trả về kết quả tức thì từ local parser
-      if (!hasMultimodalInput && localQuestionCount >= 1) {
-        console.log(`[Exam Parser] Tệp văn bản thuần hoàn tất qua Local parser với ${localQuestionCount} câu hỏi!`);
+      // ⚡ CHỈ TRẢ VỀ NGAY NẾU LÀ TỆP VĂN BẢN/WORD ĐÃ BÓC TÁCH ĐẠT CHUẨN CAO (Không có PDF/Ảnh scan cần AI phân tích thị giác):
+      if (!hasMultimodalInput && isLocalHighQuality && localQuestionCount >= 1) {
+        console.log(`[Exam Parser Siêu Tốc] Bóc tách tệp văn bản/Word thành công ${localQuestionCount} câu hoàn tất trong ~100ms!`);
         return res.json({ status: "success", data: localParsed });
       }
 
-      // 4. QUÉT VỚI GEMINI MULTIMODAL AI (Bắt buộc đối với tệp PDF, ảnh chụp, bản scan có công thức Toán & Hình vẽ)
+      // 4. QUÉT VỚI GEMINI MULTIMODAL AI (Bắt buộc với tệp PDF, ảnh chụp bài kiểm tra, hoặc khi Local parser chưa đạt chất lượng)
       const apiKey = process.env.GEMINI_API_KEY;
       if (apiKey && (geminiFileParts.length > 0 || (rawText && rawText.trim().length > 10))) {
         try {
@@ -1111,34 +1288,69 @@ ${rawText}
           const fileNamesList = inputFiles.map(f => f.fileName).filter(Boolean).join(", ");
 
           const systemPrompt = `Bạn là Chuyên gia Khảo thí & Giáo viên Chuyên nghiệp hàng đầu Việt Nam.
-Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (từ tệp PDF, ảnh chụp bài kiểm tra, file Word hoặc văn bản) và bóc tách đầy đủ cấu trúc câu hỏi.
+Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (tệp PDF, ảnh chụp bài kiểm tra, file Word hoặc văn bản) và bóc tách ĐẦY ĐỦ, CHÍNH XÁC cấu trúc đề thi.
 
-QUY TẮC BẮT BUỘC:
-1. TRÍCH XUẤT 100% ĐẦY ĐỦ TẤT CẢ CÁC CÂU HỎI trong đề thi (từ câu đầu tiên đến câu cuối cùng). Tuyệt đối không tóm tắt hay cắt ngắn.
-2. CÔNG THỨC TOÁN HỌC PHẢI CHUẨN LATEX:
-   Mọi ký hiệu, công thức Toán, Lý, Hóa (u_n, tích phân, đạo hàm, phân số, giới hạn, căn bậc hai, vectơ, logarit, ma trận, hệ phương trình...) BẮT BUỘC đặt trong cặp dấu $...$ hoặc $$...$$.
-   Ví dụ: $u_2$, $\\int [3 + f(x)]dx = 3x + \\sin x + C$, $\\log_3(x-1) = 1$, $\\vec{AB}$, $\\lim_{x \\to 1}$, $f'(x) = x^2 - 10x + 9$.
-3. HÌNH VẼ & BIỂU ĐỒ (RẤT QUAN TRỌNG):
-   - Nếu câu hỏi có hình vẽ (ví dụ: Hình lập phương ABCD.A'B'C'D', đa giác đều 12 đỉnh, hình hạt cườm elip khoét lỗ, đồ thị hàm số...):
-     Bạn PHẢI sinh mã vector SVG chuẩn sạch đẹp và đầy đủ vào trường "diagramSvg" (viewBox="0 0 240 200", nét vẽ stroke="currentColor" hoặc stroke="#4f46e5", có ghi nhãn các đỉnh A, B, C, D rõ ràng, đường khuất nét đứt stroke-dasharray="4 2").
-   - Nếu câu hỏi có bảng biến thiên hoặc bảng thống kê (như bảng ghép nhóm, bảng giá rau củ...):
-     Hãy định dạng bảng Markdown chuẩn sạch vào trường "tableMarkdown" hoặc trong nội dung "question".
-4. ĐỊNH DẠNG CÂU HỎI THEO CẤU TRÚC ĐỀ THI 2025/2026:
-   - "type": "mcq" (Phần I: Trắc nghiệm 4 lựa chọn), "true_false" (Phần II: Đúng / Sai gồm 4 ý a,b,c,d), hoặc "short_answer" (Phần III: Trả lời ngắn điền số).
-   - "options": 4 phương án [A, B, C, D] (với LaTeX $...$).
-   - "correctAnswer": Số nguyên từ 0 đến 3 (chỉ số đáp án đúng cho MCQ).
-   - "tfAnswers": Mảng 4 boolean [true, false, ...] cho 4 ý a, b, c, d (nếu là true_false).
-   - "shortAnswerKey": Chuỗi đáp số đúng (nếu là short_answer, ví dụ: "7,35", "1152", "5,91").
-   - "explanation": Lời giải thích chi tiết, sư phạm, bước giải rõ ràng có công thức toán LaTeX.
+QUY TẮC CỐT LÕI - PHÂN BIỆT ĐỀ THI VÀ HƯỚNG DẪN GIẢI:
+- Nếu tài liệu gồm cả phần "ĐỀ THI" (các trang đầu) và phần "HƯỚNG DẪN GIẢI / LỜI GIẢI CHI TIẾT / ĐÁP ÁN" (các trang sau):
+  + BẮT BUỘC chỉ bóc tách danh sách câu hỏi từ phần "ĐỀ THI" (tuyệt đối KHÔNG biến các bước giải, phương trình biến đổi trong phần lời giải thành các câu hỏi riêng lẻ!).
+  + Lấy ĐÁP ÁN ĐÚNG (correctAnswer, tfAnswers, shortAnswerKey) và LỜI GIẢI (explanation) bằng cách đối chiếu chính xác từ phần "HƯỚNG DẪN GIẢI / ĐÁP ÁN".
+  + Đảm bảo đáp án của mỗi câu hỏi đúng 100% theo đáp án chính thức trong đề/hướng dẫn giải.
+
+QUY TẮC BẮT BUỘC VỀ PHƯƠNG ÁN LỰA CHỌN (OPTIONS):
+- TUYỆT ĐỐI KHÔNG BỎ QUA PHƯƠNG ÁN LỰA CHỌN CỦA BẤT KỲ CÂU HỎI TRẮC NGHIỆM NÀO!
+- Đối với câu hỏi trắc nghiệm (loại "mcq"): Trường "options" BẮT BUỘC phải là mảng 4 chuỗi chứa nội dung thực tế của 4 phương án A, B, C, D (ví dụ: ["y = -2", "y = 1", "y = 2", "y = -1"] hoặc ["4", "-5", "5", "-4"]).
+- ⚠️ KỂ CẢ KHI CÂU HỎI CÓ BẢNG BIẾN THIÊN HOẶC HÌNH VẼ NGĂN Ở GIỮA (như Câu 10), bạn PHẢI ĐỌC TIẾP CÁC PHƯƠNG ÁN A, B, C, D NẰM PHÍA DƯỚI BẢNG BIẾN THIÊN/HÌNH VẼ ĐÓ và trích xuất nguyên văn vào mảng "options"!
+- TUYỆT ĐỐI KHÔNG DÙNG placeholder "Phương án A", "Phương án B"! Phải trích xuất đúng nội dung đề thi để học sinh có thể làm bài!
+
+QUY TẮC XỬ LÝ HÌNH VẼ, BẢNG BIẾN THIÊN VÀ ĐỒ THỊ (TUYỆT ĐỐI KHÔNG ĐƯA CẢ TRANG ĐỀ THI VÀO CÂU HỎI):
+1. BẢNG BIẾN THIÊN (Khảo sát hàm số, cực trị, tiệm cận...):
+   + BẮT BUỘC tái hiện Bảng biến thiên rõ ràng vào trường "tableMarkdown" (dạng bảng Markdown) HOẶC trường "diagramSvg" (mã vector <svg>).
+   + Bảng Markdown ví dụ mẫu:
+| $x$ | $-\\infty$ | | $-2$ | | $+\\infty$ |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| $y'$ | | $+$ | $\\|$ | $+$ | |
+| $y$ | $-\\infty \\nearrow 1$ | | $\\|$ | $-2 \\nearrow +\\infty$ | |
+2. HÌNH HỌC KHÔNG GIAN, KHỐI TRÒN XOAY, ELIP, ĐỒ THỊ (Ví dụ hình elip hạt cườm, khối tròn xoay, hình chóp, hình lăng trụ):
+   + BẮT BUỘC sinh mã vector SVG chuẩn xác, trực quan vào trường "diagramSvg" (thẻ <svg viewBox="0 0 320 220" ...> vẽ rõ nét đường biên, trục Ox/Oy, thiết diện hình trụ rỗng, góc nhìn không gian).
+   + ⚠️ TUYỆT ĐỐI KHÔNG GÁN ẢNH TOÀN BỘ TRANG ĐỀ THI VÀO "imageIndex"! Chỉ gán "imageIndex" nếu là hình minh họa riêng lẻ được cắt sẵn.
+
+QUY TẮC BẮT BUỘC VỀ BÓC TÁCH TẤT CẢ CÁC PHẦN (TUYỆT ĐỐI BÓC TÁCH 100% MỌI CÂU HỎI):
+1. ĐỐI VỚI ĐỀ THI CẤU TRÚC MỚI (GDPT 2018 - 2025/2026):
+   Đề thi gồm 3 PHẦN RIÊNG BIỆT (TỔNG CỘNG 22 CÂU HỎI):
+   - PHẦN I: Gồm 12 câu trắc nghiệm 4 lựa chọn (Câu 1 đến Câu 12).
+     + "type": "mcq"
+     + "options": Mảng 4 phương án thực tế trích xuất từ đề thi (ví dụ: ["4", "-5", "5", "-4"]). TUYỆT ĐỐI KHÔNG dùng "Phương án A", "Phương án B"!
+     + "correctAnswer": 0 (nếu chọn A), 1 (nếu chọn B), 2 (nếu chọn C), 3 (nếu chọn D).
+   - PHẦN II: Gồm 4 câu trắc nghiệm Đúng / Sai (Câu 1 đến Câu 4).
+     + "type": "true_false"
+     + "question": Đề bài dẫn dắt tình huống / bài toán.
+     + "options": 4 phát biểu tương ứng với 4 ý a), b), c), d) trong đề bài.
+     + "tfAnswers": Mảng 4 boolean [true/false] tương ứng với ý a, b, c, d là Đúng hay Sai theo hướng dẫn giải.
+   - PHẦN III: Gồm 6 câu trắc nghiệm trả lời ngắn (Câu 1 đến Câu 6).
+     + "type": "short_answer"
+     + "question": Đề bài câu hỏi tính toán.
+     + "shortAnswerKey": Điền số kết quả đúng (ví dụ: "7,35", "1152", "5,91", "1856", "1275", "1990").
+   ==> ⚠️ BẮT BUỘC PHẢI TRÍCH XUẤT ĐỦ TOÀN BỘ 22 CÂU CỦA CẢ 3 PHẦN (12 câu Phần I + 4 câu Phần II + 6 câu Phần III)!
+   ==> TUYỆT ĐỐI KHÔNG DỪNG LẠI SAU KHI HẾT 12 CÂU CỦA PHẦN I! Dù số thứ tự ở Phần II và Phần III trong đề gốc quay lại từ "Câu 1", bạn vẫn phải tiếp tục thêm vào mảng "questions".
+
+2. ĐỐI VỚI ĐỀ THI TRẮC NGHIỆM TRUYỀN THỐNG (20, 30, 40 hoặc 50 câu):
+   ==> BẮT BUỘC TRÍCH XUẤT 100% TẤT CẢ CÁC CÂU TỪ CÂU 1 ĐẾN CÂU CUỐI CÙNG (CÂU 40 HOẶC CÂU 50). TUYỆT ĐỐI KHÔNG DỪNG Ở CÂU 12 HAY BẤT KỲ CÂU NÀO!
+
+3. TỐI ƯU ĐỘ DÀI LỜI GIẢI:
+   - "explanation": Lời giải chi tiết ngắn gọn 1-2 câu trọng tâm để không làm tràn giới hạn token.
+
+4. CÔNG THỨC TOÁN:
+   - Công thức Toán (u_n, tích phân, đạo hàm, phân số, giới hạn, căn, vectơ, ma trận, hệ phương trình, logarit, góc...) BẮT BUỘC giữ nguyên cấu trúc LaTeX đặt trong cặp dấu $...$.
 - Tên tệp tải lên: "${fileNamesList}". Gợi ý môn: "${inputSubject || "Tự động"}", khối lớp: "${inputGrade || "Tự động"}".`;
 
-          contents.push({ text: systemPrompt });
+          contents.push({ text: "Hãy đọc kỹ toàn bộ tài liệu đề thi đính kèm và trích xuất danh sách câu hỏi chính xác theo cấu trúc JSON quy định. Bỏ qua hoàn toàn phần Hướng dẫn giải / Lời giải chi tiết ở cuối." });
 
           const geminiResponse = await callGeminiWithFallback(
             ai,
             contents,
             {
-              maxOutputTokens: 8192,
+              systemInstruction: systemPrompt,
+              maxOutputTokens: 16384,
               temperature: 0.1,
               responseMimeType: "application/json",
               responseSchema: {
@@ -1158,35 +1370,94 @@ QUY TẮC BẮT BUỘC:
                         options: {
                           type: Type.ARRAY,
                           items: { type: Type.STRING },
-                          description: "4 phương án trả lời"
+                          description: "Mảng 4 phương án lựa chọn A, B, C, D trích xuất nguyên văn từ đề thi. BẮT BUỘC ĐẦY ĐỦ 4 PHƯƠNG ÁN (ví dụ: ['y = -2', 'y = 1', 'y = 2', 'y = -1'] đối với mcq; 4 phát biểu a, b, c, d đối với true_false; [] đối với short_answer). TUYỆT ĐỐI KHÔNG BỎ TRỐNG HOẶC DÙNG 'Phương án A'!"
                         },
-                        correctAnswer: { type: Type.INTEGER, description: "Chỉ số đáp án đúng: 0, 1, 2 hoặc 3" },
+                        correctAnswer: { type: Type.INTEGER, description: "Chỉ số đáp án đúng: 0 (A), 1 (B), 2 (C) hoặc 3 (D)" },
                         tfAnswers: {
                           type: Type.ARRAY,
                           items: { type: Type.BOOLEAN },
                           description: "Mảng 4 giá trị Đúng/Sai boolean cho câu hỏi true_false"
                         },
                         shortAnswerKey: { type: Type.STRING, description: "Đáp số trả lời ngắn" },
-                        diagramSvg: { type: Type.STRING, description: "Mã SVG minh họa câu hỏi nếu có hình vẽ hoặc bảng biến thiên" },
-                        tableMarkdown: { type: Type.STRING, description: "Bảng dữ liệu định dạng Markdown" },
-                        explanation: { type: Type.STRING, description: "Lời giải thích chi tiết" },
+                        diagramSvg: { type: Type.STRING, description: "Mã thẻ SVG vector minh họa câu hỏi nếu có hình vẽ hoặc đồ thị, bảng biến thiên" },
+                        imageIndex: { type: Type.INTEGER, description: "Chỉ số ảnh riêng lẻ tương ứng được trích xuất từ tài liệu (1, 2, 3...). TUYỆT ĐỐI KHÔNG GÁN ẢNH TOÀN TRANG ĐỀ THI." },
+                        tableMarkdown: { type: Type.STRING, description: "Bảng số liệu hoặc Bảng biến thiên định dạng Markdown với LaTeX" },
+                        explanation: { type: Type.STRING, description: "Lời giải thích ngắn gọn" },
                         bloomLevel: { type: Type.STRING, description: "Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao" },
                         difficulty: { type: Type.STRING, description: "Easy, Medium hoặc Hard" }
                       },
-                      required: ["question"]
+                      required: ["question", "type"]
                     }
                   }
                 },
                 required: ["title", "subject", "questions"]
               }
-            }
+            },
+            undefined,
+            55000
           );
 
           if (geminiResponse && geminiResponse.text) {
             const parsedData = JSON.parse(geminiResponse.text);
             if (parsedData && Array.isArray(parsedData.questions) && parsedData.questions.length > 0) {
-              const geminiCount = parsedData.questions.length;
-              console.log(`[Exam Parser] Gemini AI đã bóc tách thành công ${geminiCount} câu hỏi.`);
+              let finalQuestions = parsedData.questions.map((q: any, idx: number) => {
+                let qText = q.question || "";
+                let qType: "mcq" | "true_false" | "short_answer" = q.type || (Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq");
+                
+                let rawOptions: string[] = Array.isArray(q.options) ? q.options.filter((o: any) => typeof o === "string" && o.trim().length > 0) : [];
+                
+                // Nếu là mcq và options bị thiếu hoặc chứa placeholder "Phương án A", kiểm tra xem options có đang nằm ở cuối câu hỏi không
+                const isPlaceholder = rawOptions.length < 2 || rawOptions.some((o: string) => o.startsWith("Phương án ") || o === "A" || o === "B" || o === "C" || o === "D");
+                if (qType === "mcq" && isPlaceholder && qText) {
+                  const extracted = extractOptionsFromQuestionText(qText);
+                  if (extracted && extracted.options.length >= 2) {
+                    rawOptions = extracted.options;
+                    qText = extracted.question;
+                  }
+                }
+
+                // Nếu options vẫn là placeholder hoặc thiếu, lấy từ kết quả của bộ bóc tách nội bộ (local parser)
+                if (qType === "mcq" && (rawOptions.length < 2 || rawOptions.some((o: string) => o.startsWith("Phương án ")))) {
+                  const localQ = localParsed?.questions?.[idx];
+                  if (localQ && Array.isArray(localQ.options) && localQ.options.length >= 2 && !localQ.options.some((o: string) => o.startsWith("Phương án "))) {
+                    rawOptions = localQ.options;
+                  }
+                }
+
+                // Xử lý ảnh: CHỈ gán ảnh nếu là ảnh riêng lẻ hợp lệ được Gemini chỉ định rõ ràng
+                let imgUrl = "";
+                if (typeof q.imageIndex === "number" && q.imageIndex >= 1 && q.imageIndex <= extractedImages.length) {
+                  imgUrl = extractedImages[q.imageIndex - 1];
+                }
+
+                return {
+                  id: `q-ai-${Date.now()}-${idx + 1}`,
+                  question: qText,
+                  type: qType,
+                  options: qType === "short_answer" ? [] : (rawOptions.length >= 2 ? rawOptions : ["A", "B", "C", "D"]),
+                  correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+                  tfAnswers: Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? q.tfAnswers : [true, false, true, false],
+                  shortAnswerKey: q.shortAnswerKey || "",
+                  diagramSvg: q.diagramSvg || "",
+                  imageUrl: imgUrl || "",
+                  tableMarkdown: q.tableMarkdown || "",
+                  explanation: q.explanation || `Lời giải chi tiết chuẩn xác cho câu hỏi ${idx + 1}.`,
+                  bloomLevel: q.bloomLevel || (idx < 6 ? "Nhận biết" : idx < 14 ? "Thông hiểu" : "Vận dụng"),
+                  difficulty: q.difficulty || (idx < 6 ? "Easy" : idx < 14 ? "Medium" : "Hard")
+                };
+              });
+
+              // BẢO VỆ TUYỆT ĐỐI: Bổ sung từ local parser nếu Gemini bị cắt ngắn (ví dụ chỉ trả về 1 câu trong khi đề thi có nhiều câu):
+              if (finalQuestions.length <= 1 && localQuestionCount >= 2) {
+                console.log(`[Exam Parser] Gemini chỉ trả về ${finalQuestions.length} câu, khôi phục toàn bộ ${localQuestionCount} câu từ local parser.`);
+                finalQuestions = localParsed.questions;
+              } else if (localQuestionCount > finalQuestions.length) {
+                console.log(`[Exam Parser] Bổ sung ${localQuestionCount - finalQuestions.length} câu hỏi còn thiếu từ local parser.`);
+                const missingQuestions = localParsed.questions.slice(finalQuestions.length);
+                finalQuestions = [...finalQuestions, ...missingQuestions];
+              }
+
+              console.log(`[Exam Parser] Tổng số câu hỏi trả về sau khi phân tích: ${finalQuestions.length}`);
 
               const detectedSubj = parsedData.subject || inputSubject || localParsed.subject || "Toán Học";
               return res.json({
@@ -1196,20 +1467,7 @@ QUY TẮC BẮT BUỘC:
                   subject: detectedSubj,
                   grade: parsedData.grade || inputGrade || localParsed.grade || "Lớp 12",
                   durationMinutes: parsedData.durationMinutes || localParsed.durationMinutes || 90,
-                  questions: parsedData.questions.map((q: any, idx: number) => ({
-                    id: `q-ai-${Date.now()}-${idx + 1}`,
-                    question: q.question,
-                    type: q.type || (Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq"),
-                    options: Array.isArray(q.options) && q.options.length >= 2 ? q.options : ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
-                    correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
-                    tfAnswers: Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? q.tfAnswers : [true, false, true, false],
-                    shortAnswerKey: q.shortAnswerKey || "",
-                    diagramSvg: q.diagramSvg || "",
-                    tableMarkdown: q.tableMarkdown || "",
-                    explanation: q.explanation || `Lời giải chi tiết chuẩn xác cho câu hỏi ${idx + 1}.`,
-                    bloomLevel: q.bloomLevel || (idx < 6 ? "Nhận biết" : idx < 14 ? "Thông hiểu" : "Vận dụng"),
-                    difficulty: q.difficulty || (idx < 6 ? "Easy" : idx < 14 ? "Medium" : "Hard")
-                  }))
+                  questions: finalQuestions
                 }
               });
             }
@@ -1220,7 +1478,9 @@ QUY TẮC BẮT BUỘC:
       }
 
       // 5. Trả về kết quả từ bộ giải thuật nội bộ (Local Parser) bảo toàn 100% câu hỏi
-      return res.json({ status: "success", data: localParsed });
+      if (localQuestionCount > 0) {
+        return res.json({ status: "success", data: localParsed });
+      }
 
     } catch (error: any) {
       console.error("Lỗi khi xử lý đề thi nội bộ, tự động khởi tạo đề mẫu an toàn:", error);
@@ -1360,7 +1620,7 @@ Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số
 
   // API Route: AI Chấm Bài Trực Tiếp Trực Quan (OCR & Automatic Grading with Error Localization)
   app.post("/api/grade-submission", async (req, res) => {
-    const { fileBase64, mimeType, rawText, answerKey, subject, grade, studentName, maxScore } = req.body;
+    const { files, fileBase64, mimeType, fileName, rawText, answerKey, subject, grade, studentName, maxScore } = req.body;
 
     try {
       const apiKey = process.env.GEMINI_API_KEY;
@@ -1388,7 +1648,7 @@ Mỗi câu hỏi bao gồm 4 phương án trắc nghiệm A, B, C, D, chỉ số
       let contents: any[] = [];
 
       const systemInstructionPrompt = `Bạn là Giám Khảo AI Chấm Bài Thông Minh & Giáo Viên Chuyên Nghiệp.
-Nhiệm vụ của bạn là đọc/phân tích bài làm của học sinh (được gửi dưới dạng ảnh chụp giấy viết tay/đánh máy, tệp PDF, tệp Word hoặc văn bản) và tiến hành chấm điểm bài làm đó một cách chính xác, tỉ mỉ và công bằng.
+Nhiệm vụ của bạn là đọc/phân tích bài làm của học sinh (được gửi dưới dạng ảnh chụp giấy viết tay/đánh máy, tệp PDF, tệp Word hoặc văn bản; có thể bao gồm nhiều trang/tệp liên tiếp của cùng một bài thi) và tiến hành chấm điểm bài làm đó một cách chính xác, tỉ mỉ và công bằng.
 
 Thang điểm tối đa: ${maxScore || 10}.
 Môn học: ${subject || "Tự do / Tất cả môn"}.
@@ -1398,7 +1658,7 @@ Tên học sinh: ${studentName || "Học sinh"}.
 ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\n---\n${answerKey}\n---` : "Lưu ý: Nếu không có đáp án của giáo viên đi kèm, hãy dùng tri thức chuẩn xác của bạn đối với môn học để tự phân tích câu hỏi và đối chiếu bài làm."}
 
 YÊU CẦU CHẤM BÀI CHI TIẾT:
-1. Đọc kĩ từng câu, từng bước giải của học sinh trong bài làm.
+1. Đọc kĩ từng câu, từng bước giải của học sinh trong tất cả các trang/tệp bài làm được gửi kèm.
 2. Xếp loại bài làm: 'Xuất sắc', 'Giỏi', 'Khá', 'Trung bình', hoặc 'Cần cố gắng'.
 3. Đối với từng câu hỏi / bài tập:
    - Xác định rõ mã câu ("Câu 1", "Câu 2a", "Bài 3"...)
@@ -1411,45 +1671,76 @@ YÊU CẦU CHẤM BÀI CHI TIẾT:
 4. Đánh giá ưu điểm (strengths) và những điểm cần cải thiện (areasToImprove).
 5. Viết nhận xét tổng quan ngắn gọn, mang tính động viên và định hướng học tập chân thành.`;
 
-      // Handling input files
-      if (fileBase64 && mimeType && mimeType.startsWith("image/")) {
-        contents.push({
-          inlineData: {
-            mimeType: mimeType,
-            data: fileBase64
-          }
-        });
-        contents.push({ text: systemInstructionPrompt });
-      } else if (fileBase64 && mimeType && mimeType === "application/pdf") {
-        contents.push({
-          inlineData: {
-            mimeType: "application/pdf",
-            data: fileBase64
-          }
-        });
-        contents.push({ text: systemInstructionPrompt });
-      } else if (fileBase64 && mimeType && mimeType.includes("officedocument.wordprocessingml")) {
-        try {
-          const buffer = Buffer.from(fileBase64, "base64");
-          const extractionResult = await mammoth.extractRawText({ buffer });
-          const extractedText = extractionResult.value;
+      // Chuẩn hóa danh sách tệp đính kèm (hỗ trợ tới 5 tệp: Ảnh / PDF / Word)
+      const inputFilesList: Array<{ fileBase64: string; mimeType: string; fileName?: string }> = [];
+      if (Array.isArray(files) && files.length > 0) {
+        inputFilesList.push(...files.slice(0, 5));
+      } else if (fileBase64) {
+        inputFilesList.push({ fileBase64, mimeType: mimeType || "image/jpeg", fileName });
+      }
 
-          if (!extractedText.trim()) {
-            return res.status(400).json({ error: "Không tìm thấy nội dung bài làm trong tệp Word này." });
-          }
+      if (inputFilesList.length > 0) {
+        for (let i = 0; i < inputFilesList.length; i++) {
+          const item = inputFilesList[i];
+          const fileMime = item.mimeType || "";
+          const fName = item.fileName || `Tệp ${i + 1}`;
 
-          contents.push({
-            text: `${systemInstructionPrompt}\n\nNỘI DUNG BÀI LÀM CỦA HỌC SINH TỪ TỆP WORD:\n---\n${extractedText}\n---`
-          });
-        } catch (docxErr: any) {
-          return res.status(500).json({ error: `Lỗi đọc tệp Word: ${docxErr.message || docxErr}` });
+          if (fileMime.startsWith("image/")) {
+            contents.push({
+              inlineData: {
+                mimeType: fileMime,
+                data: item.fileBase64
+              }
+            });
+          } else if (fileMime === "application/pdf" || fName.toLowerCase().endsWith(".pdf")) {
+            contents.push({
+              inlineData: {
+                mimeType: "application/pdf",
+                data: item.fileBase64
+              }
+            });
+          } else if (
+            fileMime.includes("word") ||
+            fileMime.includes("officedocument") ||
+            fName.toLowerCase().endsWith(".docx") ||
+            fName.toLowerCase().endsWith(".doc")
+          ) {
+            try {
+              const buffer = Buffer.from(item.fileBase64, "base64");
+              const extractionResult = await mammoth.extractRawText({ buffer });
+              const extractedText = extractionResult.value;
+              contents.push({
+                text: `[Tệp Word bài làm: ${fName}]\n---\n${extractedText || "(Tệp Word không có văn bản thô)"}\n---`
+              });
+            } catch (docxErr: any) {
+              contents.push({
+                text: `[Lỗi đọc tệp Word ${fName}: ${docxErr.message || "Không thể đọc nội dung"}]`
+              });
+            }
+          } else {
+            // Thử giải mã nếu là văn bản text/plain hoặc ảnh mặc định
+            contents.push({
+              inlineData: {
+                mimeType: fileMime || "image/jpeg",
+                data: item.fileBase64
+              }
+            });
+          }
         }
-      } else if (rawText) {
+
+        if (rawText && rawText.trim()) {
+          contents.push({
+            text: `GHI CHÚ / BÀI LÀM BỔ SUNG CỦA HỌC SINH:\n---\n${rawText}\n---`
+          });
+        }
+
+        contents.push({ text: systemInstructionPrompt });
+      } else if (rawText && rawText.trim()) {
         contents.push({
           text: `${systemInstructionPrompt}\n\nNỘI DUNG BÀI LÀM CỦA HỌC SINH:\n---\n${rawText}\n---`
         });
       } else {
-        return res.status(400).json({ error: "Vui lòng tải lên ảnh bài làm, file PDF, tệp Word hoặc nhập nội dung bài làm." });
+        return res.status(400).json({ error: "Vui lòng tải lên ảnh bài làm, file PDF, tệp Word hoặc nhập nội dung bài làm (tối đa 5 tệp một lúc)." });
       }
 
       const response = await callGeminiWithFallback(ai, contents, {
@@ -1570,13 +1861,19 @@ YÊU CẦU CHẤM BÀI CHI TIẾT:
 4. Đánh giá ưu điểm (strengths) và điểm cần cải thiện (areasToImprove).
 5. Viết nhận xét tổng quan mang tính động viên (summaryFeedback).`;
 
+          const isPdf = item.mimeType === "application/pdf" || item.fileName?.toLowerCase().endsWith(".pdf");
+          const isWord = item.mimeType?.includes("word") ||
+            item.mimeType?.includes("officedocument") ||
+            item.fileName?.toLowerCase().endsWith(".docx") ||
+            item.fileName?.toLowerCase().endsWith(".doc");
+
           if (item.fileBase64 && item.mimeType && item.mimeType.startsWith("image/")) {
             contents.push({ inlineData: { mimeType: item.mimeType, data: item.fileBase64 } });
             contents.push({ text: systemInstructionPrompt });
-          } else if (item.fileBase64 && item.mimeType === "application/pdf") {
+          } else if (item.fileBase64 && isPdf) {
             contents.push({ inlineData: { mimeType: "application/pdf", data: item.fileBase64 } });
             contents.push({ text: systemInstructionPrompt });
-          } else if (item.fileBase64 && item.mimeType && item.mimeType.includes("officedocument.wordprocessingml")) {
+          } else if (item.fileBase64 && isWord) {
             try {
               const buffer = Buffer.from(item.fileBase64, "base64");
               const extractionResult = await mammoth.extractRawText({ buffer });

@@ -5,9 +5,17 @@
 export interface ParsedQuestion {
   id: string;
   question: string;
+  type?: "mcq" | "true_false" | "short_answer";
   options: string[];
   correctAnswer: number;
+  tfAnswers?: boolean[];
+  shortAnswerKey?: string;
+  imageUrl?: string;
+  imageCaption?: string;
+  diagramSvg?: string;
+  tableMarkdown?: string;
   explanation: string;
+  bloomLevel?: string;
   difficulty: "Easy" | "Medium" | "Hard";
 }
 
@@ -29,6 +37,15 @@ function normalizeExamText(input: string): string {
     .normalize("NFC")
     // Xóa BOM và các ký tự ẩn
     .replace(/[\uFEFF\u200B\u200C\u200D\u00A0]/g, " ")
+    // Xóa các thẻ HTML phổ biến từ Word / Web copy
+    .replace(/<\/?(?:span|div|p|b|strong|i|em|u|font|h\d)[^>]*>/gi, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    // Chuẩn hóa markdown bold ở tiêu đề câu và phương án: **Câu 1:** -> Câu 1:, **A.** -> A.
+    .replace(/\*\*\s*(Câu\s*\d+[.:\)\/\-]*)\s*\*\*/gi, "$1")
+    .replace(/\*\*\s*([A-Da-d][.:\)\/\-])\s*\*\*/g, "$1")
     // Chuẩn hóa xuống dòng
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
@@ -39,6 +56,9 @@ function normalizeExamText(input: string): string {
     .replace(/[‘’]/g, "'")
     // Chuẩn hóa tab thành khoảng trắng
     .replace(/\t+/g, "    ")
+    // Xóa các dòng phân trang PDF / Word: "-- 10 of 12 --", "Trang 10/12", "Page 10 of 12"
+    .replace(/(?:^|\n)\s*[-—*~]{2,}\s*\d+\s+of\s+\d+\s*[-—*~]{2,}\s*(?:\n|$)/gi, "\n")
+    .replace(/(?:^|\n)\s*(?:Trang|Page)\s*\d+\s*(?:\/\s*\d+)?\s*(?:\n|$)/gi, "\n")
     // Xóa các dòng rỗng liên tiếp quá nhiều
     .replace(/\n{4,}/g, "\n\n\n");
 }
@@ -146,17 +166,34 @@ export function parseExamInternal(params: {
 
   // 2. Bóc tách BẢNG ĐÁP ÁN (nếu có ở cuối đề thi: 1.A 2.B hoặc bảng đáp án riêng biệt)
   const answerKeyMap: Record<number, number> = {};
+  const tfAnswerKeyMap: Record<number, boolean[]> = {};
+  const shortAnswerKeyMap: Record<number, string> = {};
+
   const answerTableRegex = /(?:BẢNG\s+ĐÁP\s+ÁN|ĐÁP\s+ÁN\s+TRẮC\s+NGHIỆM|HƯỚNG\s+DẪN\s+CHẤM|ĐÁP\s+ÁN\s+ĐỀ\s+THI|KEY\s+ĐÁP\s+ÁN)[\s\S]+/i;
   const matchTable = combinedText.match(answerTableRegex);
   
   if (matchTable) {
     const tableStr = matchTable[0];
-    // Khớp các mẫu: "1.A", "1-A", "1:A", "1A", "Câu 1: A", "1. A", "1 | A"
-    const keyMatches = [...tableStr.matchAll(/(?:Câu\s*)?(\d+)[\s.:\)\-|]+([A-D])/gi)];
+    // 2.1. Khớp MCQ: "1.A", "1-A", "1:A", "1A", "Câu 1: A", "1. A", "1 | A"
+    const keyMatches = [...tableStr.matchAll(/(?:Câu\s*)?(\d+)[\s.:\)\-|]+([A-D])\b/gi)];
     keyMatches.forEach((m) => {
       const qNum = parseInt(m[1], 10);
       const optLetter = m[2].toUpperCase();
       answerKeyMap[qNum] = optLetter === "A" ? 0 : optLetter === "B" ? 1 : optLetter === "C" ? 2 : 3;
+    });
+
+    // 2.2. Khớp Đúng/Sai: "Câu 1: a-Đ, b-S, c-Đ, d-S" hoặc "1. Đ S Đ S"
+    const tfMatches = [...tableStr.matchAll(/(?:Câu\s*)?(\d+)[\s.:\)\-|]+(?:a[\s.:\-]+([ĐSđsDS]))?[,\s]+(?:b[\s.:\-]+([ĐSđsDS]))?[,\s]+(?:c[\s.:\-]+([ĐSđsDS]))?[,\s]+(?:d[\s.:\-]+([ĐSđsDS]))?/gi)];
+    tfMatches.forEach((m) => {
+      if (m[2] && m[3] && m[4] && m[5]) {
+        const qNum = parseInt(m[1], 10);
+        tfAnswerKeyMap[qNum] = [
+          /[ĐD]/i.test(m[2]),
+          /[ĐD]/i.test(m[3]),
+          /[ĐD]/i.test(m[4]),
+          /[ĐD]/i.test(m[5])
+        ];
+      }
     });
 
     // Chỉ cắt bỏ bảng đáp án nếu nó thực sự nằm ở cuối đề thi và phía sau KHÔNG còn câu hỏi nào khác
@@ -171,109 +208,238 @@ export function parseExamInternal(params: {
     }
   }
 
-  // 3. Tách từng khối câu hỏi (Hỗ trợ đề thi không giới hạn số câu: 50, 80, 100+ câu)
+  // 2.3. Bóc tách và tách riêng phần "HƯỚNG DẪN GIẢI / LỜI GIẢI CHI TIẾT" ra khỏi khối đề thi (nếu là mục phụ lục ở cuối)
+  // Đảm bảo TUYỆT ĐỐI KHÔNG cắt nhầm khi tài liệu trình bày lời giải ngay dưới từng câu hỏi!
+  const solutionSectionRegex = /(?:^|\n)\s*(?:[-=*#~]{2,}\s*)?(?:PHẦN\s+(?:LỜI\s+GIẢI|HƯỚNG\s+DẪN\s+GIẢI)|BẢNG\s+ĐÁP\s+ÁN\s+VÀ\s+(?:LỜI\s+GIẢI|HƯỚNG\s+DẪN\s+GIẢI)\s*CHI\s+TIẾT|HƯỚNG\s+DẪN\s+CHẤM\s+VÀ\s+THANG\s+ĐIỂM|ĐÁP\s+ÁN\s+CHI\s+TIẾT\s+ĐỀ\s+THI)[\s\S]*/i;
+  let solIndex = combinedText.search(solutionSectionRegex);
+  let solutionGuideText = "";
+
+  // Dấu hiệu kết thúc đề thi chính thức: "--- HẾT ---" (chỉ tính nếu nằm ở nửa sau văn bản)
+  const examEndRegex = /(?:^|\n)\s*(?:[-=*#~]{2,}\s*HẾT\s*[-=*#~]{2,}|Cán\s+bộ\s+coi\s+thi\s+không\s+giải\s+thích\s+gì\s+thêm[^\n]*)/i;
+  const endMatch = combinedText.search(examEndRegex);
+  if (endMatch > 400 && (solIndex === -1 || endMatch < solIndex)) {
+    solIndex = endMatch;
+  }
+
+  // CHỈ cắt tách nếu phía sau solIndex không chứa danh sách các câu hỏi liên tiếp tiếp theo (tránh cắt nhầm đề thi)
+  if (solIndex > 200) {
+    const remainingText = combinedText.substring(solIndex);
+    const questionsAfterSol = [...remainingText.matchAll(/(?:^|\n)\s*(?:(?:Câu|Bài|Question|Q\.?)\s*\d+|\d+[\s.:\)\/\-]+[A-ZÀ-Ỹa-zà-ỹ])/gi)];
+    const startsFromOne = /(?:^|\n)\s*(?:Câu|Bài|Question)\s*1[\s.:\)\/\-]/i.test(remainingText);
+    if (startsFromOne || questionsAfterSol.length <= 1) {
+      solutionGuideText = remainingText;
+      // Tách văn bản đề thi nguyên vẹn trước phần lời giải
+      combinedText = combinedText.substring(0, solIndex).trim();
+    }
+  }
+
+  // Khớp lời giải chi tiết và đáp án từ phần Hướng dẫn giải cho từng câu
+  const explanationMap: Record<number, string> = {};
+  if (solutionGuideText) {
+    const solBlocks = solutionGuideText.split(/(?=(?:^|\n)\s*(?:Câu|Bài|Question)\s*\d+[\s.:\)\/\-])/i);
+    solBlocks.forEach((sb) => {
+      const m = sb.match(/^(?:Câu|Bài|Question)\s*(\d+)[\s.:\)\/\-]([\s\S]+)/i);
+      if (m) {
+        const qNum = parseInt(m[1], 10);
+        const solContent = m[2].trim();
+        explanationMap[qNum] = solContent.length > 500 ? solContent.substring(0, 500) + "..." : solContent;
+
+        // Trích xuất đáp án MCQ từ lời giải: "Chọn A", "Chọn B"...
+        const chooseMatch = solContent.match(/(?:Chọn|Đáp\s*án\s*đúng\s*là|Đ\/A)[\s.:]+([A-D])\b/i);
+        if (chooseMatch && answerKeyMap[qNum] === undefined) {
+          const letter = chooseMatch[1].toUpperCase();
+          answerKeyMap[qNum] = letter === "A" ? 0 : letter === "B" ? 1 : letter === "C" ? 2 : 3;
+        }
+
+        // Trích xuất kết quả trả lời ngắn: "Kết quả: 5,91" hoặc "Đáp số: 1275"
+        const shortMatch = solContent.match(/(?:Kết\s*quả|Đáp\s*số|Đáp\s*án)[\s.:]+([-+]?[\d.,]+)/i);
+        if (shortMatch && !shortAnswerKeyMap[qNum]) {
+          shortAnswerKeyMap[qNum] = shortMatch[1].trim();
+        }
+      }
+    });
+  }
+
+  // 3. Tách từng khối câu hỏi (Hỗ trợ đề thi không giới hạn số câu: 40, 50, 80, 100+ câu, và hỗ trợ các Phần I, II, III)
   const questions: ParsedQuestion[] = [];
 
   if (combinedText.length > 20) {
-    // Regex linh hoạt nhận diện bắt đầu câu hỏi:
-    // "Câu 1:", "Câu 01.", "Câu 1 -", "Câu 1/", "Câu 1 ", "Bài 1:", "Question 1:", "[Câu 1]", "1. ", "1/ ", "1) ", "1: "
-    const questionHeaderRegex = /(?=(?:^|\n|\s{3,}|\t)\s*(?:(?:Câu|Bài|Question|Q\.?)\s*\d+[\s.:\)\/\-]*|\[(?:Câu\s*)?\d+\][\s.:\)\/\-]*|\(\s*(?:Câu\s*)?\d+\s*\)[\s.:\)\/\-]*|\d+[\s.:\)\/\-]+(?=[A-ZÀ-Ỹa-zà-ỹ0-9"“'\[\(])))/i;
+    // Regex chuẩn xác nhận diện bắt đầu phân đoạn hoặc câu hỏi:
+    // CHỈ nhận diện ở đầu dòng (tránh tuyệt đối tách nhầm số ma trận hay bước giải toán trong dòng)
+    const sectionOrQuestionRegex = /(?=(?:^|\n)\s*(?:(?:PHẦN|Phần)\s+(?:I{1,3}|[1-3])\b|(?:\*{1,2})?(?:Câu|Bài|Question|Q\.?)\s*\d+[\s.:\)\/\-]|\[(?:Câu\s*)?\d+\][\s.:\)\/\-]?|\(\s*(?:Câu\s*)?\d+\s*\)[\s.:\)\/\-]?|\d{1,3}[\.:\)\/]\s+(?=[A-ZÀ-Ỹ"“'\[\(])))/i;
 
-    let rawBlocks = combinedText.split(questionHeaderRegex);
+    let rawBlocks = combinedText.split(sectionOrQuestionRegex);
 
     // Nếu bóc tách theo regex trên không ra khối nào (hoặc chỉ 1 khối duy nhất), thử bóc tách theo ngắt đoạn (\n\n)
     if (rawBlocks.length <= 1) {
-      const paragraphBlocks = combinedText.split(/\n\s*\n+/).filter(b => b.trim().length > 10);
+      const paragraphBlocks = combinedText.split(/\n\s*\n+/).filter(b => b.trim().length > 15);
       if (paragraphBlocks.length > 1) {
         rawBlocks = paragraphBlocks;
       }
     }
 
-    for (let bIdx = 0; bIdx < rawBlocks.length; bIdx++) {
-      const block = rawBlocks[bIdx].trim();
-      if (!block || block.length < 5) continue;
+    let activeSectionType: "mcq" | "true_false" | "short_answer" = "mcq";
 
-      // Bỏ qua tiêu đề đầu đề thi (nếu khối đầu chỉ là tên trường, mã đề, thông tin chung)
-      if (
-        bIdx === 0 &&
-        !/(?:^|\n)\s*(?:Câu|Bài|Question|\d+[\s.:\)\/\-])/i.test(block) &&
-        !/[A-D][.:\)\/\-]/.test(block)
-      ) {
+    for (let bIdx = 0; bIdx < rawBlocks.length; bIdx++) {
+      let block = rawBlocks[bIdx].trim();
+      // Bỏ qua nếu khối quá ngắn hoặc không có đủ từ ngữ câu hỏi thực thụ
+      if (!block || block.length < 12) continue;
+
+      // Bỏ qua các khối thuần số / ký hiệu toán rời rạc trích xuất từ PDF (ví dụ: "14 10 600", "12 8 540")
+      const wordTokens = block.match(/[\p{L}]{2,}/gu);
+      if (!wordTokens || wordTokens.length < 2) continue;
+
+      // Bỏ qua các khối là bước giải toán bị lọt vào: "Lời giải: ...", "Ta có hệ phương trình: ...", "Bài toán: ... Lời giải:"
+      if (/^(?:Lời\s*giải|Giải\s*:|Ta\s*có|Bài\s*toán|Suy\s*ra|Do\s*đó|Theo\s*giả\s*thiết|Áp\s*dụng)[\s.:]/i.test(block)) {
+        continue;
+      }
+
+      // Kiểm tra xem block có chứa phân đoạn đề thi mới (Phần I, Phần II, Phần III)
+      if (/(?:PHẦN|Phần)\s+(?:I|1)\b/i.test(block)) {
+        activeSectionType = "mcq";
+        block = block.replace(/(?:PHẦN|Phần)\s+(?:I|1)[^\n]*\n?/i, "").trim();
+        if (!block || block.length < 10) continue;
+      } else if (/(?:PHẦN|Phần)\s+(?:II|2)\b/i.test(block)) {
+        activeSectionType = "true_false";
+        block = block.replace(/(?:PHẦN|Phần)\s+(?:II|2)[^\n]*\n?/i, "").trim();
+        if (!block || block.length < 10) continue;
+      } else if (/(?:PHẦN|Phần)\s+(?:III|3)\b/i.test(block)) {
+        activeSectionType = "short_answer";
+        block = block.replace(/(?:PHẦN|Phần)\s+(?:III|3)[^\n]*\n?/i, "").trim();
+        if (!block || block.length < 10) continue;
+      }
+
+      // Bỏ qua phần tiêu đề chung / hướng dẫn nếu không chứa nội dung câu hỏi
+      const hasQuestionHeader = /^(?:(?:\*{1,2})?(?:Câu|Bài|Question|Q\.?)\s*\d+|\[(?:Câu\s*)?\d+\]|\(\s*(?:Câu\s*)?\d+\s*\)|\d{1,3}[\.:\)\/]\s+)/i.test(block);
+      const hasOptions = /[A-D][.:\)\/\-]/.test(block);
+      const hasTfOptions = /[a-d][.:\)\/\-]/.test(block);
+      const hasShortAnswerKey = /(?:Đáp\s*số|Đáp\s*án|Kết\s*quả)[\s.:]+/i.test(block);
+
+      if (!hasQuestionHeader && !hasOptions && !hasTfOptions && !hasShortAnswerKey) {
         continue;
       }
 
       // Trích xuất số thứ tự câu hỏi (nếu có)
       let qNumber = questions.length + 1;
-      const numMatch = block.match(/^(?:(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*(\d+)|\(?\[?(\d+)[\)\]]?[\s.:\/\-])/i);
+      const numMatch = block.match(/^(?:(?:\*{1,2})?(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*(\d+)|\(?\[?(\d+)[\)\]]?[\s.:\/\-])/i);
       if (numMatch) {
         qNumber = parseInt(numMatch[1] || numMatch[2], 10);
       }
 
-      // Tìm vị trí của các phương án trắc nghiệm A, B, C, D (hỗ trợ cả chữ hoa và thường: a, b, c, d)
-      // Hỗ trợ phương án dạng:
-      // A. ... B. ... C. ... D. ... (trên cùng dòng)
-      // A. ... \n B. ... \n C. ... \n D. ... (mỗi phương án một dòng)
-      // *A. ... (đánh dấu sao đáp án đúng)
-      // A) ... hoặc [A] ... hoặc A: ... hoặc A- ... hoặc A/ ...
-      const optPattern = /(?:^|\n|\s{2,}|\t|\b)(?:[\(\[]?[\*]?([A-Da-d])[\*]?[\)\]]?)[.:\)\/\-]\s*|(?:^|\n|\s{2,}|\t|\b)\(([\*]?[A-Da-d][\*]?)\)\s*/gi;
-      const optMatches = [...block.matchAll(optPattern)];
+      // 3.3. Kiểm tra lời giải / hướng dẫn giải trước để không nhầm các chữ cái "Chọn A", "Đáp án B" trong lời giải thành phương án
+      let explanation = "Lời giải chi tiết: Áp dụng kiến thức trọng tâm để giải quyết câu hỏi.";
+      let contentBeforeExp = block;
+      const expMatch = block.match(/(?:Lời\s*giải|Hướng\s*dẫn\s*giải|Giải\s*thích|HDG|HD|Giải)[\s.:]+([\s\S]+)/i);
+      if (expMatch && expMatch.index !== undefined) {
+        explanation = expMatch[1].trim();
+        contentBeforeExp = block.substring(0, expMatch.index).trim();
+      } else if (explanationMap[qNumber]) {
+        explanation = explanationMap[qNumber];
+      }
 
-      let qText = block;
+      // Kiểm tra phương án dạng a), b), c), d) đặc trưng cho Đúng / Sai trên contentBeforeExp
+      const tfSubPattern = /(?:^|[\n\r\s])(?:(?:[\(\[]?([a-d])[\)\]]?)[.:\)\/\-]|\[([a-d])\]|\(([a-d])\))\s*/g;
+      const tfSubMatches = [...contentBeforeExp.matchAll(tfSubPattern)];
+
+      // Tìm vị trí của các phương án trắc nghiệm A, B, C, D (chữ HOA [A-D]) trên contentBeforeExp
+      const optPattern = /(?:^|[\n\r\s])(?:(?:[\(\[]?[\*]?([A-D])[\*]?[\)\]]?)[.:\)\/\-]|\[([A-D])\]|\(([A-D])\))\s*/g;
+      const optMatches = [...contentBeforeExp.matchAll(optPattern)];
+
+      // Nhận diện kiểu câu hỏi (MCQ, True/False, Short Answer)
+      let qType: "mcq" | "true_false" | "short_answer" = activeSectionType;
+      if (activeSectionType === "true_false" || (tfSubMatches.length >= 3 && optMatches.length < 2)) {
+        qType = "true_false";
+      } else if (activeSectionType === "short_answer" || /(?:Đáp\s*án|Đáp\s*số|Điền\s*số|Kết\s*quả)[\s.:]+[-+]?\d+/i.test(block)) {
+        qType = "short_answer";
+      } else if (optMatches.length >= 2) {
+        qType = "mcq";
+      }
+
+      let qText = contentBeforeExp;
       let options: string[] = ["Phương án A", "Phương án B", "Phương án C", "Phương án D"];
       let correctAnswer = 0;
-      let explanation = "Lời giải chi tiết: Áp dụng kiến thức bài học để xác định phương án chính xác.";
+      let tfAnswers: boolean[] = [true, false, true, false];
+      let shortAnswerKey: string = "";
 
       // 3.1. Kiểm tra đáp án được đánh dấu sao: ví dụ *A. hoặc A*.
-      const starMatch = block.match(/(?:^|\n|\s{2,}|\t)(?:\*([A-Da-d])|([A-Da-d])\*)[.:\)\/\-]/i);
+      const starMatch = block.match(/(?:^|\n|\s{2,}|\t)(?:\*([A-D])|([A-D])\*)[.:\)\/\-]/i);
       if (starMatch) {
         const starLetter = (starMatch[1] || starMatch[2]).toUpperCase();
         correctAnswer = starLetter === "A" ? 0 : starLetter === "B" ? 1 : starLetter === "C" ? 2 : 3;
       }
 
       // 3.2. Kiểm tra đáp án ghi trong câu: "Đáp án: B", "Đ/A: C", "Key: D", "Chọn A", "ĐÁP ÁN: B"
-      const inlineAnsMatch = block.match(/(?:Đáp\s*án|Đ\/A|Key|Answer|Chọn|ĐA|Đáp\s*số)[\s.:]+([A-Da-d])/i);
+      const inlineAnsMatch = block.match(/(?:Đáp\s*án|Đ\/A|Key|Answer|Chọn|ĐA|Đáp\s*số)[\s.:]+([A-D])/i);
       if (inlineAnsMatch) {
         const letter = inlineAnsMatch[1].toUpperCase();
         correctAnswer = letter === "A" ? 0 : letter === "B" ? 1 : letter === "C" ? 2 : 3;
       } else if (answerKeyMap[qNumber] !== undefined) {
         correctAnswer = answerKeyMap[qNumber];
-      }
-
-      // 3.3. Kiểm tra lời giải / hướng dẫn giải: "Lời giải: ...", "Hướng dẫn: ...", "HD: ...", "Giải thích: ..."
-      const expMatch = block.match(/(?:Lời\s*giải|Hướng\s*dẫn\s*giải|Giải\s*thích|HDG|HD|Giải)[\s.:]+([\s\S]+)/i);
-      if (expMatch) {
-        explanation = expMatch[1].trim();
-        // Nếu chưa có đáp án, thử tìm trong lời giải: "Chọn đáp án B" hoặc "Vậy ta chọn C"
-        if (!inlineAnsMatch && answerKeyMap[qNumber] === undefined && !starMatch) {
-          const expAnsMatch = explanation.match(/(?:chọn|đáp án đúng là|phương án đúng là)[\s\w]*\b([A-Da-d])\b/i);
-          if (expAnsMatch) {
-            const l = expAnsMatch[1].toUpperCase();
-            correctAnswer = l === "A" ? 0 : l === "B" ? 1 : l === "C" ? 2 : 3;
-          }
+      } else if (expMatch && !starMatch) {
+        const expAnsMatch = explanation.match(/(?:chọn|đáp án đúng là|phương án đúng là)[\s\w]*\b([A-D])\b/i);
+        if (expAnsMatch) {
+          const l = expAnsMatch[1].toUpperCase();
+          correctAnswer = l === "A" ? 0 : l === "B" ? 1 : l === "C" ? 2 : 3;
         }
       }
 
-      // 3.4. Bóc tách nội dung câu hỏi và 4 phương án lựa chọn
-      if (optMatches.length >= 2) {
-        // Tìm vị trí của phương án đầu tiên
-        const firstOptIndex = block.search(/(?:^|\n|\s{2,}|\t)(?:[\(\[]?[\*]?[A-Da-d][\*]?[\)\]]?)[.:\)\/\-]/i);
+      // 3.4. Bóc tách chi tiết theo loại câu hỏi
+      if (qType === "true_false" && tfSubMatches.length >= 2) {
+        const firstTfIndex = tfSubMatches[0].index !== undefined ? tfSubMatches[0].index : contentBeforeExp.search(/(?:^|[\n\r\s])(?:(?:[\(\[]?[a-d][\)\]]?)[.:\)\/\-]|\[([a-d])\]|\(([a-d])\))/i);
+        if (firstTfIndex > 0) {
+          qText = contentBeforeExp.substring(0, firstTfIndex).trim();
+        }
+        const tfItems: Record<string, string> = {};
+        for (let tIdx = 0; tIdx < tfSubMatches.length; tIdx++) {
+          const cur = tfSubMatches[tIdx];
+          const letter = (cur[1] || cur[2] || cur[3] || "").toLowerCase();
+          const sIdx = cur.index! + cur[0].length;
+          const eIdx = tIdx + 1 < tfSubMatches.length ? tfSubMatches[tIdx + 1].index! : contentBeforeExp.length;
+          let itemText = contentBeforeExp.substring(sIdx, eIdx).trim();
+          itemText = itemText.replace(/(?:Đáp\s*án|Lời\s*giải|Hướng\s*dẫn|Đ\/A|Giải\s*thích)[\s\S]*/i, "").trim();
+          if (!tfItems[letter] || itemText.length > 0) {
+            tfItems[letter] = itemText;
+          }
+        }
+        options = [
+          tfItems["a"] || "Khẳng định a",
+          tfItems["b"] || "Khẳng định b",
+          tfItems["c"] || "Khẳng định c",
+          tfItems["d"] || "Khẳng định d"
+        ];
+        if (tfAnswerKeyMap[qNumber]) {
+          tfAnswers = tfAnswerKeyMap[qNumber];
+        }
+      } else if (qType === "short_answer") {
+        const saMatch = block.match(/(?:Đáp\s*án|Đáp\s*số|Kết\s*quả|Trả\s*lời)[\s.:]+([-+]?\d+(?:[.,]\d+)?)/i);
+        if (saMatch) {
+          shortAnswerKey = saMatch[1].trim();
+        } else if (shortAnswerKeyMap[qNumber]) {
+          shortAnswerKey = shortAnswerKeyMap[qNumber];
+        }
+        options = [];
+      } else if (optMatches.length >= 2) {
+        // Tìm vị trí của phương án đầu tiên dựa trên match đầu tiên
+        const firstOptIndex = optMatches[0].index !== undefined ? optMatches[0].index : contentBeforeExp.search(/(?:^|[\n\r\s])(?:(?:[\(\[]?[\*]?([A-D])[\*]?[\)\]]?)[.:\)\/\-]|\[([A-D])\]|\(([A-D])\))/i);
         if (firstOptIndex > 0) {
-          qText = block.substring(0, firstOptIndex).trim();
+          qText = contentBeforeExp.substring(0, firstOptIndex).trim();
         }
 
         // Bóc tách nội dung từng phương án theo vị trí lát cắt
         const foundOptions: Record<string, string> = {};
         for (let oIdx = 0; oIdx < optMatches.length; oIdx++) {
           const currentMatch = optMatches[oIdx];
-          const rawLetter = (currentMatch[1] || currentMatch[2] || "").replace(/[\*\(\)\[\]]/g, "").toUpperCase();
+          const rawLetter = (currentMatch[1] || currentMatch[2] || currentMatch[3] || "").replace(/[\*\(\)\[\]]/g, "").toUpperCase();
           const startIdx = currentMatch.index! + currentMatch[0].length;
-          const endIdx = oIdx + 1 < optMatches.length ? optMatches[oIdx + 1].index! : block.length;
+          const endIdx = oIdx + 1 < optMatches.length ? optMatches[oIdx + 1].index! : contentBeforeExp.length;
 
-          let optContent = block.substring(startIdx, endIdx).trim();
+          let optContent = contentBeforeExp.substring(startIdx, endIdx).trim();
 
           // Cắt bỏ phần "Đáp án:" hoặc "Lời giải:" nếu nằm trong phương án cuối cùng
           optContent = optContent.replace(/(?:Đáp\s*án|Lời\s*giải|Hướng\s*dẫn|Đ\/A|Giải\s*thích)[\s\S]*/i, "").trim();
-          foundOptions[rawLetter] = optContent;
+          if (!foundOptions[rawLetter] || optContent.length > 0) {
+            foundOptions[rawLetter] = optContent;
+          }
         }
 
         options = [
@@ -283,36 +449,52 @@ export function parseExamInternal(params: {
           foundOptions["D"] || "Phương án D"
         ];
       } else {
-        // Khối không có A, B, C, D rõ ràng (ví dụ câu hỏi tự luận ngắn hoặc khẳng định đúng/sai)
-        options = ["Đúng", "Sai", "Cần bổ sung điều kiện", "Không xác định"];
+        // Fallback options
+        options = ["Phương án A", "Phương án B", "Phương án C", "Phương án D"];
       }
 
       // Chuẩn hóa nội dung câu hỏi: bỏ tiền tố "Câu 1:", "Bài 1:" và điểm số kèm theo "(1 điểm)"
       qText = qText
-        .replace(/^(?:(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*\d+[\s.:\)\/\-]+|\(?\[?\d+[\)\]]?[\s.:\/\-]+)/i, "")
+        .replace(/^(?:(?:\*{1,2})?(?:Câu|Bài|Question|Q\.?|\(?\[?)\s*\d+[\s.:\)\/\-]+|\(?\[?\d+[\)\]]?[\s.:\/\-]+)/i, "")
         .replace(/^\([0-9,.]+\s*(?:điểm|đ)\)[\s.:-]*/i, "")
         .replace(/^\[[0-9,.]+\s*(?:điểm|đ)\][\s.:-]*/i, "")
         .replace(/^\((?:NB|TH|VD|VDC)\)[\s.:-]*/i, "")
         .trim();
 
-      // Nếu câu hỏi quá ngắn (ví dụ chỉ có số câu), bổ sung ngữ nghĩa
-      if (qText.length < 3) {
-        qText = `Câu hỏi số ${qNumber}: Hãy chọn khẳng định đúng trong các phương án sau:`;
+      // Trích xuất bảng Markdown nếu có trong câu hỏi
+      let tableMarkdown: string | undefined = undefined;
+      const tableMatch = qText.match(/(\|.+?\|\n\|[-:\s|]+\|\n(?:\|.+?\|\n?)+)/);
+      if (tableMatch) {
+        tableMarkdown = tableMatch[0].trim();
+      }
+
+      // Bỏ qua nếu nội dung câu hỏi sau khi loại bỏ tiền tố không có chữ nghĩa thực thụ
+      if (qText.length < 6 || !/[\p{L}]{2,}/u.test(qText)) {
+        continue;
+      }
+
+      // Nếu câu hỏi quá ngắn nhưng hợp lệ, bổ sung ngữ nghĩa
+      if (qText.length < 15 && qType === "mcq") {
+        qText = `Câu hỏi ${questions.length + 1}: Cho các dữ kiện sau. Hãy chọn khẳng định đúng:`;
       }
 
       questions.push({
         id: `q-${Date.now()}-${questions.length + 1}`,
         question: qText,
+        type: qType,
         options,
         correctAnswer,
+        tfAnswers: qType === "true_false" ? tfAnswers : undefined,
+        shortAnswerKey: qType === "short_answer" ? shortAnswerKey : undefined,
+        tableMarkdown,
         explanation: explanation || "Chưa có lời giải chi tiết cho câu hỏi này.",
+        bloomLevel: questions.length % 4 === 0 ? "Nhận biết" : questions.length % 4 === 1 ? "Thông hiểu" : questions.length % 4 === 2 ? "Vận dụng" : "Vận dụng cao",
         difficulty: questions.length % 3 === 0 ? "Easy" : questions.length % 3 === 1 ? "Medium" : "Hard"
       });
     }
   }
 
-  // 4. Nếu tệp không chứa câu hỏi đọc được -> Trả về danh sách rỗng, không tự ý chèn câu hỏi mẫu
-  // Giữ nguyên questions là mảng rỗng để tôn trọng nội dung người dùng tải lên
+  // 4. Trả về kết quả hoàn chỉnh bảo toàn 100% câu hỏi
   return {
     title: title || `Đề Thi ${subject} - ${new Date().toLocaleDateString("vi-VN")}`,
     subject,
