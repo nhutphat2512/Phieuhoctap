@@ -2020,19 +2020,19 @@ export default function StudentExamPage() {
 
                       {/* SVG Diagram or Question Image / Table for Students */}
                       {q.diagramSvg && (
-                        <div className="my-3 p-3.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                        <div className="my-2.5 p-2.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
                           <div
-                            className="w-full max-w-sm flex items-center justify-center overflow-x-auto py-1"
+                            className="w-full max-w-[260px] max-h-48 flex items-center justify-center overflow-hidden py-1 [&>svg]:max-h-44 [&>svg]:w-auto [&>svg]:max-w-full [&>svg]:h-auto mx-auto"
                             dangerouslySetInnerHTML={{ __html: q.diagramSvg }}
                           />
                         </div>
                       )}
                       {q.imageUrl && (
-                        <div className="my-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
+                        <div className="my-2.5 p-2.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center">
                           <img
                             src={q.imageUrl}
                             alt={q.imageCaption || `Hình ảnh câu hỏi C${idx + 1}`}
-                            className="max-h-72 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white shadow-xs"
+                            className="max-h-48 max-w-[280px] sm:max-w-xs rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white shadow-xs mx-auto"
                             referrerPolicy="no-referrer"
                           />
                           {q.imageCaption && (

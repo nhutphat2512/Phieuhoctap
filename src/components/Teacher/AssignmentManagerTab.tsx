@@ -69,6 +69,10 @@ export function AssignmentManagerTab({ onOpenStudentPortal }: AssignmentManagerT
   // Student Testing Preview in-tab
   const [previewTestingAssignment, setPreviewTestingAssignment] = useState<Assignment | null>(null);
 
+  // Delete Confirmation Modal
+  const [deleteConfirmAssignment, setDeleteConfirmAssignment] = useState<Assignment | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   // Extract distinct classes
   const classList = useMemo(() => {
     const set = new Set<string>();
@@ -145,13 +149,9 @@ export function AssignmentManagerTab({ onOpenStudentPortal }: AssignmentManagerT
     }
   };
 
-  // Delete Assignment
-  const handleDeleteAssignment = async (id: string, title: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa bài tập "${title}" không? Hành động này sẽ xóa cả danh sách bài nộp của học sinh.`)) {
-      return;
-    }
-    await AssignmentService.deleteAssignment(id);
-    setAssignments(prev => prev.filter(a => a.id !== id));
+  // Delete Assignment Confirmation
+  const handleDeleteAssignment = (assignment: Assignment) => {
+    setDeleteConfirmAssignment(assignment);
   };
 
   // Quick Sync Homework Done to Student Attendance Records
@@ -445,8 +445,11 @@ export function AssignmentManagerTab({ onOpenStudentPortal }: AssignmentManagerT
                   {/* Delete */}
                   <button
                     type="button"
-                    onClick={() => handleDeleteAssignment(assignment.id, assignment.title)}
-                    className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteAssignment(assignment);
+                    }}
+                    className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer active:scale-90"
                     title="Xóa bài tập"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -549,6 +552,78 @@ export function AssignmentManagerTab({ onOpenStudentPortal }: AssignmentManagerT
             assignment={previewTestingAssignment}
             onClose={() => setPreviewTestingAssignment(null)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* ================= MODAL XÁC NHẬN XÓA BÀI TẬP ================= */}
+      <AnimatePresence>
+        {deleteConfirmAssignment && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Xác nhận xóa bài tập?
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Hành động này không thể hoàn tác
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Bạn có chắc chắn muốn xóa bài tập <strong className="text-slate-900 dark:text-white font-bold">"{deleteConfirmAssignment.title}"</strong> (Mã: <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{deleteConfirmAssignment.code}</span>)? Toàn bộ câu hỏi và danh sách bài nộp của học sinh sẽ bị xóa vĩnh viễn khỏi hệ thống.
+              </p>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setDeleteConfirmAssignment(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={async () => {
+                    setIsDeleting(true);
+                    try {
+                      await AssignmentService.deleteAssignment(deleteConfirmAssignment.id);
+                      setAssignments(prev => prev.filter(a => a.id !== deleteConfirmAssignment.id));
+                      setDeleteConfirmAssignment(null);
+                    } catch (err) {
+                      console.error('Lỗi khi xóa bài tập:', err);
+                    } finally {
+                      setIsDeleting(false);
+                    }
+                  }}
+                  className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isDeleting ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang xóa...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xác nhận xóa</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>

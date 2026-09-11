@@ -54,6 +54,9 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}): Pro
 
     console.warn(`Local endpoint returned ${primaryRes.status} (Vercel Not Found / HTML), attempting live fallback...`);
   } catch (err: any) {
+    if (options.signal?.aborted || err?.name === "AbortError") {
+      throw err;
+    }
     console.warn("Relative API fetch encountered error, attempting live fallback:", err);
   }
 

@@ -32,7 +32,9 @@ import {
   Flame,
   Waves,
   Sliders,
-  UploadCloud
+  UploadCloud,
+  Minus,
+  MinusCircle
 } from "lucide-react";
 import { ExcelImportModal, ImportedStudentItem } from "./ExcelImportModal";
 
@@ -111,6 +113,7 @@ interface SchoolGradeItem {
   behavior: "Tốt" | "Khá" | "Đạt" | "Cần cố gắng";
   comment: string;
   stars: number;
+  penalties?: number;
 }
 
 // Initial class gradebook
@@ -194,6 +197,8 @@ export function SchoolTeachingTab() {
   const [studentFormCk, setStudentFormCk] = useState<number | string>("");
   const [studentFormBehavior, setStudentFormBehavior] = useState<"Tốt" | "Khá" | "Đạt" | "Cần cố gắng">("Tốt");
   const [studentFormComment, setStudentFormComment] = useState("");
+  const [studentFormStars, setStudentFormStars] = useState<number>(0);
+  const [studentFormPenalties, setStudentFormPenalties] = useState<number>(0);
 
   // Class Management Handlers
   const handleSaveClass = () => {
@@ -289,6 +294,8 @@ export function SchoolTeachingTab() {
     setStudentFormCk("");
     setStudentFormBehavior("Tốt");
     setStudentFormComment("Ngoan ngoãn, hoàn thành tốt nhiệm vụ học tập.");
+    setStudentFormStars(0);
+    setStudentFormPenalties(0);
     setIsStudentModalOpen(true);
   };
 
@@ -303,6 +310,8 @@ export function SchoolTeachingTab() {
     setStudentFormCk(s.ck);
     setStudentFormBehavior(s.behavior);
     setStudentFormComment(s.comment);
+    setStudentFormStars(s.stars || 0);
+    setStudentFormPenalties(s.penalties || 0);
     setIsStudentModalOpen(true);
   };
 
@@ -326,7 +335,9 @@ export function SchoolTeachingTab() {
                 gk: studentFormGk !== "" ? Number(studentFormGk) : "",
                 ck: studentFormCk !== "" ? Number(studentFormCk) : "",
                 behavior: studentFormBehavior,
-                comment: studentFormComment
+                comment: studentFormComment,
+                stars: studentFormStars,
+                penalties: studentFormPenalties
               }
             : s
         )
@@ -344,7 +355,8 @@ export function SchoolTeachingTab() {
         ck: studentFormCk !== "" ? Number(studentFormCk) : "",
         behavior: studentFormBehavior,
         comment: studentFormComment,
-        stars: 0
+        stars: studentFormStars || 0,
+        penalties: studentFormPenalties || 0
       };
       setStudents((prev) => [...prev, created]);
       showToast(`Đã thêm học sinh mới: ${created.name}`);
@@ -364,7 +376,8 @@ export function SchoolTeachingTab() {
       ck: item.ck,
       behavior: item.behavior,
       comment: item.comment,
-      stars: 0
+      stars: 0,
+      penalties: 0
     }));
 
     if (mode === 'replace') {
@@ -580,12 +593,32 @@ export function SchoolTeachingTab() {
     return avg.toFixed(1);
   };
 
-  // Add Point / Star to student
+  // Add / Subtract Point / Star to student
   const handleAddStar = (sId: string) => {
     setStudents((prev) =>
-      prev.map((s) => (s.id === sId ? { ...s, stars: s.stars + 1 } : s))
+      prev.map((s) => (s.id === sId ? { ...s, stars: (s.stars || 0) + 1 } : s))
     );
-    showToast("⭐ Đã thưởng 1 sao tích cực cho học sinh!");
+    showToast("⭐ Đã thưởng +1 sao tích cực cho học sinh!");
+  };
+
+  const handleSubtractStar = (sId: string) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.id === sId ? { ...s, stars: Math.max(0, (s.stars || 0) - 1) } : s))
+    );
+  };
+
+  // Add / Subtract Penalty points for student
+  const handleAddPenalty = (sId: string) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.id === sId ? { ...s, penalties: (s.penalties || 0) + 1 } : s))
+    );
+    showToast("⚠️ Đã ghi nhận +1 điểm trừ / nhắc nhở cho học sinh!");
+  };
+
+  const handleSubtractPenalty = (sId: string) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.id === sId ? { ...s, penalties: Math.max(0, (s.penalties || 0) - 1) } : s))
+    );
   };
 
   // Get active participants for games
@@ -770,9 +803,9 @@ export function SchoolTeachingTab() {
 
   // Export Gradebook CSV
   const handleExportGradebookCSV = () => {
-    let csv = "STT,SBD,Ho_Va_Ten,TX1,TX2,TX3,Giua_Ky,Cuoi_Ky,TBM,Hanh_Kiem,Nhan_Xet\n";
+    let csv = "STT,SBD,Ho_Va_Ten,TX1,TX2,TX3,Giua_Ky,Cuoi_Ky,TBM,Hanh_Kiem,Nhan_Xet,Thuong_Sao,Tru_Diem\n";
     students.forEach((s, idx) => {
-      csv += `${idx + 1},${s.sbd},"${s.name}",${s.tx1},${s.tx2},${s.tx3},${s.gk},${s.ck},${calculateTBM(s)},${s.behavior},"${s.comment}"\n`;
+      csv += `${idx + 1},${s.sbd},"${s.name}",${s.tx1},${s.tx2},${s.tx3},${s.gk},${s.ck},${calculateTBM(s)},${s.behavior},"${s.comment}",${s.stars || 0},${s.penalties || 0}\n`;
     });
 
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
@@ -996,14 +1029,15 @@ export function SchoolTeachingTab() {
                     <th className="p-3 border-b text-center bg-emerald-50 dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 font-black">TBM</th>
                     <th className="p-3 border-b text-center">Hạnh Kiểm</th>
                     <th className="p-3 border-b">Nhận Xét Sư Phạm</th>
-                    <th className="p-3 border-b text-center">Thưởng Sao</th>
+                    <th className="p-3 border-b text-center bg-amber-50/50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300">Thưởng Sao</th>
+                    <th className="p-3 border-b text-center bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300">Cột Trừ</th>
                     <th className="p-3 border-b text-center">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={12} className="py-12 text-center text-slate-400">
+                      <td colSpan={13} className="py-12 text-center text-slate-400">
                         <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
                         <p className="font-extrabold text-sm text-slate-600 dark:text-slate-300">Chưa có học sinh nào trong sổ điểm</p>
                         <p className="text-xs text-slate-400 mt-1">Bấm "Thêm Học Sinh Mới" ở trên để bắt đầu nhập danh sách lớp!</p>
@@ -1036,14 +1070,48 @@ export function SchoolTeachingTab() {
                             {s.comment}
                           </td>
                           <td className="p-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleAddStar(s.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 rounded-xl font-black text-xs hover:scale-105 cursor-pointer transition-transform"
-                            >
-                              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                              <span>{s.stars}</span>
-                            </button>
+                            <div className="inline-flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleSubtractStar(s.id)}
+                                disabled={!s.stars || s.stars <= 0}
+                                className="w-5 h-5 flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-amber-100 hover:text-amber-700 dark:hover:bg-amber-950/60 dark:hover:text-amber-300 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer transition-colors text-xs font-bold"
+                                title="Bớt 1 sao"
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAddStar(s.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 rounded-xl font-black text-xs hover:scale-105 active:scale-95 cursor-pointer transition-transform shadow-xs"
+                                title="Thưởng +1 sao tích cực"
+                              >
+                                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                                <span>{s.stars || 0}</span>
+                              </button>
+                            </div>
+                          </td>
+                          <td className="p-3 text-center">
+                            <div className="inline-flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleSubtractPenalty(s.id)}
+                                disabled={!s.penalties || s.penalties <= 0}
+                                className="w-5 h-5 flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer transition-colors text-xs font-bold"
+                                title="Bớt 1 điểm trừ"
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAddPenalty(s.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 rounded-xl font-black text-xs hover:scale-105 active:scale-95 cursor-pointer transition-transform shadow-xs"
+                                title="Ghi nhận +1 điểm trừ / nhắc nhở"
+                              >
+                                <MinusCircle className="w-3.5 h-3.5 text-rose-500" />
+                                <span>{s.penalties || 0}</span>
+                              </button>
+                            </div>
                           </td>
                           <td className="p-3 text-center">
                             <div className="flex items-center justify-center gap-1">
@@ -2150,6 +2218,36 @@ export function SchoolTeachingTab() {
                     <option value="Đạt">Đạt</option>
                     <option value="Cần cố gắng">Cần cố gắng</option>
                   </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-extrabold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                      <span>Thưởng Sao (Tích cực)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={studentFormStars}
+                      onChange={(e) => setStudentFormStars(Math.max(0, parseInt(e.target.value) || 0))}
+                      className="w-full bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 rounded-xl px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-extrabold text-rose-700 dark:text-rose-400 flex items-center gap-1">
+                      <MinusCircle className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Điểm Trừ (Nhắc nhở)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={studentFormPenalties}
+                      onChange={(e) => setStudentFormPenalties(Math.max(0, parseInt(e.target.value) || 0))}
+                      className="w-full bg-rose-50/40 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/60 rounded-xl px-3 py-2 text-xs font-bold text-rose-800 dark:text-rose-300"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1">
