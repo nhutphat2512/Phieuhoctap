@@ -132,6 +132,115 @@ async function extractImagesFromDocx(buffer: Buffer): Promise<string[]> {
   }
 }
 
+/**
+ * Chuyển đổi cấu trúc công thức Toán học OMML (OpenXML Math) trong Word thành LaTeX chuẩn $...$
+ */
+function convertOmmlToLatex(ommlXml: string): string {
+  if (!ommlXml) return "";
+  let xml = ommlXml;
+
+  // Phân số: <m:f> ... <m:num> ... </m:num> ... <m:den> ... </m:den> </m:f> -> \frac{num}{den}
+  xml = xml.replace(/<m:f\b[^>]*>[\s\S]*?<m:num\b[^>]*>([\s\S]*?)<\/m:num>[\s\S]*?<m:den\b[^>]*>([\s\S]*?)<\/m:den>[\s\S]*?<\/m:f>/g, (_, num, den) => {
+    return `\\frac{${extractOmmlText(num)}}{${extractOmmlText(den)}}`;
+  });
+
+  // Căn số: <m:rad> ... <m:deg> ... </m:deg> ... <m:e> ... </m:e> </m:rad> -> \sqrt[deg]{e} hoặc \sqrt{e}
+  xml = xml.replace(/<m:rad\b[^>]*>(?:[\s\S]*?<m:deg\b[^>]*>([\s\S]*?)<\/m:deg>)?[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<\/m:rad>/g, (_, deg, expr) => {
+    const d = deg ? extractOmmlText(deg).trim() : "";
+    const e = extractOmmlText(expr);
+    return d ? `\\sqrt[${d}]{${e}}` : `\\sqrt{${e}}`;
+  });
+
+  // Số mũ / Lũy thừa: <m:sSup> ... <m:e> ... </m:e> ... <m:sup> ... </m:sup> </m:sSup> -> {base}^{sup}
+  xml = xml.replace(/<m:sSup\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>[\s\S]*?<\/m:sSup>/g, (_, base, sup) => {
+    return `{${extractOmmlText(base)}}^{${extractOmmlText(sup)}}`;
+  });
+
+  // Chỉ số dưới: <m:sSub> ... <m:e> ... </m:e> ... <m:sub> ... </m:sub> </m:sSub> -> {base}_{sub}
+  xml = xml.replace(/<m:sSub\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>[\s\S]*?<\/m:sSub>/g, (_, base, sub) => {
+    return `{${extractOmmlText(base)}}_{${extractOmmlText(sub)}}`;
+  });
+
+  // Cả chỉ số dưới và trên: <m:sSubSup> ... -> {base}_{sub}^{sup}
+  xml = xml.replace(/<m:sSubSup\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>[\s\S]*?<\/m:sSubSup>/g, (_, base, sub, sup) => {
+    return `{${extractOmmlText(base)}}_{${extractOmmlText(sub)}}^{${extractOmmlText(sup)}}`;
+  });
+
+  // Tích phân / Tổng Sigma: <m:nary> ... -> \int_{sub}^{sup} {expr}
+  xml = xml.replace(/<m:nary\b[^>]*>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<\/m:nary>/g, (_, sub, sup, expr) => {
+    const s = extractOmmlText(sub).trim();
+    const p = extractOmmlText(sup).trim();
+    const e = extractOmmlText(expr);
+    return `\\int_{${s}}^{${p}} ${e}`;
+  });
+
+  // Dấu ngoặc: <m:d> ... <m:e> ... </m:e> </m:d> -> (expr)
+  xml = xml.replace(/<m:d\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<\/m:d>/g, (_, expr) => {
+    return `(${extractOmmlText(expr)})`;
+  });
+
+  return extractOmmlText(xml);
+}
+
+function extractOmmlText(xml: string): string {
+  if (!xml) return "";
+  const matches = [...xml.matchAll(/<m:t\b[^>]*>(.*?)<\/m:t>/g)];
+  if (matches.length > 0) {
+    return matches.map(m => m[1]).join("");
+  }
+  const wMatches = [...xml.matchAll(/<w:t\b[^>]*>(.*?)<\/w:t>/g)];
+  if (wMatches.length > 0) {
+    return wMatches.map(m => m[1]).join("");
+  }
+  return xml.replace(/<[^>]+>/g, "").trim();
+}
+
+/**
+ * Trích xuất toàn diện văn bản từ file Word (.docx) kèm theo chuyển đổi tự động công thức Toán/Lý/Hóa sang LaTeX
+ */
+async function extractDocxWithMathAndXml(buffer: Buffer): Promise<string> {
+  try {
+    const zip = await JSZip.loadAsync(buffer);
+    const docXmlFile = zip.file("word/document.xml");
+    if (!docXmlFile) return "";
+    let xml = await docXmlFile.async("string");
+
+    // Thay thế toàn bộ khối công thức OMML bằng LaTeX trong cặp dấu $...$
+    xml = xml.replace(/<m:oMath(?:Para)?\b[^>]*>([\s\S]*?)<\/m:oMath(?:Para)?>/g, (_, mathBody) => {
+      const latex = convertOmmlToLatex(mathBody);
+      return ` $${latex}$ `;
+    });
+
+    // Trích xuất các đoạn văn (paragraphs) và bảng biểu
+    const paragraphs: string[] = [];
+    const pMatches = xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g);
+    if (pMatches && pMatches.length > 0) {
+      for (const p of pMatches) {
+        const pClean = p.replace(/<w:tab\/>/g, "    ");
+        let pText = "";
+        const tokens = pClean.match(/(?:\$[^$]+\$|<w:t\b[^>]*>[\s\S]*?<\/w:t>)/g);
+        if (tokens) {
+          for (const token of tokens) {
+            if (token.startsWith("$") && token.endsWith("$")) {
+              pText += " " + token + " ";
+            } else {
+              const tContent = token.replace(/<[^>]+>/g, "");
+              pText += tContent;
+            }
+          }
+        }
+        if (pText.trim()) {
+          paragraphs.push(pText.trim());
+        }
+      }
+    }
+    return paragraphs.join("\n");
+  } catch (e) {
+    console.warn("Lỗi trích xuất công thức docx sang LaTeX:", e);
+    return "";
+  }
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
@@ -1165,9 +1274,12 @@ ${rawText}
               if (docxImages.length > 0) {
                 extractedImages.push(...docxImages);
               }
+              // Trích xuất nâng cao tự động nhận diện công thức Toán/Lý/Hóa LaTeX từ word/document.xml
+              const richDocxText = await extractDocxWithMathAndXml(buffer);
               const extractionResult = await mammoth.extractRawText({ buffer });
-              if (extractionResult.value && extractionResult.value.trim()) {
-                const textContent = `[Nội dung tệp Word ${item.fileName || `Tệp ${i + 1}`}]:\n${extractionResult.value.trim()}`;
+              const bestDocxText = (richDocxText && richDocxText.trim().length > 30) ? richDocxText : (extractionResult.value || "");
+              if (bestDocxText.trim()) {
+                const textContent = `[Nội dung tệp Word / Kế hoạch bài dạy / Giáo án ${item.fileName || `Tệp ${i + 1}`}]:\n${bestDocxText.trim()}`;
                 docxExtractedTexts.push(textContent);
                 geminiFileParts.push({ text: textContent });
               }
@@ -1209,38 +1321,6 @@ ${rawText}
         }
       }
 
-      // Hàm kiểm tra chất lượng kết quả bóc tách nội bộ (Local Parser)
-      const isExamParseHighQuality = (parsed: any): boolean => {
-        if (!parsed || !Array.isArray(parsed.questions) || parsed.questions.length === 0) return false;
-        const qs = parsed.questions;
-
-        // 1. Nếu có tệp PDF hoặc ảnh đa phương thức, BẮT BUỘC dùng Gemini AI để nhận diện hình học và công thức Toán
-        if (hasMultimodalInput) return false;
-
-        // 2. Nếu câu hỏi bị cắt vụn từ phần "Lời giải" / "Hướng dẫn giải" / "Chọn A"
-        const solutionAsQuestion = qs.some((q: any) => {
-          const t = (q.question || "").trim();
-          return /^(?:Chọn\s+[A-D]|Lời\s*giải|Hướng\s*dẫn\s*giải|Đ\/A|Giải\s*:|Ta\s*có|Suy\s*ra)/i.test(t);
-        });
-        if (solutionAsQuestion) return false;
-
-        // 3. Nếu câu hỏi có chứa rác hoặc câu quá ngắn (< 20 ký tự) không có nội dung chữ nghĩa thực tế
-        const garbageCount = qs.filter((q: any) => (q.question || "").length < 18 || !/[\p{L}]{3,}/u.test(q.question || "")).length;
-        if (garbageCount > 0) return false;
-
-        // 4. Nếu là câu trắc nghiệm MCQ nhưng phương án bị dùng placeholder mặc định ("Phương án A", "Phương án B")
-        const mcqQuestions = qs.filter((q: any) => !q.type || q.type === "mcq");
-        if (mcqQuestions.length > 0) {
-          const placeholderCount = mcqQuestions.filter((q: any) =>
-            !Array.isArray(q.options) ||
-            q.options.length < 2 ||
-            q.options.some((opt: string) => typeof opt === "string" && opt.startsWith("Phương án "))
-          ).length;
-          if (placeholderCount / mcqQuestions.length > 0.25) return false;
-        }
-        return true;
-      };
-
       // 3. Chạy bộ bóc tách nội bộ (Local Parser) siêu tốc cho văn bản / Word
       const localParsed = parseExamInternal({
         docxExtractedTexts,
@@ -1253,23 +1333,24 @@ ${rawText}
       });
 
       const localQuestionCount = Array.isArray(localParsed?.questions) ? localParsed.questions.length : 0;
-      const isLocalHighQuality = isExamParseHighQuality(localParsed);
-      const hasMultimodalInput = geminiFileParts.some((p: any) => p.inlineData);
-      console.log(`[Exam Parser] Local Parser: ${localQuestionCount} câu. Đạt chuẩn cao: ${isLocalHighQuality}. HasMultimodal: ${hasMultimodalInput}`);
+      const hasImageOnly = geminiFileParts.some((p: any) => p.inlineData && p.inlineData.mimeType.startsWith("image/"));
+      const hasDigitalText = (docxExtractedTexts && docxExtractedTexts.length > 0) || (rawText && rawText.trim().length > 30);
 
-      // ⚡ CHỈ TRẢ VỀ NGAY NẾU LÀ TỆP VĂN BẢN/WORD ĐÃ BÓC TÁCH ĐẠT CHUẨN CAO (Không có PDF/Ảnh scan cần AI phân tích thị giác):
-      if (!hasMultimodalInput && isLocalHighQuality && localQuestionCount >= 1) {
-        console.log(`[Exam Parser Siêu Tốc] Bóc tách tệp văn bản/Word thành công ${localQuestionCount} câu hoàn tất trong ~100ms!`);
+      const apiKey = process.env.GEMINI_API_KEY;
+
+      // ⚡ NẾU KHÔNG CÓ GEMINI API KEY: Sử dụng ngay bộ bóc tách nội bộ (Local Parser)
+      if (!apiKey && hasDigitalText && localQuestionCount >= 1 && !hasImageOnly) {
+        console.log(`[Exam Parser Local] Không có API Key, sử dụng bộ bóc tách cục bộ ${localQuestionCount} câu hoàn tất trong ~50ms!`);
         return res.json({ status: "success", data: localParsed });
       }
 
-      // 4. QUÉT VỚI GEMINI MULTIMODAL AI (Bắt buộc với tệp PDF, ảnh chụp bài kiểm tra, hoặc khi Local parser chưa đạt chất lượng)
-      const apiKey = process.env.GEMINI_API_KEY;
+      // 4. QUÉT NÂNG CAO VỚI GEMINI 3.8 FLASH (Nhận diện ký hiệu Toán/Lý/Hóa, chuẩn hóa cấu trúc đề thi, bài soạn, giáo án)
       if (apiKey && (geminiFileParts.length > 0 || (rawText && rawText.trim().length > 10))) {
         try {
           const ai = new GoogleGenAI({
             apiKey,
             httpOptions: {
+              timeout: 60000,
               headers: {
                 'User-Agent': 'aistudio-build',
               }
@@ -1279,7 +1360,7 @@ ${rawText}
           let contents: any[] = [...geminiFileParts];
 
           if (rawText && rawText.trim()) {
-            contents.push({ text: `[Văn bản đề thi được dán trực tiếp]:\n${rawText.trim()}` });
+            contents.push({ text: `[Văn bản đề thi / bài soạn được dán trực tiếp]:\n${rawText.trim()}` });
           }
           if (promptCustom && promptCustom.trim()) {
             contents.push({ text: `[Yêu cầu bổ sung của Giáo viên]: ${promptCustom.trim()}` });
@@ -1288,59 +1369,36 @@ ${rawText}
           const fileNamesList = inputFiles.map(f => f.fileName).filter(Boolean).join(", ");
 
           const systemPrompt = `Bạn là Chuyên gia Khảo thí & Giáo viên Chuyên nghiệp hàng đầu Việt Nam.
-Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu đề thi được tải lên (tệp PDF, ảnh chụp bài kiểm tra, file Word hoặc văn bản) và bóc tách ĐẦY ĐỦ, CHÍNH XÁC cấu trúc đề thi.
+Nhiệm vụ của bạn là đọc kỹ toàn bộ dữ liệu tài liệu (tệp PDF, ảnh chụp bài kiểm tra, file Word .docx, Kế hoạch bài dạy, Giáo án, Bài soạn hoặc văn bản) và bóc tách ĐẦY ĐỦ, CHÍNH XÁC cấu trúc câu hỏi - đáp án - lời giải.
 
-QUY TẮC CỐT LÕI - PHÂN BIỆT ĐỀ THI VÀ HƯỚNG DẪN GIẢI:
-- Nếu tài liệu gồm cả phần "ĐỀ THI" (các trang đầu) và phần "HƯỚNG DẪN GIẢI / LỜI GIẢI CHI TIẾT / ĐÁP ÁN" (các trang sau):
-  + BẮT BUỘC chỉ bóc tách danh sách câu hỏi từ phần "ĐỀ THI" (tuyệt đối KHÔNG biến các bước giải, phương trình biến đổi trong phần lời giải thành các câu hỏi riêng lẻ!).
-  + Lấy ĐÁP ÁN ĐÚNG (correctAnswer, tfAnswers, shortAnswerKey) và LỜI GIẢI (explanation) bằng cách đối chiếu chính xác từ phần "HƯỚNG DẪN GIẢI / ĐÁP ÁN".
-  + Đảm bảo đáp án của mỗi câu hỏi đúng 100% theo đáp án chính thức trong đề/hướng dẫn giải.
+QUY TẮC CỐT LÕI - PHÂN LOẠI VÀ XỬ LÝ TÀI LIỆU:
+1. ĐỐI VỚI BÀI SOẠN / GIÁO ÁN / KẾ HOẠCH BÀI DẠY:
+   - Tự động nhận diện các hoạt động: Khởi động, Khám phá kiến thức, Luyện tập, Vận dụng, Củng cố kiến thức, Câu hỏi trắc nghiệm / Tự luận được soạn trong giáo án.
+   - Bóc tách các câu hỏi luyện tập, câu hỏi củng cố, câu hỏi kiểm tra trong giáo án thành các câu hỏi chuẩn cấu trúc trắc nghiệm (mcq), đúng/sai (true_false) hoặc tự luận trả lời ngắn (short_answer) để giáo viên có thể nạp ngay vào hệ thống cho học sinh làm bài.
+   - Đáp án đúng và hướng dẫn giải tương ứng trong giáo án phải được trích xuất chính xác vào correctAnswer/shortAnswerKey và explanation.
 
-QUY TẮC BẮT BUỘC VỀ PHƯƠNG ÁN LỰA CHỌN (OPTIONS):
-- TUYỆT ĐỐI KHÔNG BỎ QUA PHƯƠNG ÁN LỰA CHỌN CỦA BẤT KỲ CÂU HỎI TRẮC NGHIỆM NÀO!
-- Đối với câu hỏi trắc nghiệm (loại "mcq"): Trường "options" BẮT BUỘC phải là mảng 4 chuỗi chứa nội dung thực tế của 4 phương án A, B, C, D (ví dụ: ["y = -2", "y = 1", "y = 2", "y = -1"] hoặc ["4", "-5", "5", "-4"]).
-- ⚠️ KỂ CẢ KHI CÂU HỎI CÓ BẢNG BIẾN THIÊN HOẶC HÌNH VẼ NGĂN Ở GIỮA (như Câu 10), bạn PHẢI ĐỌC TIẾP CÁC PHƯƠNG ÁN A, B, C, D NẰM PHÍA DƯỚI BẢNG BIẾN THIÊN/HÌNH VẼ ĐÓ và trích xuất nguyên văn vào mảng "options"!
-- TUYỆT ĐỐI KHÔNG DÙNG placeholder "Phương án A", "Phương án B"! Phải trích xuất đúng nội dung đề thi để học sinh có thể làm bài!
+2. ĐỐI VỚI ĐỀ THI / BÀI KIỂM TRA (Toán, Lý, Hóa, Sinh, Anh, Văn, Sử, Địa...):
+   - Nếu tài liệu gồm cả phần "ĐỀ THI" (các trang đầu) và phần "HƯỚNG DẪN GIẢI / LỜI GIẢI CHI TIẾT / ĐÁP ÁN" (các trang sau):
+     + BẮT BUỘC chỉ bóc tách danh sách câu hỏi từ phần "ĐỀ THI" (tuyệt đối KHÔNG biến các bước giải trong phần lời giải thành các câu hỏi riêng lẻ!).
+     + Lấy ĐÁP ÁN ĐÚNG (correctAnswer, tfAnswers, shortAnswerKey) và LỜI GIẢI (explanation) bằng cách đối chiếu chính xác từ phần "HƯỚNG DẪN GIẢI / ĐÁP ÁN".
+   - ĐỐI VỚI ĐỀ THI CẤU TRÚC MỚI GDPT (22 câu: 12 trắc nghiệm 4 lựa chọn + 4 trắc nghiệm Đúng/Sai + 6 trả lời ngắn): Bắt buộc trích xuất đủ cả 3 phần, không được bỏ sót!
+   - ĐỐI VỚI ĐỀ TRẮC NGHIỆM TRUYỀN THỐNG (20, 30, 40 hoặc 50 câu): Bắt buộc trích xuất 100% tất cả các câu từ câu 1 đến câu cuối cùng.
 
-QUY TẮC XỬ LÝ HÌNH VẼ, BẢNG BIẾN THIÊN VÀ ĐỒ THỊ (TUYỆT ĐỐI KHÔNG ĐƯA CẢ TRANG ĐỀ THI VÀO CÂU HỎI):
-1. BẢNG BIẾN THIÊN (Khảo sát hàm số, cực trị, tiệm cận...):
-   + BẮT BUỘC tái hiện Bảng biến thiên rõ ràng vào trường "tableMarkdown" (dạng bảng Markdown) HOẶC trường "diagramSvg" (mã vector <svg>).
-   + Bảng Markdown ví dụ mẫu:
-| $x$ | $-\\infty$ | | $-2$ | | $+\\infty$ |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| $y'$ | | $+$ | $\\|$ | $+$ | |
-| $y$ | $-\\infty \\nearrow 1$ | | $\\|$ | $-2 \\nearrow +\\infty$ | |
-2. HÌNH HỌC KHÔNG GIAN, KHỐI TRÒN XOAY, ELIP, ĐỒ THỊ (Ví dụ hình elip hạt cườm, khối tròn xoay, hình chóp, hình lăng trụ):
-   + BẮT BUỘC sinh mã vector SVG chuẩn xác, trực quan vào trường "diagramSvg" (thẻ <svg viewBox="0 0 320 220" ...> vẽ rõ nét đường biên, trục Ox/Oy, thiết diện hình trụ rỗng, góc nhìn không gian).
-   + ⚠️ TUYỆT ĐỐI KHÔNG GÁN ẢNH TOÀN BỘ TRANG ĐỀ THI VÀO "imageIndex"! Chỉ gán "imageIndex" nếu là hình minh họa riêng lẻ được cắt sẵn.
+3. TỰ ĐỘNG HÓA NHẬN DIỆN KÝ HIỆU TOÁN HỌC, VẬT LÝ, HÓA HỌC SANG LATEX:
+   - TUYỆT ĐỐI KHÔNG XUẤT TEXT THÔ! Tất cả ký hiệu toán, lý, hóa phải được chuẩn hóa thành mã LaTeX đặt trong cặp dấu $...$ (hoặc $$...$$ nếu công thức riêng dòng):
+   + TOÁN HỌC: Phân số $\\frac{a}{b}$, căn bậc hai/bậc n $\\sqrt{x}$, $\\sqrt[3]{x}$, lũy thừa $x^2, x^n$, chỉ số dưới $x_1, x_2, u_n$, tích phân $\\int_{a}^{b} f(x)dx$, đạo hàm $f'(x), y''$, giới hạn $\\lim_{x \\to 0}$, vectơ $\\vec{AB}, \\vec{u}$, góc $\\widehat{ABC}$, độ $\\circ$, vô cùng $\\pm\\infty$, hệ phương trình $\\begin{cases} ... \\end{cases}$, ma trận, ký hiệu tập hợp $\\in, \\notin, \\subset, \\cup, \\cap, \\mathbb{R}, \\mathbb{N}$.
+   + VẬT LÝ: Ký hiệu vectơ $\\vec{v}, \\vec{a}, \\vec{F}, \\vec{B}, \\vec{E}$, tần số góc $\\omega$, chu kỳ $T$, bước sóng $\\lambda$, độ lệch pha $\\Delta \\varphi$, chiết suất $n$, điện trở $\\Omega$, hiệu điện thế $U$, suất điện động $\\mathcal{E}$, công thức dao động điều hòa $x = A\\cos(\\omega t + \\varphi)$, con lắc $T = 2\\pi\\sqrt{\\frac{m}{k}}$.
+   + HÓA HỌC: Công thức phân tử viết LaTeX đúng chỉ số dưới (ví dụ $\\text{H}_2\\text{SO}_4$, $\\text{Ca(OH)}_2$, $\\text{Fe}_3\\text{O}_4$, $\\text{CH}_3\\text{COOH}$), ion điện tích ($\\text{Fe}^{3+}$, $\\text{SO}_4^{2-}$), phương trình phản ứng hóa học hoàn chỉnh có mũi tên và điều kiện ($\\text{Fe} + 2\\text{HCl} \\to \\text{FeCl}_2 + \\text{H}_2\\uparrow$).
 
-QUY TẮC BẮT BUỘC VỀ BÓC TÁCH TẤT CẢ CÁC PHẦN (TUYỆT ĐỐI BÓC TÁCH 100% MỌI CÂU HỎI):
-1. ĐỐI VỚI ĐỀ THI CẤU TRÚC MỚI (GDPT 2018 - 2025/2026):
-   Đề thi gồm 3 PHẦN RIÊNG BIỆT (TỔNG CỘNG 22 CÂU HỎI):
-   - PHẦN I: Gồm 12 câu trắc nghiệm 4 lựa chọn (Câu 1 đến Câu 12).
-     + "type": "mcq"
-     + "options": Mảng 4 phương án thực tế trích xuất từ đề thi (ví dụ: ["4", "-5", "5", "-4"]). TUYỆT ĐỐI KHÔNG dùng "Phương án A", "Phương án B"!
-     + "correctAnswer": 0 (nếu chọn A), 1 (nếu chọn B), 2 (nếu chọn C), 3 (nếu chọn D).
-   - PHẦN II: Gồm 4 câu trắc nghiệm Đúng / Sai (Câu 1 đến Câu 4).
-     + "type": "true_false"
-     + "question": Đề bài dẫn dắt tình huống / bài toán.
-     + "options": 4 phát biểu tương ứng với 4 ý a), b), c), d) trong đề bài.
-     + "tfAnswers": Mảng 4 boolean [true/false] tương ứng với ý a, b, c, d là Đúng hay Sai theo hướng dẫn giải.
-   - PHẦN III: Gồm 6 câu trắc nghiệm trả lời ngắn (Câu 1 đến Câu 6).
-     + "type": "short_answer"
-     + "question": Đề bài câu hỏi tính toán.
-     + "shortAnswerKey": Điền số kết quả đúng (ví dụ: "7,35", "1152", "5,91", "1856", "1275", "1990").
-   ==> ⚠️ BẮT BUỘC PHẢI TRÍCH XUẤT ĐỦ TOÀN BỘ 22 CÂU CỦA CẢ 3 PHẦN (12 câu Phần I + 4 câu Phần II + 6 câu Phần III)!
-   ==> TUYỆT ĐỐI KHÔNG DỪNG LẠI SAU KHI HẾT 12 CÂU CỦA PHẦN I! Dù số thứ tự ở Phần II và Phần III trong đề gốc quay lại từ "Câu 1", bạn vẫn phải tiếp tục thêm vào mảng "questions".
+4. QUY TẮC BẮT BUỘC VỀ PHƯƠNG ÁN LỰA CHỌN (OPTIONS):
+   - Đối với câu hỏi trắc nghiệm (loại "mcq"): Trường "options" BẮT BUỘC phải là mảng 4 chuỗi chứa nội dung thực tế của 4 phương án A, B, C, D (ví dụ: ["y = -2", "y = 1", "y = 2", "y = -1"] hoặc ["4", "-5", "5", "-4"]).
+   - KỂ CẢ KHI CÂU HỎI CÓ BẢNG BIẾN THIÊN HOẶC HÌNH VẼ NGĂN Ở GIỮA, bạn PHẢI ĐỌC TIẾP CÁC PHƯƠNG ÁN A, B, C, D NẰM PHÍA DƯỚI và trích xuất nguyên văn vào mảng "options".
+   - TUYỆT ĐỐI KHÔNG DÙNG placeholder "Phương án A", "Phương án B"!
 
-2. ĐỐI VỚI ĐỀ THI TRẮC NGHIỆM TRUYỀN THỐNG (20, 30, 40 hoặc 50 câu):
-   ==> BẮT BUỘC TRÍCH XUẤT 100% TẤT CẢ CÁC CÂU TỪ CÂU 1 ĐẾN CÂU CUỐI CÙNG (CÂU 40 HOẶC CÂU 50). TUYỆT ĐỐI KHÔNG DỪNG Ở CÂU 12 HAY BẤT KỲ CÂU NÀO!
+5. HÌNH VẼ, BẢNG BIẾN THIÊN VÀ ĐỒ THỊ:
+   - Bảng biến thiên: Tái hiện rõ ràng vào trường "tableMarkdown" (dạng bảng Markdown có LaTeX) HOẶC trường "diagramSvg".
+   - Hình học không gian, đồ thị: Sinh mã vector SVG chuẩn xác vào trường "diagramSvg".
 
-3. TỐI ƯU ĐỘ DÀI LỜI GIẢI:
-   - "explanation": Lời giải chi tiết ngắn gọn 1-2 câu trọng tâm để không làm tràn giới hạn token.
-
-4. CÔNG THỨC TOÁN:
-   - Công thức Toán (u_n, tích phân, đạo hàm, phân số, giới hạn, căn, vectơ, ma trận, hệ phương trình, logarit, góc...) BẮT BUỘC giữ nguyên cấu trúc LaTeX đặt trong cặp dấu $...$.
 - Tên tệp tải lên: "${fileNamesList}". Gợi ý môn: "${inputSubject || "Tự động"}", khối lớp: "${inputGrade || "Tự động"}".`;
 
           contents.push({ text: "Hãy đọc kỹ toàn bộ tài liệu đề thi đính kèm và trích xuất danh sách câu hỏi chính xác theo cấu trúc JSON quy định. Bỏ qua hoàn toàn phần Hướng dẫn giải / Lời giải chi tiết ở cuối." });
@@ -1379,6 +1437,7 @@ QUY TẮC BẮT BUỘC VỀ BÓC TÁCH TẤT CẢ CÁC PHẦN (TUYỆT ĐỐI B�
                           description: "Mảng 4 giá trị Đúng/Sai boolean cho câu hỏi true_false"
                         },
                         shortAnswerKey: { type: Type.STRING, description: "Đáp số trả lời ngắn" },
+                        passageText: { type: Type.STRING, description: "Đoạn văn đọc hiểu hoặc ngữ liệu kèm theo cho câu hỏi Tiếng Anh / Ngữ Văn nếu có" },
                         diagramSvg: { type: Type.STRING, description: "Mã thẻ SVG vector minh họa câu hỏi nếu có hình vẽ hoặc đồ thị, bảng biến thiên" },
                         imageIndex: { type: Type.INTEGER, description: "Chỉ số ảnh riêng lẻ tương ứng được trích xuất từ tài liệu (1, 2, 3...). TUYỆT ĐỐI KHÔNG GÁN ẢNH TOÀN TRANG ĐỀ THI." },
                         tableMarkdown: { type: Type.STRING, description: "Bảng số liệu hoặc Bảng biến thiên định dạng Markdown với LaTeX" },
@@ -1438,6 +1497,7 @@ QUY TẮC BẮT BUỘC VỀ BÓC TÁCH TẤT CẢ CÁC PHẦN (TUYỆT ĐỐI B�
                   correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
                   tfAnswers: Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? q.tfAnswers : [true, false, true, false],
                   shortAnswerKey: q.shortAnswerKey || "",
+                  passageText: q.passageText || "",
                   diagramSvg: q.diagramSvg || "",
                   imageUrl: imgUrl || "",
                   tableMarkdown: q.tableMarkdown || "",

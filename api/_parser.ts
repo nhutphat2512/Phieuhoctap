@@ -169,20 +169,36 @@ export function parseExamInternal(params: {
   const tfAnswerKeyMap: Record<number, boolean[]> = {};
   const shortAnswerKeyMap: Record<number, string> = {};
 
-  const answerTableRegex = /(?:BẢNG\s+ĐÁP\s+ÁN|ĐÁP\s+ÁN\s+TRẮC\s+NGHIỆM|HƯỚNG\s+DẪN\s+CHẤM|ĐÁP\s+ÁN\s+ĐỀ\s+THI|KEY\s+ĐÁP\s+ÁN)[\s\S]+/i;
+  const answerTableRegex = /(?:BẢNG\s+ĐÁP\s+ÁN|ĐÁP\s+ÁN\s+TRẮC\s+NGHIỆM|HƯỚNG\s+DẪN\s+CHẤM|ĐÁP\s+ÁN\s+ĐỀ\s+THI|KEY\s+ĐÁP\s+ÁN|BẢNG\s+KEY|ĐÁP\s+ÁN\s+CÁC\s+CÂU)[\s\S]+/i;
   const matchTable = combinedText.match(answerTableRegex);
   
   if (matchTable) {
     const tableStr = matchTable[0];
-    // 2.1. Khớp MCQ: "1.A", "1-A", "1:A", "1A", "Câu 1: A", "1. A", "1 | A"
-    const keyMatches = [...tableStr.matchAll(/(?:Câu\s*)?(\d+)[\s.:\)\-|]+([A-D])\b/gi)];
+    // 2.1. Khớp MCQ dạng tiêu chuẩn: "1.A", "1-A", "1:A", "1A", "Câu 1: A", "1. A", "1 | A", "1A 2B 3C"
+    const keyMatches = [...tableStr.matchAll(/(?:(?:Câu|Bài|Q\.?)\s*)?(\d{1,3})\s*[\s.:\)\-|/]*\s*([A-D])\b/gi)];
     keyMatches.forEach((m) => {
       const qNum = parseInt(m[1], 10);
       const optLetter = m[2].toUpperCase();
       answerKeyMap[qNum] = optLetter === "A" ? 0 : optLetter === "B" ? 1 : optLetter === "C" ? 2 : 3;
     });
 
-    // 2.2. Khớp Đúng/Sai: "Câu 1: a-Đ, b-S, c-Đ, d-S" hoặc "1. Đ S Đ S"
+    // 2.2. Khớp BẢNG ĐÁP ÁN NGANG (Hàng trên là số câu: 1 | 2 | 3... Hàng dưới là đáp án: A | B | C...)
+    const tableLines = tableStr.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+    for (let r = 0; r < tableLines.length - 1; r++) {
+      const lineNum = tableLines[r];
+      const lineAns = tableLines[r + 1];
+      const nums = [...lineNum.matchAll(/\b(\d{1,3})\b/g)].map(m => parseInt(m[1], 10));
+      const letters = [...lineAns.matchAll(/\b([A-D])\b/g)].map(m => m[1].toUpperCase());
+      if (nums.length >= 3 && letters.length >= 3 && nums.length === letters.length) {
+        for (let k = 0; k < nums.length; k++) {
+          const qNum = nums[k];
+          const letChar = letters[k];
+          answerKeyMap[qNum] = letChar === "A" ? 0 : letChar === "B" ? 1 : letChar === "C" ? 2 : 3;
+        }
+      }
+    }
+
+    // 2.3. Khớp Đúng/Sai: "Câu 1: a-Đ, b-S, c-Đ, d-S" hoặc "1. Đ S Đ S"
     const tfMatches = [...tableStr.matchAll(/(?:Câu\s*)?(\d+)[\s.:\)\-|]+(?:a[\s.:\-]+([ĐSđsDS]))?[,\s]+(?:b[\s.:\-]+([ĐSđsDS]))?[,\s]+(?:c[\s.:\-]+([ĐSđsDS]))?[,\s]+(?:d[\s.:\-]+([ĐSđsDS]))?/gi)];
     tfMatches.forEach((m) => {
       if (m[2] && m[3] && m[4] && m[5]) {
@@ -353,10 +369,15 @@ export function parseExamInternal(params: {
         qType = "short_answer";
       } else if (optMatches.length >= 2) {
         qType = "mcq";
+      } else if (subject === "Ngữ Văn" || /đọc hiểu|nghị luận|tập làm văn|giáo án|kế hoạch bài dạy/i.test(combinedText.substring(0, 500))) {
+        // Tự động phân loại câu hỏi Văn học, Đọc hiểu, Nghị luận xã hội hoặc Giáo án thành dạng Tự luận / Trả lời ngắn
+        qType = "short_answer";
+      } else {
+        qType = "short_answer";
       }
 
       let qText = contentBeforeExp;
-      let options: string[] = ["Phương án A", "Phương án B", "Phương án C", "Phương án D"];
+      let options: string[] = [];
       let correctAnswer = 0;
       let tfAnswers: boolean[] = [true, false, true, false];
       let shortAnswerKey: string = "";
@@ -411,11 +432,13 @@ export function parseExamInternal(params: {
           tfAnswers = tfAnswerKeyMap[qNumber];
         }
       } else if (qType === "short_answer") {
-        const saMatch = block.match(/(?:Đáp\s*án|Đáp\s*số|Kết\s*quả|Trả\s*lời)[\s.:]+([-+]?\d+(?:[.,]\d+)?)/i);
+        const saMatch = block.match(/(?:Đáp\s*án|Đáp\s*số|Kết\s*quả|Trả\s*lời)[\s.:]+([-+]?\d+(?:[.,]\d+)?|[A-D\p{L}0-9\s.,-]+)/iu);
         if (saMatch) {
           shortAnswerKey = saMatch[1].trim();
         } else if (shortAnswerKeyMap[qNumber]) {
           shortAnswerKey = shortAnswerKeyMap[qNumber];
+        } else if (answerKeyMap[qNumber] !== undefined) {
+          shortAnswerKey = ["A", "B", "C", "D"][answerKeyMap[qNumber]] || "";
         }
         options = [];
       } else if (optMatches.length >= 2) {
@@ -443,14 +466,15 @@ export function parseExamInternal(params: {
         }
 
         options = [
-          foundOptions["A"] || "Phương án A",
-          foundOptions["B"] || "Phương án B",
-          foundOptions["C"] || "Phương án C",
-          foundOptions["D"] || "Phương án D"
+          foundOptions["A"] || "A",
+          foundOptions["B"] || "B",
+          foundOptions["C"] || "C",
+          foundOptions["D"] || "D"
         ];
       } else {
-        // Fallback options
-        options = ["Phương án A", "Phương án B", "Phương án C", "Phương án D"];
+        // Fallback: Nếu không có phương án lựa chọn thực sự, chuyển thành tự luận/trả lời ngắn
+        qType = "short_answer";
+        options = [];
       }
 
       // Chuẩn hóa nội dung câu hỏi: bỏ tiền tố "Câu 1:", "Bài 1:" và điểm số kèm theo "(1 điểm)"
