@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { createGoogleCalendarEvent, deleteGoogleCalendarEvent } from "../../utils/googleCalendar";
+import { showAppleNotification } from "../Common/AppleNotification";
 
 // Web Audio API helper to synthesize a professional high-quality warm chime sound
 export function playSyntheticChime() {
@@ -352,8 +353,14 @@ export function ScheduleTab() {
   };
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    let type: "success" | "loading" | "info" | "warning" | "error" = "success";
+    if (msg.includes("Đang")) type = "loading";
+    if (msg.includes("Lỗi") || msg.includes("Xóa")) type = "warning";
+    showAppleNotification({
+      title: "Lịch Dạy & Báo Giờ",
+      message: msg,
+      type
+    });
   };
 
   // Test Notification instantly
@@ -647,22 +654,6 @@ export function ScheduleTab() {
 
   return (
     <div className="space-y-6 font-sans">
-      
-      {/* Toast Alert */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 bg-slate-900 border border-slate-800 text-white text-xs font-black py-3 px-5 rounded-full shadow-2xl z-[999] flex items-center gap-2 select-none"
-          >
-            <Sparkles className="w-4 h-4 text-amber-400 animate-pulse animate-duration-1000" />
-            <span>{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Top Bar: View Mode Toggles & Add Button */}
       <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
         <div className="flex justify-between items-center apple-segmented-group p-1 flex-1 max-w-md">

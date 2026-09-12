@@ -37,6 +37,7 @@ import {
   MinusCircle
 } from "lucide-react";
 import { ExcelImportModal, ImportedStudentItem } from "./ExcelImportModal";
+import { showAppleNotification } from "../Common/AppleNotification";
 
 // Duck SVG Component for River Race
 const DuckSVG = ({ className = "w-9 h-9", isLeader = false }: { className?: string; isLeader?: boolean }) => (
@@ -161,8 +162,15 @@ export function SchoolTeachingTab() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    let type: "success" | "loading" | "info" | "warning" | "error" = "success";
+    if (msg.includes("Đang")) type = "loading";
+    if (msg.includes("Xóa") || msg.includes("xóa") || msg.includes("Cần")) type = "warning";
+    if (msg.includes("Lỗi")) type = "error";
+    showAppleNotification({
+      title: "Quản Lý Giảng Dạy",
+      message: msg,
+      type
+    });
   };
   const [activeSubTab, setActiveSubTab] = useState<"gradebook" | "lesson_plan" | "in_class_tools" | "duck_race">("gradebook");
 
@@ -826,19 +834,6 @@ export function SchoolTeachingTab() {
 
   return (
     <div className="space-y-6 relative">
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="fixed top-5 right-5 z-[999] bg-slate-900 text-white font-extrabold text-xs px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2"
-          >
-            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
       {/* Top Banner: School Teaching Focus */}
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-6 shadow-md border border-blue-800/40 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

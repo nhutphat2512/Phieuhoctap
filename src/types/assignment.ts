@@ -21,6 +21,10 @@ export interface AssignmentQuestion {
   explanation?: string;
   points: number;
   part?: 1 | 2 | 3 | 4; // 1: Trắc nghiệm 4 lựa chọn, 2: Đúng/Sai, 3: Trả lời ngắn, 4: Tự luận
+  passageText?: string;
+  diagramSvg?: string;
+  tableMarkdown?: string;
+  audioUrl?: string;
 }
 
 export interface Assignment {

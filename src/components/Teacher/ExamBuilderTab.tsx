@@ -55,6 +55,7 @@ import { isUserPremium, useStore, db } from "../../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { MathText } from "../Common/MathText";
 import { apiFetch } from "../../utils/apiClient";
+import { showAppleNotification } from "../Common/AppleNotification";
 
 export const renderMarkdownTableWithMath = (markdown: string) => {
   if (!markdown) return null;
@@ -938,8 +939,18 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
   const [activeBatchStudentIdx, setActiveBatchStudentIdx] = useState<number>(0);
   const batchFileInputRef = useRef<HTMLInputElement>(null);
 
-  const [gradeFile, setGradeFile] = useState<File | null>(null);
+  interface SingleGradeFileItem {
+    id: string;
+    file: File;
+    name: string;
+    size: number;
+    type: string;
+    previewUrl: string | null;
+  }
+
+  const [gradeFiles, setGradeFiles] = useState<SingleGradeFileItem[]>([]);
   const [gradeFilePreview, setGradeFilePreview] = useState<string | null>(null);
+  const gradeFile = gradeFiles[0]?.file || null;
   const [gradeRawText, setGradeRawText] = useState("");
   const [gradeAnswerKey, setGradeAnswerKey] = useState("");
   const [gradeStudentName, setGradeStudentName] = useState("");
@@ -1082,9 +1093,17 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = (msg: string, type: "success" | "loading" | "info" | "warning" | "error" = "success") => {
+    let resolvedType = type;
+    if (msg.includes("⚠️") || msg.includes("Chú ý") || msg.includes("giới hạn")) resolvedType = "warning";
+    if (msg.includes("❌") || msg.includes("Lỗi") || msg.includes("Thất bại")) resolvedType = "error";
+    if (msg.includes("Đang") || msg.includes("xử lý") || msg.includes("chấm")) resolvedType = "loading";
+
+    showAppleNotification({
+      title: "Soạn & Chấm Đề Thi",
+      message: msg,
+      type: resolvedType
+    });
   };
 
   // Helper: File Base64 Convert with smart image compression to prevent timeouts & 413 errors
@@ -1146,42 +1165,77 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     });
   };
 
-  // Handle Grade File Selection
+  // Handle Grade File Selection (Supports up to 5 files at once: Word, PDF, Images)
   const handleGradeFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setGradeFile(file);
-      if (file.type.startsWith("image/")) {
-        setGradeFilePreview(URL.createObjectURL(file));
+    if (e.target.files && e.target.files.length > 0) {
+      const selected = Array.from(e.target.files) as File[];
+      const maxFiles = 5;
+      const available = maxFiles - gradeFiles.length;
+      if (available <= 0) {
+        showToast("⚠️ Đã đạt giới hạn tối đa 5 tệp cho bài làm!");
+        return;
+      }
+      const toAdd = selected.slice(0, available);
+      const newItems: SingleGradeFileItem[] = toAdd.map(f => ({
+        id: "gfile-" + Math.random().toString(36).substring(2, 9),
+        file: f,
+        name: f.name,
+        size: f.size,
+        type: f.type || (f.name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : f.name.endsWith(".pdf") ? "application/pdf" : ""),
+        previewUrl: f.type.startsWith("image/") ? URL.createObjectURL(f) : null
+      }));
+
+      setGradeFiles(prev => [...prev, ...newItems]);
+      if (newItems[0]?.previewUrl) {
+        setGradeFilePreview(newItems[0].previewUrl);
+      }
+      if (selected.length > available) {
+        showToast(`Đã nhận ${available} tệp (tối đa 5 tệp / bài làm).`);
       } else {
-        setGradeFilePreview(null);
+        showToast(`Đã thêm ${newItems.length} tệp bài làm!`);
       }
     }
   };
 
-  // Handle AI Direct Grading
+  const removeGradeFile = (id: string) => {
+    setGradeFiles(prev => {
+      const filtered = prev.filter(f => f.id !== id);
+      if (filtered.length > 0 && filtered[0].previewUrl) {
+        setGradeFilePreview(filtered[0].previewUrl);
+      } else if (filtered.length === 0) {
+        setGradeFilePreview(null);
+      }
+      return filtered;
+    });
+  };
+
+  // Handle AI Direct Grading (Processes up to 5 files simultaneously)
   const handleGradeSubmission = async () => {
     if (!isVip) {
       showToast("Tính năng AI Chấm Bài chỉ dành cho tài khoản VIP Premium!");
       return;
     }
 
-    if (!gradeFile && !gradeRawText.trim()) {
-      showToast("Vui lòng chọn tệp ảnh/PDF/Word bài làm hoặc dán nội dung bài làm!");
+    if (gradeFiles.length === 0 && !gradeRawText.trim()) {
+      showToast("Vui lòng chọn hoặc tải lên từ 1 đến 5 tệp bài làm (Ảnh/PDF/Word) hoặc dán nội dung bài làm!");
       return;
     }
 
     setIsGrading(true);
-    setGradingProgressMsg("AI đang đọc bài làm & đối chiếu đáp án...");
+    setGradingProgressMsg(
+      gradeFiles.length > 1
+        ? `AI đang đọc & đối chiếu đồng thời ${gradeFiles.length} tệp bài làm...`
+        : "AI đang đọc bài làm & đối chiếu đáp án..."
+    );
 
     try {
-      let fileBase64 = "";
-      let mimeType = "";
-
-      if (gradeFile) {
-        fileBase64 = await fileToBase64(gradeFile);
-        mimeType = gradeFile.type;
-      }
+      const filesPayload = await Promise.all(
+        gradeFiles.map(async (item) => ({
+          fileBase64: await fileToBase64(item.file),
+          mimeType: item.type || item.file.type || (item.name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : item.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+          fileName: item.name
+        }))
+      );
 
       setGradingProgressMsg("AI đang phân tích từng câu, chỉ ra vị trí lỗi sai & lập bảng điểm...");
 
@@ -1189,8 +1243,10 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fileBase64,
-          mimeType,
+          files: filesPayload,
+          fileBase64: filesPayload[0]?.fileBase64 || "",
+          mimeType: filesPayload[0]?.mimeType || "",
+          fileName: filesPayload[0]?.fileName || "",
           rawText: gradeRawText,
           answerKey: gradeAnswerKey,
           subject: gradeSubject,
@@ -1218,7 +1274,7 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         strengths: resData.data.strengths || [],
         areasToImprove: resData.data.areasToImprove || [],
         gradedQuestions: resData.data.gradedQuestions || [],
-        filePreviewUrl: gradeFilePreview
+        filePreviewUrl: gradeFiles.find(f => f.previewUrl)?.previewUrl || gradeFilePreview
       };
 
       setGradedResult(result);
@@ -1285,9 +1341,25 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
         ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
         canvas.toBlob((blob) => {
           if (blob) {
+            if (gradeFiles.length >= 5) {
+              showToast("⚠️ Đã đạt giới hạn tối đa 5 tệp bài làm!");
+              stopWebcam();
+              return;
+            }
             const capturedFile = new File([blob], `bai_lam_chup_${Date.now()}.jpg`, { type: "image/jpeg" });
-            setGradeFile(capturedFile);
-            setGradeFilePreview(URL.createObjectURL(capturedFile));
+            const preview = URL.createObjectURL(capturedFile);
+            setGradeFiles(prev => [
+              ...prev,
+              {
+                id: "cam-" + Date.now(),
+                file: capturedFile,
+                name: capturedFile.name,
+                size: capturedFile.size,
+                type: "image/jpeg",
+                previewUrl: preview
+              }
+            ]);
+            setGradeFilePreview(preview);
             stopWebcam();
             showToast("📷 Đã chụp ảnh bài làm thành công!");
           }
@@ -1476,9 +1548,9 @@ export function ExamBuilderTab({ createRoom }: { createRoom?: (options: any) => 
     }
 
     if (validFiles.length > remainingSlots) {
-      showToast(`ℹ️ Đã thêm ${remainingSlots} tệp hợp lệ (tối đa 50 tệp cho một lần bóc tách).`);
+      showToast(`Đã thêm ${remainingSlots} tệp hợp lệ (tối đa 50 tệp cho một lần bóc tách).`, "info");
     } else {
-      showToast(`✅ Đã thêm ${allowedFiles.length} tệp vào danh sách chuẩn bị bóc tách.`);
+      showToast(`Đã thêm ${allowedFiles.length} tệp vào danh sách chuẩn bị bóc tách.`, "success");
     }
   };
 
@@ -1831,6 +1903,88 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
 
     setActiveSubTab("edit");
     showToast(`🎉 Đã nhận diện và nạp thành công toàn bộ ${extractedQuestions.length} câu hỏi vào đề thi!`);
+  };
+
+  // Bóc tách siêu tốc dưới 5-10 giây (Local Extraction Engine) trực tiếp từ tệp tải lên (Word docx, Text, Bài soạn, Giáo án)
+  const handleFastLocalScanFromFiles = async () => {
+    if (scanFiles.length === 0 && !rawTextPrompt.trim()) {
+      showToast("Vui lòng tải lên tệp bài soạn/đề thi (.docx, .txt) hoặc dán văn bản!");
+      return;
+    }
+
+    setIsScanning(true);
+    setScanProgressPercent(30);
+    setScanProgressMsg("⚡ Đang bóc tách tệp siêu tốc (100% nội bộ, không cần chờ AI)...");
+    setScanElapsedSeconds(0);
+
+    let extractedText = rawTextPrompt.trim();
+
+    try {
+      for (const item of scanFiles) {
+        const lower = item.name.toLowerCase();
+        if (lower.endsWith(".docx")) {
+          try {
+            const ab = await item.file.arrayBuffer();
+            const mRes = await mammoth.extractRawText({ arrayBuffer: ab });
+            if (mRes.value && mRes.value.trim()) {
+              extractedText = extractedText ? extractedText + "\n\n" + mRes.value.trim() : mRes.value.trim();
+            }
+          } catch (e) {
+            console.warn("Lỗi đọc docx nội bộ:", e);
+          }
+        } else if (lower.endsWith(".txt") || lower.endsWith(".csv")) {
+          try {
+            const t = await item.file.text();
+            if (t && t.trim()) {
+              extractedText = extractedText ? extractedText + "\n\n" + t.trim() : t.trim();
+            }
+          } catch (e) {
+            console.warn("Lỗi đọc txt nội bộ:", e);
+          }
+        }
+      }
+
+      setScanProgressPercent(70);
+
+      const detectedContext = detectSubjectFromContext(scanFiles, extractedText, exam.subject);
+      const targetSubj = (detectedContext.subject && detectedContext.subject !== "Đề Thi Tổng Hợp") ? detectedContext.subject : (exam.subject || "Toán Học");
+
+      if (!extractedText || extractedText.length < 15) {
+        // Nếu là file ảnh PDF chưa có văn bản, đề xuất chuyển sang quét AI
+        setIsScanning(false);
+        showToast("⚠️ Tệp ảnh/PDF scan cần dùng chế độ 'Quét Đề Thi Bằng AI' để OCR quang học!");
+        return;
+      }
+
+      const clientQuestions = extractQuestionsFromText(extractedText);
+
+      setScanProgressPercent(100);
+      setIsScanning(false);
+
+      if (clientQuestions.length > 0) {
+        const titleName = scanFiles[0]?.name ? scanFiles[0].name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ") : `Đề Thi ${targetSubj}`;
+        setExam({
+          id: "exam-" + Date.now(),
+          title: titleName,
+          subject: targetSubj,
+          grade: detectedContext.grade || exam.grade || "Lớp 10",
+          durationMinutes: exam.durationMinutes || 45,
+          schoolName: exam.schoolName || "",
+          createdDate: new Date().toLocaleDateString("vi-VN"),
+          questions: clientQuestions
+        });
+        setActiveSubTab("edit");
+        showToast(`⚡ Xuất sắc! Đã bóc tách thành công ${clientQuestions.length} câu hỏi theo đúng chuẩn đề thi chỉ trong vài giây!`);
+      } else {
+        showToast("⚠️ Chưa phát hiện câu hỏi chuẩn. Đang chuyển sang xử lý bằng AI...");
+        await handleScanExam();
+      }
+    } catch (err) {
+      console.warn("Fast scan error:", err);
+      setIsScanning(false);
+      showToast("Gặp sự cố khi bóc tách nhanh. Đang chuyển sang quét AI...");
+      await handleScanExam();
+    }
   };
 
   const handleScanExam = async () => {
@@ -2647,21 +2801,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
 
   return (
     <div className="space-y-6 pb-20">
-      {/* Toast Floating Notification */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-5 right-5 z-[200] bg-slate-900 text-white font-bold text-xs px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-2"
-          >
-            <Sparkles className="w-4 h-4 text-amber-400 animate-spin" />
-            <span>{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Top Banner & Header */}
       <div className="bg-gradient-to-r from-indigo-900 via-indigo-850 to-purple-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 transform translate-x-8 -translate-y-8 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -2708,7 +2847,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   : "bg-white/10 hover:bg-white/20 text-white"
               }`}
             >
-              <Camera className={`w-4 h-4 shrink-0 ${activeSubTab === "scan" ? "text-indigo-600" : "text-indigo-300"}`} />
               <span className="truncate">1. Quét & Nhập Đề AI</span>
             </button>
 
@@ -2721,7 +2859,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   : "bg-white/10 hover:bg-white/20 text-white"
               }`}
             >
-              <Edit3 className={`w-4 h-4 shrink-0 ${activeSubTab === "edit" ? "text-indigo-600" : "text-indigo-300"}`} />
               <span className="truncate">2. Soạn & Sửa ({exam.questions.length})</span>
             </button>
 
@@ -2734,7 +2871,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   : "bg-white/10 hover:bg-white/20 text-white"
               }`}
             >
-              <Shuffle className={`w-4 h-4 shrink-0 ${activeSubTab === "shuffle" ? "text-slate-950" : "text-amber-300"}`} />
               <span className="truncate">3. Trộn Đề Siêu Tốc</span>
             </button>
 
@@ -2747,7 +2883,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   : "bg-white/10 hover:bg-white/20 text-white"
               }`}
             >
-              <Printer className={`w-4 h-4 shrink-0 ${activeSubTab === "preview" ? "text-indigo-600" : "text-indigo-300"}`} />
               <span className="truncate">4. In & Xuất Đề</span>
             </button>
 
@@ -2760,7 +2895,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   : "bg-white/10 hover:bg-white/20 text-white"
               }`}
             >
-              <BookOpen className={`w-4 h-4 shrink-0 ${activeSubTab === "student-online" ? "text-slate-950" : "text-emerald-300"}`} />
               <span className="truncate">5. Cho Làm Bài</span>
             </button>
 
@@ -2774,11 +2908,9 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
               }`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                <Sparkles className="w-4 h-4 shrink-0 text-amber-300 animate-pulse" />
                 <span className="truncate">6. AI Chấm Bài</span>
               </div>
               <span className="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full uppercase shrink-0 flex items-center gap-0.5 shadow-sm">
-                <Crown className="w-2.5 h-2.5 fill-slate-950" />
                 <span>VIP</span>
               </span>
             </button>
@@ -2799,8 +2931,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
           <div className="backdrop-blur-2xl bg-white/75 dark:bg-slate-900/70 border border-white/80 dark:border-white/10 rounded-[28px] p-6 sm:p-7 shadow-[0_8px_32px_rgba(0,0,0,0.04)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.35)] space-y-4 transition-all">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/50 dark:border-white/5 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[14px] bg-gradient-to-tr from-[#0071e3] to-[#5ac8fa] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(0,113,227,0.3)] shrink-0">
-                  <Sliders className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-[14px] bg-gradient-to-tr from-[#0071e3] to-[#5ac8fa] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(0,113,227,0.3)] shrink-0 font-black text-sm">
+                  1
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base tracking-tight">
@@ -2817,7 +2949,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                 className="self-start sm:self-auto px-4 py-2 bg-slate-100/80 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 backdrop-blur-md text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-full border border-slate-200/60 dark:border-white/10 shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
               >
                 <span>Tự soạn câu hỏi thủ công</span>
-                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -2890,8 +3021,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
             {/* Header: Title & Apple Segmented Control */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/50 dark:border-white/5 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[14px] bg-gradient-to-tr from-[#af52de] to-[#ff2d55] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(175,82,222,0.3)] shrink-0">
-                  <Upload className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-[14px] bg-gradient-to-tr from-[#af52de] to-[#ff2d55] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(175,82,222,0.3)] shrink-0 font-black text-sm">
+                  2
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base tracking-tight">
@@ -2914,7 +3045,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <FileText className="w-3.5 h-3.5" />
                   <span>Tải Tệp (Word / PDF / Ảnh)</span>
                 </button>
                 <button
@@ -2926,7 +3056,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <Edit3 className="w-3.5 h-3.5" />
                   <span>Dán Văn Bản Đề Thi</span>
                 </button>
               </div>
@@ -2967,14 +3096,14 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   {scanFiles.length === 0 ? (
                     <div className="space-y-4 py-2">
                       <div className="w-16 h-16 rounded-[22px] bg-gradient-to-tr from-[#0071e3] to-[#5ac8fa] text-white flex items-center justify-center mx-auto shadow-[0_8px_20px_rgba(0,113,227,0.3)] group-hover:scale-105 group-hover:shadow-[0_12px_28px_rgba(0,113,227,0.4)] transition-all duration-300">
-                        <Upload className="w-7 h-7" />
+                        <span className="font-extrabold text-sm tracking-wider">DOCS</span>
                       </div>
                       <div>
                         <p className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                           Kéo thả đề thi vào đây hoặc bấm chọn tệp
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
-                          Hỗ trợ tệp Microsoft Word (.docx, .doc), PDF, văn bản (.txt) hoặc ảnh chụp đề thi (Tự động bóc tách siêu tốc, không cần cấu hình API)
+                          Hỗ trợ tệp Microsoft Word (.docx, .doc), PDF, bài soạn, giáo án, văn bản (.txt) hoặc ảnh chụp đề thi (Tự động nhận diện công thức Toán/Lý/Hóa LaTeX và bóc tách câu hỏi)
                         </p>
                       </div>
 
@@ -2984,7 +3113,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                           onClick={() => fileInputRef.current?.click()}
                           className="px-6 py-3 bg-[#0071e3] hover:bg-[#0077ed] text-white font-semibold text-xs sm:text-sm rounded-2xl shadow-[0_4px_16px_rgba(0,113,227,0.35)] active:scale-95 transition-all inline-flex items-center gap-2 cursor-pointer"
                         >
-                          <ImageIcon className="w-4 h-4" />
                           <span>Chọn Tệp Từ Máy Tính / Điện Thoại</span>
                         </button>
                       </div>
@@ -2992,16 +3120,16 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       {/* Format tags in Apple pill style */}
                       <div className="flex items-center justify-center gap-2 pt-2 flex-wrap text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         <span className="px-2.5 py-1 bg-white/80 dark:bg-slate-800/80 rounded-full border border-slate-200/60 dark:border-white/10 shadow-2xs">
-                          📄 Word (.docx, .doc)
+                          Word (.docx, .doc)
                         </span>
                         <span className="px-2.5 py-1 bg-white/80 dark:bg-slate-800/80 rounded-full border border-slate-200/60 dark:border-white/10 shadow-2xs">
-                          📑 PDF
+                          PDF
                         </span>
                         <span className="px-2.5 py-1 bg-white/80 dark:bg-slate-800/80 rounded-full border border-slate-200/60 dark:border-white/10 shadow-2xs">
-                          📝 Văn bản (.txt)
+                          Giáo án / Bài soạn
                         </span>
                         <span className="px-2.5 py-1 bg-white/80 dark:bg-slate-800/80 rounded-full border border-slate-200/60 dark:border-white/10 shadow-2xs">
-                          🖼️ Ảnh chụp (JPG, PNG)
+                          Ảnh chụp (JPG, PNG)
                         </span>
                       </div>
                     </div>
@@ -3010,7 +3138,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       {/* File Gallery Header */}
                       <div className="backdrop-blur-md bg-white/60 dark:bg-slate-800/60 border border-white/60 dark:border-white/10 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs">
                         <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#34c759]" />
                           Đã chọn {scanFiles.length}/10 tệp đề thi
                         </span>
                         <div className="flex items-center gap-2">
@@ -3020,8 +3147,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                               onClick={() => fileInputRef.current?.click()}
                               className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-[#0071e3] dark:text-blue-300 text-xs font-semibold rounded-full flex items-center gap-1 transition-all cursor-pointer active:scale-95"
                             >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Thêm tệp</span>
+                              <span>+ Thêm tệp</span>
                             </button>
                           )}
                           <button
@@ -3050,10 +3176,10 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                                 e.stopPropagation();
                                 removeScanFile(item.id);
                               }}
-                              className="absolute top-3 right-3 z-10 w-5 h-5 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-md active:scale-90 transition-all cursor-pointer"
+                              className="absolute top-3 right-3 z-10 w-5 h-5 bg-rose-500 hover:bg-rose-600 text-white rounded-full flex items-center justify-center shadow-md active:scale-90 transition-all cursor-pointer text-xs font-bold"
                               title="Xóa tệp"
                             >
-                              <X className="w-3 h-3" />
+                              ✕
                             </button>
 
                             <div
@@ -3063,7 +3189,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                               {item.previewUrl ? (
                                 <img src={item.previewUrl} alt={item.name} className="w-full h-full object-cover" />
                               ) : (
-                                <FileText className="w-8 h-8 text-[#0071e3]" />
+                                <span className="font-bold text-xs text-[#0071e3]">DOC</span>
                               )}
                             </div>
                             <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate mt-2 px-1">
@@ -3076,43 +3202,21 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   )}
                 </div>
 
-                {/* Ghi chú thêm (Tùy chọn) */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold tracking-wide uppercase text-slate-500 dark:text-slate-400 block">
-                    Ghi Chú Hoặc Yêu Cầu Bổ Sung (Tùy Chọn):
-                  </label>
-                  <input
-                    type="text"
-                    value={rawTextPrompt}
-                    onChange={(e) => setRawTextPrompt(e.target.value)}
-                    placeholder="Ví dụ: Đề kiểm tra 1 tiết, lấy đủ 4 phương án trắc nghiệm..."
-                    className="w-full bg-slate-100/60 dark:bg-slate-950/50 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-[#0071e3] focus:ring-4 focus:ring-blue-500/15 outline-none transition-all"
-                  />
+                {/* 1 Nút bấm Hợp nhất Duy nhất: Bóc Tách Đề Thi Thông Minh (Gemini 3.8 & Local Engine) */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    disabled={isScanning || scanFiles.length === 0}
+                    onClick={handleScanExam}
+                    className="w-full py-4 px-6 bg-gradient-to-r from-[#0071e3] via-[#4338ca] to-[#5856d6] hover:from-[#0077ed] hover:via-[#4f46e5] hover:to-[#6362e0] text-white font-bold text-xs sm:text-sm rounded-[22px] shadow-[0_8px_24px_rgba(0,113,227,0.35)] active:scale-98 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {isScanning ? (
+                      <span className="truncate">{scanProgressMsg || "Đang xử lý và bóc tách đề thi..."}</span>
+                    ) : (
+                      <span>Quét & Bóc Tách Đề Thi Tự Động (Gemini 3.8 Flash & Local Engine)</span>
+                    )}
+                  </button>
                 </div>
-
-                {/* Nút Bắt đầu quét - Apple Primary Button */}
-                <button
-                  type="button"
-                  disabled={isScanning || scanFiles.length === 0}
-                  onClick={handleScanExam}
-                  className="w-full py-4 bg-gradient-to-r from-[#0071e3] via-[#4338ca] to-[#5856d6] hover:from-[#0077ed] hover:via-[#4f46e5] hover:to-[#6362e0] text-white font-bold text-xs sm:text-sm rounded-[22px] shadow-[0_8px_24px_rgba(0,113,227,0.35)] active:scale-98 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
-                >
-                  {isScanning ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>{scanProgressMsg || "Đang bóc tách đề thi tự động..."}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 text-amber-300" />
-                      <span>
-                        {scanFiles.length > 0
-                          ? `⚡ Bắt Đầu Bóc Tách Đề Thi (${scanFiles.length} tệp)`
-                          : "Vui lòng chọn ít nhất 1 tệp đề thi"}
-                      </span>
-                    </>
-                  )}
-                </button>
               </div>
             )}
 
@@ -3128,7 +3232,6 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                     onClick={handleLoadSampleText}
                     className="px-3.5 py-1.5 bg-amber-100/70 hover:bg-amber-200/70 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-semibold rounded-full backdrop-blur-md border border-amber-200/60 dark:border-amber-800/40 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer shadow-2xs"
                   >
-                    <BookOpen className="w-3.5 h-3.5" />
                     <span>Dán đề mẫu thử ngay</span>
                   </button>
                 </div>
@@ -3142,14 +3245,13 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                 />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {/* Nút 1: Tách câu hỏi ngay lập tức trên máy (Apple Mint Emerald) */}
+                  {/* Nút 1: Tách câu hỏi ngay lập tức trên máy */}
                   <button
                     type="button"
                     onClick={handleParseLocalText}
                     className="py-3.5 px-4 bg-gradient-to-r from-[#34c759] to-[#30b753] hover:from-[#30b753] hover:to-[#28a745] text-white font-bold text-xs sm:text-sm rounded-[20px] shadow-[0_4px_16px_rgba(52,199,89,0.3)] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-white" />
-                    <span>⚡ Tách Câu Hỏi Tức Thì (Nội Bộ)</span>
+                    <span>Tách Câu Hỏi Tức Thì (Nội Bộ)</span>
                   </button>
 
                   {/* Nút 2: Xử lý và nạp vào đề */}
@@ -3160,15 +3262,9 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                     className="py-3.5 px-4 bg-gradient-to-r from-[#0071e3] to-[#5856d6] hover:from-[#0077ed] hover:to-[#6362e0] text-white font-bold text-xs sm:text-sm rounded-[20px] shadow-[0_4px_16px_rgba(0,113,227,0.3)] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
                   >
                     {isScanning ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Đang xử lý đề thi...</span>
-                      </>
+                      <span>Đang xử lý đề thi...</span>
                     ) : (
-                      <>
-                        <Sparkles className="w-4 h-4 text-amber-300" />
-                        <span>🚀 Bóc Tách & Nạp Đề Vào Hệ Thống</span>
-                      </>
+                      <span>Bóc Tách & Nạp Đề Vào Hệ Thống</span>
                     )}
                   </button>
                 </div>
@@ -3186,8 +3282,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                 >
                   <div className="flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/50 dark:border-blue-800/40 flex items-center justify-center shrink-0">
-                        <RefreshCw className="w-4 h-4 text-[#0071e3] animate-spin" />
+                      <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/50 dark:border-blue-800/40 flex items-center justify-center shrink-0 font-bold text-[#0071e3]">
+                        AI
                       </div>
                       <div className="min-w-0">
                         <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm block">
@@ -3229,81 +3325,13 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                         onClick={handleParseLocalText}
                         className="text-[#34c759] hover:underline font-bold cursor-pointer text-[11px]"
                       >
-                        ⚡ Tách Văn Bản Ngay (0.1s không cần chờ AI)
+                        Tách Văn Bản Ngay (0.1s không cần chờ AI)
                       </button>
                     </div>
                   )}
                 </motion.div>
               )}
             </AnimatePresence>
-
-            {/* Tùy chọn mở rộng: AI tự sinh câu hỏi theo chủ đề */}
-            <div className="pt-2 border-t border-slate-200/50 dark:border-white/5">
-              <button
-                type="button"
-                onClick={() => setShowAiTopicGen(!showAiTopicGen)}
-                className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0071e3] dark:hover:text-blue-400 flex items-center gap-2 cursor-pointer transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#af52de]" />
-                <span>
-                  {showAiTopicGen
-                    ? "Thu gọn tính năng AI tự sáng tác câu hỏi theo chủ đề"
-                    : "Hoặc nhờ AI tự sáng tác câu hỏi mới theo chủ đề bài học ▾"}
-                </span>
-              </button>
-
-              {showAiTopicGen && (
-                <div className="mt-3 p-4 bg-purple-50/40 dark:bg-purple-950/20 backdrop-blur-md border border-purple-200/50 dark:border-purple-900/40 rounded-2xl space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1 sm:col-span-2">
-                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                        Chủ đề bài học cần sinh câu hỏi
-                      </label>
-                      <input
-                        type="text"
-                        value={aiTopic}
-                        onChange={(e) => setAiTopic(e.target.value)}
-                        placeholder="Ví dụ: Phương trình bậc hai, Định luật Ohm, Thì Quá Khứ Đơn..."
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-purple-500/20"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                        Số lượng câu
-                      </label>
-                      <select
-                        value={aiCount}
-                        onChange={(e) => setAiCount(Number(e.target.value))}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none"
-                      >
-                        <option value={3}>3 câu hỏi</option>
-                        <option value={5}>5 câu hỏi</option>
-                        <option value={10}>10 câu hỏi</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isAiGenerating}
-                    onClick={handleAiGenerateQuestions}
-                    className="w-full py-3 bg-[#af52de] hover:bg-[#9d44c9] text-white font-bold text-xs rounded-xl shadow-md shadow-purple-500/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
-                  >
-                    {isAiGenerating ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>AI đang sáng tác câu hỏi...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Sinh Câu Hỏi Vào Đề Thi</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
 
           </div>
 
@@ -5159,7 +5187,8 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                       <input
                         ref={gradeFileInputRef}
                         type="file"
-                        accept="image/*,application/pdf,.docx,.txt"
+                        multiple
+                        accept="image/*,application/pdf,.docx,.doc,.txt"
                         onChange={handleGradeFileChange}
                         className="hidden"
                       />
@@ -5171,41 +5200,89 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                           className="flex-1 p-4 border-2 border-dashed border-indigo-200 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-indigo-50/50 dark:bg-slate-800/40 rounded-2xl text-center cursor-pointer transition-all hover:scale-101 space-y-1"
                         >
                           <Upload className="w-6 h-6 text-indigo-500 mx-auto" />
-                          <span className="text-xs font-black text-indigo-900 dark:text-indigo-200 block">Tải tệp bài làm (Ảnh/PDF/Word)</span>
-                          <span className="text-[10px] text-slate-400 block">Hỗ trợ JPG, PNG, WEBP, PDF, DOCX, TXT</span>
+                          <span className="text-xs font-black text-indigo-900 dark:text-indigo-200 block">Tải tệp bài làm (Word / PDF / Ảnh)</span>
+                          <span className="text-[10px] text-slate-400 block">Chọn tối đa 5 tệp cùng lúc (DOCX, PDF, JPG, PNG)</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={startWebcam}
-                          className="w-28 p-4 border-2 border-dashed border-amber-300 dark:border-amber-800/60 hover:border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl text-center cursor-pointer transition-all hover:scale-101 space-y-1 flex flex-col items-center justify-center"
+                          className="w-28 p-4 border-2 border-dashed border-amber-300 dark:border-amber-800/60 hover:border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl text-center cursor-pointer transition-all hover:scale-101 space-y-1 flex flex-col items-center justify-center shrink-0"
                         >
                           <Camera className="w-6 h-6 text-amber-600 dark:text-amber-400" />
                           <span className="text-xs font-black text-amber-900 dark:text-amber-300 block">Chụp Camera</span>
                         </button>
                       </div>
 
-                      {/* Selected File Badge */}
-                      {gradeFile && (
-                        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                          <div className="flex items-center gap-2 truncate">
-                            <FileCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span className="truncate">{gradeFile.name}</span>
+                      {/* Selected Files List (Up to 5 files: Word, PDF, Images) */}
+                      {gradeFiles.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                              Tệp bài làm đã chọn ({gradeFiles.length}/5):
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => { setGradeFiles([]); setGradeFilePreview(null); }}
+                              className="text-rose-500 hover:underline text-[10px] font-semibold cursor-pointer"
+                            >
+                              Xóa tất cả
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => { setGradeFile(null); setGradeFilePreview(null); }}
-                            className="p-1 hover:bg-emerald-200 dark:hover:bg-emerald-900 rounded-full text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
+
+                          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            {gradeFiles.map((gf) => {
+                              const isDoc = gf.name.endsWith(".docx") || gf.name.endsWith(".doc");
+                              const isPdf = gf.name.endsWith(".pdf");
+                              const isImg = gf.previewUrl !== null || gf.type.startsWith("image/");
+                              return (
+                                <div
+                                  key={gf.id}
+                                  className="p-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    {isDoc ? (
+                                      <FileText className="w-4 h-4 text-blue-500 shrink-0" />
+                                    ) : isPdf ? (
+                                      <FileText className="w-4 h-4 text-rose-500 shrink-0" />
+                                    ) : isImg ? (
+                                      <FileCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                                    ) : (
+                                      <FileText className="w-4 h-4 text-amber-500 shrink-0" />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="font-bold text-slate-800 dark:text-slate-200 truncate">{gf.name}</p>
+                                      <p className="text-[10px] text-slate-400">{(gf.size / 1024).toFixed(1)} KB</p>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => removeGradeFile(gf.id)}
+                                    className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full text-slate-400 hover:text-rose-500 cursor-pointer shrink-0"
+                                    title="Gỡ tệp này"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
 
-                      {/* File Image Preview if Available */}
-                      {gradeFilePreview && (
-                        <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 max-h-48 bg-slate-950 flex items-center justify-center">
-                          <img src={gradeFilePreview} alt="Bài làm học sinh" className="max-h-48 object-contain" />
+                      {/* Image Thumbnails Strip if Images Exist */}
+                      {gradeFiles.some(f => f.previewUrl) && (
+                        <div className="grid grid-cols-3 gap-2 pt-1">
+                          {gradeFiles.filter(f => f.previewUrl).map((f) => (
+                            <div key={f.id} className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 aspect-video bg-slate-950 flex items-center justify-center">
+                              <img src={f.previewUrl!} alt={f.name} className="w-full h-full object-cover" />
+                              <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] px-1 rounded truncate max-w-[90%]">
+                                {f.name}
+                              </span>
+                            </div>
+                          ))}
                         </div>
                       )}
 

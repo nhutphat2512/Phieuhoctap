@@ -12,10 +12,12 @@ import HomePage from "./pages/HomePage";
 import MaintenancePage from "./pages/MaintenancePage";
 import { ParentPortalPage } from "./pages/ParentPortalPage";
 import DemoLabPage from "./pages/DemoLabPage";
+import ComputerExamPage from "./pages/ComputerExamPage";
 import InteractiveGridBackground from "./components/InteractiveGridBackground";
 import { VietnamNationalDayTheme } from "./components/VietnamNationalDayTheme";
 import { applySeasonCssVariables } from "./utils/themeSeasons";
 import { SessionSyncService } from "./services/sessionSyncService";
+import { AppleNotificationHost } from "./components/Common/AppleNotification";
 
 // Protected Route for Admin users
 function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -204,6 +206,7 @@ function AppContent() {
 
   return (
     <div className="relative min-h-screen">
+      <AppleNotificationHost />
       <VietnamNationalDayTheme />
       <InteractiveGridBackground />
       <Routes>
@@ -242,6 +245,13 @@ function AppContent() {
         <Route path="/tim-giasu" element={<ParentPortalPage />} />
 
         {/* Online Exam Portal (EOS - Exam Online System / Phòng thi) */}
+        <Route path="/thi-thu" element={<ComputerExamPage />} />
+        <Route path="/thi-thu/:code" element={<ComputerExamPage />} />
+        <Route path="/thi-may-tinh" element={<ComputerExamPage />} />
+        <Route path="/thi-may-tinh/:code" element={<ComputerExamPage />} />
+        <Route path="/computer-exam" element={<ComputerExamPage />} />
+        <Route path="/computer-exam/:code" element={<ComputerExamPage />} />
+
         <Route path="/eos" element={<StudentExamPage />} />
         <Route path="/eos/:code" element={<StudentExamPage />} />
         <Route path="/phong-thi" element={<StudentExamPage />} />

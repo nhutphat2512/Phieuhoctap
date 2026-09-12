@@ -13,6 +13,7 @@ import { SchoolTeachingTab } from "../components/Teacher/SchoolTeachingTab";
 import { TeacherRepositoryTab } from "../components/Teacher/TeacherRepositoryTab";
 import { SeatingLayoutTab } from "../components/Teacher/SeatingLayoutTab";
 import { AssignmentManagerTab } from "../components/Teacher/AssignmentManagerTab";
+import ComputerExamBankManager from "../components/Admin/ComputerExamBankManager";
 import { TutorMatchingTab } from "../components/Teacher/TutorMatchingTab";
 import { AssignmentService } from "../services/assignmentService";
 import { Assignment } from "../types/assignment";
@@ -470,7 +471,7 @@ export default function TeacherPage() {
     return parseFloat((calculatedScale + zoomOffset).toFixed(3));
   }, [calculatedScale, zoomOffset]);
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'seating' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'repository' | 'assignment' | 'tutor-match'>('workspace');
+  const [activeTab, setActiveTab] = useState<'workspace' | 'school' | 'qr' | 'seating' | 'schedule' | 'dashboard' | 'online' | 'premium' | 'exam' | 'computer-exam' | 'repository' | 'assignment' | 'tutor-match'>('workspace');
   const [showMascot, setShowMascot] = useState<boolean>(() => {
     return localStorage.getItem('show_mascot') !== 'false';
   });
@@ -1199,6 +1200,35 @@ export default function TeacherPage() {
                 </span>
               </button>
 
+              {/* Thi Thử Online THPTQG Tab */}
+              <button
+                id="computer-exam-tab-trigger"
+                type="button"
+                onClick={() => {
+                  setActiveTab('computer-exam');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
+                  activeTab === 'computer-exam'
+                    ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 active:scale-98"
+                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                } ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "justify-center p-2.5 gap-0"
+                    : "pl-3 pr-6 py-2 gap-2.5"
+                }`}
+                title="Thi Thử Online Mô Phỏng Bộ GD&ĐT Trên Máy Tính"
+              >
+                <MonitorPlay className={`w-4 h-4 shrink-0 ${activeTab === 'computer-exam' ? 'text-white' : 'text-blue-500'}`} />
+                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
+                  isSidebarCollapsed && !isMobileSidebarOpen
+                    ? "opacity-0 max-w-0"
+                    : "opacity-100 max-w-[200px]"
+                }`}>
+                  Thi Thử Online
+                </span>
+              </button>
+
               {/* Assignment & Homework Tab (GIAO & CHẤM BÀI TẬP) */}
               <button
                 id="assignment-tab-trigger"
@@ -1848,6 +1878,17 @@ export default function TeacherPage() {
             className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
           >
             <ExamBuilderTab createRoom={createRoom} />
+          </motion.main>
+        ) : activeTab === 'computer-exam' ? (
+          <motion.main
+            key="computer-exam-tab-content"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
+          >
+            <ComputerExamBankManager />
           </motion.main>
         ) : activeTab === 'assignment' ? (
           <motion.main

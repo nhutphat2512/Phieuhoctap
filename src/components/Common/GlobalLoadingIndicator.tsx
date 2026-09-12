@@ -57,7 +57,7 @@ export function CloudSyncIndicator() {
             initial={{ opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.9 }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/95 text-white text-xs font-semibold shadow-lg backdrop-blur-md border border-rose-400/50 select-none"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-rose-500/90 text-white text-xs font-semibold shadow-[0_8px_25px_rgba(244,63,94,0.35)] backdrop-blur-2xl border border-white/20 select-none"
           >
             <CloudOff className="w-3.5 h-3.5" />
             <span>Mất kết nối mạng (Lưu tạm ngoại tuyến)</span>
@@ -68,9 +68,9 @@ export function CloudSyncIndicator() {
             initial={{ opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.9 }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 dark:bg-slate-800/90 text-teal-400 dark:text-teal-300 text-xs font-semibold shadow-lg backdrop-blur-md border border-slate-700/60 select-none"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/85 dark:bg-[#1c1c1e]/90 text-white text-xs font-semibold shadow-[0_8px_25px_rgba(0,0,0,0.35)] backdrop-blur-2xl border border-white/15 select-none"
           >
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-teal-400" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0071e3]" />
             <span>Đang lưu lên đám mây...</span>
           </motion.div>
         ) : justSynced ? (
@@ -80,11 +80,12 @@ export function CloudSyncIndicator() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.9 }}
             onClick={() => syncWithServer(false)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600/90 text-white text-xs font-semibold shadow-lg backdrop-blur-md border border-emerald-500/50 cursor-pointer hover:bg-emerald-600 transition-all select-none"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/85 dark:bg-[#1c1c1e]/90 text-white text-xs font-semibold shadow-[0_8px_25px_rgba(0,0,0,0.35)] backdrop-blur-2xl border border-white/15 cursor-pointer hover:bg-black transition-all select-none"
             title="Nhấn để làm mới dữ liệu"
           >
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />
-            <span>Đã đồng bộ đám mây</span>
+            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-slate-300">Đã đồng bộ</span>
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
           </motion.div>
         ) : null}
       </AnimatePresence>

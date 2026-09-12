@@ -69,7 +69,7 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
         });
         return (
           <span
-            className={`math-rendered font-normal ${className}`}
+            className={`math-rendered font-normal max-w-full overflow-x-auto align-middle inline-block ${className}`}
             dangerouslySetInnerHTML={{ __html: sanitizeMathHtml(renderedHtml) }}
           />
         );
@@ -78,7 +78,7 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
       }
     }
 
-    return <span className={`inline-text ${className}`}>{normalized}</span>;
+    return <span className={`inline-text break-words ${className}`}>{normalized}</span>;
   }
 
   // Split text by LaTeX patterns and render mixed text + formulas
@@ -91,7 +91,7 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
     // Text before the match
     if (match.index > lastIndex) {
       parts.push(
-        <span key={`txt-${lastIndex}`}>
+        <span key={`txt-${lastIndex}`} className="break-words">
           {normalized.substring(lastIndex, match.index)}
         </span>
       );
@@ -125,12 +125,12 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
       parts.push(
         <span
           key={`math-${match.index}`}
-          className="math-rendered inline-block align-middle px-0.5"
+          className="math-rendered inline-block align-middle max-w-full overflow-x-auto px-0.5"
           dangerouslySetInnerHTML={{ __html: sanitizeMathHtml(renderedHtml) }}
         />
       );
     } catch {
-      parts.push(<span key={`err-${match.index}`}>{matchedStr}</span>);
+      parts.push(<span key={`err-${match.index}`} className="break-words">{matchedStr}</span>);
     }
 
     lastIndex = regex.lastIndex;
@@ -138,13 +138,13 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", inline
 
   if (lastIndex < normalized.length) {
     parts.push(
-      <span key={`txt-${lastIndex}`}>
+      <span key={`txt-${lastIndex}`} className="break-words">
         {normalized.substring(lastIndex)}
       </span>
     );
   }
 
-  return <span className={`math-text-container ${className}`}>{parts}</span>;
+  return <span className={`math-text-container max-w-full overflow-hidden break-words ${className}`}>{parts}</span>;
 };
 
 export default MathText;

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { useStore } from '../../store';
 import { ResourceItem, ResourceFolder, ResourceCategory, FileType } from '../../types/resource';
 import { ExamUploadService } from '../../services/examUploadService';
+import { showAppleNotification } from '../Common/AppleNotification';
 import { 
   FolderPlus, UploadCloud, Search, Filter, Grid, List, Pin, Star, Share2, 
   Trash2, RotateCcw, Download, Eye, FileText, CheckCircle2, 
@@ -95,8 +96,15 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
   const [folderCategory, setFolderCategory] = useState<ResourceCategory>('exam_final');
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    let type: "success" | "loading" | "info" | "warning" | "error" = "success";
+    if (msg.includes("Đang")) type = "loading";
+    if (msg.includes("thùng rác") || msg.includes("xóa") || msg.includes("Xóa")) type = "warning";
+    if (msg.includes("Lỗi")) type = "error";
+    showAppleNotification({
+      title: "Kho Học Liệu",
+      message: msg,
+      type
+    });
   };
 
   // Filtered & Grouped Data
@@ -509,14 +517,6 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Toast notification */}
-      {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-xl border border-slate-700 animate-in fade-in slide-in-from-top-4">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-          <span className="text-sm font-medium">{toastMessage}</span>
-        </div>
-      )}
-
       {/* Hero Header & Storage Intelligence Bar */}
       <div className="bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />

@@ -484,11 +484,12 @@ export default function LoginPage() {
 
           {/* Navigation Tabs (Apple Segmented Control) */}
           {!successMsg && !isForgotPassword && (
-            <div className="apple-segmented-group p-1 mb-5">
+            <div className="apple-segmented-group grid grid-cols-2 p-1.5 mb-5 w-full gap-2 rounded-2xl">
               <button
+                id="tab-btn-login"
                 onClick={() => { setIsRegister(false); setError(''); }}
                 type="button"
-                className={`apple-segmented-btn flex items-center justify-center gap-2 py-2 text-xs sm:text-sm font-bold ${
+                className={`apple-segmented-btn flex items-center justify-center gap-2 py-2.5 px-3 text-xs sm:text-sm font-bold ${
                   !isRegister ? 'active' : ''
                 }`}
               >
@@ -496,9 +497,10 @@ export default function LoginPage() {
                 <span>Đăng nhập</span>
               </button>
               <button
+                id="tab-btn-register"
                 onClick={() => { setIsRegister(true); setError(''); }}
                 type="button"
-                className={`apple-segmented-btn flex items-center justify-center gap-2 py-2 text-xs sm:text-sm font-bold ${
+                className={`apple-segmented-btn flex items-center justify-center gap-2 py-2.5 px-3 text-xs sm:text-sm font-bold ${
                   isRegister ? 'active' : ''
                 }`}
               >

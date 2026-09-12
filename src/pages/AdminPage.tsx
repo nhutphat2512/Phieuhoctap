@@ -30,6 +30,7 @@ import { BanAccountManager } from '../components/Admin/BanAccountManager';
 import { StudentModal } from '../components/StudentModal';
 import { AntiCheatDemoModal } from '../components/Admin/AntiCheatDemoModal';
 import ThemeSeasonSwitcher from '../components/ThemeSeasonSwitcher';
+import ComputerExamBankManager from '../components/Admin/ComputerExamBankManager';
 
 import { sha256Sync, validatePassword } from '../utils/hash';
 import { EncryptionService } from '../services/encryptionService';
@@ -476,7 +477,7 @@ export default function AdminPage() {
   const growthChartData = generateGrowthData(timeRange, totalTeachersCount, totalStudentsCount, totalCertsCount, totalRevAmount);
   
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'parents' | 'students' | 'classes' | 'receipts' | 'payments' | 'exams' | 'comments' | 'notifications' | 'feedbacks' | 'analytics' | 'security' | 'bans' | 'sessions' | 'audit' | 'admins' | 'premium' | 'theme_settings' | 'technical' | 'settings'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'parents' | 'students' | 'classes' | 'receipts' | 'payments' | 'exams' | 'computer_exams' | 'comments' | 'notifications' | 'feedbacks' | 'analytics' | 'security' | 'bans' | 'sessions' | 'audit' | 'admins' | 'premium' | 'theme_settings' | 'technical' | 'settings'>('stats');
   const [isLoading, setIsLoading] = useState(true);
 
   // States cho các tính năng mới trên thanh Taskbar
@@ -1626,6 +1627,7 @@ export default function AdminPage() {
     { id: 'receipts', label: 'Sổ học phí & Phiếu thu', icon: FileText },
     { id: 'payments', label: 'Cổng VietQR & Giao dịch', icon: CreditCard },
     { id: 'exams', label: 'Ngân hàng Đề & Thi', icon: Award },
+    { id: 'computer_exams', label: 'Bộ Đề Thi Thử Máy Tính', icon: Monitor },
     { id: 'comments', label: 'Nhận xét mẫu', icon: MessageSquare },
     { id: 'notifications', label: 'Thông báo & Broadcast', icon: Bell },
     { id: 'feedbacks', label: 'Góp ý & Ticket Hỗ hỗ trợ', icon: Headset },
@@ -1650,6 +1652,7 @@ export default function AdminPage() {
     if (id === 'receipts') return hasPermission('manage_receipts');
     if (id === 'payments') return hasPermission('manage_receipts') || currentUser?.role === 'admin';
     if (id === 'exams') return hasPermission('manage_comments') || currentUser?.role === 'admin';
+    if (id === 'computer_exams') return true;
     if (id === 'comments') return hasPermission('manage_comments');
     if (id === 'notifications') return hasPermission('manage_comments') || currentUser?.role === 'admin';
     if (id === 'feedbacks') return true;
@@ -4724,6 +4727,18 @@ export default function AdminPage() {
                   </table>
                 </div>
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === 'computer_exams' && (
+            <motion.div
+              key="computer_exams"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-6xl mx-auto space-y-6"
+            >
+              <ComputerExamBankManager />
             </motion.div>
           )}
 
