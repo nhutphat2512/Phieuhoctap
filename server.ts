@@ -1452,7 +1452,7 @@ QUY TẮC CỐT LÕI - PHÂN LOẠI VÀ XỬ LÝ TÀI LIỆU:
                 required: ["title", "subject", "questions"]
               }
             },
-            undefined,
+            ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"],
             55000
           );
 
