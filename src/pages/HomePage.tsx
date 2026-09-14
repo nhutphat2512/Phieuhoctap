@@ -116,7 +116,7 @@ export default function HomePage() {
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* Navigation Header */}
-      <nav className="sticky top-0 z-50 bg-transparent border-b border-slate-200/30 dark:border-slate-800/30 px-4 py-3 transition-colors">
+      <nav className="sticky top-0 z-50 liquid-taskbar liquid-nav apple-glass-nav px-4 py-3 transition-colors">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           {/* Logo Brand */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -194,7 +194,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className={`col-span-1 sm:flex-initial px-3 sm:px-6 py-3 sm:py-3.5 bg-gradient-to-r ${currentSeasonConfig.gradientButton} hover:${currentSeasonConfig.gradientButtonHover} text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg active:scale-95 cursor-pointer transition-all flex items-center justify-center text-center btn-pulse-indigo animate-subtle-pulse`}
+              className={`col-span-1 sm:flex-initial px-3 sm:px-6 py-3 sm:py-3.5 bg-gradient-to-r ${currentSeasonConfig.gradientButton} hover:${currentSeasonConfig.gradientButtonHover} text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg active:scale-95 cursor-pointer transition-all flex items-center justify-center text-center btn-pulse-indigo animate-subtle-pulse border border-white/20`}
             >
               <span>Vào Lớp Học</span>
             </button>
@@ -202,7 +202,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/login?mode=register")}
-              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md flex items-center justify-center text-center"
+              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md flex items-center justify-center text-center border border-white/10"
             >
               <span>Đăng Ký</span>
             </button>
@@ -210,7 +210,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setIsStudentExamModalOpen(true)}
-              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center text-center btn-pulse-emerald"
+              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center text-center btn-pulse-emerald border border-white/20"
             >
               <span className="sm:hidden">Phòng Thi HS</span>
               <span className="hidden sm:inline">Vào Phòng Thi (Học Sinh)</span>
@@ -219,7 +219,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/parent")}
-              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-rose-500/20 flex items-center justify-center text-center gap-1.5"
+              className="col-span-1 sm:flex-initial px-3 sm:px-5 py-3 sm:py-3.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-xs sm:text-sm rounded-2xl active:scale-95 cursor-pointer transition-all shadow-md shadow-rose-500/20 flex items-center justify-center text-center gap-1.5 border border-white/20"
             >
               <span>Cổng Phụ Huynh & Gia Sư</span>
             </button>
@@ -315,7 +315,7 @@ export default function HomePage() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-xl shadow-2xl space-y-4 text-left max-h-[85vh] overflow-y-auto"
+              className="relative liquid-modal border border-white/80 dark:border-white/10 p-6 w-full max-w-xl shadow-2xl space-y-4 text-left max-h-[85vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
@@ -372,7 +372,7 @@ export default function HomePage() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4 text-left"
+              className="relative liquid-modal border border-white/80 dark:border-white/10 p-6 w-full max-w-md shadow-2xl space-y-4 text-left"
             >
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
@@ -459,7 +459,7 @@ export default function HomePage() {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative bg-white dark:bg-slate-900 border-2 border-emerald-500/40 rounded-3xl p-6 sm:p-8 w-full max-w-lg shadow-2xl space-y-5 text-left overflow-hidden"
+              className="relative liquid-modal border border-emerald-500/50 p-6 sm:p-8 w-full max-w-lg shadow-2xl space-y-5 text-left overflow-hidden"
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">

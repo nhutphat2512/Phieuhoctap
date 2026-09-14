@@ -3244,27 +3244,17 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                   className="w-full font-mono backdrop-blur-md bg-slate-50/80 focus:bg-white dark:bg-slate-950/60 dark:focus:bg-slate-900 border border-slate-200/80 dark:border-white/10 rounded-[22px] p-4 sm:p-5 text-xs font-medium outline-none focus:ring-4 focus:ring-[#0071e3]/15 focus:border-[#0071e3] text-slate-800 dark:text-slate-100 leading-relaxed shadow-inner transition-all"
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {/* Nút 1: Tách câu hỏi ngay lập tức trên máy */}
-                  <button
-                    type="button"
-                    onClick={handleParseLocalText}
-                    className="py-3.5 px-4 bg-gradient-to-r from-[#34c759] to-[#30b753] hover:from-[#30b753] hover:to-[#28a745] text-white font-bold text-xs sm:text-sm rounded-[20px] shadow-[0_4px_16px_rgba(52,199,89,0.3)] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
-                  >
-                    <span>Tách Câu Hỏi Tức Thì (Nội Bộ)</span>
-                  </button>
-
-                  {/* Nút 2: Xử lý và nạp vào đề */}
+                <div className="pt-2">
                   <button
                     type="button"
                     disabled={isScanning || !rawTextPrompt.trim()}
                     onClick={handleScanExam}
-                    className="py-3.5 px-4 bg-gradient-to-r from-[#0071e3] to-[#5856d6] hover:from-[#0077ed] hover:to-[#6362e0] text-white font-bold text-xs sm:text-sm rounded-[20px] shadow-[0_4px_16px_rgba(0,113,227,0.3)] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
+                    className="w-full py-4 px-6 bg-gradient-to-r from-[#0071e3] via-[#4338ca] to-[#5856d6] hover:from-[#0077ed] hover:via-[#4f46e5] hover:to-[#6362e0] text-white font-bold text-xs sm:text-sm rounded-[22px] shadow-[0_8px_24px_rgba(0,113,227,0.35)] active:scale-98 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
                   >
                     {isScanning ? (
-                      <span>Đang xử lý đề thi...</span>
+                      <span className="truncate">{scanProgressMsg || "Đang xử lý và bóc tách đề thi..."}</span>
                     ) : (
-                      <span>Bóc Tách & Nạp Đề Vào Hệ Thống</span>
+                      <span>Bóc Tách & Nạp Đề Thi Vào Hệ Thống (Gemini 3.8 Flash & Local Engine)</span>
                     )}
                   </button>
                 </div>

@@ -137,7 +137,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
   return (
     <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 flex flex-col font-sans">
       {/* Top Header (Apple Glassmorphism) */}
-      <header className="sticky top-0 z-40 apple-glass-nav px-4 sm:px-6 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-40 liquid-nav apple-glass-nav px-4 sm:px-6 py-3.5 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
             <span className="font-black text-base sm:text-lg bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 bg-clip-text text-transparent tracking-tight">
@@ -283,7 +283,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                   return (
                     <div
                       key={tutor.id}
-                      className="apple-card apple-card-hover overflow-hidden flex flex-col justify-between p-0 shadow-xs group"
+                      className="liquid-card apple-card apple-card-hover overflow-hidden flex flex-col justify-between p-0 shadow-xs group"
                     >
                       <div className="relative h-44 bg-slate-200 dark:bg-slate-800 overflow-hidden">
                         <img
@@ -456,7 +456,7 @@ export function ParentPortalPage({ onLogout }: ParentPortalPageProps) {
                   return (
                     <div
                       key={match.id}
-                      className="p-4 rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 shadow-xs space-y-3 text-xs"
+                      className="p-4 rounded-2xl liquid-card shadow-xs space-y-3 text-xs"
                     >
                       <div className="flex items-center gap-3">
                         <img

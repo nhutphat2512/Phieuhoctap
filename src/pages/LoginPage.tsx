@@ -429,7 +429,7 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="py-2 px-3 sm:px-3.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800 shadow-md active:scale-95 transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs"
+          className="py-2 px-3 sm:px-3.5 rounded-full liquid-panel text-slate-800 dark:text-slate-100 hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer gap-1.5 font-bold text-xs shadow-md"
           title="Quay về trang chủ"
         >
           <ArrowLeft className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -474,7 +474,7 @@ export default function LoginPage() {
         </div>
 
         {/* Card Box */}
-        <div className="apple-card p-5 sm:p-6 shadow-2xl transition-colors duration-200">
+        <div className="liquid-card apple-card p-5 sm:p-6 shadow-2xl transition-colors duration-200">
           {config?.maintenanceMode && (
             <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />

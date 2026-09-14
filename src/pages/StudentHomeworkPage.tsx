@@ -235,9 +235,9 @@ export default function StudentHomeworkPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white pb-20 selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-transparent text-slate-900 dark:text-white pb-20 selection:bg-indigo-500 selection:text-white">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+      <header className="sticky top-0 z-40 liquid-nav apple-glass-nav">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-sm shadow-sm">
@@ -263,7 +263,7 @@ export default function StudentHomeworkPage() {
       <main className="max-w-3xl mx-auto px-4 py-6 sm:py-8">
         {/* STEP 1: Enter Code & Student Information */}
         {!assignment ? (
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl p-6 sm:p-8 space-y-6">
+          <div className="liquid-card rounded-3xl p-6 sm:p-8 space-y-6 border border-white/80 dark:border-white/10 shadow-xl">
             <div className="text-center space-y-2">
               <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-2">
                 <FileText className="w-7 h-7" />
@@ -349,8 +349,8 @@ export default function StudentHomeworkPage() {
           </div>
         ) : !hasStarted ? (
           /* STEP 2: Confirm Student Info before starting */
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl p-6 sm:p-8 space-y-6">
-            <div className="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900 space-y-2">
+          <div className="liquid-card rounded-3xl border border-white/80 dark:border-white/10 shadow-xl p-6 sm:p-8 space-y-6">
+            <div className="p-4 rounded-2xl liquid-panel space-y-2">
               <div className="flex items-center justify-between">
                 <span className="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-black font-mono">
                   {assignment.code}
@@ -372,7 +372,7 @@ export default function StudentHomeworkPage() {
             </div>
 
             {assignment.description && (
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 text-xs text-slate-600 dark:text-slate-300">
+              <div className="p-3.5 rounded-2xl liquid-panel text-xs text-slate-600 dark:text-slate-300">
                 <strong className="text-slate-800 dark:text-slate-200">Dặn dò của thầy cô:</strong> {assignment.description}
               </div>
             )}
@@ -425,7 +425,7 @@ export default function StudentHomeworkPage() {
           /* STEP 3: Active Homework Answering Form */
           <div className="space-y-6">
             {/* Header info bar */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky top-16 z-30">
+            <div className="liquid-card rounded-3xl p-4 sm:p-5 border border-white/80 dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky top-16 z-30">
               <div>
                 <h2 className="text-base font-black text-slate-900 dark:text-white">
                   {assignment.title}
@@ -453,7 +453,7 @@ export default function StudentHomeworkPage() {
 
             {/* Audio Listening Player if assignment has audio */}
             {assignment.audioUrl && (
-              <div className="bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 dark:from-indigo-950/40 dark:via-purple-950/40 dark:to-pink-950/40 rounded-3xl p-4 sm:p-5 border border-indigo-200/80 dark:border-indigo-800/80 shadow-sm space-y-3">
+              <div className="liquid-panel rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
@@ -506,7 +506,7 @@ export default function StudentHomeworkPage() {
               {assignment.questions.map((q, idx) => (
                 <div
                   key={q.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3"
+                  className="liquid-card rounded-2xl border border-white/80 dark:border-white/10 p-4 sm:p-5 shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex items-start gap-2.5 flex-1">
@@ -678,7 +678,7 @@ export default function StudentHomeworkPage() {
             </div>
 
             {/* Attached Homework Images (for handwritten papers / Azota style) */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 space-y-4">
+            <div className="liquid-card rounded-3xl p-5 sm:p-6 border border-white/80 dark:border-white/10 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
@@ -751,7 +751,7 @@ export default function StudentHomeworkPage() {
             </div>
 
             {/* Bottom Submit Action */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
+            <div className="liquid-card rounded-3xl p-5 border border-white/80 dark:border-white/10 text-center space-y-3">
               <p className="text-xs text-slate-500">
                 Hãy kiểm tra kỹ các câu trả lời và ảnh bài nộp trước khi bấm nộp bài.
               </p>
@@ -775,7 +775,7 @@ export default function StudentHomeworkPage() {
         ) : (
           /* STEP 4: Results & Score View */
           <div className="space-y-6">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl p-6 sm:p-8 text-center space-y-4">
+            <div className="liquid-card rounded-3xl border border-white/80 dark:border-white/10 shadow-xl p-6 sm:p-8 text-center space-y-4">
               <div className="w-16 h-16 rounded-3xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
@@ -791,7 +791,7 @@ export default function StudentHomeworkPage() {
 
               {/* Score Display if Auto-Graded */}
               {typeof submittedResult.submission.score === 'number' && (
-                <div className="p-5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 max-w-xs mx-auto space-y-1">
+                <div className="p-5 rounded-2xl liquid-panel border border-emerald-300 dark:border-emerald-800 max-w-xs mx-auto space-y-1">
                   <div className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
                     Điểm số bài tập:
                   </div>
@@ -803,7 +803,7 @@ export default function StudentHomeworkPage() {
 
               {/* Teacher Feedback if already graded */}
               {submittedResult.submission.teacherFeedback && (
-                <div className="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 max-w-md mx-auto text-left space-y-1">
+                <div className="p-4 rounded-2xl liquid-panel border border-indigo-200 dark:border-indigo-800 max-w-md mx-auto text-left space-y-1">
                   <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
                     Nhận xét của thầy cô:
                   </span>
@@ -833,7 +833,7 @@ export default function StudentHomeworkPage() {
 
             {/* Detailed Answer Review if allowed by teacher */}
             {assignment.showSolutionAfterSubmit && (
-              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+              <div className="liquid-card rounded-3xl border border-white/80 dark:border-white/10 p-5 sm:p-6 space-y-4">
                 <h3 className="text-sm font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Xem Lại Lời Giải Chi Tiết:
                 </h3>
@@ -849,7 +849,7 @@ export default function StudentHomeworkPage() {
                     return (
                       <div
                         key={q.id}
-                        className="p-4 rounded-2xl border bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 space-y-2.5"
+                        className="p-4 rounded-2xl liquid-panel border border-white/60 dark:border-white/10 space-y-2.5"
                       >
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-bold text-slate-900 dark:text-white">

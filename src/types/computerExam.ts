@@ -10,7 +10,7 @@ export type ComputerExamSubject =
   | "Tin Học"
   | "Giáo Dục Kinh Tế & Pháp Luật";
 
-export type QuestionPartType = "I" | "II" | "III";
+export type QuestionPartType = "I" | "II" | "III" | "IV";
 
 export interface TrueFalseStatement {
   id: string;
@@ -22,15 +22,17 @@ export interface TrueFalseStatement {
 export interface ComputerExamQuestion {
   id: string;
   number: number;
-  part: QuestionPartType; // I: MCQ 4 lựa chọn, II: Đúng/Sai, III: Trả lời ngắn
-  type: "mcq" | "true_false" | "short_answer";
+  part: QuestionPartType; // I: MCQ 4 lựa chọn, II: Đúng/Sai, III: Trả lời ngắn, IV: Tự luận (Văn)
+  type: "mcq" | "true_false" | "short_answer" | "essay";
   question: string;
   options?: string[]; // Dành cho Phần I (4 phương án A, B, C, D)
   correctAnswer?: number; // 0 (A), 1 (B), 2 (C), 3 (D)
   tfStatements?: TrueFalseStatement[]; // Dành cho Phần II (4 ý a, b, c, d)
   shortAnswerKey?: string; // Dành cho Phần III (Đáp số điền số)
+  essayRubric?: string; // Dành cho Tự luận Ngữ Văn (Gợi ý dàn ý và biểu điểm chấm)
+  essayMinWords?: number; // Số từ tối thiểu cho bài nghị luận
   diagramSvg?: string; // Mã SVG cho đồ thị hàm số, hình học không gian 3D, mạch điện
-  imageUrl?: string;
+  imageUrl?: string; // Hình ảnh biểu đồ, bảng biến thiên, công thức cấu tạo hóa học
   tableMarkdown?: string; // Bảng biến thiên, bảng số liệu thực nghiệm
   audioUrl?: string; // Tệp mp3/audio dành cho môn Tiếng Anh Listening
   listeningTranscript?: string; // Lời thoại nghe dự phòng bằng giọng đọc AI Speech
@@ -67,6 +69,7 @@ export interface QuestionUserAnswer {
   selectedOption?: number; // 0..3 cho Phần I
   tfAnswers?: Record<"a" | "b" | "c" | "d", boolean | null>; // Cho Phần II
   shortAnswerInput?: string; // Cho Phần III
+  essayAnswer?: string; // Bài làm tự luận cho môn Ngữ Văn
   isFlagged?: boolean; // Cờ đánh dấu xem lại
 }
 

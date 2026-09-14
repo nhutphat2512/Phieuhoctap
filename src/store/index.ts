@@ -1583,12 +1583,9 @@ export const useStore = create<AppState>()(
       loginWithGoogle: async () => {
         try {
           const provider = new GoogleAuthProvider();
-          // Thêm các scope cần thiết cho Đăng nhập, Google Calendar và Google Meet
+          // Chỉ yêu cầu thông tin cơ bản cho Đăng nhập an toàn, không yêu cầu quyền Calendar/Meet để tránh cảnh báo chưa xác thực
           provider.addScope("profile");
           provider.addScope("email");
-          provider.addScope("https://www.googleapis.com/auth/calendar.events");
-          provider.addScope("https://www.googleapis.com/auth/calendar");
-          provider.addScope("https://www.googleapis.com/auth/meetings.space.created");
           
           const result = await signInWithPopup(auth, provider);
           const credential = GoogleAuthProvider.credentialFromResult(result);

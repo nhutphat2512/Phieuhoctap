@@ -6,9 +6,11 @@ import { EXAM_TIENG_ANH_102 } from "./examData/tiengAnh102";
 import { EXAM_HOA_HOC_103 } from "./examData/hoaHoc103";
 import { EXAM_VAT_LI_104 } from "./examData/vatLi104";
 import { EXAM_LICH_SU_105 } from "./examData/lichSu105";
+import { EXAM_NGU_VAN_106 } from "./examData/nguVan106";
 
 const LOCAL_STORAGE_KEY = "phong_thi_may_tinh_exam_bank_v2";
 const LEGACY_STORAGE_KEY = "phong_thi_may_tinh_exam_bank";
+const DELETED_IDS_KEY = "phong_thi_deleted_exam_ids";
 const SUBMISSIONS_STORAGE_KEY = "phong_thi_may_tinh_submissions";
 
 // Pre-seeded standard mock exams matching computer graduation exam structure with FULL realistic questions
@@ -17,12 +19,26 @@ export const INITIAL_COMPUTER_EXAMS: ComputerExam[] = [
   EXAM_TIENG_ANH_102,
   EXAM_HOA_HOC_103,
   EXAM_VAT_LI_104,
-  EXAM_LICH_SU_105
+  EXAM_LICH_SU_105,
+  EXAM_NGU_VAN_106
 ];
 
 export class ComputerExamBankService {
+  private static getDeletedIds(): Set<string> {
+    try {
+      const raw = localStorage.getItem(DELETED_IDS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return new Set(arr);
+      }
+    } catch (e) {}
+    return new Set<string>();
+  }
+
   // Load all exams (Firestore with local fallback & auto-upgrade to full exams)
   static async getExams(): Promise<ComputerExam[]> {
+    const deletedIds = this.getDeletedIds();
+
     try {
       if (db) {
         const colRef = collection(db, "computer_exam_bank");
@@ -30,11 +46,14 @@ export class ComputerExamBankService {
         if (!snapshot.empty) {
           const list: ComputerExam[] = [];
           snapshot.forEach(docSnap => {
-            list.push(docSnap.data() as ComputerExam);
+            const exam = docSnap.data() as ComputerExam;
+            if (!deletedIds.has(exam.id)) {
+              list.push(exam);
+            }
           });
           if (list.length > 0) {
             // Check if any default exam has been upgraded with full questions
-            const merged = this.ensureFullDefaultExams(list);
+            const merged = this.ensureFullDefaultExams(list, deletedIds);
             localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
             return merged;
           }
@@ -50,7 +69,8 @@ export class ComputerExamBankService {
       try {
         const parsed = JSON.parse(savedV2);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return this.ensureFullDefaultExams(parsed);
+          const valid = parsed.filter(e => !deletedIds.has(e.id));
+          return this.ensureFullDefaultExams(valid, deletedIds);
         }
       } catch (e) {}
     }
@@ -61,7 +81,8 @@ export class ComputerExamBankService {
       try {
         const parsed = JSON.parse(legacy);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const upgraded = this.ensureFullDefaultExams(parsed);
+          const valid = parsed.filter(e => !deletedIds.has(e.id));
+          const upgraded = this.ensureFullDefaultExams(valid, deletedIds);
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(upgraded));
           return upgraded;
         }
@@ -69,16 +90,19 @@ export class ComputerExamBankService {
     }
 
     // Default pre-seeded full official exams
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_COMPUTER_EXAMS));
-    return INITIAL_COMPUTER_EXAMS;
+    const initialFiltered = INITIAL_COMPUTER_EXAMS.filter(e => !deletedIds.has(e.id));
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialFiltered));
+    return initialFiltered;
   }
 
   // Ensures default mock exams contain the full set of questions rather than old 5-6 question stubs
-  private static ensureFullDefaultExams(existingList: ComputerExam[]): ComputerExam[] {
+  private static ensureFullDefaultExams(existingList: ComputerExam[], deletedIds: Set<string>): ComputerExam[] {
     const list = [...existingList];
     let hasChanges = false;
 
     INITIAL_COMPUTER_EXAMS.forEach(defaultExam => {
+      if (deletedIds.has(defaultExam.id)) return; // Never restore an explicitly deleted exam!
+
       const idx = list.findIndex(e => e.id === defaultExam.id);
       if (idx === -1) {
         list.push(defaultExam);
@@ -103,6 +127,7 @@ export class ComputerExamBankService {
 
   // Reset exam bank back to the official default question sets
   static async resetToDefaultExams(): Promise<ComputerExam[]> {
+    localStorage.removeItem(DELETED_IDS_KEY);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_COMPUTER_EXAMS));
     try {
       if (db) {
@@ -118,6 +143,13 @@ export class ComputerExamBankService {
 
   // Save or update an exam (Admin)
   static async saveExam(exam: ComputerExam): Promise<void> {
+    // If it was previously marked as deleted, remove it from blacklist
+    const deletedIds = this.getDeletedIds();
+    if (deletedIds.has(exam.id)) {
+      deletedIds.delete(exam.id);
+      localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(deletedIds)));
+    }
+
     const list = await this.getExams();
     const existingIdx = list.findIndex(e => e.id === exam.id);
     let updated: ComputerExam[];
@@ -143,10 +175,17 @@ export class ComputerExamBankService {
 
   // Delete an exam
   static async deleteExam(id: string): Promise<void> {
+    // 1. Blacklist ID so default seeds or cache never restore it
+    const deletedIds = this.getDeletedIds();
+    deletedIds.add(id);
+    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(deletedIds)));
+
+    // 2. Remove from local storage
     const list = await this.getExams();
     const filtered = list.filter(e => e.id !== id);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(filtered));
 
+    // 3. Delete from Firestore
     try {
       if (db) {
         await deleteDoc(doc(db, "computer_exam_bank", id));

@@ -1266,9 +1266,9 @@ export default function StudentExamPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col font-sans select-none transition-colors duration-200">
+    <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex flex-col font-sans select-none transition-colors duration-200">
       {/* HEADER BAR */}
-      <header className="bg-white/90 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-sm dark:shadow-none">
+      <header className="liquid-nav apple-glass-nav px-4 py-3 sticky top-0 z-40 flex items-center justify-between shadow-sm dark:shadow-none">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-black text-sm shadow-md">
             <BookOpen className="w-5 h-5" />
@@ -1332,7 +1332,7 @@ export default function StudentExamPage() {
                   initial={{ opacity: 0, y: 10, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute right-0 top-11 z-50 w-80 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-3xl p-4 shadow-2xl space-y-3.5 text-xs text-left"
+                  className="absolute right-0 top-11 z-50 w-80 liquid-modal border border-white/80 dark:border-white/10 p-4 shadow-2xl space-y-3.5 text-xs text-left"
                 >
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                     <div className="flex items-center gap-2 font-black text-slate-800 dark:text-slate-100 uppercase text-[11px] tracking-wider">
@@ -1824,7 +1824,7 @@ export default function StudentExamPage() {
             </AnimatePresence>
 
             {/* Mobile Sticky Quick Overview Bar (lg:hidden) */}
-            <div className="lg:hidden sticky top-[61px] z-30 p-3 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg flex items-center justify-between gap-2">
+            <div className="lg:hidden sticky top-[61px] z-30 p-3 liquid-card rounded-2xl shadow-lg flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold">
                 <div className={`px-2.5 py-1 rounded-xl text-xs font-black flex items-center gap-1.5 ${
                   timeLeft < 300
@@ -1853,7 +1853,7 @@ export default function StudentExamPage() {
 
             {/* Mobile Collapsible SEB Palette Matrix */}
             {showMobilePalette && (
-              <div className="lg:hidden bg-white dark:bg-slate-950 border-2 border-indigo-500/30 dark:border-indigo-500/50 rounded-3xl p-4 space-y-3.5 shadow-xl">
+              <div className="lg:hidden liquid-card rounded-3xl p-4 space-y-3.5 shadow-xl">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
                   <div className="flex items-center gap-2">
                     <Grid className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -1976,12 +1976,12 @@ export default function StudentExamPage() {
                     <div
                       key={q.id || idx}
                       id={`question-box-${idx}`}
-                      className={`scroll-mt-24 bg-white dark:bg-slate-950 border-2 rounded-3xl p-5 sm:p-6 space-y-4 transition-all duration-300 shadow-md ${
+                      className={`scroll-mt-24 liquid-card rounded-3xl p-5 sm:p-6 space-y-4 transition-all duration-300 shadow-md ${
                         activeQuestionIdx === idx
                           ? "border-indigo-500 ring-2 ring-indigo-500/20 shadow-xl"
                           : isAnswered
                           ? "border-emerald-300 dark:border-emerald-900/60"
-                          : "border-slate-200 dark:border-slate-800"
+                          : "border-white/80 dark:border-white/10"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -2168,7 +2168,7 @@ export default function StudentExamPage() {
 
               {/* Right Column: SEB Question Matrix & Live Timer Sidebar (lg:col-span-4, Desktop Sticky) */}
               <div className="hidden lg:block lg:col-span-4 sticky top-20 space-y-5">
-                <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-5 shadow-xl">
+                <div className="liquid-card rounded-3xl p-5 space-y-5 shadow-xl">
                   
                   {/* SEB Visual Countdown Timer Box (Server Synced) */}
                   <div className={`p-4 rounded-2xl border text-center space-y-2.5 transition-all relative overflow-hidden ${

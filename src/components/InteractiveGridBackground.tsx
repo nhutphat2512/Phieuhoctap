@@ -377,10 +377,9 @@ export default function InteractiveGridBackground() {
 
   return (
     <div className="fixed inset-0 pointer-events-none z-[1] overflow-hidden select-none">
-      {/* Soft Ambient Aurora Gradient Blobs */}
-      <div className="absolute -top-[10%] -left-[10%] w-[50vw] h-[50vw] rounded-full bg-gradient-to-br from-indigo-400/8 to-sky-400/5 dark:from-indigo-600/8 dark:to-cyan-600/5 blur-3xl" />
-      <div className="absolute top-[20%] -right-[15%] w-[45vw] h-[45vw] rounded-full bg-gradient-to-bl from-sky-400/8 to-teal-400/5 dark:from-sky-600/8 dark:to-teal-600/5 blur-3xl" />
-      <div className="absolute -bottom-[15%] left-[20%] w-[55vw] h-[55vw] rounded-full bg-gradient-to-tr from-purple-400/6 to-indigo-400/6 dark:from-purple-600/6 dark:to-indigo-600/6 blur-3xl" />
+      {/* 🌊 Subtle Neutral Ambient Glows (Clean Apple aesthetic, strictly zero greenish/cyan cast) */}
+      <div className="absolute -top-[12%] -left-[10%] w-[50vw] h-[50vw] rounded-full bg-indigo-500/6 dark:bg-indigo-600/8 blur-[120px] pointer-events-none" />
+      <div className="absolute -bottom-[15%] right-[5%] w-[50vw] h-[50vw] rounded-full bg-purple-500/5 dark:bg-purple-600/8 blur-[120px] pointer-events-none" />
 
       {/* Interactive Physics Dot Canvas */}
       <canvas

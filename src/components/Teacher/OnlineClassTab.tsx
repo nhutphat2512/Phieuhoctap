@@ -18,9 +18,9 @@ import {
   Share2,
   Calendar,
   Globe,
-  RefreshCw
+  RefreshCw,
+  Clipboard
 } from "lucide-react";
-import { createGoogleCalendarEvent } from "../../utils/googleCalendar";
 import { createGoogleMeetSpace } from "../../services/googleMeetService";
 import { showAppleNotification } from "../Common/AppleNotification";
 
@@ -239,21 +239,110 @@ export function OnlineClassTab() {
     showToast(`Đã sao chép thư mời lớp ${className} vào bộ nhớ tạm!`);
   };
 
-  // Helper to generate official Google Meet code (3-4-3 format: xxx-yyyy-zzz)
-  const generateOfficialMeetCode = () => {
-    const chars = "abcdefghijklmnopqrstuvwxyz";
-    const segment = (len: number) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-    return `${segment(3)}-${segment(4)}-${segment(3)}`;
+  // Open official Google Meet creation in new tab and enter edit mode
+  const handleOpenGoogleMeetNew = (className?: string) => {
+    window.open("https://meet.google.com/new", "_blank");
+    if (className) {
+      startEdit(className);
+    }
+    showAppleNotification({
+      title: "Google Meet",
+      message: "Đã mở Google Meet trong tab mới! Hãy copy liên kết phòng họp thật rồi bấm 'Dán' vào ô bên dưới.",
+      type: "info"
+    });
+  };
+
+  // Helper when changing URL input - auto extracts meeting ID and protocol
+  const handleUrlChange = (val: string) => {
+    setTempUrl(val);
+    const trimmed = val.trim();
+    const meetMatch = trimmed.match(/meet\.google\.com\/([a-z0-9\-]+)/i);
+    if (meetMatch && meetMatch[1]) {
+      const code = meetMatch[1].replace(/[^a-zA-Z0-9\-]/g, "");
+      setTempMeetingId(code);
+      if (!tempNotes || tempNotes.includes("Google Meet")) {
+        setTempNotes(`Phòng Google Meet trực tuyến: https://meet.google.com/${code}`);
+      }
+    } else {
+      const zoomMatch = trimmed.match(/zoom\.us\/j\/(\d+)/i);
+      if (zoomMatch && zoomMatch[1]) {
+        setTempMeetingId(zoomMatch[1]);
+      }
+    }
+  };
+
+  // Generate instant online classroom (No account required for students or teachers)
+  const handleGenerateInstantRoom = (className: string) => {
+    const cleanName = className.replace(/[^a-zA-Z0-9]/g, "");
+    const randomSuffix = Math.random().toString(36).substring(2, 7);
+    const roomUrl = `https://meet.jit.si/LopHoc_${cleanName || "TrucTuyen"}_${randomSuffix}`;
+    setTempUrl(roomUrl);
+    setTempMeetingId(`LopHoc_${cleanName || "TrucTuyen"}_${randomSuffix}`);
+    setTempNotes(`Phòng học trực tuyến chuẩn: vào học ngay trên trình duyệt không cần đăng nhập tài khoản.`);
+    showToast(`Đã tạo phòng học trực tuyến riêng cho ${className}!`);
+  };
+
+  // 1-Click instant switch to a 100% working live room directly from card
+  const handleSetInstantRoomDirectly = (className: string) => {
+    const cleanName = className.replace(/[^a-zA-Z0-9]/g, "");
+    const randomSuffix = Math.random().toString(36).substring(2, 7);
+    const roomUrl = `https://meet.jit.si/LopHoc_${cleanName || "TrucTuyen"}_${randomSuffix}`;
+    const payload = {
+      url: roomUrl,
+      meetingId: `LopHoc_${cleanName || "TrucTuyen"}_${randomSuffix}`,
+      password: "",
+      notes: "Phòng học trực tuyến chuẩn: vào học ngay trên trình duyệt không cần đăng nhập tài khoản.",
+      schedule: "Theo lịch thời khóa biểu"
+    };
+
+    const updatedUrls = {
+      ...(currentUser?.onlineClassUrls || {}),
+      [className]: safeJsonStringify(payload)
+    };
+
+    if (currentUser) {
+      updateUser({
+        ...currentUser,
+        onlineClassUrls: updatedUrls
+      });
+    }
+
+    if (customRooms.some(r => r.name === className)) {
+      const updated = customRooms.map(r => {
+        if (r.name === className) {
+          return { ...r, ...payload };
+        }
+        return r;
+      });
+      saveCustomRooms(updated);
+    }
+
+    showToast(`Đã đổi sang phòng học vào ngay cho lớp ${className}!`);
+  };
+
+  // Paste from clipboard helper
+  const handlePasteClipboard = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim()) {
+          handleUrlChange(text.trim());
+          showToast("Đã dán liên kết từ bộ nhớ tạm!");
+          return;
+        }
+      }
+      showToast("Vui lòng nhấn Ctrl+V hoặc Cmd+V để dán liên kết vào ô.");
+    } catch {
+      showToast("Vui lòng nhấn Ctrl+V hoặc Cmd+V để dán liên kết vào ô.");
+    }
   };
 
   // Google Meet Generator Handler
   const handleGenerateGoogleMeet = async (className: string) => {
     setIsCreatingMeet(true);
-    showToast("Đang tạo link phòng Google Meet...");
-
     let token = googleAccessToken;
     
-    // 1. First attempt: Direct Google Meet REST API v2 (if token available)
+    // 1. Direct Google Meet REST API v2 (if token available)
     if (token) {
       try {
         const meetSpace = await createGoogleMeetSpace(token);
@@ -270,68 +359,37 @@ export function OnlineClassTab() {
       } catch (meetApiErr: any) {
         console.warn("Direct Meet v2 API note:", meetApiErr?.message);
       }
-
-      // 2. Fallback attempt: Google Calendar Event with conferenceData
-      try {
-        const result = await createGoogleCalendarEvent(token, {
-          summary: `Lớp học trực tuyến - ${className}`,
-          description: `Link phòng học Google Meet tự động tạo từ Phiếu Học Tập.`,
-          location: "Google Meet",
-          createMeetLink: true
-        });
-
-        const meetLink = result.hangoutLink || result.htmlLink;
-        if (meetLink) {
-          setTempUrl(meetLink);
-          setTempNotes("Đã tự động liên kết Google Meet cho lớp học");
-          showToast("Đã tự động tạo link Google Meet thành công!");
-          setIsCreatingMeet(false);
-          return;
-        }
-      } catch (calErr: any) {
-        console.warn("Calendar Meet link fallback note:", calErr?.message);
-      }
     }
 
-    // 3. Guaranteed instant Official Google Meet room generation (No scope errors, 100% reliable)
-    try {
-      const roomCode = generateOfficialMeetCode();
-      const officialMeetUrl = `https://meet.google.com/${roomCode}`;
-      setTempUrl(officialMeetUrl);
-      setTempMeetingId(roomCode);
-      setTempNotes(`Phòng Google Meet trực tuyến: https://meet.google.com/${roomCode}`);
-      showToast(`Đã tạo link Google Meet thành công: meet.google.com/${roomCode}`);
-    } catch (err: any) {
-      const fallbackUrl = "https://meet.google.com/new";
-      setTempUrl(fallbackUrl);
-      showToast("Đã khởi tạo link phòng Google Meet mới!");
-    } finally {
-      setIsCreatingMeet(false);
-    }
+    // 2. Open Google Meet New Room directly so Google's server generates the verified link
+    handleOpenGoogleMeetNew(className);
+    setIsCreatingMeet(false);
   };
 
-  // Display only the custom rooms manually created by the teacher
+  // Display all student classes + custom rooms manually created by the teacher
   const allClassRooms = useMemo(() => {
-    return customRooms.map(r => r.name);
-  }, [customRooms]);
+    const studentClasses = Array.from(new Set(students.filter(s => s.teacherId === currentUser?.id).map(s => s.className))).filter(Boolean);
+    const custom = customRooms.map(r => r.name);
+    return Array.from(new Set([...studentClasses, ...custom]));
+  }, [students, currentUser, customRooms]);
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner Header */}
-      <div className="bg-slate-900 dark:bg-slate-950 rounded-[28px] p-6 sm:p-8 text-slate-100 relative overflow-hidden border border-slate-800/80 shadow-md">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-slate-850/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-indigo-500/10 rounded-full blur-2xl -ml-12 -mb-12 pointer-events-none" />
+      {/* Hero Banner Header - Liquid Glass */}
+      <div className="liquid-glass rounded-[28px] p-6 sm:p-8 text-slate-800 dark:text-slate-100 relative overflow-hidden shadow-lg border border-white/80 dark:border-white/10">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/10 dark:bg-indigo-500/15 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-48 h-48 bg-sky-500/10 dark:bg-sky-500/15 rounded-full blur-2xl -ml-12 -mb-12 pointer-events-none" />
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-wider border border-emerald-500/20 text-emerald-300">
-              <Video className="w-3 h-3 text-emerald-400" /> Tích hợp Google Meet & Trực Tuyến
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/15 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-wider border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shadow-xs">
+              <Video className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Tích hợp Google Meet & Trực Tuyến
             </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-white">
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
               Trung Tâm Lớp Học Trực Tuyến
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-xl font-medium leading-relaxed">
-              Thiết lập phòng học Google Meet, chia sẻ nhanh thư mời qua Zalo / Facebook và điều phối tiết học trực tuyến của bạn thông qua một màn hình đơn giản.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl font-medium leading-relaxed">
+              Thiết lập phòng học Google Meet, chia sẻ nhanh thư mời qua Zalo / Facebook và điều phối tiết học trực tuyến của bạn thông qua một giao diện kính mờ Liquid Glass tiện lợi.
             </p>
           </div>
 
@@ -358,7 +416,7 @@ export function OnlineClassTab() {
 
       {/* Manual Room Adding Area */}
       {showAddCustomRoom && (
-        <form onSubmit={handleAddCustomRoom} className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200">
+        <form onSubmit={handleAddCustomRoom} className="liquid-card p-5 space-y-4 animate-in fade-in slide-in-from-top-3 duration-200">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">Tạo Lớp Học Mới</h3>
@@ -380,7 +438,7 @@ export function OnlineClassTab() {
               placeholder="Ví dụ: Lớp Toán Nâng Cao, Lớp Vẽ Thứ 7..."
               value={newRoomName}
               onChange={(e) => setNewRoomName(e.target.value)}
-              className="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-indigo-500"
+              className="flex-1 bg-white/70 dark:bg-slate-950/70 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-indigo-500"
             />
             <button
               type="submit"
@@ -394,8 +452,8 @@ export function OnlineClassTab() {
 
       {/* Core Classroom Deck Dashboard */}
       {allClassRooms.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-12 text-center max-w-xl mx-auto space-y-4 shadow-sm">
-          <div className="w-16 h-16 bg-slate-100 dark:bg-slate-950 rounded-2xl flex items-center justify-center mx-auto border border-slate-200/50 dark:border-slate-800">
+        <div className="liquid-card p-12 text-center max-w-xl mx-auto space-y-4">
+          <div className="w-16 h-16 bg-slate-150/70 dark:bg-slate-800/70 backdrop-blur-md rounded-2xl flex items-center justify-center mx-auto border border-white/60 dark:border-white/10">
             <VideoOff className="w-8 h-8 text-slate-450 dark:text-slate-500" />
           </div>
           <div className="space-y-1">
@@ -421,12 +479,12 @@ export function OnlineClassTab() {
             return (
               <div 
                 key={className}
-                className={`bg-white dark:bg-slate-900 border transition-all duration-300 rounded-[24px] overflow-hidden flex flex-col justify-between ${
+                className={`liquid-card transition-all duration-300 rounded-[24px] overflow-hidden flex flex-col justify-between ${
                   isEditing 
-                    ? "border-indigo-500 dark:border-indigo-400 ring-2 ring-indigo-550/20" 
+                    ? "border-indigo-500 dark:border-indigo-400 ring-2 ring-indigo-500/20 shadow-lg" 
                     : details.url 
-                      ? "border-emerald-200 dark:border-emerald-950/40 shadow-sm" 
-                      : "border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-750 shadow-xs"
+                      ? "border-emerald-300/80 dark:border-emerald-500/30" 
+                      : ""
                 }`}
               >
                 {/* Header */}
@@ -458,10 +516,11 @@ export function OnlineClassTab() {
                       {isCustom && (
                         <button
                           onClick={() => handleDeleteCustomRoom(className)}
-                          className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-450 hover:text-rose-600 dark:text-slate-500 transition-all cursor-pointer"
+                          className="px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-400 hover:text-rose-600 dark:text-slate-400 text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
                           title="Xoá phòng học"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xoá</span>
                         </button>
                       )}
                     </div>
@@ -469,7 +528,7 @@ export function OnlineClassTab() {
                   
                   {/* Notes snippet */}
                   {!isEditing && details.notes && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 italic bg-slate-50 dark:bg-slate-950/45 px-2.5 py-1.5 rounded-xl border border-slate-100 dark:border-slate-850/50 line-clamp-2">
+                    <p className="text-[11px] text-slate-700 dark:text-slate-200 italic bg-white/90 dark:bg-slate-850 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 line-clamp-2 shadow-2xs">
                       &ldquo;{details.notes}&rdquo;
                     </p>
                   )}
@@ -479,35 +538,61 @@ export function OnlineClassTab() {
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   {isEditing ? (
                     <div className="space-y-3.5">
+                      {/* Guide Box for Google Meet */}
+                      <div className="bg-blue-50/80 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-900/50 rounded-xl p-2.5 text-[11px] text-blue-900 dark:text-blue-200 space-y-1">
+                        <p className="font-black flex items-center gap-1">
+                          <Video className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          Hướng dẫn lấy link Google Meet chuẩn:
+                        </p>
+                        <p className="text-[10.5px] leading-relaxed text-blue-700 dark:text-blue-300">
+                          Google Meet chỉ vào được khi link do chính Google cấp. Thầy cô bấm <strong>"Mở Google Meet"</strong> để lấy phòng thật, rồi bấm <strong>"Dán"</strong> vào ô bên dưới. Hoặc bấm <strong>"Tạo phòng vào ngay"</strong> để học sinh vào học tức thì không cần tài khoản.
+                        </p>
+                      </div>
+
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1 flex-wrap">
                           <label className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
                             Liên kết (URL) lớp học:
                           </label>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateInstantRoom(className)}
+                              className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-2 py-1 rounded-lg border border-emerald-200/50 dark:border-emerald-900/50 transition-all flex items-center gap-1 cursor-pointer"
+                              title="Tạo phòng học trực tuyến riêng miễn phí vào học được ngay"
+                            >
+                              <Sparkles className="w-3 h-3 text-emerald-500" />
+                              <span>Tạo phòng vào ngay</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateGoogleMeet(className)}
+                              disabled={isCreatingMeet}
+                              className="text-[10px] font-black text-blue-600 hover:text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 px-2 py-1 rounded-lg border border-blue-200/50 dark:border-blue-900/50 transition-all flex items-center gap-1 cursor-pointer"
+                            >
+                              <Video className="w-3 h-3 text-blue-500" />
+                              <span>Mở Google Meet</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div className="relative flex items-center">
+                          <input
+                            type="text"
+                            placeholder="meet.google.com/abc-xyz-123 hoặc Zoom link..."
+                            value={tempUrl}
+                            onChange={(e) => handleUrlChange(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-3 pr-14 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
+                          />
                           <button
                             type="button"
-                            onClick={() => handleGenerateGoogleMeet(className)}
-                            disabled={isCreatingMeet}
-                            className="text-[10px] font-black text-blue-600 hover:text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 px-2 py-0.5 rounded-lg border border-blue-200/50 dark:border-blue-900/50 transition-all flex items-center gap-1 cursor-pointer"
+                            onClick={handlePasteClipboard}
+                            className="absolute right-1.5 px-2 py-1 bg-slate-200/80 hover:bg-slate-300/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] font-bold cursor-pointer transition-all flex items-center gap-0.5"
+                            title="Dán từ bộ nhớ tạm"
                           >
-                            {isCreatingMeet ? (
-                              <>
-                                <RefreshCw className="w-3 h-3 animate-spin" /> Đang tạo Meet...
-                              </>
-                            ) : (
-                              <>
-                                <Video className="w-3 h-3 text-blue-500" /> + Tạo Google Meet tự động
-                              </>
-                            )}
+                            <Clipboard className="w-3 h-3" />
+                            <span>Dán</span>
                           </button>
                         </div>
-                        <input
-                          type="text"
-                          placeholder="meet.google.com/abc-xyz-123 hoặc Zoom link..."
-                          value={tempUrl}
-                          onChange={(e) => setTempUrl(e.target.value)}
-                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
@@ -583,31 +668,31 @@ export function OnlineClassTab() {
                   ) : (
                     <div className="space-y-4">
                       {/* Active Classroom Indicators / Meta details */}
-                      <div className="bg-slate-50 dark:bg-slate-950/35 border border-slate-150/45 dark:border-slate-850/60 p-3.5 rounded-2xl space-y-2 text-xs">
+                      <div className="bg-white/95 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 p-3.5 rounded-2xl space-y-2 text-xs shadow-2xs">
                         <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-400 font-bold">Trạng thái:</span>
+                          <span className="text-slate-500 dark:text-slate-400 font-bold">Trạng thái:</span>
                           {details.url ? (
                             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-black tracking-wide uppercase">
                               <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> Sẵn sàng
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-bold">Chưa liên kết URL</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-bold">Chưa liên kết URL</span>
                           )}
                         </div>
 
                         {details.url && (
-                          <div className="space-y-1.5 pt-1 border-t border-slate-150/40 dark:border-slate-800/40">
-                            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-350 truncate">
-                              <strong className="text-slate-400 font-bold">URL:</strong> {details.url}
+                          <div className="space-y-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-750">
+                            <p className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate">
+                              <strong className="text-slate-500 dark:text-slate-400 font-bold">URL:</strong> {details.url}
                             </p>
                             {details.meetingId && (
-                              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-350">
-                                <strong className="text-slate-400 font-bold">ID phòng:</strong> {details.meetingId}
+                              <p className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                                <strong className="text-slate-500 dark:text-slate-400 font-bold">ID phòng:</strong> {details.meetingId}
                               </p>
                             )}
                             {details.password && (
-                              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-350">
-                                <strong className="text-slate-400 font-bold">Mật khẩu:</strong> {details.password}
+                              <p className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                                <strong className="text-slate-500 dark:text-slate-400 font-bold">Mật khẩu:</strong> {details.password}
                               </p>
                             )}
                           </div>
@@ -617,29 +702,53 @@ export function OnlineClassTab() {
                       {/* Interactive Trigger Actions */}
                       <div className="flex flex-col gap-2">
                         {details.url ? (
-                          <div className="grid grid-cols-2 gap-2">
-                            <a
-                              href={details.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black transition-all text-center flex items-center justify-center gap-1.5 shadow-sm active:scale-97 cursor-pointer"
-                            >
-                              <span>VÀO LỚP NGAY</span>
-                              <ArrowUpRight className="w-3.5 h-3.5" />
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => copyInvitation(className)}
-                              className="py-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100/50 dark:border-indigo-900/30 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              {copiedClass === className ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                              ) : (
-                                <Share2 className="w-3.5 h-3.5" />
-                              )}
-                              <span>Copy Thư Mời</span>
-                            </button>
-                          </div>
+                          <>
+                            <div className="grid grid-cols-2 gap-2">
+                              <a
+                                href={details.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black transition-all text-center flex items-center justify-center gap-1.5 shadow-sm active:scale-97 cursor-pointer"
+                              >
+                                <span>VÀO LỚP NGAY</span>
+                                <ArrowUpRight className="w-3.5 h-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => copyInvitation(className)}
+                                className="py-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100/50 dark:border-indigo-900/30 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                {copiedClass === className ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                ) : (
+                                  <Share2 className="w-3.5 h-3.5" />
+                                )}
+                                <span>Copy Thư Mời</span>
+                              </button>
+                            </div>
+
+                            {/* Quick Meet Fixers & Switchers */}
+                            <div className="pt-1.5 border-t border-slate-100 dark:border-slate-850/60 flex items-center justify-between gap-1 flex-wrap text-[10.5px]">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenGoogleMeetNew(className)}
+                                className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                                title="Mở Google Meet trong tab mới để tạo phòng họp thật do Google cấp"
+                              >
+                                <Video className="w-3 h-3 text-blue-500" />
+                                <span>Tạo Meet thật mới</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSetInstantRoomDirectly(className)}
+                                className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                                title="Chuyển ngay sang phòng học trực tuyến miễn phí không cần tài khoản Google"
+                              >
+                                <Sparkles className="w-3 h-3 text-emerald-500" />
+                                <span>Phòng vào ngay</span>
+                              </button>
+                            </div>
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -672,9 +781,9 @@ export function OnlineClassTab() {
         </div>
       )}
 
-      {/* Pro Tips Feature Segment */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 shadow-xs flex items-start gap-4 max-w-2xl">
-        <div className="p-2.5 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-2xl border border-indigo-100/30 dark:border-indigo-900/20 text-indigo-600 shrink-0">
+      {/* Pro Tips Feature Segment - Liquid Glass */}
+      <div className="liquid-card p-5 flex items-start gap-4 max-w-2xl">
+        <div className="p-2.5 bg-indigo-500/10 dark:bg-indigo-400/15 rounded-2xl border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 shrink-0">
           <Info className="w-5 h-5" />
         </div>
         <div className="space-y-1">
@@ -687,20 +796,20 @@ export function OnlineClassTab() {
         </div>
       </div>
 
-      {/* Confirm Delete Custom Room Modal */}
+      {/* Confirm Delete Custom Room Modal - Liquid Glass Elevated */}
       {roomToDelete && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-[110] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl animate-in zoom-in-95 fade-in duration-200">
+        <div className="fixed inset-0 bg-slate-900/35 dark:bg-slate-950/60 backdrop-blur-md z-[110] flex items-center justify-center p-4">
+          <div className="liquid-modal p-6 w-full max-w-sm shadow-2xl animate-in zoom-in-95 fade-in duration-200">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
               Xác nhận xoá phòng học
             </h3>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-              Bạn có chắc chắn muốn xoá phòng học <span className="font-extrabold text-slate-700 dark:text-slate-300">"{roomToDelete}"</span> không? Thao tác này không thể khôi phục.
+            <p className="text-slate-600 dark:text-slate-300 text-sm mb-6">
+              Bạn có chắc chắn muốn xoá phòng học <span className="font-extrabold text-slate-800 dark:text-slate-100">"{roomToDelete}"</span> không? Thao tác này không thể khôi phục.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setRoomToDelete(null)}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-750 dark:text-slate-300 rounded-xl font-bold text-sm transition-colors cursor-pointer"
+                className="flex-1 py-2.5 bg-slate-150/80 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 text-slate-750 dark:text-slate-300 rounded-xl font-bold text-sm transition-colors cursor-pointer"
               >
                 Huỷ
               </button>

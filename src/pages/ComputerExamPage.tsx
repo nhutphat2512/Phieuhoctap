@@ -29,7 +29,8 @@ import {
   ChevronDown,
   Maximize2,
   Minimize2,
-  ShieldAlert
+  ShieldAlert,
+  Trash2
 } from "lucide-react";
 import {
   ComputerExam,
@@ -282,6 +283,31 @@ export default function ComputerExamPage() {
     }));
   };
 
+  const handleEssayAnswerChange = (qId: string, val: string) => {
+    setUserAnswers(prev => ({
+      ...prev,
+      [qId]: {
+        ...prev[qId],
+        questionId: qId,
+        essayAnswer: val
+      }
+    }));
+  };
+
+  const handleDeleteExamInLobby = async (e: React.MouseEvent, examId: string, title: string) => {
+    e.stopPropagation();
+    if (window.confirm(`Bạn có chắc chắn muốn xóa đề thi "${title}" không?\nHành động này sẽ gỡ đề khỏi ngân hàng thi.`)) {
+      await ComputerExamBankService.deleteExam(examId);
+      setExams(prev => prev.filter(item => item.id !== examId));
+      showAppleNotification({
+        title: "Đã Xóa Đề Thi",
+        message: `Đã xóa "${title}" thành công.`,
+        type: "success",
+        duration: 3000
+      });
+    }
+  };
+
   const handleToggleFlag = (qId: string) => {
     setUserAnswers(prev => {
       const willBeFlagged = !prev[qId]?.isFlagged;
@@ -316,6 +342,9 @@ export default function ComputerExamPage() {
     }
     if (q.type === "short_answer") {
       return !!ans.shortAnswerInput && ans.shortAnswerInput.trim().length > 0;
+    }
+    if (q.type === "essay") {
+      return !!ans.essayAnswer && ans.essayAnswer.trim().length > 0;
     }
     return false;
   };
@@ -492,9 +521,9 @@ export default function ComputerExamPage() {
   // ----------------------------------------------------
   if (currentStep === "select_exam") {
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex flex-col">
         {/* Top Header */}
-        <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm sticky top-0 z-30">
+        <header className="liquid-nav apple-glass-nav sticky top-0 z-30">
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <button
@@ -583,16 +612,26 @@ export default function ComputerExamPage() {
             {filteredExams.map(exam => (
               <div
                 key={exam.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition flex flex-col justify-between"
+                className="liquid-card rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-black">
                       Môn: {exam.subject}
                     </span>
-                    <span className="text-xs font-bold text-slate-500">
-                      Mã đề: <strong className="text-slate-800 dark:text-slate-200">{exam.examCode}</strong>
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-500">
+                        Mã: <strong className="text-slate-800 dark:text-slate-200">{exam.examCode}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteExamInLobby(e, exam.id, exam.title)}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                        title="Xóa đề thi này"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <h4 className="text-base font-black text-slate-900 dark:text-slate-100 mb-2 line-clamp-2">
@@ -644,9 +683,9 @@ export default function ComputerExamPage() {
   // ----------------------------------------------------
   if (currentStep === "candidate_info" && selectedExam) {
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex flex-col">
         {/* Header */}
-        <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm py-4 px-4">
+        <header className="liquid-nav apple-glass-nav py-4 px-4 sticky top-0 z-30">
           <div className="max-w-4xl mx-auto flex items-center justify-between">
             <button
               onClick={() => setCurrentStep("select_exam")}
@@ -663,7 +702,7 @@ export default function ComputerExamPage() {
         </header>
 
         <main className="max-w-2xl mx-auto px-4 py-8 flex-1 w-full flex flex-col justify-center">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+          <div className="liquid-card rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 border border-white/80 dark:border-white/10">
             <div className="text-center pb-4 border-b border-slate-100 dark:border-slate-800">
               <span className="px-3 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold text-xs rounded-full inline-block mb-2">
                 Môn Thi: {selectedExam.subject} - Mã Đề: {selectedExam.examCode}
@@ -770,12 +809,12 @@ export default function ComputerExamPage() {
     const isTimeCritical = timeRemainingSeconds < 300; // < 5 minutes
 
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col select-none">
+      <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex flex-col select-none">
         {/* =========================================================================
             OFFICIAL COMPUTER EXAM TOP HEADER BAR
             (Matches official computer exam: SBD, Name, Room, Subject, Code, Timer, Submit)
            ========================================================================= */}
-        <header className="bg-blue-900 text-white border-b-2 border-blue-950 shadow-md sticky top-0 z-40">
+        <header className="bg-blue-900/90 dark:bg-blue-950/80 backdrop-blur-xl text-white border-b border-blue-800/80 dark:border-blue-900/60 shadow-md sticky top-0 z-40">
           <div className="max-w-7xl mx-auto px-2 sm:px-4 py-2.5 flex items-center justify-between gap-2">
             {/* System Title & Candidate Info */}
             <div className="flex items-center gap-2 sm:gap-4 overflow-hidden">
@@ -855,7 +894,7 @@ export default function ComputerExamPage() {
           {/* ==========================================
               LEFT PANE: QUESTION CONTENT & ANSWER INPUTS
              ========================================== */}
-          <section className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm flex flex-col overflow-hidden">
+          <section className="flex-1 liquid-card rounded-2xl shadow-sm flex flex-col overflow-hidden border border-white/80 dark:border-white/10">
             {/* Question Sub-Header */}
             <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -863,9 +902,10 @@ export default function ComputerExamPage() {
                   CÂU {currentQ.number} / {totalQCount}
                 </span>
                 <span className="text-xs font-bold text-slate-500">
-                  {currentQ.part === "I" && "Phần I: 4 Phương án"}
-                  {currentQ.part === "II" && "Phần II: Đúng / Sai"}
-                  {currentQ.part === "III" && "Phần III: Trả lời ngắn"}
+                  {currentQ.type === "essay" && "Phần Tự Luận / Viết"}
+                  {currentQ.type !== "essay" && currentQ.part === "I" && "Phần I: 4 Phương án"}
+                  {currentQ.type !== "essay" && currentQ.part === "II" && "Phần II: Đúng / Sai"}
+                  {currentQ.type !== "essay" && currentQ.part === "III" && "Phần III: Trả lời ngắn"}
                 </span>
                 <span className="hidden sm:inline text-[11px] text-slate-400 font-semibold">
                   ({currentQ.points || 0.25} điểm)
@@ -948,6 +988,17 @@ export default function ComputerExamPage() {
                   className="my-3 flex justify-center max-w-full overflow-x-auto"
                   dangerouslySetInnerHTML={{ __html: currentQ.diagramSvg }}
                 />
+              )}
+
+              {/* Question Image (Đồ thị hàm số, Bảng biến thiên, Hình không gian, Công thức hóa học) */}
+              {currentQ.imageUrl && (
+                <div className="my-3 flex justify-center max-w-full">
+                  <img
+                    src={currentQ.imageUrl}
+                    alt={`Hình minh họa câu ${currentQ.number}`}
+                    className="max-h-80 max-w-full rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm object-contain bg-white p-2"
+                  />
+                </div>
               )}
 
               {/* Optional Table Markdown (Bảng biến thiên, số liệu thực nghiệm) */}
@@ -1078,6 +1129,43 @@ export default function ComputerExamPage() {
                   </div>
                 </div>
               )}
+
+              {/* TYPE 4: ESSAY (PHẦN TỰ LUẬN - VĂN HỌC / ĐOẠN VĂN / BÀI VIẾT) */}
+              {currentQ.type === "essay" && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-xs font-black uppercase text-slate-500 tracking-wider">
+                      Bài làm tự luận / Bài viết của bạn:
+                    </label>
+                    {currentQ.essayMinWords && (
+                      <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800">
+                        Yêu cầu độ dài: Từ {currentQ.essayMinWords} từ trở lên
+                      </span>
+                    )}
+                  </div>
+                  <textarea
+                    rows={10}
+                    value={userAnswers[currentQ.id]?.essayAnswer || ""}
+                    onChange={(e) => handleEssayAnswerChange(currentQ.id, e.target.value)}
+                    placeholder="Nhập câu trả lời hoặc bài viết tự luận của bạn tại đây..."
+                    className="w-full bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-xl p-4 text-sm leading-relaxed text-slate-900 dark:text-white outline-none shadow-inner"
+                  />
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span>
+                      Số từ hiện tại:{" "}
+                      <strong className="text-slate-900 dark:text-white">
+                        {(userAnswers[currentQ.id]?.essayAnswer || "").trim().split(/\s+/).filter(Boolean).length}
+                      </strong>{" "}
+                      từ
+                    </span>
+                    {currentQ.essayRubric && (
+                      <span className="text-[11px] text-amber-600 dark:text-amber-400 italic">
+                        * Barem điểm và tiêu chí chấm sẽ hiển thị sau khi nộp bài
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Bottom Question Navigation Footer */}
@@ -1111,7 +1199,7 @@ export default function ComputerExamPage() {
           {/* ==========================================
               RIGHT PANE: QUESTION NAVIGATION MATRIX PALETTE
              ========================================== */}
-          <aside className={`lg:w-84 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col p-4 shrink-0 ${
+          <aside className={`lg:w-84 liquid-card rounded-2xl shadow-sm flex flex-col p-4 shrink-0 border border-white/80 dark:border-white/10 ${
             isPaletteOpenMobile ? "fixed inset-x-2 bottom-2 top-16 z-50 overflow-hidden shadow-2xl" : "hidden lg:flex"
           }`}>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-2.5">
@@ -1287,8 +1375,8 @@ export default function ComputerExamPage() {
             ANTI-CHEAT / FULLSCREEN LOCKDOWN WARNING MODAL
            ========================================================================= */}
         {showExitWarningModal && (
-          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-900 border-2 border-amber-500 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
+          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="liquid-modal border-2 border-amber-500 max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
               <div className="flex items-center gap-3.5 text-amber-600 dark:text-amber-400">
                 <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-800 flex items-center justify-center shrink-0">
                   <ShieldAlert className="w-6 h-6 text-amber-600 dark:text-amber-400" />
@@ -1303,7 +1391,7 @@ export default function ComputerExamPage() {
                 </div>
               </div>
 
-              <div className="bg-amber-50/80 dark:bg-amber-950/40 p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 text-xs space-y-2 text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+              <div className="liquid-panel p-4 text-xs space-y-2 text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
                 <p>
                   Hệ thống phát hiện bạn vừa <strong>thoát khỏi chế độ toàn màn hình</strong> hoặc <strong>chuyển sang tab/ứng dụng khác</strong>!
                 </p>
@@ -1336,8 +1424,8 @@ export default function ComputerExamPage() {
             CONFIRMATION MODAL BEFORE SUBMITTING
            ========================================================================= */}
         {isSubmitModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-5">
+          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="liquid-modal border border-white/80 dark:border-white/10 max-w-md w-full p-6 shadow-2xl space-y-5">
               <div className="flex items-center gap-3 text-red-600">
                 <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
@@ -1353,7 +1441,7 @@ export default function ComputerExamPage() {
               </div>
 
               {/* Status Summary */}
-              <div className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs space-y-2">
+              <div className="liquid-panel p-4 text-xs space-y-2">
                 <div className="flex justify-between font-bold">
                   <span className="text-slate-500">Số câu đã trả lời:</span>
                   <span className="text-emerald-600 font-black">{answeredCount} / {totalQCount} câu</span>
@@ -1402,9 +1490,9 @@ export default function ComputerExamPage() {
     const isPass = finalSubmission.score >= 5.0;
 
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex flex-col">
         {/* Header */}
-        <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm py-4 px-4 sticky top-0 z-30">
+        <header className="liquid-nav apple-glass-nav py-4 px-4 sticky top-0 z-30">
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <button
               onClick={() => setCurrentStep("select_exam")}
@@ -1430,7 +1518,7 @@ export default function ComputerExamPage() {
 
         <main className="max-w-6xl mx-auto px-4 py-6 sm:py-8 flex-1 w-full space-y-6">
           {/* Result Overview Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="liquid-card rounded-3xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 border border-white/80 dark:border-white/10">
             <div className="space-y-1 text-center md:text-left">
               <span className="px-3 py-1 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-full font-bold text-xs inline-block">
                 Môn: {selectedExam.subject} - Mã Đề: {selectedExam.examCode}
@@ -1446,7 +1534,7 @@ export default function ComputerExamPage() {
             </div>
 
             {/* Score Big Display */}
-            <div className="flex items-center gap-4 shrink-0 bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-4 shrink-0 liquid-panel p-4">
               <div className="text-center">
                 <span className="text-[10px] font-black uppercase text-slate-400 block">ĐIỂM SỐ CHÍNH THỨC</span>
                 <span className={`text-4xl font-black ${isPass ? "text-emerald-600" : "text-rose-600"}`}>
@@ -1487,7 +1575,7 @@ export default function ComputerExamPage() {
               return (
                 <div
                   key={q.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4"
+                  className="liquid-card rounded-2xl p-5 shadow-sm space-y-4 border border-white/80 dark:border-white/10"
                 >
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                     <div className="flex items-center gap-2">
@@ -1511,12 +1599,39 @@ export default function ComputerExamPage() {
                     <MathText text={q.question} />
                   </div>
 
-                  {/* SVG / Diagram if available */}
+                  {/* Question Diagram / Image if available */}
                   {q.diagramSvg && (
                     <div 
                       className="my-2 flex justify-center max-w-full overflow-x-auto"
                       dangerouslySetInnerHTML={{ __html: q.diagramSvg }}
                     />
+                  )}
+                  {q.imageUrl && (
+                    <div className="my-2 flex justify-center max-w-full">
+                      <img
+                        src={q.imageUrl}
+                        alt={`Hình minh họa câu ${q.number}`}
+                        className="max-h-64 max-w-full rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm object-contain bg-white p-2"
+                      />
+                    </div>
+                  )}
+
+                  {/* Essay Answer Review */}
+                  {q.type === "essay" && (
+                    <div className="space-y-3">
+                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+                        <span className="font-bold text-slate-500 block mb-1 uppercase text-[10px]">Bài làm của thí sinh:</span>
+                        <p className="whitespace-pre-line text-slate-800 dark:text-slate-200">
+                          {uAns?.essayAnswer || <span className="italic text-slate-400">(Chưa nhập bài làm tự luận)</span>}
+                        </p>
+                      </div>
+                      {q.essayRubric && (
+                        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
+                          <span className="font-bold block mb-1 text-amber-800 dark:text-amber-300">Barem điểm & Tiêu chí chấm:</span>
+                          <p className="whitespace-pre-line leading-relaxed">{q.essayRubric}</p>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* Options Review for MCQ */}

@@ -1685,8 +1685,8 @@ export default function AdminPage() {
       
       {/* Background Effects */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-1/4 -right-1/4 w-[600px] h-[600px] bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full blur-[120px]" />
-        <div className="absolute -bottom-1/4 -left-1/4 w-[500px] h-[500px] bg-teal-500/10 dark:bg-teal-500/5 rounded-full blur-[100px]" />
+        <div className="absolute -top-1/4 -right-1/4 w-[600px] h-[600px] bg-indigo-500/8 dark:bg-indigo-500/5 rounded-full blur-[120px]" />
+        <div className="absolute -bottom-1/4 -left-1/4 w-[500px] h-[500px] bg-purple-500/6 dark:bg-purple-500/5 rounded-full blur-[100px]" />
       </div>
 
       {/* Backdrop for Mobile Sidebar */}
@@ -1704,7 +1704,7 @@ export default function AdminPage() {
 
       {/* Sidebar (Apple Glassmorphism) */}
       <div 
-        className={`fixed md:sticky top-0 bottom-0 left-0 apple-glass border-r border-white/70 dark:border-white/10 flex flex-col z-50 md:z-20 shadow-[4px_0_30px_rgba(0,0,0,0.03)] transition-all duration-300 h-screen max-h-screen flex-shrink-0 overflow-visible ${
+        className={`fixed md:sticky top-0 bottom-0 left-0 liquid-glass apple-glass border-r border-white/70 dark:border-white/10 flex flex-col z-50 md:z-20 shadow-[4px_0_30px_rgba(0,0,0,0.03)] transition-all duration-300 h-screen max-h-screen flex-shrink-0 overflow-visible ${
           isSidebarCollapsed ? 'md:w-20' : 'md:w-72'
         } ${
           isSidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full md:translate-x-0'
@@ -1861,7 +1861,7 @@ export default function AdminPage() {
       {/* Main Content */}
       <div className="flex-1 p-4 sm:p-6 md:p-10 lg:p-14 overflow-y-auto z-10 w-full relative">
         {/* Responsive Top Bar Navigation with Notification Center (Apple Glassmorphism Taskbar) */}
-        <div className="apple-card px-4 py-3 sm:px-5 sm:py-3.5 mb-6 flex items-center justify-between shadow-xs">
+        <div className="liquid-taskbar px-4 py-3 sm:px-5 sm:py-3.5 mb-6 flex items-center justify-between rounded-2xl shadow-sm">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -1907,7 +1907,7 @@ export default function AdminPage() {
 
               {/* Notification Popover Menu */}
               {isNotifDropdownOpen && (
-                <div className="absolute right-0 mt-3 w-80 sm:w-96 apple-card p-0 shadow-2xl z-50 overflow-hidden animate-none">
+                <div className="absolute right-0 mt-3 w-80 sm:w-96 liquid-modal apple-card p-0 shadow-2xl z-50 overflow-hidden animate-none">
                   <div className="p-4 bg-slate-50 dark:bg-slate-955 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Bell className="w-4 h-4 text-indigo-500" />
@@ -2025,7 +2025,7 @@ export default function AdminPage() {
               {/* Metric Cards Grid skeleton */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="p-6 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl space-y-4 shadow-sm">
+                  <div key={i} className="p-6 liquid-card border border-white/80 dark:border-white/10 space-y-4">
                     <div className="flex justify-between items-center">
                       <div className="h-4 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
                       <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-850" />
@@ -2041,7 +2041,7 @@ export default function AdminPage() {
               {/* Big Section Grid skeleton */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* List/Table Skeleton */}
-                <div className="lg:col-span-2 p-6 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-850 rounded-2xl space-y-6 shadow-sm">
+                <div className="lg:col-span-2 p-6 liquid-card border border-white/80 dark:border-white/10 space-y-6">
                   <div className="flex justify-between items-center">
                     <div className="h-5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
                     <div className="h-4 w-16 bg-slate-150 dark:bg-slate-850 rounded" />
@@ -3651,18 +3651,7 @@ export default function AdminPage() {
                       </div>
 
                       <div className="space-y-1.5 md:col-span-2">
-                        <div className="flex items-center justify-between">
-                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Nội dung thông báo chi tiết</label>
-                          <button
-                            type="button"
-                            disabled={aiPolishLoading}
-                            onClick={() => handlePolishWithAI()}
-                            className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>Nhờ AI sửa văn chương</span>
-                          </button>
-                        </div>
+                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Nội dung thông báo chi tiết</label>
                         <textarea
                           rows={4}
                           placeholder="Nhập nội dung thô hoặc ý tưởng muốn phát sóng... Bấm 'AI Nâng Cấp' để chuẩn hóa văn phong sư phạm chuyên nghiệp."

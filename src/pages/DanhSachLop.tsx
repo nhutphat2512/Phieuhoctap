@@ -1,5 +1,6 @@
 import React from 'react';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Users, ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 // Thiết lập kiểu dữ liệu cho Học sinh
 interface HocSinh {
@@ -10,6 +11,7 @@ interface HocSinh {
 }
 
 const DanhSachLop: React.FC = () => {
+  const navigate = useNavigate();
   // Mẫu danh sách học sinh, bạn có thể sửa tên và SĐT ở đây nha
   const danhSach: HocSinh[] = [
     { id: 1, tenHS: "Nguyễn Văn A", tenPH: "Ông Nguyễn Văn B", sdtPH: "0901234567" },
@@ -18,49 +20,61 @@ const DanhSachLop: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'Arial, sans-serif' }}>
-      <h2 style={{ color: '#333', marginBottom: '20px' }}>Danh Sách Lớp Học - Liên Hệ Phụ Huynh</h2>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#007bff', color: '#fff', textAlign: 'left' }}>
-              <th style={{ padding: '12px' }}>STT</th>
-              <th style={{ padding: '12px' }}>Tên Học Sinh</th>
-              <th style={{ padding: '12px' }}>Tên Phụ Huynh</th>
-              <th style={{ padding: '12px' }}>Hành Động</th>
-            </tr>
-          </thead>
-          <tbody>
-            {danhSach.map((hs, index) => (
-              <tr key={hs.id} style={{ borderBottom: '1px solid #eee' }}>
-                <td style={{ padding: '12px' }}>{index + 1}</td>
-                <td style={{ padding: '12px', fontWeight: 'bold' }}>{hs.tenHS}</td>
-                <td style={{ padding: '12px' }}>{hs.tenPH} ({hs.sdtPH})</td>
-                <td style={{ padding: '12px' }}>
-                  <a 
-                    href={`https://zalo.me/${hs.sdtPH.replace(/\s+/g, '')}`} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    style={{
-                      backgroundColor: '#0068ff',
-                      color: '#fff',
-                      padding: '6px 12px',
-                      borderRadius: '20px',
-                      textDecoration: 'none',
-                      fontSize: '14px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    <MessageSquare size={14} />
-                    <span>Nhắn Zalo PH</span>
-                  </a>
-                </td>
+    <div className="min-h-screen bg-transparent p-4 sm:p-8 max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <button
+          onClick={() => navigate(-1)}
+          className="px-3.5 py-2 rounded-xl liquid-card border border-white/80 dark:border-white/10 text-xs font-bold flex items-center gap-1.5 hover:bg-white/90 dark:hover:bg-slate-800/90 transition-all cursor-pointer text-slate-700 dark:text-slate-200"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Quay lại</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+            <Users className="w-4 h-4" />
+          </div>
+          <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+            Danh Sách Lớp Học • Liên Hệ Phụ Huynh
+          </h2>
+        </div>
+      </div>
+
+      <div className="liquid-card rounded-3xl border border-white/80 dark:border-white/10 shadow-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-blue-600/90 backdrop-blur-md text-white">
+                <th className="p-3.5 font-black">STT</th>
+                <th className="p-3.5 font-black">Tên Học Sinh</th>
+                <th className="p-3.5 font-black">Tên Phụ Huynh & SĐT</th>
+                <th className="p-3.5 font-black text-right">Hành Động</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+              {danhSach.map((hs, index) => (
+                <tr key={hs.id} className="hover:bg-white/40 dark:hover:bg-slate-800/30 transition-colors">
+                  <td className="p-3.5 font-bold text-slate-400">{index + 1}</td>
+                  <td className="p-3.5 font-black text-slate-900 dark:text-white">{hs.tenHS}</td>
+                  <td className="p-3.5 font-medium text-slate-600 dark:text-slate-300">
+                    {hs.tenPH} <span className="text-slate-400 font-mono">({hs.sdtPH})</span>
+                  </td>
+                  <td className="p-3.5 text-right">
+                    <a 
+                      href={`https://zalo.me/${hs.sdtPH.replace(/\s+/g, '')}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all active:scale-95"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Nhắn Zalo PH</span>
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

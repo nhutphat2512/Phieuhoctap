@@ -909,7 +909,7 @@ export default function TeacherPage() {
     <div className="min-h-screen bg-transparent text-slate-800 dark:text-slate-100 flex flex-col lg:flex-row font-sans transition-colors duration-300">
       
       {/* 📱 Mobile Top Header (Apple Glassmorphism) */}
-      <header className="lg:hidden apple-glass-nav sticky top-0 z-[48] transition-all h-14 flex items-center justify-between px-3 sm:px-4 w-full shrink-0">
+      <header className="lg:hidden liquid-nav apple-glass-nav sticky top-0 z-[48] transition-all h-14 flex items-center justify-between px-3 sm:px-4 w-full shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -939,7 +939,7 @@ export default function TeacherPage() {
       {/* 🗺️ Left Sidebar Navigation Collapsible (Apple Glassmorphism) */}
       <aside
         id="tour-step-sidebar-navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col apple-glass border-r border-white/60 dark:border-white/10 transition-all duration-300 shadow-[4px_0_30px_rgba(0,0,0,0.04)] lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col liquid-glass apple-glass border-r border-white/60 dark:border-white/10 transition-all duration-300 shadow-[4px_0_30px_rgba(0,0,0,0.04)] lg:shadow-none ${
           isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${
           isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-72"
@@ -1163,44 +1163,7 @@ export default function TeacherPage() {
                 </span>
               </button>
 
-              {/* Exam Builder Tab */}
-              <button
-                id="exam-tab-trigger"
-                type="button"
-                onClick={() => {
-                  setActiveTab('exam');
-                  setIsMobileSidebarOpen(false);
-                }}
-                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
-                  activeTab === 'exam'
-                    ? "bg-purple-600 text-white shadow-sm shadow-purple-600/30 active:scale-98"
-                    : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
-                } ${
-                  isSidebarCollapsed && !isMobileSidebarOpen
-                    ? "justify-center p-2.5 gap-0"
-                    : "pl-3 pr-6 py-2 gap-2.5"
-                }`}
-                title="Soạn Đề & Trộn Đề Thi AI Siêu Tốc"
-              >
-                <Sparkles className={`w-4 h-4 shrink-0 ${activeTab === 'exam' ? 'text-amber-300' : 'text-purple-500'}`} />
-                <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
-                  isSidebarCollapsed && !isMobileSidebarOpen
-                    ? "opacity-0 max-w-0"
-                    : "opacity-100 max-w-[200px]"
-                }`}>
-                  Soạn & Trộn Đề AI
-                </span>
-                <span className={`absolute ${
-                  isSidebarCollapsed && !isMobileSidebarOpen 
-                    ? "top-1.5 right-1.5" 
-                    : "top-1/2 -translate-y-1/2 right-2.5"
-                } flex h-2 w-2`}>
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-purple-500"></span>
-                </span>
-              </button>
-
-              {/* Thi Thử Online THPTQG Tab */}
+              {/* Thi Thử Online & Ngân Hàng Đề Tab */}
               <button
                 id="computer-exam-tab-trigger"
                 type="button"
@@ -1209,7 +1172,7 @@ export default function TeacherPage() {
                   setIsMobileSidebarOpen(false);
                 }}
                 className={`w-full flex items-center rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer relative ${
-                  activeTab === 'computer-exam'
+                  activeTab === 'computer-exam' || activeTab === 'exam'
                     ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 active:scale-98"
                     : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300"
                 } ${
@@ -1217,15 +1180,23 @@ export default function TeacherPage() {
                     ? "justify-center p-2.5 gap-0"
                     : "pl-3 pr-6 py-2 gap-2.5"
                 }`}
-                title="Thi Thử Online Mô Phỏng Bộ GD&ĐT Trên Máy Tính"
+                title="Thi Thử Online, Tải Đề Word/PDF & Quản Lý Ngân Hàng Đề"
               >
-                <MonitorPlay className={`w-4 h-4 shrink-0 ${activeTab === 'computer-exam' ? 'text-white' : 'text-blue-500'}`} />
+                <MonitorPlay className={`w-4 h-4 shrink-0 ${activeTab === 'computer-exam' || activeTab === 'exam' ? 'text-white' : 'text-blue-500'}`} />
                 <span className={`truncate transition-all duration-200 ease-in-out overflow-hidden whitespace-nowrap ${
                   isSidebarCollapsed && !isMobileSidebarOpen
                     ? "opacity-0 max-w-0"
                     : "opacity-100 max-w-[200px]"
                 }`}>
                   Thi Thử Online
+                </span>
+                <span className={`absolute ${
+                  isSidebarCollapsed && !isMobileSidebarOpen 
+                    ? "top-1.5 right-1.5" 
+                    : "top-1/2 -translate-y-1/2 right-2.5"
+                } flex h-2 w-2`}>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
                 </span>
               </button>
 
@@ -1743,14 +1714,14 @@ export default function TeacherPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Main List Panel */}
               <div className="lg:col-span-7 space-y-4">
-                <div className="p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl space-y-4">
+                <div className="p-4 sm:p-6 liquid-card border border-white/80 dark:border-white/10 rounded-2xl space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="h-5 w-40 bg-slate-200 dark:bg-slate-800 rounded" />
                     <div className="h-8 w-24 bg-slate-150 dark:bg-slate-850 rounded-lg" />
                   </div>
                   <div className="space-y-3">
                     {[1, 2, 3, 4].map((idx) => (
-                      <div key={idx} className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-950/40 rounded-xl flex items-center justify-between">
+                      <div key={idx} className="p-3 sm:p-4 liquid-panel rounded-xl flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-800" />
                           <div className="space-y-2">
@@ -1769,7 +1740,7 @@ export default function TeacherPage() {
               </div>
 
               {/* Right Detail Panel */}
-              <div className="lg:col-span-5 p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl space-y-6">
+              <div className="lg:col-span-5 p-5 liquid-card border border-white/80 dark:border-white/10 rounded-2xl space-y-6">
                 <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800/70 pb-4">
                   <div className="w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-800" />
                   <div className="space-y-2">
@@ -1864,22 +1835,11 @@ export default function TeacherPage() {
           >
             <TeacherRepositoryTab 
               onNavigateToExamBuilder={(initialContent, title) => {
-                setActiveTab('exam');
+                setActiveTab('computer-exam');
               }}
             />
           </motion.main>
-        ) : activeTab === 'exam' ? (
-          <motion.main
-            key="exam-tab-content"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 md:p-6 lg:p-8"
-          >
-            <ExamBuilderTab createRoom={createRoom} />
-          </motion.main>
-        ) : activeTab === 'computer-exam' ? (
+        ) : (activeTab === 'computer-exam' || activeTab === 'exam') ? (
           <motion.main
             key="computer-exam-tab-content"
             initial={{ opacity: 0, y: 15 }}
@@ -3156,7 +3116,7 @@ export default function TeacherPage() {
         </div>
       )}
 
-      <header className="py-6 border-t border-slate-100 dark:border-slate-100/10 mt-12 bg-white dark:bg-slate-950/20 text-center">
+      <header className="py-6 border-t border-white/60 dark:border-white/10 mt-12 liquid-panel text-center rounded-none border-x-0 border-b-0">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase flex items-center justify-center gap-2">
           <span>Phiếu Học Tập</span>
         </p>
@@ -3166,8 +3126,8 @@ export default function TeacherPage() {
 
       {/* Mobile Image Download & Long Press Save Modal */}
       {mobileImageModalUrl && (
-        <div className="fixed inset-0 bg-black/85 z-[9999] flex flex-col items-center justify-center p-4 backdrop-blur-md animate-fadeIn font-sans">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl relative border border-slate-150 dark:border-slate-800 flex flex-col items-center">
+        <div className="fixed inset-0 bg-black/70 z-[9999] flex flex-col items-center justify-center p-4 backdrop-blur-md animate-fadeIn font-sans">
+          <div className="liquid-modal w-full max-w-sm p-6 shadow-2xl relative flex flex-col items-center">
             <button 
               onClick={() => setMobileImageModalUrl(null)} 
               className="absolute top-4 right-4 p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 rounded-full cursor-pointer transition-all"
@@ -3332,7 +3292,7 @@ export default function TeacherPage() {
         {/* Primary Dock Bar */}
         <nav 
           aria-label="Thanh điều hướng nổi iOS" 
-          className="pointer-events-auto apple-floating-dock px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between touch-manipulation shadow-2xl relative"
+          className="pointer-events-auto liquid-taskbar apple-floating-dock px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between touch-manipulation shadow-2xl relative"
         >
           {/* Action 1: Lớp Học (Workspace) */}
           <button
