@@ -1179,6 +1179,22 @@ ${rawText}
     }
   });
 
+  // API Route: Trích xuất trực tiếp văn bản từ tệp PDF
+  app.post("/api/extract-pdf-text", async (req, res) => {
+    try {
+      const { fileBase64 } = req.body;
+      if (!fileBase64) {
+        return res.status(400).json({ error: "Thiếu dữ liệu fileBase64" });
+      }
+      const buffer = Buffer.from(fileBase64, "base64");
+      const text = await extractTextFromPdfBuffer(buffer);
+      res.json({ status: "success", text });
+    } catch (err: any) {
+      console.error("Lỗi trích xuất PDF text:", err);
+      res.status(500).json({ error: err?.message || "Không thể trích xuất văn bản từ tệp PDF" });
+    }
+  });
+
   // API Route: AI Quét - Soạn & Trích xuất Đề Thi Siêu Tốc (OCR & Exam Parser - Hỗ trợ nhiều ảnh/tệp lên tới 5 tệp)
   app.get("/api/parse-exam", (req, res) => {
     res.json({
@@ -1401,7 +1417,7 @@ QUY TẮC CỐT LÕI - PHÂN LOẠI VÀ XỬ LÝ TÀI LIỆU:
 
 - Tên tệp tải lên: "${fileNamesList}". Gợi ý môn: "${inputSubject || "Tự động"}", khối lớp: "${inputGrade || "Tự động"}".`;
 
-          contents.push({ text: "Hãy đọc kỹ toàn bộ tài liệu đề thi đính kèm và trích xuất danh sách câu hỏi chính xác theo cấu trúc JSON quy định. Bỏ qua hoàn toàn phần Hướng dẫn giải / Lời giải chi tiết ở cuối." });
+          contents.push({ text: "Hãy phân tích kỹ lưỡng TOÀN BỘ tài liệu: trích xuất TẤT CẢ các câu hỏi từ phần ĐỀ THI (Phần I: trắc nghiệm 4 lựa chọn, Phần II: Đúng/Sai 4 ý a,b,c,d, Phần III: Trả lời ngắn, hoặc Tự luận nếu có), nhận diện đầy đủ bảng số liệu / bảng biến thiên sang tableMarkdown, hình học sang diagramSvg, và lấy đáp án đúng + lời giải tương ứng từ phần Hướng dẫn giải / Bảng đáp án ở các trang sau. TUYỆT ĐỐI KHÔNG BỎ SÓT CÂU HỎI NÀO (bóc tách đầy đủ tất cả các câu từ câu 1 đến câu cuối cùng của đề thi)." });
 
           const geminiResponse = await callGeminiWithFallback(
             ai,
@@ -1415,7 +1431,7 @@ QUY TẮC CỐT LÕI - PHÂN LOẠI VÀ XỬ LÝ TÀI LIỆU:
                 type: Type.OBJECT,
                 properties: {
                   title: { type: Type.STRING, description: "Tiêu đề của đề thi" },
-                  subject: { type: Type.STRING, description: "Môn học chính xác (ví dụ: Toán Học, Tiếng Anh, Vật Lý...)" },
+                  subject: { type: Type.STRING, description: "Môn học chính xác (ví dụ: Toán Học, Tiếng Anh, Vật Lý, Hóa Học, Ngữ Văn...)" },
                   grade: { type: Type.STRING, description: "Khối lớp (ví dụ: Lớp 10, Lớp 11, Lớp 12...)" },
                   durationMinutes: { type: Type.INTEGER, description: "Thời lượng thi tính bằng phút" },
                   questions: {
@@ -1424,7 +1440,7 @@ QUY TẮC CỐT LÕI - PHÂN LOẠI VÀ XỬ LÝ TÀI LIỆU:
                       type: Type.OBJECT,
                       properties: {
                         question: { type: Type.STRING, description: "Nội dung câu hỏi đầy đủ có công thức LaTeX $...$" },
-                        type: { type: Type.STRING, description: "mcq | true_false | short_answer" },
+                        type: { type: Type.STRING, description: "mcq | true_false | short_answer | essay" },
                         options: {
                           type: Type.ARRAY,
                           items: { type: Type.STRING },
@@ -1461,7 +1477,7 @@ QUY TẮC CỐT LÕI - PHÂN LOẠI VÀ XỬ LÝ TÀI LIỆU:
             if (parsedData && Array.isArray(parsedData.questions) && parsedData.questions.length > 0) {
               let finalQuestions = parsedData.questions.map((q: any, idx: number) => {
                 let qText = q.question || "";
-                let qType: "mcq" | "true_false" | "short_answer" = q.type || (Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq");
+                let qType: "mcq" | "true_false" | "short_answer" | "essay" = q.type || (Array.isArray(q.tfAnswers) && q.tfAnswers.length === 4 ? "true_false" : q.shortAnswerKey ? "short_answer" : "mcq");
                 
                 let rawOptions: string[] = Array.isArray(q.options) ? q.options.filter((o: any) => typeof o === "string" && o.trim().length > 0) : [];
                 

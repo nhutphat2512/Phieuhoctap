@@ -295,6 +295,7 @@ export function parseExamInternal(params: {
     }
 
     let activeSectionType: "mcq" | "true_false" | "short_answer" = "mcq";
+    let activeInstruction = "";
 
     for (let bIdx = 0; bIdx < rawBlocks.length; bIdx++) {
       let block = rawBlocks[bIdx].trim();
@@ -325,13 +326,16 @@ export function parseExamInternal(params: {
         if (!block || block.length < 10) continue;
       }
 
-      // Bỏ qua phần tiêu đề chung / hướng dẫn nếu không chứa nội dung câu hỏi
+      // Bỏ qua phần tiêu đề chung / hướng dẫn nếu không chứa nội dung câu hỏi nhưng lưu lại activeInstruction
       const hasQuestionHeader = /^(?:(?:\*{1,2})?(?:Câu|Bài|Question|Q\.?)\s*\d+|\[(?:Câu\s*)?\d+\]|\(\s*(?:Câu\s*)?\d+\s*\)|\d{1,3}[\.:\)\/]\s+)/i.test(block);
       const hasOptions = /[A-D][.:\)\/\-]/.test(block);
       const hasTfOptions = /[a-d][.:\)\/\-]/.test(block);
       const hasShortAnswerKey = /(?:Đáp\s*số|Đáp\s*án|Kết\s*quả)[\s.:]+/i.test(block);
 
       if (!hasQuestionHeader && !hasOptions && !hasTfOptions && !hasShortAnswerKey) {
+        if (block.length > 15) {
+          activeInstruction = block.trim();
+        }
         continue;
       }
 
@@ -492,14 +496,13 @@ export function parseExamInternal(params: {
         tableMarkdown = tableMatch[0].trim();
       }
 
-      // Bỏ qua nếu nội dung câu hỏi sau khi loại bỏ tiền tố không có chữ nghĩa thực thụ
+      // Bỏ qua nếu nội dung câu hỏi không có chữ nghĩa thực thụ (trừ trường hợp trắc nghiệm có đầy đủ phương án A/B/C/D)
       if (qText.length < 6 || !/[\p{L}]{2,}/u.test(qText)) {
-        continue;
-      }
-
-      // Nếu câu hỏi quá ngắn nhưng hợp lệ, bổ sung ngữ nghĩa
-      if (qText.length < 15 && qType === "mcq") {
-        qText = `Câu hỏi ${questions.length + 1}: Cho các dữ kiện sau. Hãy chọn khẳng định đúng:`;
+        if (options && options.length >= 2) {
+          qText = activeInstruction || `Chọn phương án đúng nhất cho Câu ${qNumber}:`;
+        } else {
+          continue;
+        }
       }
 
       questions.push({
