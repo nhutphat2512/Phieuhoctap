@@ -30,7 +30,9 @@ import {
   WifiOff,
   RefreshCw,
   Radio,
-  X
+  X,
+  Info,
+  Sparkles
 } from "lucide-react";
 import { useStore, db } from "../store";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -127,6 +129,70 @@ export default function StudentExamPage() {
   const [violationCount, setViolationCount] = useState<number>(0);
   const [showViolationModal, setShowViolationModal] = useState<boolean>(false);
   const [violationMessage, setViolationMessage] = useState<string>("");
+
+  // Clean Mode, Collapsible Exam Info & Font Scaling
+  const [isCleanMode, setIsCleanMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("student_exam_clean_mode") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [showExamInfo, setShowExamInfo] = useState<boolean>(false);
+  const [fontSizeLevel, setFontSizeLevel] = useState<"standard" | "large" | "xlarge">(() => {
+    try {
+      return (localStorage.getItem("student_exam_font_size") as any) || "large";
+    } catch {
+      return "large";
+    }
+  });
+
+  const handleToggleCleanMode = () => {
+    setIsCleanMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("student_exam_clean_mode", String(next));
+      } catch {}
+      if (next) {
+        setShowExamInfo(false);
+      }
+      return next;
+    });
+  };
+
+  const handleChangeFontSize = (level: "standard" | "large" | "xlarge") => {
+    setFontSizeLevel(level);
+    try {
+      localStorage.setItem("student_exam_font_size", level);
+    } catch {}
+  };
+
+  const typography = {
+    standard: {
+      cardPadding: "p-4 sm:p-5",
+      promptText: "text-sm sm:text-base leading-relaxed",
+      optionText: "text-xs sm:text-sm",
+      optionPadding: "p-3 sm:p-3.5",
+      badgeSize: "w-7 h-7 text-xs",
+      tfPadding: "p-2.5 sm:p-3",
+    },
+    large: {
+      cardPadding: "p-5 sm:p-7",
+      promptText: "text-base sm:text-lg leading-relaxed font-bold",
+      optionText: "text-sm sm:text-base",
+      optionPadding: "p-3.5 sm:p-4",
+      badgeSize: "w-8 h-8 text-sm",
+      tfPadding: "p-3 sm:p-3.5",
+    },
+    xlarge: {
+      cardPadding: "p-6 sm:p-9",
+      promptText: "text-lg sm:text-xl leading-relaxed font-black",
+      optionText: "text-base sm:text-lg",
+      optionPadding: "p-4 sm:p-5",
+      badgeSize: "w-9 h-9 text-base",
+      tfPadding: "p-3.5 sm:p-4",
+    },
+  }[fontSizeLevel];
 
   // SEB Palette State
   const [showMobilePalette, setShowMobilePalette] = useState<boolean>(false);
@@ -1502,6 +1568,83 @@ export default function StudentExamPage() {
                 <span className="hidden sm:inline">Vi phạm:</span>
                 <span>{violationCount}/{examPayload?.antiCheat.maxViolations || 3}</span>
               </div>
+
+              {/* Clean Mode & Exam Info Header Controls */}
+              <div className="flex items-center gap-1.5 pl-1 border-l border-slate-200 dark:border-slate-800">
+                {/* Clean Mode Toggle */}
+                <button
+                  type="button"
+                  onClick={handleToggleCleanMode}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer border shadow-xs ${
+                    isCleanMode
+                      ? "bg-indigo-600 text-white border-indigo-700 ring-2 ring-indigo-400/30"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200"
+                  }`}
+                  title="Bật/Tắt Clean Mode: Giảm tải thông tin rườm rà để tập trung tối đa làm bài"
+                >
+                  <Sparkles className={`w-3.5 h-3.5 ${isCleanMode ? "animate-spin text-amber-300" : "text-slate-400"}`} />
+                  <span className="hidden md:inline">Clean Mode</span>
+                  <span className="text-[10px] px-1 py-0.2 rounded bg-black/20 text-white font-mono">
+                    {isCleanMode ? "ON" : "OFF"}
+                  </span>
+                </button>
+
+                {/* Collapsible Exam Info Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowExamInfo(!showExamInfo)}
+                  className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer border shadow-xs ${
+                    showExamInfo
+                      ? "bg-amber-500 text-white border-amber-600"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200"
+                  }`}
+                  title="Xem / Ẩn Thông tin Đề thi & Quy định phòng thi"
+                >
+                  <Info className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                  <span className="hidden lg:inline text-[11px]">Thông tin đề</span>
+                  {showExamInfo ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+
+                {/* Font Scaling Buttons */}
+                <div className="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => handleChangeFontSize("standard")}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      fontSizeLevel === "standard"
+                        ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs font-black"
+                        : "text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                    }`}
+                    title="Cỡ chữ chuẩn"
+                  >
+                    A
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChangeFontSize("large")}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      fontSizeLevel === "large"
+                        ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs font-black"
+                        : "text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                    }`}
+                    title="Cỡ chữ lớn"
+                  >
+                    A+
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleChangeFontSize("xlarge")}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      fontSizeLevel === "xlarge"
+                        ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs font-black"
+                        : "text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                    }`}
+                    title="Cỡ chữ siêu lớn (Rất dễ đọc trên màn hình kỹ thuật số)"
+                  >
+                    A++
+                  </button>
+                </div>
+              </div>
             </>
           )}
 
@@ -1963,6 +2106,124 @@ export default function StudentExamPage() {
               </div>
             )}
 
+            {/* COLLAPSIBLE EXAM INFO & CLEAN MODE SECTION */}
+            <div className="space-y-3">
+              {/* If in Clean Mode and collapsed */}
+              {isCleanMode && !showExamInfo && (
+                <div className="p-3 bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-black text-[10px] tracking-wide flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-amber-300" />
+                      CLEAN MODE ON
+                    </span>
+                    <span className="font-extrabold text-slate-800 dark:text-slate-200 truncate max-w-xs sm:max-w-md">
+                      {examPayload.title}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowExamInfo(true)}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-50 transition cursor-pointer flex items-center gap-1.5 text-xs shadow-xs"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                      <span>Xem Thông tin Đề thi & Quy chế</span>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Full Collapsible Exam Info Drawer / Card */}
+              <AnimatePresence>
+                {(!isCleanMode || showExamInfo) && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="liquid-card rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-lg space-y-4 overflow-hidden"
+                  >
+                    <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[10px] font-black uppercase tracking-wider border border-indigo-200 dark:border-indigo-800">
+                            THÔNG TIN ĐỀ THI & PHÒNG THI
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold border border-slate-200 dark:border-slate-700 font-mono">
+                            Mã đề: {examPayload.examCode}
+                          </span>
+                        </div>
+                        <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                          {examPayload.title}
+                        </h2>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isCleanMode && (
+                          <button
+                            type="button"
+                            onClick={() => setShowExamInfo(false)}
+                            className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer border border-slate-200 dark:border-slate-700"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                            <span>Thu gọn</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleToggleCleanMode}
+                          className={`px-3 py-1 rounded-xl text-xs font-black transition cursor-pointer border flex items-center gap-1.5 shadow-xs ${
+                            isCleanMode
+                              ? "bg-indigo-600 text-white border-indigo-700"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                          }`}
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>Clean Mode: {isCleanMode ? "BẬT" : "TẮT"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Metadata Badges & Student Info Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-medium text-slate-700 dark:text-slate-300 pt-1">
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Môn học</div>
+                        <div className="font-black text-indigo-600 dark:text-indigo-400">{examPayload.subject || "Tổng hợp"}</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Thời gian thi</div>
+                        <div className="font-black text-amber-600 dark:text-amber-400">{examPayload.durationMinutes} phút</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Tổng số câu</div>
+                        <div className="font-black text-emerald-600 dark:text-emerald-400">{examPayload.totalQuestions} câu</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Thí sinh</div>
+                        <div className="font-black text-slate-900 dark:text-white truncate">
+                          {studentName || "Chưa đăng ký"} {studentClass ? `(${studentClass})` : ""}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Anti-cheat and exam instructions box */}
+                    <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
+                      <div className="font-black uppercase tracking-wide flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
+                        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                        <span>Quy chế phòng thi chống gian lận:</span>
+                      </div>
+                      <p className="leading-relaxed">
+                        • Không chuyển tab hoặc mở ứng dụng khác (tối đa {examPayload.antiCheat.maxViolations} lần vi phạm).
+                        • Không sử dụng chuột phải, sao chép hay phần mềm điều khiển từ xa.
+                        • Hệ thống tự động sao lưu định kỳ vào Firestore và thu bài khi hết thời gian.
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             {/* Main 2-Column Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
@@ -1976,7 +2237,7 @@ export default function StudentExamPage() {
                     <div
                       key={q.id || idx}
                       id={`question-box-${idx}`}
-                      className={`scroll-mt-24 liquid-card rounded-3xl p-5 sm:p-6 space-y-4 transition-all duration-300 shadow-md ${
+                      className={`scroll-mt-24 liquid-card rounded-3xl ${typography.cardPadding} space-y-4 transition-all duration-300 shadow-md ${
                         activeQuestionIdx === idx
                           ? "border-indigo-500 ring-2 ring-indigo-500/20 shadow-xl"
                           : isAnswered
@@ -1986,7 +2247,7 @@ export default function StudentExamPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
-                          <span className={`w-8 h-8 rounded-2xl font-black text-xs flex items-center justify-center shrink-0 shadow-md ${
+                          <span className={`${typography.badgeSize} rounded-2xl font-black flex items-center justify-center shrink-0 shadow-md ${
                             isAnswered ? "bg-emerald-600 text-white" : "bg-indigo-600 text-white"
                           }`}>
                             {idx + 1}
@@ -2011,7 +2272,7 @@ export default function StudentExamPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-relaxed">
+                            <p className={`${typography.promptText} text-slate-900 dark:text-slate-100`}>
                               <MathText text={q.question} />
                             </p>
                           </div>
@@ -2058,7 +2319,7 @@ export default function StudentExamPage() {
                                 key={optIdx}
                                 className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                               >
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                <span className={`${typography.optionText} font-semibold text-slate-800 dark:text-slate-200`}>
                                   <MathText text={opt} />
                                 </span>
                                 <div className="flex items-center gap-2 shrink-0">
@@ -2069,7 +2330,7 @@ export default function StudentExamPage() {
                                       updated[optIdx] = true;
                                       setTfAnswers({ ...tfAnswers, [idx]: updated });
                                     }}
-                                    className={`px-4 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                                    className={`${typography.tfPadding} px-4 rounded-xl text-xs font-black cursor-pointer transition-all ${
                                       userVal === true
                                         ? "bg-emerald-600 text-white shadow-md ring-2 ring-emerald-400"
                                         : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -2084,7 +2345,7 @@ export default function StudentExamPage() {
                                       updated[optIdx] = false;
                                       setTfAnswers({ ...tfAnswers, [idx]: updated });
                                     }}
-                                    className={`px-4 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                                    className={`${typography.tfPadding} px-4 rounded-xl text-xs font-black cursor-pointer transition-all ${
                                       userVal === false
                                         ? "bg-rose-600 text-white shadow-md ring-2 ring-rose-400"
                                         : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -2108,7 +2369,7 @@ export default function StudentExamPage() {
                             placeholder="Ví dụ: -3.5 hoặc 124..."
                             value={shortAnswers[idx] || ""}
                             onChange={(e) => setShortAnswers({ ...shortAnswers, [idx]: e.target.value })}
-                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl px-4 py-3 text-xs font-extrabold text-indigo-900 dark:text-amber-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className={`w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl ${typography.optionPadding} ${typography.optionText} font-extrabold text-indigo-900 dark:text-amber-300 focus:outline-none focus:ring-2 focus:ring-indigo-500`}
                           />
                         </div>
                       ) : (
@@ -2123,7 +2384,7 @@ export default function StudentExamPage() {
                                 key={optIdx}
                                 type="button"
                                 onClick={() => setMcqAnswers({ ...mcqAnswers, [idx]: optIdx })}
-                                className={`p-3.5 rounded-2xl text-xs font-bold border transition-all text-left flex items-center justify-between cursor-pointer ${
+                                className={`${typography.optionPadding} rounded-2xl ${typography.optionText} font-bold border transition-all text-left flex items-center justify-between cursor-pointer ${
                                   isSelected
                                     ? "bg-indigo-600 border-indigo-500 text-white shadow-lg ring-2 ring-indigo-400"
                                     : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800/50"

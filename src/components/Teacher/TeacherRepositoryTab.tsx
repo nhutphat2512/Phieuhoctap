@@ -3,13 +3,15 @@ import { useStore } from '../../store';
 import { ResourceItem, ResourceFolder, ResourceCategory, FileType } from '../../types/resource';
 import { ExamUploadService } from '../../services/examUploadService';
 import { showAppleNotification } from '../Common/AppleNotification';
+import { MacOsFinderView } from './Finder/MacOsFinderView';
 import { 
   FolderPlus, UploadCloud, Search, Filter, Grid, List, Pin, Star, Share2, 
   Trash2, RotateCcw, Download, Eye, FileText, CheckCircle2, 
   Sparkles, Layers, Award, BookOpen, Clock, Calendar, Check, 
   Copy, ExternalLink, Printer, Plus, Edit3, X, AlertCircle, 
   Folder, ArrowLeft, MoreVertical, FileSpreadsheet,
-  ChevronRight, HardDrive, Compass, Loader2
+  ChevronRight, HardDrive, Compass, Loader2,
+  Columns, Maximize2, Minimize2, FolderOpen, SlidersHorizontal, ChevronLeft, Info, LayoutGrid
 } from 'lucide-react';
 
 interface Props {
@@ -42,8 +44,39 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
   const [selectedGrade, setSelectedGrade] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'columns' | 'gallery'>('grid');
   const [selectedResourceIds, setSelectedResourceIds] = useState<string[]>([]);
+  const [selectedFileForPreview, setSelectedFileForPreview] = useState<ResourceItem | null>(null);
+  const [iconSize, setIconSize] = useState<number>(88);
+  const [folderHistory, setFolderHistory] = useState<(string | null)[]>([null]);
+  const [historyIdx, setHistoryIdx] = useState<number>(0);
+  const [isFinderMaximized, setIsFinderMaximized] = useState<boolean>(false);
+  const [isStatsExpanded, setIsStatsExpanded] = useState<boolean>(true);
+  const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
+
+  const navigateToFolder = (folderId: string | null) => {
+    setCurrentFolderId(folderId);
+    const newHist = folderHistory.slice(0, historyIdx + 1);
+    newHist.push(folderId);
+    setFolderHistory(newHist);
+    setHistoryIdx(newHist.length - 1);
+  };
+
+  const handleGoBack = () => {
+    if (historyIdx > 0) {
+      const prevIdx = historyIdx - 1;
+      setHistoryIdx(prevIdx);
+      setCurrentFolderId(folderHistory[prevIdx]);
+    }
+  };
+
+  const handleGoForward = () => {
+    if (historyIdx < folderHistory.length - 1) {
+      const nextIdx = historyIdx + 1;
+      setHistoryIdx(nextIdx);
+      setCurrentFolderId(folderHistory[nextIdx]);
+    }
+  };
 
   // Modals & Drawers
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -133,6 +166,18 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
       list = list.filter(r => r.category === activeCategoryFilter);
     }
 
+    // Tag filter
+    if (activeTagFilter) {
+      if (activeTagFilter === 'pinned') {
+        list = list.filter(r => r.isPinned);
+      } else if (activeTagFilter === 'favorite') {
+        list = list.filter(r => r.isFavorite);
+      } else {
+        const tf = activeTagFilter.toLowerCase();
+        list = list.filter(r => r.tags && r.tags.some(t => t.toLowerCase().includes(tf)));
+      }
+    }
+
     // Subject
     if (selectedSubject !== 'all') {
       list = list.filter(r => r.subject === selectedSubject);
@@ -156,7 +201,7 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
     }
 
     return list;
-  }, [resources, activeCategoryFilter, currentFolderId, selectedSubject, selectedGrade, searchQuery]);
+  }, [resources, activeCategoryFilter, currentFolderId, selectedSubject, selectedGrade, searchQuery, activeTagFilter]);
 
   // Active Folders
   const visibleFolders = useMemo(() => {
@@ -609,953 +654,196 @@ export const TeacherRepositoryTab: React.FC<Props> = ({ onNavigateToExamBuilder 
         </div>
       </div>
 
-      {/* Main Content Layout: Left Category Nav + Right Explorer */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Left Sidebar Filters */}
-        <div className="lg:col-span-1 space-y-4">
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2">
-            <div className="px-3 py-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Danh Mục Phân Loại
-            </div>
-
-            <button
-              onClick={() => { setActiveCategoryFilter('all'); setCurrentFolderId(null); }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'all' && currentFolderId === null
-                  ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Compass className="w-4 h-4 text-indigo-600" />
-                <span>Tất cả học liệu</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.totalFiles}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('exam_final')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'exam_final'
-                  ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Award className="w-4 h-4 text-emerald-600" />
-                <span>Đề Thi Học Kỳ & THPTQG</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.byCat.exam_final}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('test_1period')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'test_1period'
-                  ? 'bg-sky-50 text-sky-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-sky-600" />
-                <span>Đề Kiểm Tra 1 Tiết</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.byCat.test_1period}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('test_15m')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'test_15m'
-                  ? 'bg-amber-50 text-amber-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-amber-600" />
-                <span>Đề Kiểm Tra 15 Phút</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.byCat.test_15m}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('lesson_plan')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'lesson_plan'
-                  ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <BookOpen className="w-4 h-4 text-indigo-600" />
-                <span>Giáo Án Chuẩn 5512</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.byCat.lesson_plan}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('slides')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'slides'
-                  ? 'bg-purple-50 text-purple-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Layers className="w-4 h-4 text-purple-600" />
-                <span>Slide Bài Giảng PPT</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.byCat.slides}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('worksheet')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'worksheet'
-                  ? 'bg-rose-50 text-rose-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <FileSpreadsheet className="w-4 h-4 text-rose-600" />
-                <span>Phiếu Bài Tập / HSG</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.byCat.worksheet}
-              </span>
-            </button>
-
-            <div className="pt-2 border-t border-slate-100" />
-
-            <button
-              onClick={() => setActiveCategoryFilter('pinned')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'pinned'
-                  ? 'bg-amber-50 text-amber-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Pin className="w-4 h-4 text-amber-500" />
-                <span>Đã ghim ưu tiên</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.pinnedCount}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('favorite')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'favorite'
-                  ? 'bg-rose-50 text-rose-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Star className="w-4 h-4 text-rose-500 fill-rose-500" />
-                <span>Yêu thích</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.favoriteCount}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveCategoryFilter('trash')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                activeCategoryFilter === 'trash'
-                  ? 'bg-red-50 text-red-700 font-semibold'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Trash2 className="w-4 h-4 text-red-500" />
-                <span>Thùng rác</span>
-              </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                {stats.trashedCount}
-              </span>
-            </button>
-          </div>
-
-          {/* Quick Storage Status Widget */}
-          <div className="bg-slate-900 text-white rounded-2xl p-4 border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <HardDrive className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs font-bold uppercase text-slate-300">Đám Mây Lưu Trữ</span>
-              </div>
-              <span className="text-xs text-emerald-400 font-semibold">Tốc độ cao</span>
-            </div>
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs text-slate-300">
-                <span>Dung lượng đã dùng</span>
-                <span className="font-semibold text-white">{formatFileSize(stats.totalBytes)} / 15 GB</span>
-              </div>
-              <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                <div className="bg-emerald-500 h-full rounded-full" style={{ width: '8%' }} />
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Dữ liệu học liệu được đồng bộ hóa tức thì và mã hóa bảo mật trên máy chủ Firestore.
-            </p>
-          </div>
-        </div>
-
-        {/* Right Explorer & File Grid */}
-        <div className="lg:col-span-3 space-y-4">
-          {/* Controls Bar: Breadcrumb + Search + Filters + View Mode */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-            {/* Breadcrumb Navigation */}
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-1.5 text-sm">
-                <button
-                  type="button"
-                  onClick={() => setCurrentFolderId(null)}
-                  className={`font-semibold transition-colors cursor-pointer ${currentFolderId === null ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  Kho Lưu Trữ Gốc
-                </button>
-                {currentFolder && (
-                  <>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
-                    <span className="font-semibold text-slate-900 flex items-center gap-1.5">
-                      <Folder className="w-4 h-4 text-amber-500 fill-amber-400" />
-                      {currentFolder.name}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {/* View Mode Toggle & Trash cleanup */}
-              <div className="flex items-center gap-2">
-                {activeCategoryFilter === 'trash' && stats.trashedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmDialog({
-                        isOpen: true,
-                        title: 'Dọn sạch thùng rác',
-                        message: 'Bạn có chắc chắn muốn xóa vĩnh viễn tất cả tệp trong thùng rác không? Hành động này không thể hoàn tác!',
-                        confirmLabel: 'Dọn sạch ngay',
-                        isDestructive: true,
-                        onConfirm: async () => {
-                          await emptyTrash();
-                          showToast('Đã dọn sạch thùng rác thành công!');
-                        }
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-700 hover:bg-red-100 rounded-lg text-xs font-semibold border border-red-200 transition-colors cursor-pointer active:scale-95"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Dọn sạch thùng rác ({stats.trashedCount})</span>
-                  </button>
-                )}
-
-                <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                    title="Chế độ lưới"
-                  >
-                    <Grid className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${viewMode === 'list' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                    title="Chế độ danh sách"
-                  >
-                    <List className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Search & Subject / Grade Selectors */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div className="sm:col-span-6 relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm đề thi, tên bài dạy, mã tra cứu, thẻ tag..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                />
-                {searchQuery && (
-                  <button type="button" onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              <div className="sm:col-span-3">
-                <select
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
-                  className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-700"
-                >
-                  <option value="all">Tất cả môn học</option>
-                  <option value="Toán">Toán</option>
-                  <option value="Ngữ Văn">Ngữ Văn</option>
-                  <option value="Tiếng Anh">Tiếng Anh</option>
-                  <option value="Vật Lý">Vật Lý</option>
-                  <option value="Hóa Học">Hóa Học</option>
-                  <option value="Sinh Học">Sinh Học</option>
-                  <option value="Lịch Sử">Lịch Sử</option>
-                  <option value="Địa Lý">Địa Lý</option>
-                  <option value="KHTN">KHTN</option>
-                  <option value="Tin Học">Tin Học</option>
-                  <option value="GDCD">GDCD</option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-3">
-                <select
-                  value={selectedGrade}
-                  onChange={(e) => setSelectedGrade(e.target.value)}
-                  className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-700"
-                >
-                  <option value="all">Tất cả khối lớp</option>
-                  <option value="Lớp 6">Lớp 6</option>
-                  <option value="Lớp 7">Lớp 7</option>
-                  <option value="Lớp 8">Lớp 8</option>
-                  <option value="Lớp 9">Lớp 9</option>
-                  <option value="Lớp 10">Lớp 10</option>
-                  <option value="Lớp 11">Lớp 11</option>
-                  <option value="Lớp 12">Lớp 12</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Current Folder Management Header Banner */}
-          {currentFolder && (
-            <div className="bg-gradient-to-r from-amber-500/10 via-indigo-500/10 to-transparent p-4 rounded-2xl border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-amber-500 text-white rounded-xl shadow-sm">
-                  <Folder className="w-5 h-5 fill-current" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span>{currentFolder.name}</span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
-                      Thư mục đang mở
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {currentFolder.description || 'Chuyên đề học liệu & đề thi'} • {activeResources.length} tài liệu
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingFolder(currentFolder);
-                    setFolderName(currentFolder.name);
-                    setFolderDesc(currentFolder.description || '');
-                    setFolderColor(currentFolder.color || 'indigo');
-                    setFolderCategory(currentFolder.category);
-                    setIsFolderModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
-                  title="Đổi tên hoặc chỉnh sửa thư mục"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Sửa thư mục</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDialog({
-                      isOpen: true,
-                      title: `Xóa thư mục "${currentFolder.name}"`,
-                      message: 'Toàn bộ tài liệu bên trong thư mục sẽ không bị xóa mà được giữ an toàn và đưa ra kho lưu trữ chung.',
-                      confirmLabel: 'Xóa thư mục',
-                      isDestructive: true,
-                      onConfirm: async () => {
-                        await deleteResourceFolder(currentFolder.id);
-                        setCurrentFolderId(null);
-                        showToast(`Đã xóa thư mục "${currentFolder.name}" thành công!`);
-                      }
-                    });
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
-                  title="Xóa thư mục này"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Xóa thư mục</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentFolderId(null)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition-all cursor-pointer"
-                >
-                  <span>Đóng thư mục</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Batch Selection Action Bar */}
-          {selectedResourceIds.length > 0 && (
-            <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-xl border border-slate-700 animate-in fade-in slide-in-from-top-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold px-2.5 py-1 bg-indigo-600 rounded-lg">
-                  Đã chọn {selectedResourceIds.length} học liệu
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDialog({
-                      isOpen: true,
-                      title: activeCategoryFilter === 'trash' ? 'Xóa vĩnh viễn các tài liệu đã chọn' : 'Chuyển vào thùng rác',
-                      message: `Bạn có chắc chắn muốn ${activeCategoryFilter === 'trash' ? 'xóa vĩnh viễn' : 'chuyển vào thùng rác'} ${selectedResourceIds.length} học liệu đã chọn?`,
-                      confirmLabel: activeCategoryFilter === 'trash' ? 'Xóa vĩnh viễn' : 'Chuyển thùng rác',
-                      isDestructive: true,
-                      onConfirm: async () => {
-                        const count = selectedResourceIds.length;
-                        for (const id of selectedResourceIds) {
-                          await deleteResource(id, activeCategoryFilter === 'trash');
-                        }
-                        setSelectedResourceIds([]);
-                        showToast(`Đã xóa thành công ${count} tài liệu!`);
-                      }
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{activeCategoryFilter === 'trash' ? 'Xóa vĩnh viễn' : 'Chuyển vào thùng rác'} ({selectedResourceIds.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedResourceIds([])}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                >
-                  Bỏ chọn
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Folder Section (if any in current level) */}
-          {visibleFolders.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-1 flex-wrap gap-2">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  Thư Mục Chuyên Đề ({visibleFolders.length})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDialog({
-                      isOpen: true,
-                      title: `Xóa tất cả (${visibleFolders.length}) thư mục`,
-                      message: `Bạn có chắc chắn muốn xóa nhanh tất cả ${visibleFolders.length} thư mục không?\n\nToàn bộ tài liệu bên trong các thư mục sẽ KHÔNG bị mất mà được bảo vệ an toàn và đưa ra kho lưu trữ chung.`,
-                      confirmLabel: 'Xóa tất cả thư mục',
-                      isDestructive: true,
-                      onConfirm: async () => {
-                        const count = visibleFolders.length;
-                        const idsToDelete = visibleFolders.map(f => f.id);
-                        await deleteAllResourceFolders(idsToDelete);
-                        if (currentFolderId) setCurrentFolderId(null);
-                        showToast(`Đã xóa nhanh toàn bộ ${count} thư mục thành công!`);
-                      }
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-700 rounded-xl text-xs font-bold border border-red-200 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                  title="Xóa tất cả các thư mục đang hiển thị"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Xóa tất cả thư mục ({visibleFolders.length})</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {visibleFolders.map((f) => {
-                  const itemCount = (resources || []).filter(r => r.folderId === f.id && !r.isTrashed).length;
-                  return (
-                    <div
-                      key={f.id}
-                      onClick={() => setCurrentFolderId(f.id)}
-                      className={`group p-4 rounded-xl border transition-all cursor-pointer shadow-sm hover:shadow-md flex items-start justify-between ${getFolderColorClass(f.color || 'indigo')}`}
-                    >
-                      <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <Folder className="w-6 h-6 shrink-0 fill-current opacity-80 mt-0.5" />
-                        <div className="min-w-0 flex-1">
-                          <h4 className="text-sm font-bold truncate group-hover:underline">
-                            {f.name}
-                          </h4>
-                          <p className="text-xs opacity-75 truncate mt-0.5">
-                            {f.description || `${itemCount} tài liệu đính kèm`}
-                          </p>
-                          <span className="inline-block mt-2 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/70 backdrop-blur-sm">
-                            {itemCount} tài liệu
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Explicit Action Buttons with Delete Feature */}
-                      <div className="flex items-center gap-1.5 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingFolder(f);
-                            setFolderName(f.name);
-                            setFolderDesc(f.description || '');
-                            setFolderColor(f.color || 'indigo');
-                            setFolderCategory(f.category);
-                            setIsFolderModalOpen(true);
-                          }}
-                          className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-700 hover:text-indigo-600 shadow-2xs border border-slate-200/60 transition-all active:scale-95 cursor-pointer"
-                          title="Sửa thư mục"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmDialog({
-                              isOpen: true,
-                              title: `Xóa thư mục "${f.name}"`,
-                              message: 'Toàn bộ tài liệu bên trong thư mục sẽ không bị xóa mà được giữ an toàn và đưa ra kho lưu trữ chung.',
-                              confirmLabel: 'Xóa thư mục',
-                              isDestructive: true,
-                              onConfirm: async () => {
-                                await deleteResourceFolder(f.id);
-                                if (currentFolderId === f.id) setCurrentFolderId(null);
-                                showToast(`Đã xóa thư mục "${f.name}" thành công!`);
-                              }
-                            });
-                          }}
-                          className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 shadow-2xs border border-red-200 transition-all active:scale-95 cursor-pointer"
-                          title="Xóa thư mục này"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Empty State */}
-          {activeResources.length === 0 && (
-            <div className="bg-white rounded-2xl p-12 border border-slate-200/80 text-center space-y-4">
-              <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
-                {activeCategoryFilter === 'trash' ? <Trash2 className="w-8 h-8 text-slate-400" /> : <BookOpen className="w-8 h-8" />}
-              </div>
-              <div className="max-w-md mx-auto space-y-1">
-                <h3 className="text-base font-bold text-slate-800">
-                  {activeCategoryFilter === 'trash' 
-                    ? 'Thùng rác trống' 
-                    : searchQuery 
-                    ? 'Không tìm thấy tài liệu phù hợp' 
-                    : 'Chưa có tài liệu nào trong thư mục này'}
-                </h3>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  {activeCategoryFilter === 'trash'
-                    ? 'Các tài liệu bị xóa sẽ lưu tạm ở đây trước khi bạn xóa vĩnh viễn.'
-                    : 'Hãy tải lên file Word, PDF, PowerPoint hoặc tạo đề thi mới để làm giàu kho học liệu cá nhân.'}
-                </p>
-              </div>
-              {activeCategoryFilter !== 'trash' && (
-                <button
-                  onClick={() => {
-                    setEditingResource(null);
-                    setIsUploadModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-md transition-all"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Tải lên tài liệu đầu tiên</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Grid View */}
-          {activeResources.length > 0 && viewMode === 'grid' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {activeResources.map((res) => {
-                const isSelected = selectedResourceIds.includes(res.id);
-                return (
-                  <div
-                    key={res.id}
-                    className={`bg-white rounded-2xl p-5 border transition-all duration-200 hover:shadow-md relative flex flex-col justify-between ${
-                      isSelected ? 'border-indigo-500 ring-2 ring-indigo-400/40 bg-indigo-50/10' :
-                      res.isPinned ? 'border-amber-300 ring-1 ring-amber-200/50 bg-amber-50/10' : 'border-slate-200/80'
-                    }`}
-                  >
-                    {/* Top Bar: Checkbox + Icon + Category + Badges + Pin/Favorite */}
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedResourceIds(prev => [...prev, res.id]);
-                              } else {
-                                setSelectedResourceIds(prev => prev.filter(id => id !== res.id));
-                              }
-                            }}
-                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 cursor-pointer"
-                            title="Chọn học liệu"
-                          />
-                          <div className="p-2 rounded-xl bg-slate-100 text-slate-700">
-                            {getFileIcon(res.fileType)}
-                          </div>
-                          {getCategoryBadge(res.category)}
-                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
-                            {res.subject} • {res.grade}
-                          </span>
-                        </div>
-
-                        {/* Quick Pin & Fav */}
-                        {!res.isTrashed && (
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => togglePinResource(res.id)}
-                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${res.isPinned ? 'bg-amber-100 text-amber-600' : 'text-slate-400 hover:bg-slate-100'}`}
-                              title={res.isPinned ? 'Bỏ ghim' : 'Ghim ưu tiên'}
-                            >
-                              <Pin className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleFavoriteResource(res.id)}
-                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${res.isFavorite ? 'bg-rose-100 text-rose-600' : 'text-slate-400 hover:bg-slate-100'}`}
-                              title={res.isFavorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-                            >
-                              <Star className={`w-3.5 h-3.5 ${res.isFavorite ? 'fill-rose-600' : ''}`} />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Title & Description */}
-                      <div>
-                        <h4 
-                          onClick={() => {
-                            incrementResourceView(res.id);
-                            setViewingResource(res);
-                          }}
-                          className="text-sm font-bold text-slate-900 hover:text-indigo-600 cursor-pointer line-clamp-2 leading-snug"
-                        >
-                          {res.title}
-                        </h4>
-                        {res.description && (
-                          <p className="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">
-                            {res.description}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* AI Summary Pill (if analyzed) */}
-                      {res.aiSummary && (
-                        <div className="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-100/80 text-[11px] text-indigo-900 flex items-start gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
-                          <p className="line-clamp-2 italic">{res.aiSummary}</p>
-                        </div>
-                      )}
-
-                      {/* Tags */}
-                      {res.tags && res.tags.length > 0 && (
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {res.tags.slice(0, 3).map((tag, idx) => (
-                            <span key={idx} className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                              #{tag}
-                            </span>
-                          ))}
-                          {res.tags.length > 3 && (
-                            <span className="text-[10px] text-slate-400">+{res.tags.length - 3}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Bottom Stats & Actions */}
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                        <span>{formatFileSize(res.fileSize)}</span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1"><Eye className="w-3 h-3" /> {res.viewCount || 0}</span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1"><Download className="w-3 h-3" /> {res.downloadCount || 0}</span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {res.isTrashed ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await restoreResource(res.id);
-                                showToast('Đã khôi phục tài liệu thành công!');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Khôi phục</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmDialog({
-                                  isOpen: true,
-                                  title: `Xóa vĩnh viễn "${res.title}"`,
-                                  message: 'Tài liệu này sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể hoàn tác. Bạn có chắc chắn không?',
-                                  confirmLabel: 'Xóa vĩnh viễn',
-                                  isDestructive: true,
-                                  onConfirm: async () => {
-                                    await deleteResource(res.id, true);
-                                    showToast('Đã xóa vĩnh viễn tài liệu!');
-                                  }
-                                });
-                              }}
-                              className="p-1.5 rounded-lg text-red-600 hover:bg-red-100 transition-colors cursor-pointer border border-red-200"
-                              title="Xóa vĩnh viễn"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                incrementResourceView(res.id);
-                                setViewingResource(res);
-                              }}
-                              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-indigo-600 transition-colors cursor-pointer"
-                              title="Xem chi tiết & đọc thử"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleRunAiAnalysis(res)}
-                              disabled={aiAnalyzingId === res.id}
-                              className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
-                              title="AI phân tích ma trận & đề thi"
-                            >
-                              <Sparkles className={`w-4 h-4 ${aiAnalyzingId === res.id ? 'animate-spin' : ''}`} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setShareModalResource(res)}
-                              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-sky-600 transition-colors cursor-pointer"
-                              title="Chia sẻ mã tra cứu / QR"
-                            >
-                              <Share2 className="w-4 h-4" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleConvertToOnlineExam(res)}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
-                              title="Chuyển đổi thành Đề thi Online"
-                            >
-                              <ExternalLink className="w-4 h-4" />
-                            </button>
-
-                            {/* Prominent Clear Delete / Trash Button */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmDialog({
-                                  isOpen: true,
-                                  title: 'Chuyển vào thùng rác',
-                                  message: `Bạn có chắc chắn muốn chuyển tài liệu "${res.title}" vào thùng rác không?`,
-                                  confirmLabel: 'Chuyển vào thùng rác',
-                                  isDestructive: true,
-                                  onConfirm: async () => {
-                                    await deleteResource(res.id, false);
-                                    showToast('Đã chuyển tài liệu vào thùng rác!');
-                                  }
-                                });
-                              }}
-                              className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
-                              title="Xóa / Chuyển vào thùng rác"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* List View */}
-          {activeResources.length > 0 && viewMode === 'list' && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-3 w-10 text-center">
-                        <input
-                          type="checkbox"
-                          checked={selectedResourceIds.length === activeResources.length && activeResources.length > 0}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedResourceIds(activeResources.map(r => r.id));
-                            } else {
-                              setSelectedResourceIds([]);
-                            }
-                          }}
-                          className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 cursor-pointer"
-                          title="Chọn tất cả"
-                        />
-                      </th>
-                      <th className="py-3 px-4">Tên tài liệu / đề thi</th>
-                      <th className="py-3 px-3">Phân loại</th>
-                      <th className="py-3 px-3">Môn / Lớp</th>
-                      <th className="py-3 px-3">Dung lượng</th>
-                      <th className="py-3 px-3">Lượt xem</th>
-                      <th className="py-3 px-4 text-right">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
-                    {activeResources.map((res) => {
-                      const isSelected = selectedResourceIds.includes(res.id);
-                      return (
-                        <tr key={res.id} className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-indigo-50/20' : ''}`}>
-                          <td className="py-3 px-3 text-center">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedResourceIds(prev => [...prev, res.id]);
-                                } else {
-                                  setSelectedResourceIds(prev => prev.filter(id => id !== res.id));
-                                }
-                              }}
-                              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 cursor-pointer"
-                            />
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-3">
-                              <div className="shrink-0">{getFileIcon(res.fileType)}</div>
-                              <div className="min-w-0">
-                                <span 
-                                  onClick={() => {
-                                    incrementResourceView(res.id);
-                                    setViewingResource(res);
-                                  }}
-                                  className="font-bold text-slate-900 hover:text-indigo-600 cursor-pointer line-clamp-1"
-                                >
-                                  {res.title}
-                                </span>
-                                <span className="text-[11px] text-slate-400 truncate block">
-                                  {res.fileName || 'Chưa đặt tên file'} • {new Date(res.createdAt).toLocaleDateString('vi-VN')}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">{getCategoryBadge(res.category)}</td>
-                          <td className="py-3 px-3 font-medium text-slate-700">
-                            {res.subject} • {res.grade}
-                          </td>
-                          <td className="py-3 px-3 text-slate-500 font-mono">
-                            {formatFileSize(res.fileSize)}
-                          </td>
-                          <td className="py-3 px-3 text-slate-500">
-                            {res.viewCount || 0} lượt
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  incrementResourceView(res.id);
-                                  setViewingResource(res);
-                                }}
-                                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-600 cursor-pointer"
-                                title="Xem chi tiết"
-                              >
-                                <Eye className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setShareModalResource(res)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-sky-600 cursor-pointer"
-                                title="Chia sẻ"
-                              >
-                                <Share2 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleConvertToOnlineExam(res)}
-                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
-                                title="Chuyển sang Đề thi Online"
-                              >
-                                <ExternalLink className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setConfirmDialog({
-                                    isOpen: true,
-                                    title: res.isTrashed ? `Xóa vĩnh viễn "${res.title}"` : 'Chuyển vào thùng rác',
-                                    message: res.isTrashed
-                                      ? 'Tài liệu này sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể hoàn tác. Bạn có chắc chắn không?'
-                                      : `Bạn có chắc chắn muốn chuyển tài liệu "${res.title}" vào thùng rác không?`,
-                                    confirmLabel: res.isTrashed ? 'Xóa vĩnh viễn' : 'Chuyển vào thùng rác',
-                                    isDestructive: true,
-                                    onConfirm: async () => {
-                                      await deleteResource(res.id, res.isTrashed);
-                                      showToast(res.isTrashed ? 'Đã xóa vĩnh viễn tài liệu!' : 'Đã chuyển tài liệu vào thùng rác!');
-                                    }
-                                  });
-                                }}
-                                className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer border border-transparent hover:border-red-200"
-                                title={res.isTrashed ? "Xóa vĩnh viễn" : "Xóa / Chuyển vào thùng rác"}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      {/* macOS Finder Window Container */}
+      <MacOsFinderView
+        resources={resources}
+        resourceFolders={resourceFolders}
+        activeResources={activeResources}
+        visibleFolders={visibleFolders}
+        currentFolder={currentFolder}
+        currentFolderId={currentFolderId}
+        setCurrentFolderId={setCurrentFolderId}
+        navigateToFolder={navigateToFolder}
+        handleGoBack={handleGoBack}
+        handleGoForward={handleGoForward}
+        historyIdx={historyIdx}
+        folderHistory={folderHistory}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        iconSize={iconSize}
+        setIconSize={setIconSize}
+        activeCategoryFilter={activeCategoryFilter}
+        setActiveCategoryFilter={setActiveCategoryFilter}
+        activeTagFilter={activeTagFilter}
+        setActiveTagFilter={setActiveTagFilter}
+        selectedSubject={selectedSubject}
+        setSelectedSubject={setSelectedSubject}
+        selectedGrade={selectedGrade}
+        setSelectedGrade={setSelectedGrade}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        selectedResourceIds={selectedResourceIds}
+        setSelectedResourceIds={setSelectedResourceIds}
+        selectedFileForPreview={selectedFileForPreview}
+        setSelectedFileForPreview={setSelectedFileForPreview}
+        isStatsExpanded={isStatsExpanded}
+        setIsStatsExpanded={setIsStatsExpanded}
+        isFinderMaximized={isFinderMaximized}
+        setIsFinderMaximized={setIsFinderMaximized}
+        stats={stats}
+        formatFileSize={formatFileSize}
+        getCategoryBadge={getCategoryBadge}
+        getFileIcon={getFileIcon}
+        getFolderColorClass={getFolderColorClass}
+        onOpenUploadModal={() => {
+          setEditingResource(null);
+          setUploadFormData({
+            title: '',
+            description: '',
+            category: 'exam_final',
+            subject: 'Toán',
+            grade: 'Lớp 9',
+            semester: 'HK2',
+            schoolYear: '2025-2026',
+            fileType: 'docx',
+            fileSize: 320000,
+            fileName: '',
+            fileContentText: '',
+            tags: ['Toán 9', 'Đề thi'],
+            isPublic: true
+          });
+          setIsUploadModalOpen(true);
+        }}
+        onOpenFolderModal={(folder) => {
+          if (folder) {
+            setEditingFolder(folder);
+            setFolderName(folder.name);
+            setFolderDesc(folder.description || '');
+            setFolderColor(folder.color || 'sky');
+          } else {
+            setEditingFolder(null);
+            setFolderName('');
+            setFolderDesc('');
+            setFolderColor('sky');
+          }
+          setIsFolderModalOpen(true);
+        }}
+        onDeleteFolder={(folder) => {
+          setConfirmDialog({
+            isOpen: true,
+            title: `Xóa thư mục "${folder.name}"`,
+            message: 'Các tài liệu bên trong sẽ được giữ lại và chuyển ra ngoài thư mục gốc. Bạn có chắc chắn muốn xóa?',
+            confirmLabel: 'Xóa thư mục',
+            isDestructive: true,
+            onConfirm: async () => {
+              await deleteResourceFolder(folder.id);
+              if (currentFolderId === folder.id) {
+                navigateToFolder(null);
+              }
+              showAppleNotification({
+                title: 'Thành công',
+                message: `Đã xóa thư mục "${folder.name}"`,
+                type: 'success'
+              });
+            }
+          });
+        }}
+        onDeleteAllFolders={() => {
+          setConfirmDialog({
+            isOpen: true,
+            title: 'Xóa toàn bộ thư mục',
+            message: 'Tất cả thư mục sẽ bị xóa, tài liệu sẽ được đưa ra ngoài thư mục gốc. Bạn có chắc chắn không?',
+            confirmLabel: 'Xóa tất cả',
+            isDestructive: true,
+            onConfirm: async () => {
+              await deleteAllResourceFolders();
+              navigateToFolder(null);
+              showAppleNotification({
+                title: 'Thành công',
+                message: 'Đã xóa tất cả thư mục',
+                type: 'success'
+              });
+            }
+          });
+        }}
+        onDeleteResource={(res, permanent) => {
+          setConfirmDialog({
+            isOpen: true,
+            title: permanent ? `Xóa vĩnh viễn "${res.title}"` : 'Chuyển vào thùng rác',
+            message: permanent
+              ? 'Tài liệu này sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể hoàn tác. Bạn có chắc chắn không?'
+              : `Bạn có chắc chắn muốn chuyển tài liệu "${res.title}" vào thùng rác không?`,
+            confirmLabel: permanent ? 'Xóa vĩnh viễn' : 'Chuyển vào thùng rác',
+            isDestructive: true,
+            onConfirm: async () => {
+              await deleteResource(res.id, permanent);
+              showAppleNotification({
+                title: permanent ? 'Đã xóa vĩnh viễn' : 'Đã chuyển vào thùng rác',
+                message: res.title,
+                type: 'success'
+              });
+            }
+          });
+        }}
+        onBatchDelete={() => {
+          if (selectedResourceIds.length === 0) return;
+          const isTrash = activeCategoryFilter === 'trash';
+          setConfirmDialog({
+            isOpen: true,
+            title: isTrash ? `Xóa vĩnh viễn ${selectedResourceIds.length} tài liệu` : `Bỏ ${selectedResourceIds.length} tài liệu vào thùng rác`,
+            message: isTrash
+              ? 'Các tài liệu đã chọn sẽ bị xóa vĩnh viễn khỏi bộ nhớ và không thể khôi phục.'
+              : 'Các tài liệu đã chọn sẽ được chuyển vào thùng rác.',
+            confirmLabel: isTrash ? 'Xóa vĩnh viễn' : 'Chuyển vào thùng rác',
+            isDestructive: true,
+            onConfirm: async () => {
+              for (const id of selectedResourceIds) {
+                await deleteResource(id, isTrash);
+              }
+              setSelectedResourceIds([]);
+              showAppleNotification({
+                title: 'Hoàn tất',
+                message: `Đã xử lý ${selectedResourceIds.length} tài liệu`,
+                type: 'success'
+              });
+            }
+          });
+        }}
+        onViewResource={(res) => {
+          incrementResourceView(res.id);
+          setViewingResource(res);
+        }}
+        onShareResource={(res) => {
+          setShareModalResource(res);
+        }}
+        onConvertToOnlineExam={handleConvertToOnlineExam}
+        onTogglePin={togglePinResource}
+        onToggleFavorite={toggleFavoriteResource}
+        onEmptyTrash={() => {
+          setConfirmDialog({
+            isOpen: true,
+            title: 'Dọn sạch thùng rác',
+            message: 'Tất cả tài liệu trong thùng rác sẽ bị xóa vĩnh viễn. Bạn có chắc chắn không?',
+            confirmLabel: 'Dọn sạch',
+            isDestructive: true,
+            onConfirm: async () => {
+              await emptyTrash();
+              showAppleNotification({
+                title: 'Thành công',
+                message: 'Đã dọn sạch thùng rác',
+                type: 'success'
+              });
+            }
+          });
+        }}
+        showToast={(msg) => {
+          showAppleNotification({
+            title: 'Kho học liệu',
+            message: msg,
+            type: 'info'
+          });
+        }}
+      />
 
       {/* ========================================================================= */}
       {/* MODAL 1: UPLOAD / EDIT RESOURCE */}

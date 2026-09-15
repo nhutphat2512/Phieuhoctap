@@ -41,7 +41,6 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
       question: "Xác định thể thơ và phương thức biểu đạt chính của đoạn trích trên.",
       explanation: "- Thể thơ: Tự do.\n- Phương thức biểu đạt chính: Biểu cảm (kết hợp nghị luận).",
       essayRubric: "Tiêu chí chấm:\n+ Xác định đúng thể thơ tự do: 0.5 điểm.\n+ Xác định đúng phương thức biểu đạt chính: 0.25 điểm.",
-      essayMinWords: 20,
       points: 0.75
     },
     {
@@ -49,11 +48,27 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
       number: 2,
       part: "I",
       type: "essay",
-      passageText: `(Văn bản phần Đọc hiểu - Trích "Lời nhắn gửi mùa xuân xanh")`,
+      passageText: `ĐỌC ĐOẠN TRÍCH SAU VÀ THỰC HIỆN CÁC YÊU CẦU:
+
+"Nếu hạt mầm ngại ngùng trước lớp đất sâu tăm tối,
+Nó sẽ chẳng bao giờ chạm tới ánh mặt trời.
+Nếu con sóng sợ vỡ tan khi va vào ghềnh đá,
+Đại dương muôn đời chỉ là mặt nước phẳng lặng chơi vơi.
+
+Tuổi trẻ không phải là một khoảng thời gian hữu hạn,
+Mà là trạng thái của một tâm hồn dám ước mơ.
+Đừng sống như một chiếc bóng mờ bên lề năm tháng,
+Hãy thắp lửa lòng mình dẫu gió bão giăng tơ.
+
+Cuộc đời không đo bằng số hơi thở ta hít vào,
+Mà đo bằng những khoảnh khắc làm ta nghẹn ngào rung động.
+Khi bạn cho đi mà không mong đền đáp,
+Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
+
+(Trích "Lời nhắn gửi mùa xuân xanh" - Lưu Uyển Nhi)`,
       question: "Chỉ ra và phân tích hiệu quả nghệ thuật của biện pháp tu từ được sử dụng trong hai câu thơ:\n\"Nếu hạt mầm ngại ngùng trước lớp đất sâu tăm tối,\nNó sẽ chẳng bao giờ chạm tới ánh mặt trời.\"",
       explanation: "- Biện pháp tu từ: Điệp cấu trúc giả thiết - hệ quả (\"Nếu... chẳng bao giờ...\") kết hợp nghệ thuật nhân hóa (\"hạt mầm ngại ngùng\").\n- Tác dụng: \n+ Tăng tính gợi hình, tạo giọng điệu triết lý nhẹ nhàng, sâu lắng.\n+ Khẳng định chân lý: Mọi sự trưởng thành rực rỡ đều phải trải qua gian khó, thử thách âm thầm; nếu sợ hãi đối mặt với thử thách, con người sẽ không bao giờ vươn tới thành công và tỏa sáng.",
       essayRubric: "Tiêu chí chấm:\n+ Chỉ ra đúng biện pháp tu từ (điệp cấu trúc/nhân hóa): 0.25 điểm.\n+ Phân tích đúng và sâu sắc tác dụng gợi hình, gợi cảm và ý nghĩa biểu đạt: 0.5 điểm.",
-      essayMinWords: 40,
       points: 0.75
     },
     {
@@ -61,11 +76,27 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
       number: 3,
       part: "I",
       type: "essay",
-      passageText: `(Văn bản phần Đọc hiểu - Trích "Lời nhắn gửi mùa xuân xanh")`,
+      passageText: `ĐỌC ĐOẠN TRÍCH SAU VÀ THỰC HIỆN CÁC YÊU CẦU:
+
+"Nếu hạt mầm ngại ngùng trước lớp đất sâu tăm tối,
+Nó sẽ chẳng bao giờ chạm tới ánh mặt trời.
+Nếu con sóng sợ vỡ tan khi va vào ghềnh đá,
+Đại dương muôn đời chỉ là mặt nước phẳng lặng chơi vơi.
+
+Tuổi trẻ không phải là một khoảng thời gian hữu hạn,
+Mà là trạng thái của một tâm hồn dám ước mơ.
+Đừng sống như một chiếc bóng mờ bên lề năm tháng,
+Hãy thắp lửa lòng mình dẫu gió bão giăng tơ.
+
+Cuộc đời không đo bằng số hơi thở ta hít vào,
+Mà đo bằng những khoảnh khắc làm ta nghẹn ngào rung động.
+Khi bạn cho đi mà không mong đền đáp,
+Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
+
+(Trích "Lời nhắn gửi mùa xuân xanh" - Lưu Uyển Nhi)`,
       question: "Anh/Chị hiểu như thế nào về quan niệm của tác giả trong câu thơ: \"Tuổi trẻ không phải là một khoảng thời gian hữu hạn / Mà là trạng thái của một tâm hồn dám ước mơ\"?",
       explanation: "- Quan niệm khẳng định: Tuổi trẻ không đơn thuần được đo bằng số tuổi sinh học hay quy luật thời gian tuần hoàn của đời người.\n- Tuổi trẻ đích thực tồn tại trong tâm thế sống: đó là sự nhiệt huyết, khát khao khám phá, dám ước mơ, dám dấn thân và không chịu khuất phục trước khó khăn.\n- Dù ở độ tuổi nào, khi tâm hồn còn tràn đầy hoài bão và ý chí thì con người vẫn đang sống trong những năm tháng thanh xuân đẹp đẽ nhất.",
       essayRubric: "Tiêu chí chấm:\n+ Giải thích rõ nghĩa đen và nghĩa bóng của nhận định: 0.5 điểm.\n+ Bình luận sâu sắc về ý nghĩa nhân sinh của quan niệm: 0.5 điểm.",
-      essayMinWords: 50,
       points: 1.0
     },
     {
@@ -73,11 +104,27 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
       number: 4,
       part: "I",
       type: "essay",
-      passageText: `(Văn bản phần Đọc hiểu - Trích "Lời nhắn gửi mùa xuân xanh")`,
+      passageText: `ĐỌC ĐOẠN TRÍCH SAU VÀ THỰC HIỆN CÁC YÊU CẦU:
+
+"Nếu hạt mầm ngại ngùng trước lớp đất sâu tăm tối,
+Nó sẽ chẳng bao giờ chạm tới ánh mặt trời.
+Nếu con sóng sợ vỡ tan khi va vào ghềnh đá,
+Đại dương muôn đời chỉ là mặt nước phẳng lặng chơi vơi.
+
+Tuổi trẻ không phải là một khoảng thời gian hữu hạn,
+Mà là trạng thái của một tâm hồn dám ước mơ.
+Đừng sống như một chiếc bóng mờ bên lề năm tháng,
+Hãy thắp lửa lòng mình dẫu gió bão giăng tơ.
+
+Cuộc đời không đo bằng số hơi thở ta hít vào,
+Mà đo bằng những khoảnh khắc làm ta nghẹn ngào rung động.
+Khi bạn cho đi mà không mong đền đáp,
+Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
+
+(Trích "Lời nhắn gửi mùa xuân xanh" - Lưu Uyển Nhi)`,
       question: "Thông điệp nào trong đoạn trích có ý nghĩa nhất đối với anh/chị? Vì sao? (Trình bày ngắn gọn trong 5 - 7 dòng).",
       explanation: "Học sinh có thể tự do lựa chọn thông điệp tâm đắc, miễn là có lý giải thuyết phục, giàu tính nhân văn. Gợi ý:\n- Thông điệp về lòng dũng cảm đối mặt với thử thách để vươn tới ánh sáng tương lai.\n- Thông điệp về lối sống cống hiến, cho đi để nhận lại giá trị đích thực của cuộc đời.\n- Thông điệp về việc thắp sáng ngọn lửa ước mơ, không chấp nhận sống mờ nhạt.",
       essayRubric: "Tiêu chí chấm:\n+ Nêu rõ thông điệp tích cực: 0.5 điểm.\n+ Lý giải chặt chẽ, chân thành, có tính định hướng lối sống: 1.0 điểm.",
-      essayMinWords: 60,
       points: 1.5
     },
 
@@ -107,7 +154,6 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
 - Triển khai lập luận mạch lạc, lý lẽ thuyết phục, dẫn chứng thực tế (1.0đ)
 - Chính tả, ngữ pháp chuẩn xác (0.25đ)
 - Sáng tạo, cảm xúc sâu sắc (0.25đ)`,
-      essayMinWords: 150,
       points: 2.0
     },
     {
@@ -115,6 +161,24 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
       number: 6,
       part: "II",
       type: "essay",
+      passageText: `NGỮ LIỆU THAM KHẢO (ĐOẠN TRÍCH ĐỌC HIỂU):
+
+"Nếu hạt mầm ngại ngùng trước lớp đất sâu tăm tối,
+Nó sẽ chẳng bao giờ chạm tới ánh mặt trời.
+Nếu con sóng sợ vỡ tan khi va vào ghềnh đá,
+Đại dương muôn đời chỉ là mặt nước phẳng lặng chơi vơi.
+
+Tuổi trẻ không phải là một khoảng thời gian hữu hạn,
+Mà là trạng thái của một tâm hồn dám ước mơ.
+Đừng sống như một chiếc bóng mờ bên lề năm tháng,
+Hãy thắp lửa lòng mình dẫu gió bão giăng tơ.
+
+Cuộc đời không đo bằng số hơi thở ta hít vào,
+Mà đo bằng những khoảnh khắc làm ta nghẹn ngào rung động.
+Khi bạn cho đi mà không mong đền đáp,
+Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
+
+(Trích "Lời nhắn gửi mùa xuân xanh" - Lưu Uyển Nhi)`,
       question: "Câu 2 (Nghị luận văn học - 4.0 điểm):\nViết bài văn nghị luận phân tích hình tượng \"con người thắp lửa\" và chiều sâu triết lý nhân sinh được gửi gắm qua toàn bộ đoạn trích trong phần Đọc hiểu. Từ đó, bình luận về trách nhiệm của mỗi cá nhân đối với việc tạo dựng ý nghĩa cuộc sống cho chính mình.",
       explanation: `HƯỚNG DẪN LÀM BÀI NGHỊ LUẬN VĂN HỌC (4.0 ĐIỂM):
 1. MỞ BÀI:
@@ -136,7 +200,6 @@ Là khi bạn thực sự chạm vào ý nghĩa mênh mông của sự sống."
 - Triển khai hệ thống luận điểm toàn diện, phân tích sâu sắc, dẫn chứng xác đáng (2.0đ)
 - Đánh giá nghệ thuật và liên hệ bình luận trách nhiệm cá nhân (0.5đ)
 - Diễn đạt lưu loát, giàu cảm xúc, sáng tạo (0.5đ)`,
-      essayMinWords: 400,
       points: 4.0
     }
   ]

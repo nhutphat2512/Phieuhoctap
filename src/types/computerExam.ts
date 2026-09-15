@@ -54,14 +54,25 @@ export interface ComputerExam {
   updatedAt: string;
   hasListening?: boolean;
   maxListeningPlays?: number; // Chuẩn thi tiếng Anh: tối đa 2 lần nghe
+  examHeader?: string; // Tiêu đề Bộ GD&ĐT / Bìa đề thi
+  showExamHeader?: boolean; // Tùy chọn hiển thị tiêu đề bìa đề
+  teacherId?: string; // ID giáo viên tạo đề
+  teacherEmail?: string; // Email giáo viên tạo đề
   questions: ComputerExamQuestion[];
+  // Tính năng 1 Link duy nhất - Tự động xáo trộn và sinh nhiều mã đề cho 40 học sinh
+  autoShuffleForStudents?: boolean; // Mặc định bật: Học sinh cùng vào 1 link sẽ tự động nhận các mã đề khác nhau
+  variantCodes?: string[]; // Danh sách mã đề tự động luân phiên / ngẫu nhiên: ["101", "102", "103", "104"]
+  shuffleQuestions?: boolean; // Đảo thứ tự các câu hỏi
+  shuffleChoices?: boolean; // Đảo thứ tự các phương án A, B, C, D
 }
 
 export interface CandidateInfo {
   sbd: string; // Số báo danh
   name: string; // Họ và tên
   room: string; // Phòng thi
+  classRoom?: string; // Lớp học (ví dụ 12A1)
   dob?: string; // Ngày sinh
+  assignedExamCode?: string; // Mã đề được hệ thống tự động gán ngẫu nhiên cho thí sinh này (VD: 102)
 }
 
 export interface QuestionUserAnswer {
@@ -78,7 +89,10 @@ export interface ComputerExamSubmission {
   examId: string;
   examTitle: string;
   subject: string;
+  teacherId?: string; // Phân quyền giáo viên sở hữu
+  teacherEmail?: string;
   candidate: CandidateInfo;
+  assignedExamCode?: string; // Mã đề thí sinh này đã làm (VD: 102)
   startTime: string;
   submitTime: string;
   durationSeconds: number;
