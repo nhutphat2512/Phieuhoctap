@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { getExamSession, saveExamSession, saveStudentDraft, getStudentDraft } from "./_store.ts";
+import { getExamSession, saveExamSession, saveExamSubmission, saveStudentDraft, getStudentDraft } from "./_store.ts";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Access-Control-Allow-Credentials", "true");
@@ -101,9 +101,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(404).json({ error: `Phòng thi ${examCode} không tồn tại hoặc đã hết hạn.` });
       }
 
+      const reqTeacherId = String(req.query.teacherId || body?.teacherId || req.headers["x-teacher-id"] || "").trim();
+      // Bảo mật cách ly dữ liệu: Nếu phiên thi có teacherId và người truy vấn có teacherId nhưng không khớp (và không phải admin), từ chối
+      if (reqTeacherId && session.teacherId && session.teacherId !== "teacher_default" && session.teacherId !== "admin" && reqTeacherId !== "admin") {
+        if (session.teacherId !== reqTeacherId) {
+          return res.status(403).json({ error: "Bạn không có quyền truy cập bảng điểm hoặc phòng thi của giáo viên khác." });
+        }
+      }
+
       return res.status(200).json({
         status: "ok",
         examCode: session.examCode,
+        teacherId: session.teacherId,
         title: session.title,
         durationMinutes: session.durationMinutes,
         totalSubmissions: session.submissions ? session.submissions.length : 0,
@@ -386,7 +395,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         session.submissions.unshift(submission);
       }
 
-      await saveExamSession(session);
+      // Lưu song song: vào sub-collection riêng biệt để tránh race-condition
+      // VÀ cập nhật tổng thể vào phiên thi chính trong Firestore
+      await Promise.all([
+        saveExamSubmission(examCode, submission),
+        saveExamSession(session)
+      ]);
 
       return res.status(200).json({
         status: "ok",
@@ -395,10 +409,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // =========================================================================
-    // 10. ACTION: CREATE (Tạo phòng thi trực tuyến mới)
+    // 10. ACTION: UNLOCK / REASSIGN (Giáo viên mở khoá cho học sinh bị khoá thi lại)
+    // =========================================================================
+    if (action === "unlock" || action === "reassign") {
+      const { studentSbd, studentName } = body || {};
+      if (!examCode || (!studentSbd && !studentName)) {
+        return res.status(400).json({ error: "Thiếu mã phòng thi hoặc thông tin học sinh cần mở khoá." });
+      }
+
+      const session = await getExamSession(examCode);
+      if (!session) return res.status(404).json({ error: "Phòng thi không tồn tại." });
+
+      let found = false;
+      if (session.submissions) {
+        session.submissions.forEach((s: any) => {
+          if (
+            (studentSbd && (s.studentSbd || "").trim().toLowerCase() === String(studentSbd).trim().toLowerCase()) ||
+            (studentName && (s.studentName || "").trim().toLowerCase() === String(studentName).trim().toLowerCase())
+          ) {
+            s.status = "in_progress";
+            s.violationCount = 0;
+            s.isLocked = false;
+            found = true;
+          }
+        });
+      }
+
+      if (found) {
+        await saveExamSession(session);
+      }
+
+      return res.status(200).json({
+        status: "ok",
+        message: "Đã mở khoá (reassign) thành công cho học sinh tiếp tục làm bài!"
+      });
+    }
+
+    // =========================================================================
+    // 11. ACTION: CREATE (Tạo phòng thi trực tuyến mới)
     // =========================================================================
     if (action === "create" || (req.method === "POST" && body?.questions)) {
-      const { title, subject, grade, durationMinutes, antiCheat, questions, customCode } = body || {};
+      const { title, subject, grade, durationMinutes, antiCheat, questions, customCode, teacherId, teacherEmail } = body || {};
 
       if (!questions || !Array.isArray(questions) || questions.length === 0) {
         return res.status(400).json({ error: "Đề thi phải có ít nhất 1 câu hỏi." });
@@ -409,8 +460,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         newCode = "THI-" + Math.floor(100000 + Math.random() * 900000);
       }
 
-      const newSession = {
+      const resolvedTeacherId = String(teacherId || req.headers["x-teacher-id"] || "teacher_default").trim();
+      const resolvedTeacherEmail = String(teacherEmail || req.headers["x-teacher-email"] || "").trim();
+
+      const newSession: any = {
         examCode: newCode,
+        teacherId: resolvedTeacherId,
+        teacherEmail: resolvedTeacherEmail,
         title: title || "Bài thi Trực tuyến",
         subject: subject || "Chung",
         grade: grade || "12",
@@ -426,11 +482,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         submissions: []
       };
 
+      // Đảm bảo await ghi hoàn tất vào Firestore trước khi phản hồi
       await saveExamSession(newSession);
 
       return res.status(200).json({
         status: "ok",
         examCode: newCode,
+        teacherId: resolvedTeacherId,
         durationMinutes: newSession.durationMinutes,
         totalQuestions: questions.length,
         message: "Khởi tạo phòng thi thành công!"

@@ -42,6 +42,17 @@ service cloud.firestore {
     // 🔒 5. Phòng thi Online & Lớp học Online (Bảo vệ tính toàn vẹn đề thi)
     match /online_exams/{examId} {
       allow read, write: if true;
+      match /submissions/{subId} {
+        allow read, write: if true;
+      }
+    }
+
+    match /computer_exam_bank/{examId} {
+      allow read, write: if true;
+    }
+
+    match /computer_exam_submissions/{subId} {
+      allow read, write: if true;
     }
 
     match /online_classes/{classId} {

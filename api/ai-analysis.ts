@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import JSZip from "jszip";
 import { parseExamInternal, parseStudentListInternal, gradeSubmissionInternal } from "./_parser.ts";
 
 async function extractTextFromPdfBuffer(buffer: Buffer): Promise<string> {
@@ -14,6 +15,35 @@ async function extractTextFromPdfBuffer(buffer: Buffer): Promise<string> {
   } catch (err) {
     console.warn("Lỗi trích xuất văn bản PDF:", err);
     return "";
+  }
+}
+
+async function extractImagesFromDocxBuffer(buffer: Buffer): Promise<Array<{ mimeType: string; data: string }>> {
+  try {
+    const zip = await JSZip.loadAsync(buffer);
+    const mediaFiles = Object.keys(zip.files).filter((k) =>
+      k.startsWith("word/media/") && /\.(png|jpe?g|webp|gif|bmp)$/i.test(k)
+    );
+    mediaFiles.sort((a, b) => {
+      const numA = parseInt(a.replace(/\D/g, "") || "0", 10);
+      const numB = parseInt(b.replace(/\D/g, "") || "0", 10);
+      return numA - numB;
+    });
+    const images: Array<{ mimeType: string; data: string }> = [];
+    for (const f of mediaFiles) {
+      const file = zip.file(f);
+      if (file) {
+        const ext = f.split(".").pop()?.toLowerCase() || "png";
+        const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
+        const b64 = await file.async("base64");
+        images.push({ mimeType: mime, data: b64 });
+      }
+      if (images.length >= 20) break;
+    }
+    return images;
+  } catch (e) {
+    console.warn("Lỗi trích xuất ảnh từ docx:", e);
+    return [];
   }
 }
 
@@ -411,7 +441,7 @@ ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\
     }
 
     // =========================================================================
-    // 4. LUỒNG: BÓC TÁCH & SOẠN ĐỀ THI TỰ ĐỘNG (parse-exam) - 100% LOCAL PARSER
+    // 4. LUỒNG: BÓC TÁCH & SOẠN ĐỀ THI TỰ ĐỘNG (parse-exam) BẰNG AI CHUẨN BỘ GD&ĐT
     // =========================================================================
     const { files, fileBase64, mimeType, fileName, rawText, promptCustom } = body || {};
 
@@ -423,6 +453,7 @@ ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\
     }
 
     let docxExtractedTexts: string[] = [];
+    let inlineGeminiFiles: Array<{ inlineData: { mimeType: string; data: string } }> = [];
 
     if (inputFiles.length > 0) {
       for (let i = 0; i < inputFiles.length; i++) {
@@ -432,12 +463,31 @@ ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\
         const fName = (item.fileName || `Tệp ${i + 1}`).toLowerCase();
         const mType = (item.mimeType || "").toLowerCase();
 
+        // Image files can be sent directly to Gemini multimodal
+        if (mType.startsWith("image/")) {
+          inlineGeminiFiles.push({
+            inlineData: {
+              mimeType: item.mimeType,
+              data: item.fileBase64
+            }
+          });
+          continue;
+        }
+
         if (mType === "application/pdf" || fName.endsWith(".pdf")) {
           try {
             const buffer = Buffer.from(item.fileBase64, "base64");
             const pdfText = await extractTextFromPdfBuffer(buffer);
             if (pdfText && pdfText.trim()) {
               docxExtractedTexts.push(`[Nội dung tệp PDF ${item.fileName || `Tệp ${i + 1}`}]:\n${pdfText.trim()}`);
+            } else {
+              // If PDF is scanned images, send to Gemini as inlineData
+              inlineGeminiFiles.push({
+                inlineData: {
+                  mimeType: "application/pdf",
+                  data: item.fileBase64
+                }
+              });
             }
           } catch (pdfErr: any) {
             console.warn("Lỗi đọc tệp pdf:", pdfErr?.message);
@@ -450,6 +500,12 @@ ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\
             if (extractedText && extractedText.trim()) {
               docxExtractedTexts.push(`[Nội dung tệp Word ${item.fileName || `Tệp ${i + 1}`}]:\n${extractedText.trim()}`);
             }
+
+            // Trích xuất hình ảnh nhúng bên trong file DOCX từ word/media/ để gửi trực tiếp cho Gemini
+            const docxImages = await extractImagesFromDocxBuffer(buffer);
+            docxImages.forEach((img) => {
+              inlineGeminiFiles.push({ inlineData: img });
+            });
           } catch (docxErr: any) {
             console.warn("Lỗi đọc tệp docx:", docxErr?.message);
           }
@@ -478,6 +534,226 @@ ${answerKey ? `ĐÁP ÁN & THANG ĐIỂM CHUẨN CỦA GIÁO VIÊN ĐẦU VÀO:\
       }
     }
 
+    const combinedExtractedText = [...docxExtractedTexts, rawText || ""].filter(Boolean).join("\n\n").trim();
+
+    // -------------------------------------------------------------------------
+    // AI SCANNING VỚI GEMINI (NẾU CÓ KEY VÀ DỮ LIỆU ĐẦU VÀO)
+    // -------------------------------------------------------------------------
+    if (apiKey && (combinedExtractedText.length > 20 || inlineGeminiFiles.length > 0)) {
+      try {
+        const aiPrompt = `Bạn là Chuyên gia Khảo thí và Đo lường Giáo dục Quốc gia chuyên trách cấu trúc đề thi Tốt nghiệp THPT theo chương trình GDPT 2018 của Bộ GD&ĐT Việt Nam.
+Nhiệm vụ: Phân tích, bóc tách và chuẩn hóa 100% đề thi của TẤT CẢ các môn học (Toán, Vật lí, Hóa học, Sinh học, Lịch sử, Địa lí, GDKT&PL, Tin học, Tiếng Anh, Ngữ văn).
+
+QUY TẮC BẮT BUỘC THEO QUY CHẾ BỘ GD&ĐT:
+1. BẮT BUỘC QUÉT TÁCH BIỆT RÕ RÀNG 3 PHẦN ĐỘC LẬP CỦA ĐỀ THI:
+   - Phần 1 (PART I - MULTIPLE_CHOICE): Câu hỏi trắc nghiệm 4 lựa chọn A, B, C, D (chọn 1 phương án đúng duy nhất). Thường gồm 18 câu (từ Câu 1 đến Câu 18 với Toán/KHTN) hoặc 24-40 câu với Tiếng Anh/KHXH. Đặt part: "I", type: "MULTIPLE_CHOICE". Xác định correctAnswer (0=A, 1=B, 2=C, 3=D). Nếu là bài đọc hiểu Tiếng Anh hoặc đoạn ngữ liệu đọc hiểu Sử/Địa/Văn, bắt buộc trích xuất toàn bộ văn bản ngữ liệu vào trường "passage".
+   - Phần 2 (PART II - TRUE_FALSE): Câu hỏi trắc nghiệm Đúng/Sai gồm đúng 4 câu (Câu 1 đến Câu 4). Mỗi câu bắt buộc gồm 4 ý con a, b, c, d độc lập (mảng tfItems: [{label: "a", text: "...", isCorrect: boolean}, {label: "b", text: "...", isCorrect: boolean}, {label: "c", text: "...", isCorrect: boolean}, {label: "d", text: "...", isCorrect: boolean}]). Đặt part: "II", type: "TRUE_FALSE". TUYỆT ĐỐI KHÔNG biến 4 ý a,b,c,d thành phương án chọn 1 A,B,C,D.
+   - Phần 3 (PART III - SHORT_ANSWER): Câu hỏi trắc nghiệm trả lời ngắn gồm đúng 6 câu (Câu 1 đến Câu 6). Thí sinh tự điền số hoặc kết quả tính toán vào trường "shortAnswer" (chuỗi đáp số). Đặt part: "III", type: "SHORT_ANSWER".
+   - Phần 4 (PART IV - ESSAY): Nếu đề thi có phần Tự luận/Viết đoạn văn/Nghị luận (như môn Ngữ văn), đặt part: "IV", type: "ESSAY".
+
+2. QUY TẮC ĐÁNH MÃ ĐỊNH DANH ID VÀ SỐ THỨ TỰ (CHỐNG TRÙNG CÂU HỎI TUYỆT ĐỐI):
+   - Đánh mã định danh ID duy nhất theo đúng format chuẩn của Bộ:
+     + Phần 1: part1_q1 -> part1_q18 (hoặc tiếp tục đến câu cuối cùng của Phần 1).
+     + Phần 2: part2_q1 -> part2_q4.
+     + Phần 3: part3_q1 -> part3_q6.
+     + Phần 4: part4_q1 -> part4_q2 (nếu có tự luận).
+   - Số thứ tự "number" của câu hỏi phải đánh lại từ 1 cho từng phần riêng biệt (Phần 1 có câu 1 đến 18; Phần 2 có câu 1 đến 4; Phần 3 có câu 1 đến 6).
+   - Tuyệt đối KHÔNG gộp hoặc đè số thứ tự của Phần 2 hay Phần 3 vào Phần 1.
+
+3. Định dạng Công thức & Ký hiệu Khoa học:
+   - BẮT BUỘC chuẩn hóa mọi công thức Toán học, Vật lí, Hóa học (chỉ số trên dưới ion, số mũ, phân số, tích phân, căn thức, phương trình phản ứng hóa học) sang cú pháp chuẩn LaTeX đặt trong cặp dấu $...$ (ví dụ: $\\text{Fe}^{3+}$, $\\text{Cl}^-$, $\\frac{a}{b}$, $\\int_{a}^{b} f(x)dx$, $\\sqrt{x^2+1}$).
+   - Đánh dấu "hasImage: true" và trích xuất mô tả chi tiết vào "imagePrompt" nếu câu hỏi có bảng biến thiên, đồ thị hàm số, hình học không gian hoặc sơ đồ/hình vẽ thí nghiệm.
+
+4. Chống sót câu và chống trùng lặp:
+   - Quét tuần tự từng trang từ câu đầu tiên đến câu cuối cùng của đề thi.
+   - Không được tự ý bỏ qua bất kỳ câu nào trong tài liệu.
+   - Không được sinh câu hỏi trùng lặp hoặc tự bịa thêm câu ngoài tài liệu.
+
+${promptCustom ? `YÊU CẦU BỔ SUNG TỪ GIÁO VIÊN: ${promptCustom}\n` : ""}`;
+
+        const contents: any[] = [{ text: aiPrompt }];
+
+        // Add inline files (images or PDFs)
+        inlineGeminiFiles.forEach(fileObj => {
+          contents.push(fileObj);
+        });
+
+        // Add extracted text
+        if (combinedExtractedText) {
+          contents.push({
+            text: `NỘI DUNG TÀI LIỆU ĐỀ THI CẦN BÓC TÁCH:\n---\n${combinedExtractedText.substring(0, 100000)}\n---`
+          });
+        }
+
+        let aiExamResponse: any = null;
+        for (const modelName of modelsToTry) {
+          try {
+            aiExamResponse = await ai.models.generateContent({
+              model: modelName,
+              contents,
+              config: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    subject: { type: Type.STRING },
+                    grade: { type: Type.STRING },
+                    durationMinutes: { type: Type.NUMBER },
+                    questions: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          number: { type: Type.NUMBER },
+                          part: { type: Type.STRING, enum: ["I", "II", "III", "IV"] },
+                          type: { type: Type.STRING, enum: ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "ESSAY"] },
+                          question: { type: Type.STRING },
+                          passage: { type: Type.STRING },
+                          options: {
+                            type: Type.ARRAY,
+                            items: { type: Type.STRING }
+                          },
+                          correctAnswer: { type: Type.NUMBER },
+                          tfItems: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                label: { type: Type.STRING, enum: ["a", "b", "c", "d"] },
+                                text: { type: Type.STRING },
+                                isCorrect: { type: Type.BOOLEAN }
+                              },
+                              required: ["label", "text", "isCorrect"]
+                            }
+                          },
+                          shortAnswer: { type: Type.STRING },
+                          hasImage: { type: Type.BOOLEAN },
+                          imagePrompt: { type: Type.STRING },
+                          explanation: { type: Type.STRING }
+                        },
+                        required: ["number", "type", "question"]
+                      }
+                    }
+                  },
+                  required: ["title", "subject", "questions"]
+                }
+              }
+            });
+            if (aiExamResponse && aiExamResponse.text) break;
+          } catch (modelErr) {
+            console.warn(`Thử model ${modelName} cho parse-exam không thành công, tiếp tục model khác...`);
+          }
+        }
+
+        if (aiExamResponse && aiExamResponse.text) {
+          let rawJson = (aiExamResponse.text || "").trim();
+          if (rawJson.startsWith("```json")) {
+            rawJson = rawJson.replace(/^```json\s*/i, "").replace(/\s*```$/i, "");
+          } else if (rawJson.startsWith("```")) {
+            rawJson = rawJson.replace(/^```\s*/i, "").replace(/\s*```$/i, "");
+          }
+
+          const parsedObj = JSON.parse(rawJson || "{}");
+          if (parsedObj.questions && Array.isArray(parsedObj.questions) && parsedObj.questions.length > 0) {
+            // Chuẩn hóa câu hỏi sang định dạng tương thích 100% với hệ thống máy tính
+            // Tách biệt 3 phần rõ ràng và đánh mã ID duy nhất: part1_q1 -> part1_q18, part2_q1 -> part2_q4, part3_q1 -> part3_q6
+            let lastPassage = "";
+            const partCounters: Record<string, number> = { I: 0, II: 0, III: 0, IV: 0 };
+            const seenIds = new Set<string>();
+
+            const normalizedQuestions = parsedObj.questions.map((q: any, idx: number) => {
+              const qTypeStr = (q.type || "").toUpperCase();
+              const isTf = qTypeStr === "TRUE_FALSE" || (q.tfItems && q.tfItems.length > 0);
+              const isShort = qTypeStr === "SHORT_ANSWER" || q.shortAnswer !== undefined;
+              const isEssay = qTypeStr === "ESSAY";
+
+              // Xác định Part chuẩn hóa
+              let partKey: "I" | "II" | "III" | "IV" = "I";
+              if (q.part === "II" || isTf) partKey = "II";
+              else if (q.part === "III" || isShort) partKey = "III";
+              else if (q.part === "IV" || isEssay) partKey = "IV";
+              else partKey = "I";
+
+              const partNum = partKey === "I" ? 1 : partKey === "II" ? 2 : partKey === "III" ? 3 : 4;
+              partCounters[partKey] = (partCounters[partKey] || 0) + 1;
+
+              // Số thứ tự trong phần (1..18 cho Phần 1, 1..4 cho Phần 2, 1..6 cho Phần 3)
+              const qNumInPart = (typeof q.number === "number" && q.number > 0 && q.number <= 60)
+                ? q.number
+                : partCounters[partKey];
+
+              // Mã định danh ID duy nhất: part1_q1 -> part1_q18, part2_q1 -> part2_q4, part3_q1 -> part3_q6
+              let uniqueId = `part${partNum}_q${qNumInPart}`;
+              if (seenIds.has(uniqueId)) {
+                uniqueId = `part${partNum}_q${qNumInPart}_${idx + 1}`;
+              }
+              seenIds.add(uniqueId);
+
+              if (q.passage && q.passage.trim().length > 20) {
+                lastPassage = q.passage.trim();
+              }
+
+              // Mặc định câu trong cùng cụm đọc hiểu (nhất là Tiếng Anh / Ngữ Văn) được kế thừa passage
+              const effectivePassage = q.passage?.trim() || lastPassage || undefined;
+
+              // Format options
+              let opts = Array.isArray(q.options) ? q.options : [];
+              if (isTf && opts.length === 0 && Array.isArray(q.tfItems)) {
+                opts = q.tfItems.map((item: any) => `${item.label}) ${item.text}`);
+              }
+
+              // Format tfStatements
+              const tfStatements = Array.isArray(q.tfItems) && q.tfItems.length > 0
+                ? q.tfItems.map((item: any) => ({
+                    id: `stmt-${item.label}`,
+                    label: item.label,
+                    text: item.text,
+                    isCorrect: !!item.isCorrect
+                  }))
+                : undefined;
+
+              const tfAnswers = Array.isArray(q.tfItems) && q.tfItems.length > 0
+                ? q.tfItems.map((item: any) => !!item.isCorrect)
+                : undefined;
+
+              return {
+                id: uniqueId,
+                number: qNumInPart,
+                part: partKey,
+                type: isTf ? "true_false" : isShort ? "short_answer" : isEssay ? "essay" : "mcq",
+                question: q.question,
+                passageText: effectivePassage,
+                options: opts,
+                correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+                tfStatements,
+                tfAnswers,
+                shortAnswerKey: q.shortAnswer ? String(q.shortAnswer).trim() : undefined,
+                explanation: q.explanation || "Đáp án chuẩn trích xuất từ đề thi.",
+                hasImage: !!q.hasImage,
+                imagePrompt: q.imagePrompt || undefined,
+                points: isTf ? 1.0 : isShort ? 0.25 : isEssay ? 2.0 : 0.25
+              };
+            });
+
+            return res.status(200).json({
+              status: "success",
+              data: {
+                title: parsedObj.title || "Đề Thi Trắc Nghiệm Chuẩn",
+                subject: parsedObj.subject || "Toán Học",
+                grade: parsedObj.grade || "Lớp 12",
+                durationMinutes: parsedObj.durationMinutes || 50,
+                questions: normalizedQuestions
+              }
+            });
+          }
+        }
+      } catch (aiErr: any) {
+        console.warn("AI parse-exam gặp cảnh báo, chuyển sang bộ parser nội bộ tối ưu:", aiErr?.message);
+      }
+    }
+
+    // Dự phòng an toàn 100% bằng bộ phân tích nội bộ (Local Parser)
     const localResult = parseExamInternal({
       docxExtractedTexts,
       rawText,

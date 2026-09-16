@@ -4,6 +4,8 @@
 
 export interface ParsedQuestion {
   id: string;
+  number?: number;
+  part?: string;
   question: string;
   type?: "mcq" | "true_false" | "short_answer";
   options: string[];
@@ -505,8 +507,14 @@ export function parseExamInternal(params: {
         }
       }
 
+      const partLetter = activeSectionType === "true_false" ? "II" : activeSectionType === "short_answer" ? "III" : "I";
+      const partNumber = partLetter === "II" ? 2 : partLetter === "III" ? 3 : 1;
+      const uniqueQId = `part${partNumber}_q${qNumber}`;
+
       questions.push({
-        id: `q-${Date.now()}-${questions.length + 1}`,
+        id: questions.some(q => q.id === uniqueQId) ? `${uniqueQId}_${questions.length + 1}` : uniqueQId,
+        number: qNumber,
+        part: partLetter,
         question: qText,
         type: qType,
         options,
