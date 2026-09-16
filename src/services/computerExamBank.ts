@@ -1,27 +1,30 @@
 import { doc, getDoc, setDoc, getDocs, collection, deleteDoc } from "firebase/firestore";
 import { db } from "../store";
 import { ComputerExam, ComputerExamSubmission } from "../types/computerExam";
-import { EXAM_TOAN_101 } from "./examData/toan101";
-import { EXAM_TIENG_ANH_102 } from "./examData/tiengAnh102";
-import { EXAM_HOA_HOC_103 } from "./examData/hoaHoc103";
-import { EXAM_VAT_LI_104 } from "./examData/vatLi104";
-import { EXAM_LICH_SU_105 } from "./examData/lichSu105";
-import { EXAM_NGU_VAN_106 } from "./examData/nguVan106";
 
 const LOCAL_STORAGE_KEY = "phong_thi_may_tinh_exam_bank_v2";
 const LEGACY_STORAGE_KEY = "phong_thi_may_tinh_exam_bank";
 const DELETED_IDS_KEY = "phong_thi_deleted_exam_ids";
 const SUBMISSIONS_STORAGE_KEY = "phong_thi_may_tinh_submissions";
 
-// Pre-seeded standard mock exams matching computer graduation exam structure with FULL realistic questions
-export const INITIAL_COMPUTER_EXAMS: ComputerExam[] = [
-  EXAM_TOAN_101,
-  EXAM_TIENG_ANH_102,
-  EXAM_HOA_HOC_103,
-  EXAM_VAT_LI_104,
-  EXAM_LICH_SU_105,
-  EXAM_NGU_VAN_106
-];
+// Pre-seeded standard mock exams - Cleaned: No mock data fallbacks
+export const INITIAL_COMPUTER_EXAMS: ComputerExam[] = [];
+
+// Hàm lọc và triệt tiêu toàn bộ mock exam cũ hoặc fallback đề toán 101
+export const isMockOrSampleExam = (e: any): boolean => {
+  if (!e) return true;
+  const id = typeof e.id === "string" ? e.id.toLowerCase() : "";
+  const title = typeof e.title === "string" ? e.title.toLowerCase() : "";
+  const code = typeof e.examCode === "string" ? e.examCode.trim() : "";
+  
+  if (id.startsWith("mock-") || id.startsWith("sample-")) return true;
+  if (id === "exam-toan-101" || id === "toan-101" || id === "toan12-101" || id === "preset-toan12-2026") return true;
+  if (title.includes("môn toán học (mã đề 101)")) return true;
+  if (title.includes("môn toán (mã đề 0101)")) return true;
+  if (title.includes("đề thi thử tốt nghiệp thpt trên máy tính - môn toán học")) return true;
+  if (title.includes("đề thi tham khảo tốt nghiệp thpt 2026 - môn toán")) return true;
+  return false;
+};
 
 export class ComputerExamBankService {
   private static getDeletedIds(): Set<string> {
@@ -35,7 +38,22 @@ export class ComputerExamBankService {
     return new Set<string>();
   }
 
-  // Load all exams (Firestore with local fallback & auto-upgrade to full exams)
+  // Synchronously get all non-mock exams cached in memory/localStorage
+  static getAllExams(): ComputerExam[] {
+    const deletedIds = this.getDeletedIds();
+    const savedV2 = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (savedV2) {
+      try {
+        const parsed = JSON.parse(savedV2);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(e => e && !isMockOrSampleExam(e) && !deletedIds.has(e.id));
+        }
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  // Load all exams (Firestore with local fallback) - strictly user-created exams, no mock exams
   static async getExams(): Promise<ComputerExam[]> {
     const deletedIds = this.getDeletedIds();
 
@@ -47,15 +65,13 @@ export class ComputerExamBankService {
           const list: ComputerExam[] = [];
           snapshot.forEach(docSnap => {
             const exam = docSnap.data() as ComputerExam;
-            if (!deletedIds.has(exam.id)) {
+            if (exam && !isMockOrSampleExam(exam) && !deletedIds.has(exam.id)) {
               list.push(exam);
             }
           });
           if (list.length > 0) {
-            // Check if any default exam has been upgraded with full questions
-            const merged = this.ensureFullDefaultExams(list, deletedIds);
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-            return merged;
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
+            return list;
           }
         }
       }
@@ -63,14 +79,15 @@ export class ComputerExamBankService {
       console.warn("Firestore computer exam bank query notice, using local cache:", err);
     }
 
-    // Check v2 storage first
+    // Check v2 storage
     const savedV2 = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (savedV2) {
       try {
         const parsed = JSON.parse(savedV2);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const valid = parsed.filter(e => !deletedIds.has(e.id));
-          return this.ensureFullDefaultExams(valid, deletedIds);
+          const valid = parsed.filter(e => e && !isMockOrSampleExam(e) && !deletedIds.has(e.id));
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(valid));
+          return valid;
         }
       } catch (e) {}
     }
@@ -81,64 +98,26 @@ export class ComputerExamBankService {
       try {
         const parsed = JSON.parse(legacy);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const valid = parsed.filter(e => !deletedIds.has(e.id));
-          const upgraded = this.ensureFullDefaultExams(valid, deletedIds);
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(upgraded));
-          return upgraded;
+          const valid = parsed.filter(e => e && !isMockOrSampleExam(e) && !deletedIds.has(e.id));
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(valid));
+          return valid;
         }
       } catch (e) {}
     }
 
-    // Default pre-seeded full official exams
-    const initialFiltered = INITIAL_COMPUTER_EXAMS.filter(e => !deletedIds.has(e.id));
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initialFiltered));
-    return initialFiltered;
+    return [];
   }
 
-  // Ensures default mock exams contain the full set of questions rather than old 5-6 question stubs
+  // Ensure mock exams are not automatically re-injected
   private static ensureFullDefaultExams(existingList: ComputerExam[], deletedIds: Set<string>): ComputerExam[] {
-    const list = [...existingList];
-    let hasChanges = false;
-
-    INITIAL_COMPUTER_EXAMS.forEach(defaultExam => {
-      if (deletedIds.has(defaultExam.id)) return; // Never restore an explicitly deleted exam!
-
-      const idx = list.findIndex(e => e.id === defaultExam.id);
-      if (idx === -1) {
-        list.push(defaultExam);
-        hasChanges = true;
-      } else {
-        // If current exam has fewer questions than the full standard set, upgrade it
-        if (list[idx].questions.length < defaultExam.questions.length) {
-          list[idx] = {
-            ...defaultExam,
-            title: list[idx].title || defaultExam.title
-          };
-          hasChanges = true;
-        }
-      }
-    });
-
-    if (hasChanges) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-    }
-    return list;
+    return existingList.filter(e => e && !isMockOrSampleExam(e) && !deletedIds.has(e.id));
   }
 
-  // Reset exam bank back to the official default question sets
+  // Clear or reset exam bank (cleans out any lingering mock exams)
   static async resetToDefaultExams(): Promise<ComputerExam[]> {
     localStorage.removeItem(DELETED_IDS_KEY);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_COMPUTER_EXAMS));
-    try {
-      if (db) {
-        for (const exam of INITIAL_COMPUTER_EXAMS) {
-          await setDoc(doc(db, "computer_exam_bank", exam.id), exam, { merge: true });
-        }
-      }
-    } catch (e) {
-      console.warn("Error syncing reset to Firestore:", e);
-    }
-    return INITIAL_COMPUTER_EXAMS;
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
+    return [];
   }
 
   // Save or update an exam (Admin)

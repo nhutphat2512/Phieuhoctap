@@ -100,5 +100,6 @@ export interface ComputerExamSubmission {
   totalScore: number;
   correctCount: number;
   totalQuestions: number;
+  violationsCount?: number; // Số lần vi phạm rời màn hình hoặc thoát toàn màn hình
   answers: Record<string, QuestionUserAnswer>;
 }

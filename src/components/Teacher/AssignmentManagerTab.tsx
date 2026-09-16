@@ -954,7 +954,7 @@ function CreateEditAssignmentModal({
             <div className="space-y-3">
               {questions.map((q, qIndex) => (
                 <div
-                  key={q.id}
+                  key={q.id ? `${q.id}_asg_${qIndex}` : `asg_q_${qIndex}`}
                   className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1328,7 +1328,7 @@ function GradingDetailModal({
 
               return (
                 <div
-                  key={q.id}
+                  key={q.id ? `${q.id}_subm_${idx}` : `subm_q_${idx}`}
                   className={`p-3.5 rounded-2xl border ${
                     isMC
                       ? isCorrect
@@ -1648,7 +1648,7 @@ function StudentTestPreviewModal({
 
           {assignment.questions.map((q, idx) => (
             <div
-              key={q.id}
+              key={q.id ? `${q.id}_prev_${idx}` : `prev_q_${idx}`}
               className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-3"
             >
               <div className="text-xs font-bold text-slate-800 dark:text-slate-100">

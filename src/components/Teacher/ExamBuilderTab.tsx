@@ -3074,6 +3074,16 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
             {/* NỘI DUNG CÁCH 1: TẢI TỆP (APPLE DROPZONE) */}
             {uploadInputType === "file" && (
               <div className="space-y-4">
+                {/* Banner khuyến cáo hình ảnh */}
+                <div className="p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3 text-amber-900 dark:text-amber-200 text-xs sm:text-sm">
+                  <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                  <div className="space-y-0.5 text-left">
+                    <p className="font-bold">Lưu ý quan trọng đối với đề thi có hình ảnh, bảng biểu:</p>
+                    <p className="leading-relaxed text-amber-800 dark:text-amber-300">
+                      Đối với đề thi có chứa hình vẽ, đồ thị, sơ đồ thí nghiệm: Khuyến khích tải lên định dạng PDF hoặc Ảnh để AI quét trọn vẹn 100% hình ảnh.
+                    </p>
+                  </div>
+                </div>
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -3130,6 +3140,14 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
                         </span>
                         <span className="px-2.5 py-1 bg-white/80 dark:bg-slate-800/80 rounded-full border border-slate-200/60 dark:border-white/10 shadow-2xs">
                           Ảnh chụp (JPG, PNG)
+                        </span>
+                      </div>
+
+                      {/* Image recommendation notice */}
+                      <div className="mt-3 p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-start gap-2.5 text-left max-w-lg mx-auto shadow-xs">
+                        <span className="text-amber-600 dark:text-amber-400 text-sm mt-0.5">⚠️</span>
+                        <span>
+                          <strong>Lưu ý:</strong> Đối với đề thi có chứa hình vẽ, đồ thị, sơ đồ thí nghiệm: Khuyến khích tải lên định dạng PDF hoặc Ảnh để AI quét trọn vẹn 100% hình ảnh.
                         </span>
                       </div>
                     </div>
@@ -3525,7 +3543,7 @@ Lời giải: Ampe (kí hiệu là A) là đơn vị đo cường độ dòng đ
             ) : (
               exam.questions.map((q, idx) => (
               <div
-                key={q.id || idx}
+                key={q.id ? `${q.id}_exambuilder_${idx}` : `builder_q_${idx}`}
                 className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs hover:border-indigo-300 dark:hover:border-slate-700 transition-all space-y-3"
               >
                 {/* Header bar: Badges and Action Controls */}

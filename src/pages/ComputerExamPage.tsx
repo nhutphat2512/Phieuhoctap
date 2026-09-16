@@ -60,11 +60,12 @@ export default function ComputerExamPage() {
   const location = useLocation();
   const { code: routeCode } = useParams<{ code?: string }>();
 
-  // Steps: "select_exam" | "candidate_info" | "testing" | "result"
-  const [currentStep, setCurrentStep] = useState<"select_exam" | "candidate_info" | "testing" | "result">("select_exam");
+  // Steps: "select_exam" | "candidate_info" | "testing" | "result" | "not_found"
+  const [currentStep, setCurrentStep] = useState<"select_exam" | "candidate_info" | "testing" | "result" | "not_found">("select_exam");
+  const [notFoundCode, setNotFoundCode] = useState<string | null>(null);
 
   // Exam list & Selected Exam
-  const [exams, setExams] = useState<ComputerExam[]>(INITIAL_COMPUTER_EXAMS);
+  const [exams, setExams] = useState<ComputerExam[]>([]);
   const [selectedExam, setSelectedExam] = useState<ComputerExam | null>(null);
   const [subjectFilter, setSubjectFilter] = useState<string>("Tất cả");
 
@@ -277,6 +278,11 @@ export default function ComputerExamPage() {
             type: "info",
             duration: 4000
           });
+        } else {
+          // Strict error screen when code is invalid or exam doesn't exist
+          setNotFoundCode(effectiveCode || queryParamId || effectiveRouteParam);
+          setSelectedExam(null);
+          setCurrentStep("not_found");
         }
       }
     }
@@ -617,6 +623,7 @@ export default function ComputerExamPage() {
       totalScore: 10,
       correctCount,
       totalQuestions: selectedExam.questions.length,
+      violationsCount: tabSwitchCount,
       answers: userAnswers
     };
 
@@ -876,6 +883,47 @@ export default function ComputerExamPage() {
   };
 
   // ----------------------------------------------------
+  // STEP: EXAM NOT FOUND ERROR
+  // ----------------------------------------------------
+  if (currentStep === "not_found") {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="liquid-card max-w-md w-full p-8 rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-white/95 dark:bg-slate-900/95 shadow-2xl text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
+          <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400 shadow-sm">
+            <AlertTriangle className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-snug">
+              Mã đề thi không tồn tại hoặc phòng thi chưa mở
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Không tìm thấy đề thi với mã <strong className="font-mono text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-900">{notFoundCode || routeCode || "---"}</strong>. Vui lòng kiểm tra lại đường dẫn phòng thi do giáo viên cung cấp.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col gap-2.5">
+            <button
+              onClick={() => {
+                setNotFoundCode(null);
+                setCurrentStep("select_exam");
+                navigate("/thi-thu");
+              }}
+              className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl transition shadow-md shadow-blue-500/20 cursor-pointer text-sm"
+            >
+              Xem Danh Sách Đề Thi Khác
+            </button>
+            <button
+              onClick={() => navigate("/")}
+              className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl transition cursor-pointer text-xs"
+            >
+              Về Trang Chủ
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------
   // STEP 1: EXAM SELECTOR LOBBY
   // ----------------------------------------------------
   if (currentStep === "select_exam") {
@@ -977,71 +1025,95 @@ export default function ComputerExamPage() {
           </div>
 
           {/* Exams Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredExams.map(exam => (
-              <div
-                key={exam.id}
-                className="liquid-card rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-black">
-                      Môn: {exam.subject}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-500">
-                        Mã: <strong className="text-slate-800 dark:text-slate-200">{exam.examCode}</strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteExamInLobby(e, exam.id, exam.title)}
-                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
-                        title="Xóa đề thi này"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <h4 className="text-base font-black text-slate-900 dark:text-slate-100 mb-2 line-clamp-2">
-                    {exam.title}
-                  </h4>
-
-                  <div className="grid grid-cols-2 gap-2 my-4 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-amber-500" />
-                      <span>{exam.durationMinutes} phút</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-indigo-500" />
-                      <span>{exam.totalQuestions || exam.questions.length} câu hỏi</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 col-span-2">
-                      <Layers className="w-4 h-4 text-emerald-500" />
-                      <span>Đầy đủ Phần I, II (Đúng/Sai), III (Điền số)</span>
-                    </div>
-                    {exam.hasListening && (
-                      <div className="flex items-center gap-1.5 col-span-2 text-rose-600 dark:text-rose-400">
-                        <Volume2 className="w-4 h-4" />
-                        <span>Có bài thi Nghe (Tối đa 2 lần nghe)</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
+          {filteredExams.length === 0 ? (
+            <div className="liquid-card rounded-3xl p-8 sm:p-12 text-center border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60 max-w-xl mx-auto space-y-4 shadow-sm">
+              <div className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
+                <FileText className="w-8 h-8" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-black text-slate-900 dark:text-slate-100">
+                  {subjectFilter === "Tất cả" ? "Chưa có đề thi nào trong hệ thống" : `Chưa có đề thi môn ${subjectFilter}`}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  Thầy/Cô hãy truy cập mục <strong>Quản Lý Đề Thi</strong> để tải lên đề thi từ file Word/PDF hoặc nhập mã đề trực tiếp từ liên kết phòng thi.
+                </p>
+              </div>
+              <div className="pt-2 flex justify-center gap-3">
                 <button
-                  onClick={() => {
-                    setSelectedExam(exam);
-                    setCurrentStep("candidate_info");
-                  }}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md transition-all active:scale-98 flex items-center justify-center gap-2 cursor-pointer mt-2"
+                  onClick={() => navigate("/admin/computer-exam-bank")}
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm cursor-pointer"
                 >
-                  <span>Bắt Đầu Làm Bài</span>
-                  <ChevronRight className="w-4 h-4" />
+                  Đến Quản Lý Đề Thi
                 </button>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredExams.map(exam => (
+                <div
+                  key={exam.id}
+                  className="liquid-card rounded-2xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-black">
+                        Môn: {exam.subject}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-slate-500">
+                          Mã: <strong className="text-slate-800 dark:text-slate-200">{exam.examCode}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteExamInLobby(e, exam.id, exam.title)}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                          title="Xóa đề thi này"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <h4 className="text-base font-black text-slate-900 dark:text-slate-100 mb-2 line-clamp-2">
+                      {exam.title}
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-2 my-4 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-amber-500" />
+                        <span>{exam.durationMinutes} phút</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-indigo-500" />
+                        <span>{exam.totalQuestions || exam.questions.length} câu hỏi</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 col-span-2">
+                        <Layers className="w-4 h-4 text-emerald-500" />
+                        <span>Đầy đủ Phần I, II (Đúng/Sai), III (Điền số)</span>
+                      </div>
+                      {exam.hasListening && (
+                        <div className="flex items-center gap-1.5 col-span-2 text-rose-600 dark:text-rose-400">
+                          <Volume2 className="w-4 h-4" />
+                          <span>Có bài thi Nghe (Tối đa 2 lần nghe)</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setSelectedExam(exam);
+                      setCurrentStep("candidate_info");
+                    }}
+                    className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md transition-all active:scale-98 flex items-center justify-center gap-2 cursor-pointer mt-2"
+                  >
+                    <span>Bắt Đầu Làm Bài</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </main>
 
         {renderHistoryModal()}
@@ -1551,7 +1623,7 @@ export default function ComputerExamPage() {
 
             return (
               <div
-                key={q.id}
+                key={q.id ? `${q.id}_single_${qIdx}` : `q_single_${qIdx}`}
                 id={`exam-question-${qIdx}`}
                 className={`liquid-card rounded-2xl sm:rounded-3xl border border-white/80 dark:border-white/10 shadow-sm flex flex-col overflow-hidden transition-all ${
                   isListMode ? "scroll-mt-20 shadow-md" : "flex-1"
@@ -1994,7 +2066,7 @@ export default function ComputerExamPage() {
 
                             return (
                               <button
-                                key={q.id}
+                                key={q.id ? `${q.id}_mob_${idx}` : `q_mob_${idx}`}
                                 type="button"
                                 onClick={() => {
                                   setCurrentQuestionIdx(idx);
@@ -2037,7 +2109,7 @@ export default function ComputerExamPage() {
 
                       return (
                         <button
-                          key={q.id}
+                          key={q.id ? `${q.id}_desk_${idx}` : `q_desk_${idx}`}
                           type="button"
                           onClick={() => {
                             setCurrentQuestionIdx(idx);
@@ -2132,7 +2204,7 @@ export default function ComputerExamPage() {
                       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-xs font-black text-slate-800 dark:text-slate-200 outline-none"
                     >
                       {selectedExam.questions.map((q, idx) => (
-                        <option key={q.id} value={idx}>
+                        <option key={q.id ? `${q.id}_sel_${idx}` : `q_sel_${idx}`} value={idx}>
                           Câu {q.number} {userAnswers[q.id]?.isFlagged ? "⚑" : isQuestionAnswered(q) ? "✓" : ""}
                         </option>
                       ))}
@@ -2348,6 +2420,17 @@ export default function ComputerExamPage() {
                 <span>Thí sinh: <strong>{candidateInfo.name}</strong></span>
                 <span>SBD: <strong>{candidateInfo.sbd}</strong></span>
                 <span>Thời gian làm: <strong>{Math.floor(finalSubmission.durationSeconds / 60)} phút {finalSubmission.durationSeconds % 60} giây</strong></span>
+                {typeof finalSubmission.violationsCount === "number" && (
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                    finalSubmission.violationsCount > 0 
+                      ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800" 
+                      : "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                  }`}>
+                    {finalSubmission.violationsCount > 0 
+                      ? `⚠️ Giám sát: Rời màn hình ${finalSubmission.violationsCount} lần` 
+                      : "🛡️ Chấp hành nghiêm túc quy chế"}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -2392,7 +2475,7 @@ export default function ComputerExamPage() {
 
               return (
                 <div
-                  key={q.id}
+                  key={q.id ? `${q.id}_rev_${idx}` : `q_rev_${idx}`}
                   className="liquid-card rounded-2xl p-5 shadow-sm space-y-4 border border-white/80 dark:border-white/10"
                 >
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">

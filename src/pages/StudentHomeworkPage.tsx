@@ -505,7 +505,7 @@ export default function StudentHomeworkPage() {
             <div className="space-y-4">
               {assignment.questions.map((q, idx) => (
                 <div
-                  key={q.id}
+                  key={q.id ? `${q.id}_hw_${idx}` : `hw_q_${idx}`}
                   className="liquid-card rounded-2xl border border-white/80 dark:border-white/10 p-4 sm:p-5 shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2.5">
@@ -848,7 +848,7 @@ export default function StudentHomeworkPage() {
 
                     return (
                       <div
-                        key={q.id}
+                        key={q.id ? `${q.id}_hw_res_${idx}` : `hw_res_q_${idx}`}
                         className="p-4 rounded-2xl liquid-panel border border-white/60 dark:border-white/10 space-y-2.5"
                       >
                         <div className="flex items-center justify-between text-xs">

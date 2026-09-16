@@ -40,12 +40,15 @@ import { AssignmentService } from "../services/assignmentService";
 import { apiFetch } from "../utils/apiClient";
 import { MathText } from "../components/Common/MathText";
 import ThemeSeasonSwitcher from "../components/ThemeSeasonSwitcher";
+import { ComputerExamBankService } from "../services/computerExamBank";
 
 interface SanitizedQuestion {
   id: string;
   question: string;
   type: string;
   options: string[];
+  part?: string;
+  passageText?: string;
   imageUrl?: string;
   imageCaption?: string;
   diagramSvg?: string;
@@ -681,6 +684,40 @@ export default function StudentExamPage() {
       } catch (e) {}
     }
 
+    // 4. Computer Exam Bank Fallback (Hỗ trợ đề thi từ Ngân hàng đề thi trên máy tính)
+    if (!loadedPayload) {
+      try {
+        const bankExams = ComputerExamBankService.getAllExams();
+        const matchBank = bankExams.find(
+          e => e && !e.id.startsWith("mock-") && ((e.examCode || "").toUpperCase() === cleanCode || e.id.toUpperCase() === cleanCode)
+        );
+        if (matchBank) {
+          const sanitizedQuestions = (matchBank.questions || []).map((q: any, idx: number) => {
+            const { correctAnswer, shortAnswerKey, tfAnswers, explanation, ...publicQ } = q;
+            return {
+              ...publicQ,
+              id: q.id || `q_${idx}`,
+              part: q.part,
+              passageText: q.passageText,
+              options: q.options || []
+            };
+          });
+          loadedPayload = {
+            status: "ok",
+            examCode: matchBank.examCode || cleanCode,
+            title: matchBank.title || "Bài Thi Trực Tuyến",
+            subject: matchBank.subject || "Chung",
+            grade: matchBank.grade || "12",
+            durationMinutes: matchBank.durationMinutes || 45,
+            antiCheat: { lockTab: true, maxViolations: 3, requireFullscreen: true, blockCopyPaste: true },
+            totalQuestions: sanitizedQuestions.length,
+            questions: sanitizedQuestions
+          };
+          addLog("success", `Tải đề thi từ Ngân hàng đề máy tính thành công!`, `Mã: ${cleanCode} - ${matchBank.title}`);
+        }
+      } catch (bankErr) {}
+    }
+
     if (loadedPayload) {
       setExamPayload(loadedPayload);
       if (loadedPayload.examCode) {
@@ -698,10 +735,10 @@ export default function StudentExamPage() {
             navigate(`/bai-tap/${encodeURIComponent(cleanCode)}`);
           }, 1200);
         } else {
-          setError(`Không tìm thấy phòng thi với mã "${cleanCode}". Vui lòng kiểm tra lại mã do giáo viên cung cấp.`);
+          setError("Mã đề thi không tồn tại hoặc phòng thi chưa mở");
         }
       }).catch(() => {
-        setError(`Không tìm thấy phòng thi với mã "${cleanCode}". Vui lòng kiểm tra lại mã do giáo viên cung cấp.`);
+        setError("Mã đề thi không tồn tại hoặc phòng thi chưa mở");
       });
       setExamPayload(null);
     }
@@ -2235,7 +2272,7 @@ export default function StudentExamPage() {
 
                   return (
                     <div
-                      key={q.id || idx}
+                      key={q.id ? `${q.id}_student_${idx}` : `q_student_${idx}`}
                       id={`question-box-${idx}`}
                       className={`scroll-mt-24 liquid-card rounded-3xl ${typography.cardPadding} space-y-4 transition-all duration-300 shadow-md ${
                         activeQuestionIdx === idx
@@ -2272,6 +2309,41 @@ export default function StudentExamPage() {
                                 </span>
                               )}
                             </div>
+
+                            {/* Reading Passage / Ngữ Liệu Đọc Hiểu */}
+                            {(() => {
+                              const passage = q.passageText || (() => {
+                                if (!examPayload?.questions) return "";
+                                for (let i = idx; i >= 0; i--) {
+                                  const prev = examPayload.questions[i];
+                                  if (prev && prev.part === q.part && prev.passageText) {
+                                    return prev.passageText;
+                                  }
+                                }
+                                const inPart = examPayload.questions.find(item => item.part === q.part && item.passageText);
+                                return inPart?.passageText || "";
+                              })();
+
+                              if (!passage) return null;
+
+                              return (
+                                <div className="bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 text-sm leading-relaxed text-slate-800 dark:text-slate-200 font-medium space-y-2 max-h-72 overflow-y-auto shadow-2xs my-2">
+                                  <div className="flex items-center justify-between">
+                                    <div className="font-black text-amber-800 dark:text-amber-300 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                      <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                      <span>Ngữ liệu đọc hiểu / Văn bản nguồn:</span>
+                                    </div>
+                                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 rounded-md">
+                                      Áp dụng cho các câu cùng phần
+                                    </span>
+                                  </div>
+                                  <div className="whitespace-pre-line text-slate-800 dark:text-slate-200 leading-relaxed font-serif italic text-sm border-l-2 border-amber-400 pl-3">
+                                    {passage}
+                                  </div>
+                                </div>
+                              );
+                            })()}
+
                             <p className={`${typography.promptText} text-slate-900 dark:text-slate-100`}>
                               <MathText text={q.question} />
                             </p>

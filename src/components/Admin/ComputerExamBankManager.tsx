@@ -21,6 +21,7 @@ import {
   HelpCircle,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Edit3,
   X,
   Wand2,
@@ -125,7 +126,7 @@ export default function ComputerExamBankManager() {
   // Create/Edit form state
   const [newExamTitle, setNewExamTitle] = useState("");
   const [newExamSubject, setNewExamSubject] = useState<ComputerExamSubject>("Toán Học");
-  const [newExamCode, setNewExamCode] = useState("101");
+  const [newExamCode, setNewExamCode] = useState(() => String(Math.floor(100000 + Math.random() * 900000)));
   const [newExamDuration, setNewExamDuration] = useState<number>(50);
   const [newExamHasListening, setNewExamHasListening] = useState<boolean>(false);
   const [newExamListeningScript, setNewExamListeningScript] = useState<string>("");
@@ -630,7 +631,7 @@ export default function ComputerExamBankManager() {
 
       return {
         parsedQuestion: {
-          id: `q-${Date.now()}-${qNum}`,
+          id: `part2_q${qNum}`,
           number: qNum,
           part: "II",
           type: "true_false",
@@ -759,7 +760,7 @@ export default function ComputerExamBankManager() {
 
     return {
       parsedQuestion: {
-        id: `q-${Date.now()}-${qNum}`,
+        id: `part1_q${qNum}`,
         number: qNum,
         part: "I",
         type: options.length > 0 ? "mcq" : "short_answer",
@@ -793,7 +794,7 @@ export default function ComputerExamBankManager() {
           questions.push(finalizeFallbackQ(currentQ, questions.length + 1, answerKeyMap));
         }
         currentQ = {
-          id: `q-${Date.now()}-${detectedNum}`,
+          id: `part1_q${detectedNum}`,
           number: detectedNum,
           part: "I",
           type: "mcq",
@@ -847,7 +848,7 @@ export default function ComputerExamBankManager() {
       opts.push(`Phương án ${letters[opts.length]}`);
     }
     return {
-      id: q.id || `q-${Date.now()}-${num}`,
+      id: q.id || `part1_q${num}`,
       number: num,
       part: "I",
       type: "mcq",
@@ -929,26 +930,31 @@ export default function ComputerExamBankManager() {
             if (parseRes.ok) {
               const parseData = await parseRes.json();
               if (parseData?.data?.questions && parseData.data.questions.length > 0) {
-                const mappedQuestions: ComputerExamQuestion[] = parseData.data.questions.map((q: any, idx: number) => ({
-                  id: `q-${Date.now()}-${idx + 1}`,
-                  number: idx + 1,
-                  part: (q.type === "true_false" ? "II" : q.type === "short_answer" ? "III" : "I") as QuestionPartType,
-                  type: (q.type || "mcq") as any,
-                  question: q.question,
-                  options: q.options && q.options.length > 0 ? q.options : (q.type === "mcq" ? ["Phương án A", "Phương án B", "Phương án C", "Phương án D"] : undefined),
-                  correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
-                  tfStatements: q.tfStatements || (q.type === "true_false" ? [
-                    { id: "stmt-a", label: "a", text: q.options?.[0] || "Khẳng định a", isCorrect: true },
-                    { id: "stmt-b", label: "b", text: q.options?.[1] || "Khẳng định b", isCorrect: false },
-                    { id: "stmt-c", label: "c", text: q.options?.[2] || "Khẳng định c", isCorrect: true },
-                    { id: "stmt-d", label: "d", text: q.options?.[3] || "Khẳng định d", isCorrect: false },
-                  ] : undefined),
-                  shortAnswerKey: q.shortAnswerKey,
-                  passageText: q.passageText,
-                  imageUrl: q.imageUrl,
-                  explanation: q.explanation || "Đáp án chuẩn trích xuất từ đề thi.",
-                  points: q.type === "true_false" ? 1.0 : (q.type === "short_answer" ? 0.5 : 0.25)
-                }));
+                const mappedQuestions: ComputerExamQuestion[] = parseData.data.questions.map((q: any, idx: number) => {
+                  const partType = (q.part || (q.type === "true_false" ? "II" : q.type === "short_answer" ? "III" : "I")) as QuestionPartType;
+                  const partNum = partType === "II" ? 2 : partType === "III" ? 3 : 1;
+                  const uniqueId = q.id && q.id.startsWith("part") ? q.id : `part${partNum}_q${q.number || idx + 1}`;
+                  return {
+                    id: uniqueId,
+                    number: q.number || idx + 1,
+                    part: partType,
+                    type: (q.type || "mcq") as any,
+                    question: q.question,
+                    options: q.options && q.options.length > 0 ? q.options : (q.type === "mcq" ? ["Phương án A", "Phương án B", "Phương án C", "Phương án D"] : undefined),
+                    correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+                    tfStatements: q.tfStatements || (q.type === "true_false" ? [
+                      { id: "stmt-a", label: "a", text: q.options?.[0] || "Khẳng định a", isCorrect: true },
+                      { id: "stmt-b", label: "b", text: q.options?.[1] || "Khẳng định b", isCorrect: false },
+                      { id: "stmt-c", label: "c", text: q.options?.[2] || "Khẳng định c", isCorrect: true },
+                      { id: "stmt-d", label: "d", text: q.options?.[3] || "Khẳng định d", isCorrect: false },
+                    ] : undefined),
+                    shortAnswerKey: q.shortAnswerKey,
+                    passageText: q.passageText,
+                    imageUrl: q.imageUrl,
+                    explanation: q.explanation || "Đáp án chuẩn trích xuất từ đề thi.",
+                    points: q.type === "true_false" ? 1.0 : (q.type === "short_answer" ? 0.5 : 0.25)
+                  };
+                });
                 setParsedQuestions(mappedQuestions);
                 if (parseData.data.title && !newExamTitle) setNewExamTitle(parseData.data.title);
                 if (parseData.data.subject) setNewExamSubject(parseData.data.subject);
@@ -1039,25 +1045,30 @@ export default function ComputerExamBankManager() {
           if (aiRes.ok) {
             const aiJson = await aiRes.json();
             if (aiJson?.data?.questions && aiJson.data.questions.length > 1) {
-              const mappedAi: ComputerExamQuestion[] = aiJson.data.questions.map((q: any, idx: number) => ({
-                id: `q-${Date.now()}-${idx + 1}`,
-                number: idx + 1,
-                part: (q.type === "true_false" ? "II" : q.type === "short_answer" ? "III" : "I") as QuestionPartType,
-                type: (q.type || "mcq") as any,
-                question: q.question,
-                options: q.options && q.options.length > 0 ? q.options : (q.type === "mcq" ? ["A", "B", "C", "D"] : undefined),
-                correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
-                tfStatements: q.tfStatements || (q.type === "true_false" ? [
-                  { id: "stmt-a", label: "a", text: q.options?.[0] || "Khẳng định a", isCorrect: true },
-                  { id: "stmt-b", label: "b", text: q.options?.[1] || "Khẳng định b", isCorrect: false },
-                  { id: "stmt-c", label: "c", text: q.options?.[2] || "Khẳng định c", isCorrect: true },
-                  { id: "stmt-d", label: "d", text: q.options?.[3] || "Khẳng định d", isCorrect: false },
-                ] : undefined),
-                shortAnswerKey: q.shortAnswerKey,
-                passageText: q.passageText,
-                explanation: q.explanation || "Đáp án chuẩn theo đề thi.",
-                points: q.type === "true_false" ? 1.0 : (q.type === "short_answer" ? 0.5 : 0.25)
-              }));
+              const mappedAi: ComputerExamQuestion[] = aiJson.data.questions.map((q: any, idx: number) => {
+                const partType = (q.part || (q.type === "true_false" ? "II" : q.type === "short_answer" ? "III" : "I")) as QuestionPartType;
+                const partNum = partType === "II" ? 2 : partType === "III" ? 3 : 1;
+                const uniqueId = q.id && q.id.startsWith("part") ? q.id : `part${partNum}_q${q.number || idx + 1}`;
+                return {
+                  id: uniqueId,
+                  number: q.number || idx + 1,
+                  part: partType,
+                  type: (q.type || "mcq") as any,
+                  question: q.question,
+                  options: q.options && q.options.length > 0 ? q.options : (q.type === "mcq" ? ["A", "B", "C", "D"] : undefined),
+                  correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+                  tfStatements: q.tfStatements || (q.type === "true_false" ? [
+                    { id: "stmt-a", label: "a", text: q.options?.[0] || "Khẳng định a", isCorrect: true },
+                    { id: "stmt-b", label: "b", text: q.options?.[1] || "Khẳng định b", isCorrect: false },
+                    { id: "stmt-c", label: "c", text: q.options?.[2] || "Khẳng định c", isCorrect: true },
+                    { id: "stmt-d", label: "d", text: q.options?.[3] || "Khẳng định d", isCorrect: false },
+                  ] : undefined),
+                  shortAnswerKey: q.shortAnswerKey,
+                  passageText: q.passageText,
+                  explanation: q.explanation || "Đáp án chuẩn theo đề thi.",
+                  points: q.type === "true_false" ? 1.0 : (q.type === "short_answer" ? 0.5 : 0.25)
+                };
+              });
               parsed = mappedAi;
             }
           }
@@ -1072,7 +1083,7 @@ export default function ComputerExamBankManager() {
         // Fallback demo questions if parsing yields empty
         const fallback = [
           {
-            id: `q-${Date.now()}-1`,
+            id: "part1_q1",
             number: 1,
             part: "I" as QuestionPartType,
             type: "mcq" as const,
@@ -1143,25 +1154,30 @@ export default function ComputerExamBankManager() {
       if (res.ok) {
         const json = await res.json();
         if (json?.data?.questions && json.data.questions.length > 0) {
-          const mapped: ComputerExamQuestion[] = json.data.questions.map((q: any, idx: number) => ({
-            id: `q-${Date.now()}-${idx + 1}`,
-            number: idx + 1,
-            part: (q.type === "true_false" ? "II" : q.type === "short_answer" ? "III" : "I") as QuestionPartType,
-            type: (q.type || "mcq") as any,
-            question: q.question,
-            options: q.options && q.options.length > 0 ? q.options : (q.type === "mcq" ? ["A", "B", "C", "D"] : undefined),
-            correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
-            tfStatements: q.tfStatements || (q.type === "true_false" ? [
-              { id: "stmt-a", label: "a", text: q.options?.[0] || "Khẳng định a", isCorrect: true },
-              { id: "stmt-b", label: "b", text: q.options?.[1] || "Khẳng định b", isCorrect: false },
-              { id: "stmt-c", label: "c", text: q.options?.[2] || "Khẳng định c", isCorrect: true },
-              { id: "stmt-d", label: "d", text: q.options?.[3] || "Khẳng định d", isCorrect: false },
-            ] : undefined),
-            shortAnswerKey: q.shortAnswerKey,
-            passageText: q.passageText,
-            explanation: q.explanation || "Đáp án chuẩn theo đề thi.",
-            points: q.type === "true_false" ? 1.0 : (q.type === "short_answer" ? 0.5 : 0.25)
-          }));
+          const mapped: ComputerExamQuestion[] = json.data.questions.map((q: any, idx: number) => {
+            const partType = (q.part || (q.type === "true_false" ? "II" : q.type === "short_answer" ? "III" : "I")) as QuestionPartType;
+            const partNum = partType === "II" ? 2 : partType === "III" ? 3 : 1;
+            const uniqueId = q.id && q.id.startsWith("part") ? q.id : `part${partNum}_q${q.number || idx + 1}`;
+            return {
+              id: uniqueId,
+              number: q.number || idx + 1,
+              part: partType,
+              type: (q.type || "mcq") as any,
+              question: q.question,
+              options: q.options && q.options.length > 0 ? q.options : (q.type === "mcq" ? ["A", "B", "C", "D"] : undefined),
+              correctAnswer: typeof q.correctAnswer === "number" ? q.correctAnswer : 0,
+              tfStatements: q.tfStatements || (q.type === "true_false" ? [
+                { id: "stmt-a", label: "a", text: q.options?.[0] || "Khẳng định a", isCorrect: true },
+                { id: "stmt-b", label: "b", text: q.options?.[1] || "Khẳng định b", isCorrect: false },
+                { id: "stmt-c", label: "c", text: q.options?.[2] || "Khẳng định c", isCorrect: true },
+                { id: "stmt-d", label: "d", text: q.options?.[3] || "Khẳng định d", isCorrect: false },
+              ] : undefined),
+              shortAnswerKey: q.shortAnswerKey,
+              passageText: q.passageText,
+              explanation: q.explanation || "Đáp án chuẩn theo đề thi.",
+              points: q.type === "true_false" ? 1.0 : (q.type === "short_answer" ? 0.5 : 0.25)
+            };
+          });
           setParsedQuestions(mapped);
           if (json.data.title && !newExamTitle) setNewExamTitle(json.data.title);
           if (json.data.subject) setNewExamSubject(json.data.subject);
@@ -1209,8 +1225,9 @@ export default function ComputerExamBankManager() {
   // Add a blank question in Visual mode
   const handleAddQuestion = () => {
     const nextNum = parsedQuestions.length + 1;
+    const randSuffix = Math.random().toString(36).substring(2, 7);
     const newQ: ComputerExamQuestion = {
-      id: `q-manual-${Date.now()}-${nextNum}`,
+      id: `part1_q${nextNum}_${randSuffix}`,
       number: nextNum,
       part: "I",
       type: "mcq",
@@ -1244,9 +1261,10 @@ export default function ComputerExamBankManager() {
   const handleDuplicateQuestion = (index: number) => {
     setParsedQuestions(prev => {
       const source = prev[index];
+      const randSuffix = Math.random().toString(36).substring(2, 7);
       const dup: ComputerExamQuestion = {
         ...JSON.parse(JSON.stringify(source)),
-        id: `q-dup-${Date.now()}-${index + 2}`
+        id: `${source.id || "q"}_dup_${randSuffix}`
       };
       const copy = [...prev];
       copy.splice(index + 1, 0, dup);
@@ -1308,7 +1326,7 @@ export default function ComputerExamBankManager() {
         subject: newExamSubject,
         grade: existing?.grade || "Lớp 12 / THPT",
         durationMinutes: Number(newExamDuration) || 50,
-        examCode: newExamCode.trim() || "101",
+        examCode: newExamCode.trim() || String(Math.floor(100000 + Math.random() * 900000)),
         totalQuestions: finalQuestions.length,
         published: true,
         createdAt: existing?.createdAt || new Date().toISOString(),
@@ -1342,6 +1360,7 @@ export default function ComputerExamBankManager() {
       setNewExamRawQuestionsText("");
       setParsedQuestions([]);
       setUploadedFileName("");
+      setNewExamCode(String(Math.floor(100000 + Math.random() * 900000)));
 
       showAppleNotification({
         title: editingExamId ? "Cập Nhật Thành Công" : "Xuất Bản Hoàn Tất",
@@ -2144,6 +2163,17 @@ export default function ComputerExamBankManager() {
               </p>
             </div>
 
+            {/* Cảnh báo hình ảnh trong file Word / Khuyến khích PDF & Ảnh */}
+            <div className="p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3 text-amber-900 dark:text-amber-200 text-xs sm:text-sm">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold">Lưu ý quan trọng đối với đề thi có hình ảnh, bảng biểu:</p>
+                <p className="leading-relaxed text-amber-800 dark:text-amber-300">
+                  Đối với đề thi có chứa hình vẽ, đồ thị, sơ đồ thí nghiệm: Khuyến khích tải lên định dạng PDF hoặc Ảnh để AI quét trọn vẹn 100% hình ảnh.
+                </p>
+              </div>
+            </div>
+
             {/* Drag and Drop Zone */}
             <div
               onClick={() => fileInputRef.current?.click()}
@@ -2367,7 +2397,7 @@ export default function ComputerExamBankManager() {
                     const qType = q.type || "mcq";
                     return (
                       <div
-                        key={q.id || qIndex}
+                        key={q.id ? `${q.id}_admin_${qIndex}` : `admin_q_${qIndex}`}
                         className="liquid-panel apple-panel rounded-2xl p-4 sm:p-5 space-y-4 transition-all"
                       >
                         {/* Top bar: Question number, Type selector, Action toolbar */}
